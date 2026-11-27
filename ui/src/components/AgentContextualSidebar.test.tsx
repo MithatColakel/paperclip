@@ -68,6 +68,8 @@ describe("AgentContextualSidebar", () => {
     expect(markup).toContain('href="/activity?mode=agents&amp;agentId=agent-1"');
     expect(markup).toContain('href="/activity/runs?agentId=agent-1"');
     expect(markup).toContain("Harness / Runtime");
-    expect(markup).toContain("Permissions / Trust");
+    // Fork: the permissions view is "Permissions and connections" ("Yetkiler ve bağlantılar" in Turkish).
+    expect(markup).toContain("Permissions and connections");
+    expect(markup).not.toContain("Permissions / Trust");
   });
 });

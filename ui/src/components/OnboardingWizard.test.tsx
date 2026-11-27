@@ -1810,6 +1810,32 @@ describe("OnboardingWizard restore-gate (stale localStorage across accounts)", (
     });
   });
 
+  it("shows a visible close button that closes the wizard (fork)", async () => {
+    // Upstream removed the close button, which left Escape as the only exit.
+    mockCompany.companies = [];
+    mockCompany.loading = false;
+    mockCompany.error = null;
+    mockCompaniesApi.list.mockResolvedValue([]);
+    mockDialog.closeOnboarding.mockClear();
+    mockDialog.setOnboardingRouteDismissed.mockClear();
+
+    const { root, queryClient } = render();
+    await renderWizardView(root, queryClient);
+    await flushReact();
+
+    const close = document.body.querySelector('button[aria-label="Close"]') as HTMLButtonElement | null;
+    expect(close).not.toBeNull();
+    await act(async () => {
+      close!.click();
+    });
+    expect(mockDialog.closeOnboarding).toHaveBeenCalled();
+    expect(mockDialog.setOnboardingRouteDismissed).toHaveBeenCalledWith(true);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
   it("renders instead of throwing when the browser denies storage access", async () => {
     // Safari's private mode and blocked third-party contexts make getItem
     // throw outright. This runs during render, so an escaping exception takes

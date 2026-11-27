@@ -27,6 +27,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TaskRowColumnCells, useTaskListColumns, type TaskRowColumnValues } from "./TaskListColumns";
 import { CellMarquee, HoveredCellContext, useCellMarqueeHover } from "./CellMarquee";
+// Fork (release-work): release tag and what a blocked task waits for.
+import { IssueReleaseTagSlot } from "./departments/releases/IssueReleaseTag";
 
 export type IssueRowUnreadState = "hidden" | "visible" | "fading";
 export type IssueRowPresentation = "legacy" | "task";
@@ -379,6 +381,8 @@ export function IssueRow({
                 {issue.title}{titleSuffix}
               </span>}
               {recoveryIndicator}
+              {/* Fork (release-work) */}
+              <IssueReleaseTagSlot issue={issue} />
               {mobileTitleMeta ? (
                 <span className="ml-auto shrink-0 whitespace-nowrap text-right text-xs text-muted-foreground sm:hidden">
                   {mobileTitleMeta}
@@ -480,6 +484,8 @@ export function IssueRow({
             {issue.title}{titleSuffix}
           </span>
           {recoveryIndicator}
+          {/* Fork (release-work) */}
+          <IssueReleaseTagSlot issue={issue} />
         </span>
         {checklistDependencyChips ? (
           <span className="flex flex-wrap gap-1 sm:order-3 sm:ml-(--sz-calc-13)">

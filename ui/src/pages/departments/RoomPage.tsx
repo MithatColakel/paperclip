@@ -1,0 +1,395 @@
+import { useCallback, useEffect, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, DoorClosed, Inbox } from "lucide-react";
+import type { DepartmentSummary } from "@paperclipai/shared";
+import { Link, useNavigate, useParams, useSearchParams } from "@/lib/router";
+import { Button } from "@/components/ui/button";
+import { accessApi } from "../../api/access";
+import { agentsApi } from "../../api/agents";
+import { departmentsApi } from "../../api/departments";
+import { heartbeatsApi } from "../../api/heartbeats";
+import { useBreadcrumbs } from "../../context/BreadcrumbContext";
+import { useCompany } from "../../context/CompanyContext";
+import { useForkTranslation } from "../../i18n";
+import { queryKeys } from "../../lib/queryKeys";
+import { cn } from "../../lib/utils";
+import { EmptyState } from "../../components/EmptyState";
+import { PageSkeleton } from "../../components/PageSkeleton";
+import { DecisionCenterCard } from "../../components/departments/DecisionCenterCard";
+import { RoomAgentsTable } from "../../components/departments/rooms/RoomAgentsTable";
+import { RoomAssignedItems, RoomCampaigns, RoomProjects } from "../../components/departments/rooms/RoomRoadmap";
+import { RoomShortcuts } from "../../components/departments/rooms/RoomShortcuts";
+import { AgentBadge, PeopleGroup, RoomDot, StatTile } from "../../components/departments/rooms/RoomVisuals";
+import { SectionError } from "../../components/departments/rooms/SectionError";
+import { RoomOpenWork } from "../../components/departments/rooms/RoomOpenWork";
+import { RoomFlowWaits } from "../../components/departments/rooms/RoomFlowWaits";
+import { StandingRules } from "../../components/departments/rooms/StandingRules";
+import {
+  agentDisplayStatus,
+  agentHref,
+  canManageRoomRules,
+  decisionsForRoom,
+  handlesMarketing,
+  membersByRole,
+  parseRoomTab,
+  roomAgentsWithLead,
+  roomRunningCount,
+  runningAgentIds,
+  sortDecisionsByUrgency,
+  ROOM_TABS,
+  type RoomTab,
+} from "../../components/departments/rooms/room-helpers";
+
+const OVERVIEW_DECISIONS = 3;
+
+function RoomHeader({
+  room,
+  urlKeyOf,
+}: {
+  room: DepartmentSummary;
+  urlKeyOf: (agentId: string) => string | null;
+}) {
+  const { t } = useForkTranslation();
+  const { deciders, members } = membersByRole(room);
+  return (
+    <header className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2.5">
+        <RoomDot color={room.color} className="size-3" />
+        <h1 className="text-2xl font-semibold text-foreground">{room.name}</h1>
+      </div>
+      {room.description ? (
+        <p className="max-w-3xl text-sm text-muted-foreground wrap-anywhere">{room.description}</p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <PeopleGroup label={t("rooms.people.deciders")} people={deciders} emptyText={t("rooms.people.ownerDecides")} />
+        <PeopleGroup label={t("rooms.people.members")} people={members} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">{t("rooms.people.lead")}</span>
+          {room.leadAgent ? (
+            <Link
+              to={agentHref(room.leadAgent, urlKeyOf(room.leadAgent.id))}
+              className="inline-flex min-w-0 items-center gap-2 text-foreground hover:underline"
+            >
+              <AgentBadge name={room.leadAgent.name} />
+              <span className="truncate">{room.leadAgent.name}</span>
+            </Link>
+          ) : (
+            <span className="text-foreground">{t("rooms.people.noLead")}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">{t("rooms.people.agents")}</span>
+          <span className="font-medium text-foreground">{roomAgentsWithLead(room).length}</span>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Oda sayfası: one room's people, decisions, products, agents and standing rules. */
+export function RoomPage() {
+  const { t } = useForkTranslation();
+  const navigate = useNavigate();
+  const { roomKey = "" } = useParams<{ roomKey: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = parseRoomTab(searchParams.get("tab"));
+  const { selectedCompanyId } = useCompany();
+  const { setBreadcrumbs } = useBreadcrumbs();
+  const queryClient = useQueryClient();
+
+  const companyId = selectedCompanyId ?? "";
+  const hasCompany = Boolean(selectedCompanyId);
+  const departmentsQuery = useQuery({
+    queryKey: queryKeys.departments.list(companyId),
+    queryFn: () => departmentsApi.list(companyId),
+    enabled: hasCompany,
+  });
+  const enabled = departmentsQuery.data?.enabled ?? false;
+  // An answer changes the "decisions waiting" count on the room's releases and campaigns.
+  const refreshRoadmap = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["roadmap", companyId] });
+  }, [queryClient, companyId]);
+  const room = useMemo(
+    () => departmentsQuery.data?.departments.find((department) => department.key === roomKey) ?? null,
+    [departmentsQuery.data, roomKey],
+  );
+  const ready = hasCompany && enabled && Boolean(room);
+
+  const decisionsQuery = useQuery({
+    queryKey: queryKeys.departments.decisionCenter(companyId, "all"),
+    queryFn: () => departmentsApi.decisionCenter(companyId, "all"),
+    enabled: ready,
+  });
+  const agentsQuery = useQuery({
+    queryKey: queryKeys.agents.list(companyId),
+    queryFn: () => agentsApi.list(companyId),
+    enabled: ready,
+  });
+  const liveRunsQuery = useQuery({
+    queryKey: queryKeys.liveRuns(companyId),
+    queryFn: () => heartbeatsApi.liveRunsForCompany(companyId),
+    enabled: ready,
+  });
+  const accessQuery = useQuery({
+    queryKey: queryKeys.access.currentBoardAccess,
+    queryFn: () => accessApi.getCurrentBoardAccess(),
+    enabled: ready,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    setBreadcrumbs([{ label: t("building.title"), href: "/building" }, { label: room?.name ?? roomKey }]);
+  }, [setBreadcrumbs, t, room?.name, roomKey]);
+
+  const setTab = useCallback(
+    (next: RoomTab) => {
+      setSearchParams(
+        (current) => {
+          const params = new URLSearchParams(current);
+          if (next === "overview") params.delete("tab");
+          else params.set("tab", next);
+          return params;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
+  const running = useMemo(
+    () => (liveRunsQuery.data ? runningAgentIds(liveRunsQuery.data) : null),
+    [liveRunsQuery.data],
+  );
+  const agentsById = useMemo(
+    () => new Map((agentsQuery.data ?? []).map((agent) => [agent.id, agent])),
+    [agentsQuery.data],
+  );
+  const statusOf = useCallback(
+    (agent: { id: string; status: string }) =>
+      agentDisplayStatus(agentsById.get(agent.id)?.status ?? agent.status, running?.has(agent.id) ?? false),
+    [agentsById, running],
+  );
+  const urlKeyOf = useCallback((agentId: string) => agentsById.get(agentId)?.urlKey ?? null, [agentsById]);
+  const roomDecisions = useMemo(
+    () => (decisionsQuery.data ? sortDecisionsByUrgency(decisionsForRoom(decisionsQuery.data.items, roomKey)) : []),
+    [decisionsQuery.data, roomKey],
+  );
+
+  if (!selectedCompanyId || departmentsQuery.isLoading) {
+    return <PageSkeleton variant="detail" />;
+  }
+
+  if (departmentsQuery.isError) {
+    return (
+      <EmptyState
+        icon={DoorClosed}
+        title={t("rooms.loadError")}
+        message={departmentsQuery.error instanceof Error ? departmentsQuery.error.message : ""}
+        action={t("common.retry")}
+        hideActionIcon
+        onAction={() => void departmentsQuery.refetch()}
+      />
+    );
+  }
+
+  if (!enabled) {
+    return (
+      <EmptyState
+        icon={Inbox}
+        title={t("decisionCenter.notEnabledTitle")}
+        message={t("building.notEnabledText")}
+        action={t("building.openDashboard")}
+        hideActionIcon
+        onAction={() => navigate("/dashboard")}
+      />
+    );
+  }
+
+  if (!room) {
+    return (
+      <EmptyState
+        icon={DoorClosed}
+        title={t("rooms.notFoundTitle")}
+        message={t("rooms.notFoundText", { key: roomKey })}
+        action={t("rooms.backToBuilding")}
+        hideActionIcon
+        onAction={() => navigate("/building")}
+      />
+    );
+  }
+
+  const canManage = canManageRoomRules(accessQuery.data, companyId, room);
+  const decisionCount = decisionsQuery.data ? roomDecisions.length : room.stats.pendingDecisions;
+  const tabCounts: Record<RoomTab, number | null> = {
+    overview: null,
+    decisions: decisionCount,
+    agents: roomAgentsWithLead(room).length,
+    rules: room.standingRules.length,
+  };
+
+  const decisionsError = decisionsQuery.isError ? (
+    <SectionError
+      title={t("decisionCenter.loadError")}
+      error={decisionsQuery.error}
+      onRetry={() => void decisionsQuery.refetch()}
+    />
+  ) : null;
+
+  return (
+    <div className="flex flex-col gap-6 p-6 md:p-8">
+      <RoomHeader room={room} urlKeyOf={urlKeyOf} />
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("rooms.tabsLabel")}>
+        {ROOM_TABS.map((key) => {
+          const active = key === tab;
+          const count = tabCounts[key];
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setTab(key)}
+              className={cn(
+                "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors",
+                active
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-background text-foreground hover:bg-accent",
+              )}
+            >
+              {t(`rooms.tabs.${key}`)}
+              {count !== null ? <span className="font-semibold">{count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === "overview" ? (
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <div className="flex min-w-0 flex-1 flex-col gap-8">
+            <section aria-label={t("rooms.overview.statsLabel")} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <StatTile label={t("rooms.overview.tiles.running")} value={roomRunningCount(room, running)} />
+              <StatTile
+                label={t("rooms.overview.tiles.pending")}
+                value={decisionCount}
+                tone={decisionCount > 0 ? "attention" : "default"}
+              />
+              <StatTile label={t("rooms.overview.tiles.done")} value={room.stats.doneToday} />
+              <StatTile label={t("rooms.overview.tiles.open")} value={room.stats.openTasks} />
+            </section>
+
+            {/* Fork (flow-waits): unassigned and coordinator-held work, only when there is some (plan §7.12). */}
+            <RoomFlowWaits departmentId={room.id} />
+
+            <section aria-labelledby="room-decisions-title" className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="room-decisions-title" className="text-base font-semibold text-foreground">
+                  {t("rooms.overview.decisionsTitle")}
+                </h2>
+                {roomDecisions.length > OVERVIEW_DECISIONS ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setTab("decisions")}>
+                    {t("rooms.overview.seeAll", { count: roomDecisions.length })}
+                  </Button>
+                ) : null}
+              </div>
+              {decisionsError}
+              {decisionsQuery.isLoading ? <p className="text-sm text-muted-foreground">{t("common.loading")}</p> : null}
+              {decisionsQuery.data && roomDecisions.length === 0 ? (
+                <p className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
+                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+                  {t("rooms.overview.decisionsEmpty")}
+                </p>
+              ) : null}
+              {roomDecisions.slice(0, OVERVIEW_DECISIONS).map((item) => (
+                <DecisionCenterCard
+                  key={`${item.subjectKind}:${item.subjectId}`}
+                  item={item}
+                  onAnswered={refreshRoadmap}
+                />
+              ))}
+            </section>
+
+            <RoomProjects companyId={companyId} projects={room.projects} />
+            <RoomAssignedItems companyId={companyId} room={room} />
+            {handlesMarketing(room) ? <RoomCampaigns companyId={companyId} /> : null}
+          </div>
+
+          <aside className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
+            <RoomOpenWork departmentId={room.id} />
+            <RoomShortcuts room={room} />
+            <section
+              aria-labelledby="room-rules-summary-title"
+              className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4"
+            >
+              <h2 id="room-rules-summary-title" className="text-sm font-semibold text-foreground">
+                {t("rooms.overview.rulesTitle")}
+              </h2>
+              {room.standingRules.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("rooms.rules.empty")}</p>
+              ) : (
+                <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-foreground">
+                  {room.standingRules.map((rule) => (
+                    <li key={rule.id} className="wrap-anywhere">
+                      {rule.body}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-1 self-start"
+                onClick={() => setTab("rules")}
+              >
+                {t("rooms.overview.editRules")}
+              </Button>
+            </section>
+          </aside>
+        </div>
+      ) : null}
+
+      {tab === "decisions" ? (
+        <section aria-labelledby="room-all-decisions-title" className="flex max-w-4xl flex-col gap-4">
+          <h2 id="room-all-decisions-title" className="sr-only">
+            {t("rooms.tabs.decisions")}
+          </h2>
+          {decisionsError}
+          {decisionsQuery.isLoading ? <PageSkeleton /> : null}
+          {decisionsQuery.data && roomDecisions.length === 0 ? (
+            <EmptyState
+              icon={CheckCircle2}
+              title={t("rooms.overview.decisionsEmpty")}
+              message={t("building.summary.noneText")}
+            />
+          ) : null}
+          {roomDecisions.map((item) => (
+            <DecisionCenterCard key={`${item.subjectKind}:${item.subjectId}`} item={item} onAnswered={refreshRoadmap} />
+          ))}
+        </section>
+      ) : null}
+
+      {tab === "agents" ? (
+        <section aria-labelledby="room-agents-title" className="flex flex-col gap-3">
+          <h2 id="room-agents-title" className="text-base font-semibold text-foreground">
+            {t("rooms.agents.title")}
+          </h2>
+          {agentsQuery.isError ? (
+            <SectionError
+              title={t("building.sectionError")}
+              error={agentsQuery.error}
+              onRetry={() => void agentsQuery.refetch()}
+            />
+          ) : null}
+          <RoomAgentsTable room={room} agentsById={agentsById} statusOf={statusOf} />
+        </section>
+      ) : null}
+
+      {tab === "rules" ? (
+        <div className="max-w-3xl">
+          <StandingRules key={room.id} room={room} canManage={canManage} />
+        </div>
+      ) : null}
+    </div>
+  );
+}

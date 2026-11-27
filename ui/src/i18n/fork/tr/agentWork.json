@@ -1,0 +1,193 @@
+{
+  "agentWork": {
+    "title": "Ajanların işleri",
+    "subtitle": "Ajanlar şu an ne yapıyor, işler nerede bekliyor.",
+    "summary": {
+      "runs_one": "Şu an {{count}} çalışma sürüyor",
+      "runs_other": "Şu an {{count}} çalışma sürüyor",
+      "noRuns": "Şu an çalışma yok",
+      "agents_one": "{{count}} ajan çalışıyor",
+      "agents_other": "{{count}} ajan çalışıyor",
+      "queuedRuns_one": "{{count}} çalışma yer bekliyor",
+      "queuedRuns_other": "{{count}} çalışma yer bekliyor",
+      "decisions_one": "{{count}} iş karar bekliyor",
+      "decisions_other": "{{count}} iş karar bekliyor",
+      "limits_one": "{{count}} ajan limit bekliyor",
+      "limits_other": "{{count}} ajan limit bekliyor"
+    },
+    "refresh": "Kendiliğinden yenilenir · Son: {{time}}",
+    "links": {
+      "agents": "Ajanlar",
+      "decisionCenter": "Karar merkezi"
+    },
+    "notEnabledText": "Ajanların işleri, şirketin odaları kurulunca burada görünür. O zamana kadar ajanları Ajanlar sayfasında görebilirsin.",
+    "openAgents": "Ajanlar sayfasını aç",
+    "loadError": "Ajanların işleri yüklenemedi.",
+    "loadErrorDetail": "Hata: {{message}}",
+    "filters": {
+      "room": "Oda",
+      "allRooms": "Tümü",
+      "noRoom": "Odası olmayanlar",
+      "view": "Görünüm"
+    },
+    "views": {
+      "agents": "Ajana göre",
+      "timeline": "Bugünün çizelgesi",
+      "flow": "Akış"
+    },
+    "agents": {
+      "workingTitle": "Çalışan ajanlar",
+      "workingCount": "Ajan: {{agents}} · Çalışma: {{runs}}",
+      "workingCountQueued": "Ajan: {{agents}} · Çalışma: {{runs}} · Yer bekleyen: {{queued}}",
+      "workingHint": "Bir ajan aynı anda birden çok iş yürütebilir.",
+      "noneWorking": "Şu an çalışan ajan yok.",
+      "waitingTitle": "Çalışmıyor, işi bekliyor",
+      "waitingCount": "Ajan: {{count}}",
+      "waitingHint": "İşleri karar, sıra veya limit bekliyor.",
+      "idleShow_one": "Boşta: {{count}} ajan · göster",
+      "idleShow_other": "Boşta: {{count}} ajan · göster",
+      "idleHide_one": "Boşta: {{count}} ajan · gizle",
+      "idleHide_other": "Boşta: {{count}} ajan · gizle",
+      "lastRun": "Son çalışma: {{time}}",
+      "neverRan": "Henüz çalışmadı",
+      "emptyTitle": "Bu odada ajan yok",
+      "emptyText": "Seçili odada ajan yok. Başka bir oda seç.",
+      "noAgentsTitle": "Henüz ajan yok",
+      "noAgentsText": "Ajan eklenince işleri burada görünür.",
+      "status": {
+        "idle": "Boşta",
+        "active": "Boşta",
+        "running": "Çalışıyor",
+        "paused": "Duraklatıldı",
+        "error": "Hata",
+        "pending_approval": "Onay bekliyor"
+      }
+    },
+    "slots": {
+      "title_one": "Aynı anda en çok {{count}} iş",
+      "title_other": "Aynı anda en çok {{count}} iş",
+      "full": "dolu",
+      "free_one": "{{count}} yer boş",
+      "free_other": "{{count}} yer boş",
+      "over": "sınırın üstünde"
+    },
+    "run": {
+      "open": "Çalışmayı aç",
+      "started": "Başladı: {{time}}",
+      "waitingPlace": "Yer bekliyor",
+      "queuedAt": "Sıraya girdi: {{time}}",
+      "long": "uzun sürüyor",
+      "privateTask": "Özel görev",
+      "privateHint": "Bu görevi görme iznin yok; yalnız süresi görünür.",
+      "noTask": "Görevsiz çalışma",
+      "source": {
+        "timer": "Zamanlı kontrol",
+        "assignment": "Görev çalışması",
+        "on_demand": "Elle başlatıldı",
+        "automation": "Otomasyon",
+        "other": "Çalışma"
+      }
+    },
+    "freeSlot": {
+      "title": "Boş yer",
+      "text": "Aynı anda {{max}} iş açık; bu yer boş.",
+      "withQueue_one": "Aynı anda {{max}} iş açık; bu yer boş ama sırada {{count}} iş var.",
+      "withQueue_other": "Aynı anda {{max}} iş açık; bu yer boş ama sırada {{count}} iş var."
+    },
+    "queue": {
+      "count": "Sırada {{count}}",
+      "empty": "Sırada iş yok",
+      "afterDecision": "karardan sonra",
+      "listLabel": "Sıradaki işler"
+    },
+    "waiting": {
+      "decision": "Karar bekliyor · {{who}} · {{age}}",
+      "approval": "Onay bekliyor"
+    },
+    "limit": {
+      "label": "Limit bekliyor",
+      "credit": "Kredi bekliyor",
+      "resumes": "Açılış: {{time}}",
+      "unknown": "Açılış saati belli değil",
+      "rule": "Limit dolunca iş aynı hesapta sıfırlanmayı bekler."
+    },
+    "timeline": {
+      "title": "Bugünün çizelgesi",
+      "range": "{{day}} · {{from}}–{{to}}",
+      "rangeAcrossDays": "{{from}} – {{to}}",
+      "hint": "Her çubuk bir çalışma: başladığı saatten bittiği saate. Süren çalışma şimdiye kadar uzanır.",
+      "agentColumn": "Ajan",
+      "now": "Şimdi {{time}}",
+      "laneSub": "{{used}}/{{max}} aynı anda",
+      "barLabel": "{{task}} · {{from}}–{{to}} · {{elapsed}}",
+      "barLabelRunning": "{{task}} · başladı: {{from}} · {{elapsed}} · sürüyor",
+      "legend": {
+        "running": "Süren çalışma",
+        "long": "2 saatten uzun süren",
+        "finished": "Biten çalışma",
+        "failed": "Hatayla biten",
+        "now": "Şimdi",
+        "limit": "Limit bekliyor"
+      },
+      "stackNote": "Bir ajanın çubukları birbirini kapatmaz: aynı anda süren ya da arka arkaya gelen kısa çalışmalar alt satıra geçer.",
+      "stackedNow": "Birden çok satırı olanlar: {{names}}.",
+      "empty": "Son 12 saatte çalışma yok.",
+      "lanesLabel": "Ajanların çalışmaları"
+    },
+    "flow": {
+      "title": "Akış",
+      "subtitle": "İşler şu an hangi aşamada",
+      "stages": {
+        "queued": "Sırada",
+        "running": "Çalışıyor",
+        "inReview": "İncelemede",
+        "waitingDecision": "Karar bekliyor",
+        "doneToday": "Bugün biten"
+      },
+      "oldest": "En eskisi: {{age}}",
+      "doneHint": "Bugün bitenler",
+      "empty": "Bu aşamada iş yok",
+      "more_one": "ve {{count}} tane daha",
+      "more_other": "ve {{count}} tane daha",
+      "unassigned": "Atanmamış",
+      "deciders": "Karar: {{names}}",
+      "twoStages": "Bir iş aynı anda iki aşamada görünebilir: çalışma sürerken karar da beklenebilir.",
+      "openTasks": "Görevleri aç"
+    },
+    "rail": {
+      "title": "Akışta nerede bekliyoruz?",
+      "decisions": "Karar bekleyen",
+      "decisionsDeciders": "Karar veren: {{names}}",
+      "decisionsNone": "Bekleyen karar yok",
+      "oldestWithTask": "En eskisi: {{age}} · {{task}}",
+      "oldest": "En eskisi: {{age}}",
+      "queue": "Sırada",
+      "queueLeaders": "En kalabalık: {{list}}",
+      "queueNone": "Sırada iş yok",
+      "review": "İncelemede",
+      "reviewNone": "İncelemede iş yok",
+      "limits": "Limit bekleyen",
+      "limitsNone": "Limit bekleyen ajan yok",
+      "doneToday": "Bugün biten",
+      "doneHint": "Bugün tamamlanan işler",
+      "tasks_one": "{{count}} iş",
+      "tasks_other": "{{count}} iş",
+      "agentsValue_one": "{{count}} ajan",
+      "agentsValue_other": "{{count}} ajan",
+      "openDecisions": "Bekleyen kararları aç",
+      "unassigned": "Sahipsiz işler",
+      "coordinator": "Koordinatörde bekleyen",
+      "coordinatorHint": "{{hours}} saatten uzun süredir ilerlemeyen yapım işleri",
+      "waitRoom": "{{room}}: {{count}}",
+      "waitRoomsLabel": "Odalar: {{label}}"
+    },
+    "duration": {
+      "underMinute": "1 dakikadan az",
+      "minutes": "{{value}} dk",
+      "hours": "{{value}} sa",
+      "hoursMinutes": "{{hours}} sa {{minutes}} dk",
+      "days": "{{value}} gün",
+      "daysHours": "{{days}} gün {{hours}} sa"
+    }
+  }
+}

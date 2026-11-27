@@ -4,8 +4,10 @@ import {
   Cpu,
   Download,
   FlaskConical,
+  Key,
   KeyRound,
   Laptop,
+  LayoutGrid,
   Link2,
   MonitorCog,
   Puzzle,
@@ -30,6 +32,7 @@ import { useCloudInstance } from "@/hooks/useCloudInstance";
 import { useHiddenSettings } from "@/hooks/useHiddenSettings";
 import { useIsInstanceAdmin } from "@/hooks/useIsInstanceAdmin";
 import { usePluginSlots } from "@/plugins/slots";
+import { useForkTranslation } from "@/i18n";
 import { SidebarNavItem } from "./SidebarNavItem";
 import { ContextualSidebarFrame } from "./ContextualSidebarFrame";
 import { primarySidebarStyles } from "./primary-sidebar-styles";
@@ -48,6 +51,8 @@ function isSandboxProviderOnly(plugin: PluginRecord): boolean {
 
 export function CompanySettingsSidebar() {
   const { selectedCompanyId } = useCompany();
+  // Fork: localized names of the fork's settings pages.
+  const { t: forkT } = useForkTranslation();
   const { hidden: hiddenSettings } = useHiddenSettings();
   const showPage = (pageKey: string) => !hiddenSettings.has(pageKey);
   const showPlugins = showPage("instance.plugins");
@@ -127,6 +132,20 @@ export function CompanySettingsSidebar() {
               end
             />
           )}
+          {/* Fork (room setup): the company's rooms, who decides what, and their setup. */}
+          <SidebarNavItem
+            to="/company/settings/rooms"
+            label={forkT("roomSettings.nav")}
+            icon={LayoutGrid}
+            end
+          />
+          {/* Fork: overview of every agent's own keys and the company's own systems. */}
+          <SidebarNavItem
+            to="/company/settings/agent-permissions"
+            label={forkT("permissions.settingsNav")}
+            icon={Key}
+            end
+          />
           {companySettingsPluginSlots
             .filter((slot) => slot.routePath)
             .map((slot) => (

@@ -1,4 +1,5 @@
 import { loginCleanupSchedule } from "./services/login-cleanup-state.js";
+import { decisionRoutingService } from "./services/departments/index.js";
 import { registerLoginCleanupWork } from "./services/login-cleanup-work.js";
 import { timeStartupRecovery } from "./startup-recovery-timing.js";
 import { skillSourceSyncService } from "./services/skill-source-sync.js";
@@ -1264,6 +1265,23 @@ async function startServerWithDatabaseTeardown(
   skillVersionRetentionInterval.unref?.();
   const skillVersionRetentionStartup = setTimeout(sweepSkillVersionSnapshots, SKILL_VERSION_RETENTION_STARTUP_DELAY_MS);
   skillVersionRetentionStartup.unref?.();
+  // Fork: escalate routed board questions their deciders left unanswered (departments).
+  const decisionEscalation = decisionRoutingService(db as any);
+  let decisionEscalationInFlight = false;
+  const sweepDecisionEscalations = () => {
+    if (decisionEscalationInFlight || heartbeatSchedulerStopped || isWarmStandby()) return;
+    decisionEscalationInFlight = true;
+    void decisionEscalation.escalateOverdue()
+      .then((count) => {
+        if (count > 0) logger.info({ count }, "decision escalation");
+      })
+      .catch((err) => {
+        logger.error({ err }, "decision escalation failed");
+      })
+      .finally(() => { decisionEscalationInFlight = false; });
+  };
+  const decisionEscalationInterval = setInterval(sweepDecisionEscalations, 15 * 60 * 1000);
+  decisionEscalationInterval.unref?.();
   const nativeHarnessBackupExpiration = nativeHarnessBackupExpirationService(db as any, {
     dryRun: config.nativeHarnessBackupExpirationDryRun,
     closedForDays: config.nativeHarnessBackupExpirationDays,
@@ -2103,6 +2121,8 @@ async function startServerWithDatabaseTeardown(
     clearInterval(nativeHarnessBackupExpirationInterval);
     clearTimeout(nativeHarnessBackupExpirationStartup);
     clearTimeout(nativeHarnessBackupExpirationContinuation);
+    // Fork: stop the departments decision escalation sweep with the other sweeps.
+    clearInterval(decisionEscalationInterval);
     await skillVersionRetention.dispose();
     await skillSourceSync.stop();
     unsubscribeChatCompletions();

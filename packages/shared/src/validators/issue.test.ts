@@ -710,3 +710,16 @@ describe("persisted canonical question initial text", () => {
     expect(paperclipQuestionSetPayloadSchema.safeParse(input({ answerMode: "single_select", options: [{ id: "a", label: "A" }], initialText: "a" })).success).toBe(false);
   });
 });
+
+// Fork: the departments "change it and ask again" marker on a rejected board question.
+describe("reject issue-thread interaction (fork marker)", () => {
+  it("keeps the optional decisionChangesRequested marker and still accepts a bare reason", async () => {
+    const { rejectIssueThreadInteractionSchema } = await import("./issue.js");
+    expect(rejectIssueThreadInteractionSchema.parse({ reason: "Logo", decisionChangesRequested: true })).toEqual({
+      reason: "Logo",
+      decisionChangesRequested: true,
+    });
+    expect(rejectIssueThreadInteractionSchema.parse({ reason: "No" })).toEqual({ reason: "No" });
+    expect(rejectIssueThreadInteractionSchema.safeParse({ decisionChangesRequested: "yes" }).success).toBe(false);
+  });
+});

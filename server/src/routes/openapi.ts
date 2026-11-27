@@ -8,6 +8,52 @@ import {
 } from "./experimental-api-paths.js";
 import { Router } from "express";
 import { subscriptionPriceSchema, mergeSubscriptionsSchema } from "@paperclipai/shared";
+// Fork: request schemas of the rooms, roadmap, release, creative, agent permission and password reset routes.
+import {
+  CREATIVE_ITEM_KINDS,
+  CREATIVE_STAGES,
+  DEPARTMENT_FLOW_WAIT_MAX_LIMIT,
+  ISSUE_RELEASE_TAGS_MAX_IDS,
+  PERFORMANCE_SUBJECT_KINDS,
+  RELEASE_NOTE_GOOGLE_PLAY_BODY_MAX,
+  RELEASE_NOTE_STORE_BODY_MAX,
+  ROADMAP_ITEM_KINDS,
+  applyOrganizationPresetSchema,
+  approveReleaseNoteSchema,
+  archiveDepartmentSchema,
+  reorderDepartmentsSchema,
+  setDepartmentCategoriesSchema,
+  completePasswordResetSchema,
+  createCompanyIntegrationDefinitionSchema,
+  createCreativeCommentSchema,
+  createCreativeItemSchema,
+  createCreativeVersionSchema,
+  createDepartmentSchema,
+  createDepartmentStandingRuleSchema,
+  createDesignScreenSchema,
+  createRoadmapItemSchema,
+  generateInternalReleaseNoteSchema,
+  grantAgentIntegrationSchema,
+  issueWaitReasonInputSchema,
+  recordPerformanceMetricsSchema,
+  releaseWorkIssueUpdateFields,
+  rotateAgentIntegrationSchema,
+  setDecisionCategoryRoutesSchema,
+  setDepartmentAgentsSchema,
+  setDepartmentMembersSchema,
+  setDepartmentProjectsSchema,
+  setIssueRoadmapItemSchema,
+  setRoadmapChecklistStepSchema,
+  updateCompanyIntegrationDefinitionSchema,
+  updateCreativeItemSchema,
+  updateCreativeVersionSchema,
+  updateDepartmentSchema,
+  updateDepartmentStandingRuleSchema,
+  updateDesignScreenSchema,
+  updateInternalReleaseNoteSchema,
+  updateRoadmapItemSchema,
+  upsertStoreReleaseNoteSchema,
+} from "@paperclipai/shared";
 import { z } from "zod";
 import {
   gitHubRepositoryPageQuerySchema,
@@ -1532,6 +1578,9 @@ const PUBLIC_OPERATIONS = new Set([
   // Fork: retired account routes; every caller gets the same 410.
   "POST /api/instance/ai-hosts/{hostId}/accounts",
   "PUT /api/instance/ai-accounts/{accountId}/projects",
+  // Fork: owner-issued password reset links; the token is the credential.
+  "GET /api/password-reset/{token}",
+  "POST /api/password-reset/{token}",
 ]);
 
 const BOARD_ONLY_PREFIXES = [
@@ -1612,6 +1661,43 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "POST /api/companies/{companyId}/devices/{deviceId}/check-now",
   "GET /api/companies/{companyId}/execution-wait-settings",
   "PUT /api/companies/{companyId}/execution-wait-settings",
+  // Fork: rooms, the Decision Center, release labels and store texts, agent permissions and
+  // password reset links (doc/departments.md). People manage these; agents get 403.
+  "POST /api/companies/{companyId}/departments",
+  "POST /api/companies/{companyId}/departments/setup",
+  "GET /api/companies/{companyId}/departments/setup-preview",
+  "GET /api/companies/{companyId}/departments/settings",
+  "PUT /api/companies/{companyId}/departments/order",
+  "PATCH /api/departments/{id}",
+  "PUT /api/departments/{id}/members",
+  "PUT /api/departments/{id}/agents",
+  "PUT /api/departments/{id}/projects",
+  "PUT /api/departments/{id}/categories",
+  "GET /api/departments/{id}/archive-blockers",
+  "POST /api/departments/{id}/archive",
+  "PUT /api/companies/{companyId}/decision-category-routes",
+  "POST /api/departments/{id}/standing-rules",
+  "PATCH /api/department-standing-rules/{id}",
+  "GET /api/companies/{companyId}/decision-center",
+  "POST /api/companies/{companyId}/release-labels/sync",
+  "DELETE /api/roadmap-items/{id}/release-notes/store/{locale}",
+  "POST /api/roadmap-items/{id}/release-notes/store/{locale}/approve",
+  "GET /api/integrations/catalog",
+  "GET /api/companies/{companyId}/integrations/catalog",
+  "GET /api/agents/{agentId}/integrations",
+  "GET /api/agents/{agentId}/integrations/brief",
+  "GET /api/agents/{agentId}/integrations/events",
+  "GET /api/companies/{companyId}/agent-integrations",
+  "POST /api/agents/{agentId}/integrations/{key}",
+  "POST /api/agent-integrations/{id}/test",
+  "POST /api/agent-integrations/{id}/rotate",
+  "DELETE /api/agent-integrations/{id}",
+  "GET /api/companies/{companyId}/integration-definitions",
+  "POST /api/companies/{companyId}/integration-definitions",
+  "PATCH /api/integration-definitions/{id}",
+  "POST /api/integration-definitions/{id}/archive",
+  "GET /api/companies/{companyId}/password-reset-access",
+  "POST /api/companies/{companyId}/members/{memberId}/password-reset-links",
 
   "GET /api/companies/{companyId}/project-repositories",
   "PUT /api/projects/{id}/repositories",
@@ -4515,7 +4601,8 @@ registry.registerPath({
     "When posting a comment, attachmentIds selects up to 20 unique uploaded attachments from this exact task and company. The comment, attachment binding, and issue update commit atomically. attachmentIds without a comment is rejected; Markdown links alone do not bind uploads. For a prepared backlog task, send exactly status=todo and expectedStatusVersion from the task response. The locked promotion returns 409 if the status or assignment changed. Other mutation fields with this guard return 422.",
   request: {
     params: z.object({ id: z.string() }),
-    body: jsonBody(updateIssueSchema.partial()),
+    // Fork (release-work): `waitReason`, what a task set to blocked waits for.
+    body: jsonBody(updateIssueSchema.partial().extend(releaseWorkIssueUpdateFields)),
   },
   responses: {
     200: r.ok(),
@@ -4523,7 +4610,20 @@ registry.registerPath({
     401: r.unauthorized,
     404: r.notFound,
     409: r.conflict,
-    422: r.unprocessable,
+    // Fork (release-work): the release-wait refusals; `details.params` names the tasks the caller may read.
+    422: upstreamCodedError(
+      "Unprocessable. `release_wait_is_not_blocked`: a task of a release waits for a task of the same release; " +
+        "finished work is done, not blocked, and keeps its release tag. `blocked_needs_wait`: `blocked` names no " +
+        "blocker, pending question, unblock owner or `waitReason` (`error` is plain Turkish once the company has " +
+        "rooms, upstream's English text otherwise; the rule is in `details.hint`). `wait_reason_requires_blocked`, " +
+        "`wait_reason_needs_blocker`, `wait_person_not_member`: an invalid `waitReason`. Leaving `blocked` removes " +
+        "the wait; a `labelIds` edit keeps the release label. Other refusals carry their own codes.",
+      ["release_wait_is_not_blocked"],
+      ["blocked_needs_wait"],
+      ["wait_reason_requires_blocked"],
+      ["wait_reason_needs_blocker"],
+      ["wait_person_not_member"],
+    ),
   },
 });
 
@@ -5824,7 +5924,18 @@ registry.registerPath({
     params: z.object({ companyId: z.string() }),
     body: jsonBody(createApprovalSchema),
   },
-  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized },
+  responses: {
+    200: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    // Fork (departments): an agent's board approval request carries a decision category and a short card.
+    422: upstreamCodedError(
+      "Unprocessable. `decision_card_invalid`: in a company with rooms, a `request_board_approval` an agent asks " +
+        "for needs `decisionCategory` and a short `decisionCard`; `details.problems` lists every fix. Other refusals " +
+        "carry their own codes.",
+      ["decision_card_invalid", z.object({ code: z.literal("decision_card_invalid"), problems: z.array(z.string()) })],
+    ),
+  },
 });
 
 registry.registerPath({
@@ -8229,7 +8340,19 @@ registry.registerPath({
     params: z.object({ id: z.string() }),
     body: jsonBody(createIssueThreadInteractionSchema),
   },
-  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized },
+  responses: {
+    200: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    // Fork (departments): agent questions for people carry a decision category and a short card.
+    422: upstreamCodedError(
+      "Unprocessable. `decision_card_invalid`: in a company with rooms, a question an agent asks people needs " +
+        "`decisionCategory` and a short `decisionCard` (question, what, why, ifYes, ifNo; design and creative cards " +
+        "list the task's picture or video in `media`); `details.problems` lists every fix. Other refusals carry " +
+        "their own codes.",
+      ["decision_card_invalid", z.object({ code: z.literal("decision_card_invalid"), problems: z.array(z.string()) })],
+    ),
+  },
 });
 
 registry.registerPath({
@@ -13581,5 +13704,1716 @@ for (const [method, path, summary] of [
     } : r.ok(),
     400: r.badRequest, 401: r.unauthorized, 403: r.forbidden,
     404: r.notFound, 409: r.conflict, 422: r.unprocessable,
+  },
+});
+
+// ─── Fork: rooms, decisions, roadmap and releases, creative work, agent work,
+// agent permissions and password reset links ───────────────────────────────
+//
+// routes/departments.ts, release-work.ts, releases.ts, agent-work.ts,
+// agent-integrations.ts and password-reset-links.ts. Operator guide:
+// doc/departments.md (password reset links: doc/password-reset-links.md).
+// Success bodies are named after their packages/shared types. The board-only
+// and public operations among these are listed in the sets near the top of
+// this file (`// Fork:` entries); the others are open to board users and to
+// agents of the company, under each route's own checks. Refusals that people
+// read keep the stored Turkish `error` text and add a stable `code`, with
+// `details.params` when the text names something, so the UI can word them in
+// the viewer's language.
+
+/** 404 `not_found`; `reason` says what answers it. */
+const forkNotFound = (reason: string) => codedError(`Not found. \`not_found\`: ${reason}`, ["not_found"]);
+
+/** Coded refusals whose `details` carry `params` (and, for release-work refusals, an English `hint`). */
+function paramsCodedError(description: string, ...codes: [string, ...string[]]): OpenApiResponse {
+  const variant = (code: string): CodedErrorVariant => [
+    code,
+    z.object({
+      code: z.literal(code),
+      params: z.record(z.string(), z.unknown()).optional(),
+      hint: z.string().optional(),
+    }),
+  ];
+  const [first, ...rest] = codes;
+  return codedError(description, variant(first), ...rest.map(variant));
+}
+
+/**
+ * The object a `z.preprocess(...)` body schema checks. The converter reads a
+ * pipe's input, which for a preprocess step is the transform, not the fields.
+ */
+function preprocessedBody(schema: z.ZodTypeAny): z.ZodTypeAny {
+  const def = zodDef(schema);
+  return def.type === "pipe" && zodTypeName(def.in as z.ZodTypeAny) === "transform" ? (def.out as z.ZodTypeAny) : schema;
+}
+
+/** Like `registerForkRoute`, for a request whose JSON body may be left out entirely. */
+function registerForkRouteOptionalBody(input: Parameters<typeof registerForkRoute>[0] & { body: z.ZodTypeAny }) {
+  const params = paramsSchemaFromPath(input.path);
+  registry.registerPath({
+    method: input.method,
+    path: input.path,
+    tags: input.tags,
+    summary: input.summary,
+    description: input.description,
+    request: {
+      ...(params ? { params } : {}),
+      body: { content: { "application/json": { schema: input.body } }, required: false },
+    },
+    responses: input.responses,
+  });
+}
+
+const forkCompanyNotFound = forkNotFound("a malformed or unknown company id.");
+const forkInvalidIdFilter = codedError("Bad request. `invalid_id`: a malformed id filter.", ["invalid_id"]);
+const forkTaskWriteForbidden = codedError(
+  "Forbidden. `issue_write_denied`: the caller may not change the task, as on the task routes. " +
+    "`issue_write_assignee_run_lock`: another agent's run works on the task now; change it after that run ends.",
+  ["issue_write_denied"],
+  ["issue_write_assignee_run_lock"],
+);
+/** The release-work refusals of a task update (`details.params` names the tasks the caller may read). */
+const releaseWaitRefusal = paramsCodedError(
+  "Unprocessable. `release_wait_is_not_blocked`: a task of a release waits for a task of the same release; " +
+    "finished work is done, not blocked, and keeps its release tag (`details.params.release`, `blockers` or " +
+    "`waiting`, `hiddenCount`; `link: true` on the link path). `blocked_needs_wait`: `blocked` names no blocker, " +
+    "pending question, unblock owner or `waitReason`. `wait_reason_requires_blocked`: a `waitReason` on a task " +
+    "that is not blocked. `wait_reason_needs_blocker`: a `task` wait without a blocking task. " +
+    "`wait_person_not_member`: `waitingOnUserId` is not an active member of the company.",
+  "release_wait_is_not_blocked",
+  "blocked_needs_wait",
+  "wait_reason_requires_blocked",
+  "wait_reason_needs_blocker",
+  "wait_person_not_member",
+);
+
+// Rooms (departments) and the Decision Center
+
+const roomNotFound = forkNotFound("a malformed or unknown id, or a room of another company.");
+const roomAdminForbidden = (what: string) =>
+  because(r.forbidden, `${what} is for company owners and admins (and instance admins); members and agents get 403`);
+const standingRuleForbidden = because(
+  r.forbidden,
+  "only the room's deciders and company owners and admins (board users) change its standing rules; agents get 403",
+);
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/departments",
+  tags: ["departments"],
+  summary: "List the company's rooms",
+  description:
+    "Board users and agents of the company. `enabled` is false while the company has no rooms; decisions are then " +
+    "not routed and Paperclip behaves as upstream. Each room lists its people (`decider` or `member`), agents, " +
+    "products, decision categories, the standing rules its agents follow and its stats; `categoryRoutes` maps each " +
+    "routed decision category to its room. A room's `stats.openTasks` counts the room's open tasks as its open work " +
+    "and waits read them: of its products, of its agents, and linked to its open releases and campaigns (every " +
+    "campaign for the room that decides marketing). Once the company has rooms, `totals` (`runningAgents`, " +
+    "`pendingDecisions`, `doneLast24h`, `openTasks`) counts each agent, decision and task once. Tasks the caller may " +
+    "not read (private tasks) are not counted, and hidden tasks and chats are not work. Board users also get " +
+    "each room's switched-off rules in `archivedStandingRules`; agents get the active `standingRules` only.",
+  responses: { 200: sharedBody("DepartmentsResponse"), 401: r.unauthorized, 403: r.forbidden, 404: forkCompanyNotFound },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/organization-presets",
+  tags: ["departments"],
+  summary: "List the organization presets",
+  description:
+    "Any signed-in board user or agent. Ready-made room layouts (rooms, colours and the decision categories each " +
+    "room decides) that `POST /api/companies/{companyId}/departments/setup` applies.",
+  responses: { 200: sharedBody("typeof ORGANIZATION_PRESETS"), 401: r.unauthorized },
+});
+
+// Fork (room setup): refusals of Settings › Odalar; each carries a stable `code` (and `details.params`).
+const agentLeadsOtherRoomText =
+  "`agent_leads_other_room`: the agent leads another active room (`details.params`: `agentId`, `agentName`, " +
+  "`departmentId`, `departmentName`); an agent works in one room, so choose another lead there first.";
+const agentLeadsOtherRoom = (extra = "") =>
+  extra
+    ? paramsCodedError(`Conflict. ${agentLeadsOtherRoomText}${extra}`, "agent_leads_other_room", "department_key_taken")
+    : paramsCodedError(`Conflict. ${agentLeadsOtherRoomText}`, "agent_leads_other_room");
+const departmentNotEmpty = codedError(
+  "Conflict. `department_not_empty`: the room still decides decision types or holds agents, products, open releases or " +
+    "campaigns, open tasks or pending decisions; `details.blockers` (`DepartmentArchiveBlockers`) says what to move first.",
+  [
+    "department_not_empty",
+    z.object({
+      code: z.literal("department_not_empty"),
+      blockers: z.object({
+        categories: z.array(z.string()),
+        agents: z.array(z.object({ id: z.string(), name: z.string() })),
+        projects: z.array(z.object({ id: z.string(), name: z.string() })),
+        roadmapItems: z.array(z.object({ id: z.string(), kind: z.string(), title: z.string() })),
+        openTasks: z.number().int(),
+        pendingDecisions: z.number().int(),
+      }),
+    }),
+  ],
+);
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/departments",
+  tags: ["departments"],
+  summary: "Create a room",
+  description:
+    "Company owners and admins. `key` is the room's stable address (`/rooms/<key>`) and is unique in the company; " +
+    "left out, it is made from the name (\"Müşteri hizmetleri\" → `musteri-hizmetleri`, then `-2`, `-3`… when taken). " +
+    "Without `sortOrder` the room goes after the last one. A lead agent also works in the room (it leaves any other " +
+    "room). Activity: `department.created` (with `leadMovedFromDepartmentId` when the lead left a room).",
+  body: createDepartmentSchema,
+  responses: {
+    201: sharedBody("Department", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: roomAdminForbidden("Creating a room"),
+    404: forkCompanyNotFound,
+    409: agentLeadsOtherRoom(" `department_key_taken`: a room of the company (archived ones too) has this key."),
+    422: codedError(
+      "Unprocessable. `agent_not_in_company`: the lead agent is not an agent of this company.",
+      ["agent_not_in_company"],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/departments/setup-preview",
+  tags: ["departments"],
+  summary: "Preview what applying a preset would do",
+  description:
+    "Board users of the company; agents get 403. Read-only: which preset rooms would be created (`state: new`), kept " +
+    "as they are (`active`, with their name, colour and people) or opened again (`archived`), which decision types " +
+    "would leave a room the company has now (`categoryMoves`), who would decide each type right after (a room " +
+    "without people: the company owners), and the fixed answer times. `preset` defaults to `app_company` " +
+    "(`GET /api/organization-presets` lists them).",
+  query: z.object({ preset: z.string().optional() }),
+  responses: {
+    200: sharedBody("OrganizationSetupPreview"),
+    400: codedError("Bad request. `invalid_query`: an unknown preset (`details.params.presets` lists the known ones).", [
+      "invalid_query",
+    ]),
+    401: r.unauthorized,
+    403: because(r.forbidden, "agents, and callers of another company"),
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/departments/settings",
+  tags: ["departments"],
+  summary: "Read who decides each decision type",
+  description:
+    "Board users of the company; agents get 403. `routing` has one row per decision type: its room and who decides it " +
+    "(`decidedBy`: `room` when the room has deciders, `owners` when it has none so the company owners decide, " +
+    "`unrouted` when no room owns the type: then the asking agent's room decides, else the room of the task's " +
+    "product, else the owners). Deciders who left the company or whose company role is `viewer` do not count, as for " +
+    "the router: they are listed in the row's `skippedDeciders` (`reason`: `left` or `cannot_decide`), and " +
+    "`skippedRoomPeople` names every such person of an active room (a member counts only as `left`). `owners` are the " +
+    "active company owners, `timing` the fixed answer and escalation hours (not stored per room), " +
+    "`archivedDepartments` the archived rooms (newest first) and `canManage` whether the caller may change the rooms " +
+    "(company owners and admins, instance admins, the local board). `memberRoles` (each active person's company role) " +
+    "is sent only when `canManage`, and is empty otherwise.",
+  responses: {
+    200: sharedBody("DepartmentSettingsResponse"),
+    401: r.unauthorized,
+    403: because(r.forbidden, "agents, and callers of another company"),
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/departments/order",
+  tags: ["departments"],
+  summary: "Order the rooms",
+  description:
+    "Company owners and admins. `departmentIds` names every active room of the company once, in the new order; their " +
+    "`sortOrder` becomes 0, 10, 20… The answer is the room list. Activity: `department.reordered` (with " +
+    "`previousDepartmentIds`), not written when the order did not change.",
+  body: reorderDepartmentsSchema,
+  responses: {
+    200: sharedBody("DepartmentsResponse"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: roomAdminForbidden("Ordering the rooms"),
+    404: forkCompanyNotFound,
+    409: paramsCodedError(
+      "Conflict. `room_order_stale`: the list misses an active room or names one that is not an active room of this " +
+        "company (`details.params.missing`, `unknown`); read the rooms again.",
+      "room_order_stale",
+    ),
+    422: codedError("Unprocessable. `room_order_invalid`: a room is listed twice.", ["room_order_invalid"]),
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/departments/{id}/categories",
+  tags: ["departments"],
+  summary: "Set the decision types a room decides",
+  description:
+    "Company owners and admins. Replaces the room's decision types. Each type belongs to one room, so a listed type " +
+    "held by another room moves here, and a type the room no longer lists has no room (its questions then go to the " +
+    "asking agent's room, else the product's room, else the company owners). The answer is the room list. Activity: " +
+    "`department.categories_set` (`added`, `removed`, `moved` with the room each type left), not written when " +
+    "nothing changed.",
+  body: setDepartmentCategoriesSchema,
+  responses: {
+    200: sharedBody("DepartmentsResponse"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: roomAdminForbidden("Routing decisions"),
+    404: roomNotFound,
+    409: codedError("Conflict. `department_archived`: the room is archived; open it again first.", ["department_archived"]),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/departments/{id}/archive-blockers",
+  tags: ["departments"],
+  summary: "Read what a room still holds",
+  description:
+    "Company owners and admins. Read-only: what stops archiving the room now (`DepartmentArchiveBlockers`: its " +
+    "decision types, agents, products, open releases and campaigns, open tasks the caller may read and pending " +
+    "decisions), the list `POST /api/departments/{id}/archive` checks. The settings page shows it before it offers to " +
+    "archive anyway.",
+  responses: {
+    200: sharedBody("DepartmentArchiveBlockers"),
+    401: r.unauthorized,
+    403: roomAdminForbidden("Reading what blocks an archive"),
+    404: roomNotFound,
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/departments/{id}/archive",
+  tags: ["departments"],
+  summary: "Archive a room",
+  description:
+    "Company owners and admins. Archives a room that holds nothing; otherwise 409 `department_not_empty` says what " +
+    "is still in it. `force: true` archives it anyway: its decision types then have no room (`releasedCategories`), " +
+    "its agents and products stay attached and come back when the room is opened again (`PATCH` with " +
+    "`archived: false`), and its pending decisions stay with their deciders. A room archived already is left as it " +
+    "is. Activity: `department.archived` (`forced`, `releasedCategories`, `blockers`).",
+  body: archiveDepartmentSchema,
+  responses: {
+    200: sharedBody("DepartmentArchiveResult"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: roomAdminForbidden("Archiving a room"),
+    404: roomNotFound,
+    409: departmentNotEmpty,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/departments/setup",
+  tags: ["departments"],
+  summary: "Apply an organization preset",
+  description:
+    "Company owners and admins. Creates the preset's rooms (a room with the same key is kept, and restored when " +
+    "archived), routes the preset's decision categories to them, replaces the people of the rooms named in `people` " +
+    "and makes each of `leads` the lead agent of its room. Safe to run again. The answer is the room list as " +
+    "`GET /api/companies/{companyId}/departments` gives it to a board user, switched-off rules included. Activity: " +
+    "`department.preset_applied`.",
+  body: applyOrganizationPresetSchema,
+  responses: {
+    200: sharedBody("DepartmentsResponse"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: roomAdminForbidden("Applying a preset"),
+    404: forkCompanyNotFound,
+    422: because(
+      r.unprocessable,
+      "an unknown preset, a room key that is not in the preset, a person who is not an active member, or an agent of another company",
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/departments/{id}",
+  tags: ["departments"],
+  summary: "Change a room",
+  description:
+    "Company owners and admins: name, key, description, colour, lead agent, order or `archived`. A new lead agent also " +
+    "works in the room (it leaves any other room). `archived: true` archives only a room that holds nothing (409 " +
+    "`department_not_empty`; `POST /api/departments/{id}/archive` can force it); `archived: false` opens it again, " +
+    "without a lead that now leads or works in another room. Activity: `department.updated` (with `leadMovedFromDepartmentId` or " +
+    "`leadCleared` when that happened), not written when no field changes.",
+  body: updateDepartmentSchema,
+  responses: {
+    200: sharedBody("Department"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: roomAdminForbidden("Changing a room"),
+    404: roomNotFound,
+    409: codedError(
+      "Conflict. `department_key_taken`: another room has this key. `agent_leads_other_room`: the new lead leads " +
+        "another active room (`details.params`). `department_not_empty`: `archived: true` for a room that still holds " +
+        "work (`details.blockers`).",
+      ["department_key_taken"],
+      ["agent_leads_other_room", z.object({ code: z.literal("agent_leads_other_room"), params: z.record(z.string(), z.unknown()) })],
+      ["department_not_empty", z.object({ code: z.literal("department_not_empty"), blockers: z.record(z.string(), z.unknown()) })],
+    ),
+    422: codedError(
+      "Unprocessable. `agent_not_in_company`: the lead agent is not an agent of this company.",
+      ["agent_not_in_company"],
+    ),
+  },
+});
+
+// Fork: reads that name tasks across a room, a release or the company keep upstream's company-wide boundary
+// (routes/departments-read-boundary.ts).
+const taskListForbidden = codedError(
+  "Forbidden. A caller of another company gets 403 on a company path. `scoped_key_denied`: an agent key scoped to " +
+    "one task or test (task bridge, skill test) gets no room-, release- or company-wide task list. " +
+    "`task_list_access_denied`: the caller is outside upstream's company-wide read boundary (`company_scope:read`, " +
+    "e.g. a low-trust agent), as for agent work and release notes.",
+  ["scoped_key_denied"],
+  ["task_list_access_denied"],
+);
+
+registerForkRoute({
+  method: "get",
+  path: "/api/departments/{id}/open-work",
+  tags: ["departments"],
+  summary: "List a room's open tasks by priority",
+  description:
+    "Board users of the company, and agents with company-wide read access. The room's open tasks (of its products, " +
+    "of its agents, and linked to its open releases and campaigns; every campaign for the room that decides " +
+    "marketing), each counted once, by priority, and the first five (highest priority first, then the most recently " +
+    "changed); `total` equals the room's `stats.openTasks` for the same caller. Tasks the caller may not read " +
+    "(private tasks) are neither listed nor counted.",
+  responses: { 200: sharedBody("DepartmentOpenWork"), 401: r.unauthorized, 403: taskListForbidden, 404: roomNotFound },
+});
+
+// Fork (flow-waits): work that waits in a room's flow (plan §7.12; services/departments/flow-waits.ts).
+const flowWaitsDescription =
+  "`unassigned`: open tasks (backlog or todo) of the room's products or of its open releases and campaigns (as its " +
+  "page lists them: assigned to the room, of its products with no room, and every campaign for the room that decides " +
+  "marketing; archived, released, finished, stopped and cancelled items do not count) with no assignee. " +
+  "`coordinator`: open build tasks (linked to an open release or campaign) held by the room's lead agent that have " +
+  "not moved for over 24 hours. A wait starts at the later of the task's creation and its last logged assignee " +
+  "change (coordinator list: assignee or status change; `sinceBasis` says which): an issue update whose receipt " +
+  "shows the field changed, a hand-off or reassignment that changed hands, a checkout or release, and for the " +
+  "coordinator list a reopen or the restored root of a tree restore. Comments and other edits never count; a change " +
+  "with no activity row of its own (such as tasks below the root of a tree restore) is not seen. Hidden tasks and " +
+  "chats are left out, and tasks the caller may not read are neither listed nor counted. Read-only.";
+const flowWaitsForbidden = codedError(
+  "Forbidden. A caller of another company gets 403 on the company path. `scoped_key_denied`: an agent key scoped to " +
+    "one task or test (task bridge, skill test) gets no room- or company-wide task list. `flow_waits_access_denied`: " +
+    "the caller is outside upstream's company-wide read boundary (`company_scope:read`, e.g. a low-trust agent), as " +
+    "for agent work.",
+  ["scoped_key_denied"],
+  ["flow_waits_access_denied"],
+);
+
+registerForkRoute({
+  method: "get",
+  path: "/api/departments/{id}/flow-waits",
+  tags: ["departments"],
+  summary: "List a room's waiting work",
+  description:
+    `Board users of the company, and agents with company-wide read access. ${flowWaitsDescription} Each list gives ` +
+    "its count, the start of the longest wait and the five longest waits; `limit` (1–" +
+    `${DEPARTMENT_FLOW_WAIT_MAX_LIMIT}) names that many instead (the room card's "show all").`,
+  query: z.object({ limit: z.number().int().min(1).max(DEPARTMENT_FLOW_WAIT_MAX_LIMIT).optional() }),
+  responses: {
+    200: sharedBody("DepartmentFlowWaits"),
+    400: codedError(
+      `Bad request. \`invalid_query\`: \`limit\` is not a whole number from 1 to ${DEPARTMENT_FLOW_WAIT_MAX_LIMIT}.`,
+      ["invalid_query"],
+    ),
+    401: r.unauthorized,
+    403: flowWaitsForbidden,
+    404: roomNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/flow-waits",
+  tags: ["departments"],
+  summary: "List every room's waiting work",
+  description:
+    `Board users of the company, and agents with company-wide read access. The rooms' lists for the whole company, ` +
+    `each task once (also when it waits in two rooms), with the longest-waiting task and every room that has one. ` +
+    flowWaitsDescription,
+  responses: {
+    200: sharedBody("CompanyFlowWaits"),
+    401: r.unauthorized,
+    403: flowWaitsForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+for (const [part, body, summary, replaces, refusal] of [
+  [
+    "members",
+    setDepartmentMembersSchema,
+    "Set a room's people",
+    "the room's people, each a `decider` or a `member`; a person may be in several rooms. A person whose company " +
+      "role is `viewer` may be a member but not a decider (a viewer answers nothing)",
+    "a person who is not an active member of the company (`member_not_active`, `details.params.missing`), or a " +
+      "viewer as a decider (`decider_cannot_decide`, `details.params.userIds` and `names`)",
+  ],
+  [
+    "agents",
+    setDepartmentAgentsSchema,
+    "Set a room's agents",
+    "the room's agents; an agent sits in one room, so these leave their previous room. The room's lead agent always " +
+      "stays among them (added when left out; the activity entry then has `leadKept`), and an agent that leads " +
+      "another active room is refused with 409 `agent_leads_other_room`",
+    "an agent of another company (`agent_not_in_company`)",
+  ],
+  [
+    "projects",
+    setDepartmentProjectsSchema,
+    "Set a room's products",
+    "the room's products (projects); a product belongs to one room, so these leave their previous room",
+    "a project of another company (`project_not_in_company`)",
+  ],
+] as const) {
+  registerForkRoute({
+    method: "put",
+    path: `/api/departments/{id}/${part}`,
+    tags: ["departments"],
+    summary,
+    description:
+      `Company owners and admins. Replaces ${replaces}. The answer is the room as the room list shows it to a board ` +
+      `user. Activity: \`department.${part}_set\` (with the previous list; agents and products also with \`added\`, ` +
+      `\`removed\` and \`movedFrom\`, the rooms they left), not written when nothing changed.`,
+    body,
+    responses: {
+      200: sharedBody("DepartmentSummary"),
+      400: r.badRequest,
+      401: r.unauthorized,
+      403: roomAdminForbidden("Changing a room"),
+      404: roomNotFound,
+      ...(part === "agents" ? { 409: agentLeadsOtherRoom("") } : {}),
+      422:
+        part === "members"
+          ? codedError(
+            `Unprocessable: ${refusal}.`,
+            ["member_not_active", z.object({ code: z.literal("member_not_active"), params: z.record(z.string(), z.unknown()) })],
+            ["decider_cannot_decide", z.object({ code: z.literal("decider_cannot_decide"), params: z.record(z.string(), z.unknown()) })],
+          )
+          : because(r.unprocessable, refusal),
+    },
+  });
+}
+
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/decision-category-routes",
+  tags: ["departments"],
+  summary: "Set which room decides each decision category",
+  description:
+    "Company owners and admins. Replaces the company's category routing; each category goes to one active room. A " +
+    "question goes to the room its `decisionDepartmentKey` names, else to the room of its category, else to the " +
+    "asking agent's room, else to the room of the task's product; with no room, or a room without deciders, the " +
+    "company owners decide. The answer is the room list. Activity: `department.category_routes_set`.",
+  body: setDecisionCategoryRoutesSchema,
+  responses: {
+    200: sharedBody("DepartmentsResponse"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: roomAdminForbidden("Routing decisions"),
+    404: forkCompanyNotFound,
+    422: because(r.unprocessable, "a category listed twice, or a room that is not an active room of this company"),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/departments/{id}/standing-rules",
+  tags: ["departments"],
+  summary: "Add a standing rule to a room",
+  description:
+    "A decider of the room, or a company owner or admin (board users only). A standing rule is a decision the room " +
+    "made once that its agents follow from then on instead of asking again. Activity: " +
+    "`department.standing_rule_created`.",
+  body: createDepartmentStandingRuleSchema,
+  responses: {
+    201: sharedBody("DepartmentStandingRule", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: standingRuleForbidden,
+    404: roomNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/department-standing-rules/{id}",
+  tags: ["departments"],
+  summary: "Edit, switch off or switch on a standing rule",
+  description:
+    "A decider of the rule's room, or a company owner or admin. `archived: true` switches the rule off (its agents " +
+    "stop following it; switching it off again keeps the first time) and `archived: false` switches it back on. " +
+    "Activity: `department.standing_rule_updated`, with `switchedOn` when `archived` was sent.",
+  body: updateDepartmentStandingRuleSchema,
+  responses: {
+    200: sharedBody("DepartmentStandingRule"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: standingRuleForbidden,
+    404: forkNotFound("a malformed or unknown id, or a rule of another company."),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/decision-center",
+  tags: ["departments"],
+  summary: "List the open decisions of the company for the signed-in person",
+  description:
+    "Board users only; agents get 403. The company's pending questions and board approvals, each with its room, " +
+    "category, short decision card, urgency, answer-by time, escalation and deciders. `view=mine` (the default) lists " +
+    "the ones the viewer decides and `view=all` every open one; `counts` gives mine, all, per room (keyed by room " +
+    "key) and unrouted. Answers go through the existing interaction and approval routes, where a routed decision is " +
+    "answered only by its deciders or a company owner (403 `decision_department_mismatch`, and " +
+    "`decision_requires_person` for agents). Decisions nobody answered in time (48 hours, urgent 4) are escalated " +
+    "to the company owners.",
+  query: z.object({ view: z.enum(["mine", "all"]).optional() }),
+  responses: {
+    200: sharedBody("DecisionCenterResponse"),
+    401: r.unauthorized,
+    403: because(r.forbidden, "agents, and board actors without a signed-in user"),
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/issues/{id}/decision-outcomes",
+  tags: ["departments"],
+  summary: "List how a task's routed decisions ended",
+  description:
+    "Board users and agents who may read the task; the task is named by its id or its key (`ABC-12`). Newest first. " +
+    "`outcome` is null while the decision is open, else `approved`, `rejected` (a plain no: stop), " +
+    "`changes_requested` (no: change it and ask again), `answered`, `expired` or `cancelled`. Both kinds of no look " +
+    "the same on the answered question itself, so an agent reads this before it acts on a rejection.",
+  responses: {
+    200: sharedBody("IssueDecisionOutcomesResponse"),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkNotFound("an unknown task, a task of another company, or a task the caller may not read."),
+  },
+});
+
+// Roadmap: releases and campaigns, release labels and blocked-task waits
+
+const roadmapItemNotFound = forkNotFound("a malformed or unknown id, or a release or campaign of another company.");
+const roadmapLinkSchema = z.object({
+  kind: z.enum(ROADMAP_ITEM_KINDS),
+  id: z.string(),
+  title: z.string(),
+  label: z.string().nullable(),
+  status: z.string(),
+  summary: z.string().nullable(),
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/roadmap",
+  tags: ["roadmap"],
+  summary: "List releases and campaigns",
+  description:
+    "Board users and agents of the company. Releases and campaigns with their product, room, task counts, open " +
+    "decisions and, for campaigns, the latest numbers against their targets; `archived=true` also lists archived " +
+    "ones. `unassignedOpenTasks` counts, per product, the open tasks in no release, for the products of a release " +
+    "or of a room; hidden tasks and personal or archived products are left out. Checklist owners read as role keys.",
+  query: z.object({
+    kind: z.enum(ROADMAP_ITEM_KINDS).optional(),
+    projectId: z.string().uuid().optional(),
+    archived: z.enum(["true"]).optional(),
+  }),
+  responses: {
+    200: sharedBody("RoadmapResponse"),
+    400: forkInvalidIdFilter,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/release-templates",
+  tags: ["roadmap"],
+  summary: "List the release and campaign checklist templates",
+  description:
+    "Any signed-in board user or agent. The default checklist per release platform (`releases`) and for campaigns " +
+    "(`campaign`). Step owners are role keys (`company_owner`, `deciders`, `agents`), never a person.",
+  responses: {
+    200: r.ok(z.object({ releases: z.record(z.string(), z.array(z.unknown())), campaign: z.array(z.unknown()) })),
+    401: r.unauthorized,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/roadmap-items",
+  tags: ["roadmap"],
+  summary: "Create a release or campaign",
+  description:
+    "Board users and agents of the company. `status` must be one of its kind's: a release is planned, in_progress, " +
+    "testing, ready, in_review, released or cancelled; a campaign is idea, planned, preparing, live, measuring, " +
+    "stopped, finished or cancelled. Checklist owners are stored as role keys. A release gets an issue label that " +
+    "mirrors its version label (product, platform and version, such as \"Acme iOS 5.0.9\"); the label follows the " +
+    "release, and the task list filters by it. Activity: `roadmap_item.created`.",
+  body: createRoadmapItemSchema,
+  responses: {
+    201: sharedBody("RoadmapItem", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkCompanyNotFound,
+    422: because(r.unprocessable, "a status of the other kind, or a product, room or item it depends on that is not of this company"),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/roadmap-items/{id}",
+  tags: ["roadmap"],
+  summary: "Get a release or campaign",
+  description:
+    "Board users of the company, and agents with company-wide read access (as for its release notes). The item " +
+    "with its tasks (status, priority, assignee and the task's " +
+    "one-line summary in the item), its checklist (owners as role keys; stored Turkish owner names are mapped), the " +
+    "item it depends on and its dependents, the open decisions on its tasks and, for campaigns, its numbers. " +
+    "Tasks the caller may not read (private tasks) are left out with their decisions and counted in " +
+    "hiddenIssueCount; hidden tasks are left out for everyone.",
+  responses: { 200: sharedBody("RoadmapItemDetail"), 401: r.unauthorized, 403: taskListForbidden, 404: roadmapItemNotFound },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/roadmap-items/{id}",
+  tags: ["roadmap"],
+  summary: "Change a release or campaign",
+  description:
+    "Board users and agents of the company: status, dates, label, summary, notes, checklist, product, room, " +
+    "dependency, order or `archived`. `metadata` is merged into the stored one, so `platform` is kept. Changing a " +
+    "release's version label renames its issue label and relabels its tasks. Tick one checklist step with " +
+    "`PATCH /api/roadmap-items/{id}/checklist/{stepKey}`, which cannot overwrite a step someone else ticked. " +
+    "Activity: `roadmap_item.updated` with `previousStatus`.",
+  body: updateRoadmapItemSchema,
+  responses: {
+    200: sharedBody("RoadmapItem"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: roadmapItemNotFound,
+    422: because(r.unprocessable, "a status of the other kind, an item that depends on itself, or a product, room or item of another company"),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/issues/{id}/roadmap-items",
+  tags: ["roadmap"],
+  summary: "Get the release and campaign of a task",
+  description:
+    "Board users and agents of the company who may read the task; the task is named by its id or its key " +
+    "(`ABC-12`). A task is in at most one release and one campaign; each entry carries the task's one-line " +
+    "`summary` in that item.",
+  responses: {
+    200: r.ok(z.array(roadmapLinkSchema)),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkNotFound("an unknown task, a task of another company, or a task the caller may not read."),
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/issues/{id}/roadmap-item",
+  tags: ["roadmap"],
+  summary: "Put a task into a release or campaign, move it, or take it out",
+  description:
+    "Board users and agents who may change the task, the same decisions as `PATCH /api/issues/{id}`. " +
+    "`roadmapItemId: null` takes the task out of its item of that `kind`; `summary` says in one or two sentences " +
+    "what the task does in the item. For a release, the task's release label is added, swapped or removed, and a " +
+    "move writes `issue.release_changed` (\"5.0.8 → 5.0.9\"). A blocked task never joins the release of a task it " +
+    "waits for, and no task joins a release whose blocked tasks wait for it. The answer is the task's items, as " +
+    "`GET /api/issues/{id}/roadmap-items`. Activity: `issue.roadmap_item_set`.",
+  body: setIssueRoadmapItemSchema,
+  responses: {
+    200: r.ok(z.array(roadmapLinkSchema)),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: forkTaskWriteForbidden,
+    404: forkNotFound("an unknown task, a task of another company or one the caller may not read; an unknown item answers 404 without a code."),
+    422: releaseWaitRefusal,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/issue-release-tags",
+  tags: ["roadmap"],
+  summary: "Get the release tag and wait of tasks",
+  description:
+    "Board users of the company, and agents with company-wide read access; " +
+    `at most ${ISSUE_RELEASE_TAGS_MAX_IDS} task ids in \`issueIds\` ` +
+    "(comma-separated; none gives an empty list). For each task the caller may read: its release (id, version " +
+    "label, version, status and the release it moved from) and, for a blocked task, what it waits for (the stated " +
+    "wait, the unfinished blockers the caller may read, a count of the others, and whether a question waits for a " +
+    "person).",
+  query: z.object({ issueIds: z.string().optional() }),
+  responses: {
+    200: sharedBody("IssueReleaseTagsResponse"),
+    400: because(r.badRequest, `more than ${ISSUE_RELEASE_TAGS_MAX_IDS} ids, or an id that is not a UUID`),
+    401: r.unauthorized,
+    403: taskListForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/issues/{id}/wait-reason",
+  tags: ["roadmap"],
+  summary: "Say what a blocked task waits for",
+  description:
+    "Board users and agents who may change the task. A `blocked` task waits for something real: another task " +
+    "(`task`, with the blocker in `blockedByIssueIds`), a person, a device, a date (`untilAt`) or something else, in " +
+    "one plain sentence. Waiting for the task's own release to ship is never a wait: that work is done. Setting " +
+    "`blocked` together with its wait is `PATCH /api/issues/{id}` with `waitReason`. Activity: " +
+    "`issue.wait_reason_set`.",
+  body: issueWaitReasonInputSchema,
+  responses: {
+    200: r.ok(
+      z.object({
+        issueId: z.string(),
+        kind: z.string(),
+        note: z.string(),
+        untilAt: z.string().nullable(),
+        waitingOnUserId: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+      }),
+    ),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: forkTaskWriteForbidden,
+    404: forkNotFound("an unknown task, a task of another company or one the caller may not read."),
+    422: releaseWaitRefusal,
+  },
+});
+
+registerForkRoute({
+  method: "delete",
+  path: "/api/issues/{id}/wait-reason",
+  tags: ["roadmap"],
+  summary: "Remove what a blocked task waits for",
+  description:
+    "Board users and agents who may change the task. Refused while the wait is the only thing that explains why the " +
+    "task is blocked (422 `wait_reason_still_needed`). Leaving `blocked` removes the wait by itself. Activity: " +
+    "`issue.wait_reason_cleared`.",
+  responses: {
+    200: r.ok(z.object({ issueId: z.string(), removed: z.boolean() })),
+    401: r.unauthorized,
+    403: forkTaskWriteForbidden,
+    404: forkNotFound("an unknown task, a task of another company or one the caller may not read."),
+    422: paramsCodedError(
+      "Unprocessable. `wait_reason_still_needed`: the task is blocked and the wait is the only thing that says what it waits for.",
+      "wait_reason_still_needed",
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/release-labels/sync",
+  tags: ["roadmap"],
+  summary: "Make every release label carry exactly its release's tasks",
+  description:
+    "Board users only; agents get 403, because the answer names tasks across the company. Creates a missing release " +
+    "label, renames it after its release, adds it to the release's tasks and takes it from tasks that are not in " +
+    "the release. Archived releases are left as they are. Every change is an ordinary task update in the activity log.",
+  responses: {
+    200: sharedBody("ReleaseLabelSyncResult"),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+// Release notes, one checklist step, version history
+
+const releaseNoteNotFound = forkNotFound("a malformed or unknown id, or a release or campaign of another company.");
+const releaseNoteForbidden = paramsCodedError(
+  "Forbidden. `release_note_access_denied`: outside the caller's company-wide read access (low-trust agents), or a " +
+    "task-bridge or skill-test key on a write.",
+  "release_note_access_denied",
+);
+const releaseNoteChanged = paramsCodedError(
+  "Conflict. `release_note_changed`: the note changed after `expectedUpdatedAt`; read it again.",
+  "release_note_changed",
+);
+const storeNoteRefusal = paramsCodedError(
+  "Unprocessable. `release_note_not_release`: a campaign has no release notes. `release_note_locale_invalid`: not " +
+    "a store language code (`tr`, `en-US`, `ar-SA`). `release_note_empty`: an empty store text. " +
+    `\`release_note_too_long\`: over ${RELEASE_NOTE_STORE_BODY_MAX} characters (Google Play: ` +
+    `${RELEASE_NOTE_GOOGLE_PLAY_BODY_MAX}).`,
+  "release_note_not_release",
+  "release_note_locale_invalid",
+  "release_note_empty",
+  "release_note_too_long",
+);
+
+registerForkRoute({
+  method: "get",
+  path: "/api/roadmap-items/{id}/release-notes",
+  tags: ["roadmap"],
+  summary: "Get the release notes of a release",
+  description:
+    "Board users and agents of the company with company-wide read access. The internal note (what changed, for " +
+    "whom, task links, known risks) and one store \"What's New\" text per store language, with their status " +
+    "(`draft` or `approved`), `storeApproval` counts, `storeBodyMax` (Google Play: 500), whether the viewer may " +
+    "approve (`canApprove`) and who approves (`approvers`: the deciders of the release's room; company owners " +
+    "always may).",
+  responses: {
+    200: sharedBody("RoadmapReleaseNotesResponse"),
+    401: r.unauthorized,
+    403: releaseNoteForbidden,
+    404: releaseNoteNotFound,
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/roadmap-items/{id}/release-notes/internal/generate",
+  tags: ["roadmap"],
+  summary: "Draft the internal release note from the release's tasks",
+  description:
+    "Board users and agents of the company. Builds the internal note from the one-line summaries of the release's " +
+    "tasks. A note someone already wrote is replaced only with `overwrite: true` (409 " +
+    "`release_note_overwrite_required`), and `expectedUpdatedAt` limits that to the version the writer saw. The body " +
+    "may be left out. 201 when the note is new. Activity: `roadmap_item.release_note_generated`.",
+  body: preprocessedBody(generateInternalReleaseNoteSchema),
+  responses: {
+    200: sharedBody("ReleaseNoteMutationResponse"),
+    201: sharedBody("ReleaseNoteMutationResponse", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: releaseNoteForbidden,
+    404: releaseNoteNotFound,
+    409: paramsCodedError(
+      "Conflict. `release_note_overwrite_required`: a written note would be replaced; send `overwrite: true`. " +
+        "`release_note_changed`: the note changed after `expectedUpdatedAt`.",
+      "release_note_overwrite_required",
+      "release_note_changed",
+    ),
+    422: paramsCodedError("Unprocessable. `release_note_not_release`: a campaign has no release notes.", "release_note_not_release"),
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/roadmap-items/{id}/release-notes/internal",
+  tags: ["roadmap"],
+  summary: "Write the internal release note",
+  description:
+    "Board users and agents of the company. `expectedUpdatedAt` is the note's `updatedAt` the writer saw (null: " +
+    "there was no note), so nobody overwrites text they never saw. 201 when the note is new. Activity: " +
+    "`roadmap_item.release_note_updated` when the text changed.",
+  body: updateInternalReleaseNoteSchema,
+  responses: {
+    200: sharedBody("ReleaseNoteMutationResponse"),
+    201: sharedBody("ReleaseNoteMutationResponse", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: releaseNoteForbidden,
+    404: releaseNoteNotFound,
+    409: releaseNoteChanged,
+    422: paramsCodedError(
+      "Unprocessable. `release_note_not_release`: a campaign has no release notes. `release_note_too_long`: the note is too long.",
+      "release_note_not_release",
+      "release_note_too_long",
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/roadmap-items/{id}/release-notes/store/{locale}",
+  tags: ["roadmap"],
+  summary: "Write the store \"What's New\" text of one language",
+  description:
+    "Board users and agents of the company. Creates or changes the text of one store language; `locale` is " +
+    `normalized (\`en_us\` → \`en-US\`). At most ${RELEASE_NOTE_STORE_BODY_MAX} characters, ` +
+    `${RELEASE_NOTE_GOOGLE_PLAY_BODY_MAX} for an Android release. Changing an approved text sets it back to ` +
+    "`draft`. 201 when the language is new. Activity: `roadmap_item.release_note_created` or " +
+    "`roadmap_item.release_note_updated` (with `approvalCleared`).",
+  body: upsertStoreReleaseNoteSchema,
+  responses: {
+    200: sharedBody("ReleaseNoteMutationResponse"),
+    201: sharedBody("ReleaseNoteMutationResponse", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: releaseNoteForbidden,
+    404: releaseNoteNotFound,
+    409: releaseNoteChanged,
+    422: storeNoteRefusal,
+  },
+});
+
+registerForkRoute({
+  method: "delete",
+  path: "/api/roadmap-items/{id}/release-notes/store/{locale}",
+  tags: ["roadmap"],
+  summary: "Remove the store text of one language",
+  description:
+    "Board users only: a person removes a store text; agents only write drafts (403 " +
+    "`release_note_remove_requires_person`). Activity: `roadmap_item.release_note_deleted`.",
+  responses: {
+    200: sharedBody("ReleaseNoteMutationResponse"),
+    401: r.unauthorized,
+    403: paramsCodedError(
+      "Forbidden. `release_note_remove_requires_person`: agents cannot remove a store text. " +
+        "`release_note_access_denied`: outside the caller's access.",
+      "release_note_remove_requires_person",
+      "release_note_access_denied",
+    ),
+    404: paramsCodedError(
+      "Not found. `not_found`: a malformed or unknown id, or an item of another company. `release_note_not_found`: " +
+        "the release has no text in this language.",
+      "not_found",
+      "release_note_not_found",
+    ),
+    422: storeNoteRefusal,
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/roadmap-items/{id}/release-notes/store/{locale}/approve",
+  tags: ["roadmap"],
+  summary: "Approve the store text of one language",
+  description:
+    "Only a person: a decider of the release's room who is an active member of the company, or an active company " +
+    "owner. Agents get 403 `release_note_approve_requires_person`; other people 403 " +
+    "`release_note_approve_forbidden` (`details.params.room`). `expectedUpdatedAt` approves only the text the person " +
+    "saw. Approving an approved text again leaves it as it is. The body may be left out. Activity: " +
+    "`roadmap_item.release_note_approved`.",
+  body: preprocessedBody(approveReleaseNoteSchema),
+  responses: {
+    200: sharedBody("ReleaseNoteMutationResponse"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: paramsCodedError(
+      "Forbidden. `release_note_approve_requires_person`: an agent. `release_note_approve_forbidden`: neither a " +
+        "decider of the release's room nor a company owner. `release_note_access_denied`: outside the caller's access.",
+      "release_note_approve_requires_person",
+      "release_note_approve_forbidden",
+      "release_note_access_denied",
+    ),
+    404: paramsCodedError(
+      "Not found. `not_found`: a malformed or unknown id, or an item of another company. `release_note_not_found`: " +
+        "the release has no text in this language.",
+      "not_found",
+      "release_note_not_found",
+    ),
+    409: releaseNoteChanged,
+    422: storeNoteRefusal,
+  },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/roadmap-items/{id}/checklist/{stepKey}",
+  tags: ["roadmap"],
+  summary: "Tick or untick one checklist step",
+  description:
+    "Board users and agents of the company. Changes one step under a row lock, so a person and an agent ticking " +
+    "different steps at once do not overwrite each other. A step ticked now records when; `note` (optional) is kept " +
+    "with the step. Old Turkish owner names become role keys. The answer is the item. Activity: " +
+    "`roadmap_item.checklist_step_set` when something changed.",
+  body: setRoadmapChecklistStepSchema,
+  responses: {
+    200: sharedBody("RoadmapItem"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: releaseNoteForbidden,
+    404: paramsCodedError(
+      "Not found. `not_found`: a malformed or unknown id, or an item of another company. `checklist_step_not_found`: " +
+        "the checklist has no step with this key.",
+      "not_found",
+      "checklist_step_not_found",
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/projects/{id}/version-history",
+  tags: ["roadmap"],
+  summary: "Get a product's version history",
+  description:
+    "Board users and agents of the company who may read the product (404 otherwise, like `GET /api/projects/{id}`) " +
+    "and have company-wide read access. The product's released versions, newest first (at most 50), each with its " +
+    "release date, task count, internal note and store texts, and the next open releases (at most 5); the totals " +
+    "count all of them.",
+  responses: {
+    200: sharedBody("ProductVersionHistoryResponse"),
+    401: r.unauthorized,
+    403: releaseNoteForbidden,
+    404: forkNotFound("a malformed or unknown id, a product of another company, or one the caller may not read."),
+  },
+});
+
+// Creative pieces, design proposals, product design screens and performance numbers
+
+const creativeNotFound = forkNotFound(
+  "a malformed or unknown id, a piece of another company, or a piece whose task the caller may not read.",
+);
+const creativeWriteForbidden = codedError(
+  "Forbidden. `issue_write_denied`: the caller may not change (or comment on) the piece's task, as on the task " +
+    "routes. `creative_stage_deciders_only`: from `final` on (approved, live, measuring, closed) a piece moves only " +
+    "by its deciders, a company owner or admin, or the agent doing its task. `creative_stage_needs_approval`: the " +
+    "agent doing the task moves a piece into `final`, `live` or `measuring` from any other stage only after a person " +
+    "approved its newest version.",
+  ["issue_write_denied"],
+  ["creative_stage_deciders_only", z.object({ code: z.literal("creative_stage_deciders_only"), stage: z.string() })],
+  ["creative_stage_needs_approval", z.object({ code: z.literal("creative_stage_needs_approval"), stage: z.string() })],
+);
+const creativeVersionRefusal = codedError(
+  "Unprocessable. `decision_already_answered`: the decision card is not open any more. `decision_not_for_people`: " +
+    "the card asks an agent. A card or attachment that is not on the piece's task answers 422 without a code.",
+  ["decision_already_answered"],
+  ["decision_not_for_people"],
+);
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/creative-items",
+  tags: ["creative"],
+  summary: "List creative pieces and design proposals",
+  description:
+    "Board users of the company, and agents with company-wide read access. Every piece is a task: pieces whose task " +
+    "the caller may not read are " +
+    "left out. Filters: `kind` (`creative` or `design`), `stage`, `sourceItemId` (the release or campaign it was " +
+    "made for) and `projectId`. `closedWithinDays` (1–3650) leaves out closed pieces (stopped, finished, cancelled) " +
+    "last changed longer ago and counts them in `hiddenClosedCount`.",
+  query: z.object({
+    kind: z.enum(CREATIVE_ITEM_KINDS).optional(),
+    stage: z.enum(CREATIVE_STAGES).optional(),
+    sourceItemId: z.string().uuid().optional(),
+    projectId: z.string().uuid().optional(),
+    closedWithinDays: z.number().int().min(1).max(3650).optional(),
+  }),
+  responses: {
+    200: sharedBody("CreativeItemsResponse"),
+    400: codedError(
+      "Bad request. `invalid_id`: a malformed id filter. `invalid_query`: `closedWithinDays` is not a whole number " +
+        "from 1 to 3650.",
+      ["invalid_id"],
+      ["invalid_query"],
+    ),
+    401: r.unauthorized,
+    403: taskListForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/creative-items",
+  tags: ["creative"],
+  summary: "Make a task a creative piece or a design proposal",
+  description:
+    "Board users and agents who may change the task (`issueId`: a task of this company the caller may read). One " +
+    "piece per task. With `sourceItemId` (an open release or campaign of the company) the task is also put into " +
+    "that item, with the brief's goal as its summary, in the same transaction. Starting at `final` or later needs " +
+    "the piece's deciders. Activity: `creative_item.created`, and `issue.roadmap_item_set` with a source.",
+  body: createCreativeItemSchema,
+  responses: {
+    201: sharedBody("CreativeItem", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: creativeWriteForbidden,
+    404: forkCompanyNotFound,
+    409: because(r.conflict, "the task is already a creative piece or a design proposal"),
+    422: codedError(
+      "Unprocessable. `source_archived` / `source_closed`: the release or campaign is archived or already over. A " +
+        "task, product, room or release/campaign that is not of this company answers 422 without a code.",
+      ["source_archived"],
+      ["source_closed", z.object({ code: z.literal("source_closed"), status: z.string() })],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/creative-items/{id}",
+  tags: ["creative"],
+  summary: "Get a creative piece or design proposal",
+  description:
+    "Board users and agents who may read the piece's task. Its context (brief, task, product, the release or " +
+    "campaign it is for), versions (each with its decision card: question, card, button labels, kind, urgency, " +
+    "answer-by time, deciders, whether the viewer decides it, and how it ended: `rejected` or " +
+    "`changes_requested`, who decided and their note), comments (video second or picture point), the number of " +
+    "agent-to-agent messages, numbers against targets, deciders, the product screens a design proposal changes " +
+    "(`designScreens`) and the piece's history (`activity`).",
+  responses: { 200: sharedBody("CreativeItemDetail"), 401: r.unauthorized, 403: r.forbidden, 404: creativeNotFound },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/creative-items/{id}",
+  tags: ["creative"],
+  summary: "Change a creative piece or design proposal",
+  description:
+    "Board users and agents who may change the piece's task. Moving to `final` or later needs its deciders. A new " +
+    "`sourceItemId` moves the task out of the old release or campaign and into the new one, in the same " +
+    "transaction. Activity: `creative_item.updated`, and `issue.roadmap_item_set` when the source moved.",
+  body: updateCreativeItemSchema,
+  responses: {
+    200: sharedBody("CreativeItem"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: creativeWriteForbidden,
+    404: creativeNotFound,
+    422: codedError(
+      "Unprocessable. `source_archived` / `source_closed`: the new release or campaign is archived or already over. " +
+        "A product, room or release/campaign that is not of this company answers 422 without a code.",
+      ["source_archived"],
+      ["source_closed", z.object({ code: z.literal("source_closed"), status: z.string() })],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/creative-items/{id}/versions",
+  tags: ["creative"],
+  summary: "Add a version of a creative piece",
+  description:
+    "Board users and agents who may change the piece's task. `attachmentId` is an attachment of the task; " +
+    "`decisionInteractionId` is the open question on the same task, asked of people, that decides this version (one " +
+    "card per version). A version's `stage` becomes the piece's stage, under the same deciders rule. The answer is " +
+    "the stored version. Activity: `creative_item.version_added`.",
+  body: createCreativeVersionSchema,
+  responses: {
+    201: sharedBody("creative version row", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: creativeWriteForbidden,
+    404: creativeNotFound,
+    409: codedError("Conflict. `decision_in_use`: the card already decides another version.", ["decision_in_use"]),
+    422: creativeVersionRefusal,
+  },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/creative-versions/{id}",
+  tags: ["creative"],
+  summary: "Change a version's note or decision card",
+  description:
+    "Board users and agents who may change the piece's task. A new decision card must be open, asked of people and " +
+    "unused. Activity: `creative_item.version_updated`.",
+  body: updateCreativeVersionSchema,
+  responses: {
+    200: sharedBody("creative version row"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: creativeWriteForbidden,
+    404: forkNotFound("a malformed or unknown id, a version of another company, or one whose task the caller may not read."),
+    409: codedError("Conflict. `decision_in_use`: the card already decides another version.", ["decision_in_use"]),
+    422: creativeVersionRefusal,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/creative-items/{id}/comments",
+  tags: ["creative"],
+  summary: "Comment on a creative piece",
+  description:
+    "Anyone who may comment on the piece's task. `mediaTimeSec` pins the comment to a second of a video and " +
+    "`pinX`/`pinY` (0–1) to a point of a picture. A person's comment is also copied to the task thread as a " +
+    "suggestion and wakes the task's assignee like `POST /api/issues/{id}/comments` (reason `issue_commented`, the " +
+    "same payload and rule: no wake for a closed task or the agent's own comment). Activity: " +
+    "`creative_item.commented`, plus `issue.comment_added` for the copy.",
+  body: createCreativeCommentSchema,
+  responses: {
+    201: sharedBody("creative comment row", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: codedError("Forbidden. `issue_write_denied`: the caller may not comment on the piece's task.", ["issue_write_denied"]),
+    404: creativeNotFound,
+    422: because(r.unprocessable, "`versionId` is not a version of this piece"),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/performance-metrics",
+  tags: ["creative"],
+  summary: "Record the numbers of a campaign or creative piece",
+  description:
+    "Board users and agents of the company. Up to 40 numbers for one subject (`roadmap_item` or `creative_item`), " +
+    "each with an optional target, unit, period and source; `betterWhen` says whether higher or lower is better. " +
+    "Activity: `performance.recorded`.",
+  body: recordPerformanceMetricsSchema,
+  responses: {
+    201: sharedBody("PerformanceMetric[]", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkCompanyNotFound,
+    422: because(r.unprocessable, "the campaign or creative piece is not of this company"),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/performance-metrics",
+  tags: ["creative"],
+  summary: "List the numbers of a campaign or creative piece",
+  description: "Board users and agents of the company. Both query parameters are required (400 otherwise).",
+  query: z.object({ subjectKind: z.enum(PERFORMANCE_SUBJECT_KINDS), subjectId: z.string().uuid() }),
+  responses: {
+    200: sharedBody("PerformanceMetric[]"),
+    400: codedError("Bad request: `subjectKind` or `subjectId` is missing. `invalid_id`: a malformed `subjectId`.", ["invalid_id"]),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/projects/{id}/design-screens",
+  tags: ["creative"],
+  summary: "List a product's design screens",
+  description:
+    "Board users and agents who may read the product (404 otherwise), then only with company-wide read access " +
+    "(403), as for the product's version history. The product's screens by area, each with its " +
+    "current picture and the last design proposal that changed it, and the product's open design proposals whose " +
+    "task the caller may read.",
+  responses: {
+    200: sharedBody("DesignScreensResponse"),
+    401: r.unauthorized,
+    403: taskListForbidden,
+    404: forkNotFound("a malformed or unknown id, a product of another company, or one the caller may not read."),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/design-screens",
+  tags: ["creative"],
+  summary: "Add a product design screen",
+  description:
+    "Board users and agents of the company. A screen is unique by product, area and name. Activity: " +
+    "`design_screen.created`.",
+  body: createDesignScreenSchema,
+  responses: {
+    201: sharedBody("DesignScreen", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkCompanyNotFound,
+    422: because(r.unprocessable, "a product, attachment or design proposal that is not of this company, or a screen with this area and name already in the product"),
+  },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/design-screens/{id}",
+  tags: ["creative"],
+  summary: "Change a product design screen",
+  description:
+    "Board users and agents of the company: its picture, version label, status, last proposal, notes, order or " +
+    "`archived`. Activity: `design_screen.updated`.",
+  body: updateDesignScreenSchema,
+  responses: {
+    200: sharedBody("DesignScreen"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkNotFound("a malformed or unknown id, or a screen of another company."),
+    422: because(r.unprocessable, "an attachment or design proposal that is not of this company, or a screen with this area and name already in the product"),
+  },
+});
+
+// Agent work
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/agent-work",
+  tags: ["agent-work"],
+  summary: "See what every agent is doing and where work waits",
+  description:
+    "Read-only. Board users of the company, and agents with company-wide read access (as for the company run list). " +
+    "For each agent: its room, the active run, the runs of the last 12 hours, queued tasks and what it waits for " +
+    "(a person, a decision, an account limit); for the company: the flow from queued through running, in review and " +
+    "waiting for a decision to done today. Task titles follow the viewer's task read access; a run on a task the " +
+    "viewer may not read shows only its timing. `dayStart` is the viewer's local midnight for \"done today\"; " +
+    "without it (or when it is not within the last day) the last 24 hours count. `flowWaits` (fork, flow-waits) is " +
+    "`GET /api/companies/{companyId}/flow-waits` for the viewer: unassigned and coordinator-held tasks of the rooms.",
+  query: z.object({ dayStart: z.string().datetime().optional() }),
+  responses: { 200: sharedBody("AgentWorkResponse"), 401: r.unauthorized, 403: r.forbidden },
+});
+
+// Agent permissions: each agent's own key for an outside system
+
+const agentPermissionsManage = because(
+  r.forbidden,
+  "board users of the company read; only company owners and admins (and instance admins) change permissions; agents get 403",
+);
+const agentNotFound = because(r.notFound, "an unknown agent, or an agent of another company");
+const agentGrantNotFound = because(r.notFound, "an unknown permission, or a permission of another company");
+const agentPermissionValuesRefusal = codedError(
+  "Unprocessable. `agent_integration_unknown_variables`: a variable the system does not have (`details.expected`). " +
+    "`agent_integration_missing_values`: a required value is missing or empty (`details.missing`). " +
+    "`agent_integration_identifier_invalid`: a non-secret value is not a short single-line identifier. " +
+    "`agent_integration_keyless`: the system takes no key. `agent_integration_expiry_invalid`: `expiresAt` is not " +
+    "in the future.",
+  ["agent_integration_unknown_variables"],
+  ["agent_integration_missing_values"],
+  ["agent_integration_identifier_invalid"],
+  ["agent_integration_keyless"],
+  ["agent_integration_expiry_invalid"],
+);
+const integrationDefinitionNotFound = because(r.notFound, "an unknown system, or a system of another company");
+const integrationDefinitionVariableTaken = codedError(
+  "Unprocessable. `agent_integration_definition_variable_taken`: a built-in system or another of the company's " +
+    "systems already uses the variable name (`details.variable`).",
+  ["agent_integration_definition_variable_taken"],
+);
+
+registerForkRoute({
+  method: "get",
+  path: "/api/integrations/catalog",
+  tags: ["agent-integrations"],
+  summary: "List the built-in outside systems",
+  description:
+    "Board users only. The built-in systems an agent can be given its own key for, with their variables, " +
+    "key-creation steps (Turkish and English), recommended limits (`recommendedLimits`: `allowed` and " +
+    "`needsDecision`, each in `tr` and `en`), renewal period, `source: builtin` and whether they can be checked " +
+    "automatically. Never a value.",
+  responses: { 200: sharedBody("AgentIntegrationCatalogEntry[]"), 401: r.unauthorized, 403: r.forbidden },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/integrations/catalog",
+  tags: ["agent-integrations"],
+  summary: "List the outside systems of a company",
+  description:
+    "Board users of the company. The built-in systems, then the company's own active systems (`source: company`, " +
+    "`custom-<slug>` keys, `definitionId`).",
+  responses: { 200: sharedBody("AgentIntegrationCatalogEntry[]"), 401: r.unauthorized, 403: r.forbidden },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/agents/{agentId}/integrations",
+  tags: ["agent-integrations"],
+  summary: "List an agent's permissions",
+  description:
+    "Board users of the agent's company. Every system of the company with this agent's status, its active " +
+    "permission (limits, variables and whether each is in the agent's environment, expiry, last check) and the " +
+    "system's variables already in the agent's environment without a permission. Status and check texts are stored " +
+    "in Turkish; `statusCode`/`statusParams` and `grant.lastCheckCode`/`lastCheckParams` say the same in a stable " +
+    "form. `canManage` is true for company owners and admins. Never a value.",
+  responses: { 200: sharedBody("AgentIntegrationsResponse"), 401: r.unauthorized, 403: r.forbidden, 404: agentNotFound },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/agents/{agentId}/integrations/brief",
+  tags: ["agent-integrations"],
+  summary: "Get the run brief the agent's runs receive",
+  description:
+    "Board users of the agent's company. Exactly the text every run of the agent gets: `text` is the run brief, the " +
+    "permission summary (systems, limits and variable names, never a value) followed by the active standing rules " +
+    "of the agent's rooms; null when there is neither, and then its runs get nothing. `systems` counts the systems " +
+    "in the permission summary.",
+  responses: { 200: sharedBody("AgentIntegrationBriefResponse"), 401: r.unauthorized, 403: r.forbidden, 404: agentNotFound },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/agents/{agentId}/integrations/events",
+  tags: ["agent-integrations"],
+  summary: "List an agent's permission changes",
+  description:
+    "Board users of the agent's company. The agent's `agent.integration.*` activity entries (`granted`, `tested`, " +
+    "`rotated`, `revoked`), newest first; `limit` is 20 by default and at most 100.",
+  query: z.object({ limit: z.number().int().min(1).max(100).optional() }),
+  responses: { 200: sharedBody("ActivityEvent[]"), 401: r.unauthorized, 403: r.forbidden, 404: agentNotFound },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/agent-integrations",
+  tags: ["agent-integrations"],
+  summary: "List the company's agents by system",
+  description:
+    "Board users of the company. The company's systems (built-in, then its own) as columns and one row per agent " +
+    "with a cell per system: status, permission id and expiry. `canManage` is true for company owners and admins.",
+  responses: { 200: sharedBody("CompanyAgentIntegrationsResponse"), 401: r.unauthorized, 403: r.forbidden },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/agents/{agentId}/integrations/{key}",
+  tags: ["agent-integrations"],
+  summary: "Give an agent its own key for a system",
+  description:
+    "Company owners and admins. `key` is a built-in system or an active `custom-<slug>` system of the company. " +
+    "`credentials` maps the system's variable names to values; optional variables may be left out, and a system " +
+    "without a key takes none. Secret values are stored as company secrets bound to this agent alone; no response, " +
+    "activity entry or log line carries a value. `limits` (what the agent may do alone and what needs a decision) " +
+    "default to the system's recommended ones; `expiresAt` defaults to the system's renewal period (null: no expiry). " +
+    "Activity: `agent.integration.granted`.",
+  body: grantAgentIntegrationSchema,
+  responses: {
+    201: sharedBody("AgentIntegrationState", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: agentPermissionsManage,
+    404: codedError("Not found: an unknown agent. `agent_integration_unknown`: an unknown or archived system.", ["agent_integration_unknown"]),
+    409: codedError(
+      "Conflict. `agent_integration_exists`: the agent already holds this system (`details.grantId`); renew or take " +
+        "it back first. `agent_terminated` / `agent_pending_approval`: the agent is closed or not approved yet. " +
+        "`agent_integration_definition_changed`: the system's variables changed meanwhile; try again.",
+      ["agent_integration_exists"],
+      ["agent_terminated"],
+      ["agent_pending_approval"],
+      ["agent_integration_definition_changed"],
+    ),
+    422: agentPermissionValuesRefusal,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/agent-integrations/{id}/test",
+  tags: ["agent-integrations"],
+  summary: "Check an agent's key",
+  description:
+    "Company owners and admins. Built-in systems with a provider check call the provider with the agent's key; a " +
+    "company system gets an `env_binding` check (are its variables bound to the agent?) with no provider call. The " +
+    "result is stored on the permission with its message and a stable code. Activity: `agent.integration.tested`.",
+  responses: {
+    200: sharedBody("AgentIntegrationState"),
+    401: r.unauthorized,
+    403: agentPermissionsManage,
+    404: agentGrantNotFound,
+    409: codedError("Conflict. `agent_integration_revoked`: the permission was taken back.", ["agent_integration_revoked"]),
+    422: codedError("Unprocessable. `agent_integration_test_unavailable`: the system cannot be checked automatically.", ["agent_integration_test_unavailable"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/agent-integrations/{id}/rotate",
+  tags: ["agent-integrations"],
+  summary: "Renew an agent's key",
+  description:
+    "Company owners and admins; built-in and company systems alike. `credentials` holds the new values (some of the " +
+    "system's variables are enough); `expiresAt` sets a new expiry. Activity: `agent.integration.rotated`.",
+  body: rotateAgentIntegrationSchema,
+  responses: {
+    200: sharedBody("AgentIntegrationState"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: agentPermissionsManage,
+    404: agentGrantNotFound,
+    409: codedError("Conflict. `agent_integration_revoked`: the permission was taken back.", ["agent_integration_revoked"]),
+    422: agentPermissionValuesRefusal,
+  },
+});
+
+registerForkRoute({
+  method: "delete",
+  path: "/api/agent-integrations/{id}",
+  tags: ["agent-integrations"],
+  summary: "Take a permission back",
+  description:
+    "Company owners and admins. The agent's key is unbound from its environment and archived, not deleted, so the " +
+    "access history stays. The answer adds a reminder (`message`, with `messageCode`/`messageParams`), such as to " +
+    "delete the key at the provider too. Activity: `agent.integration.revoked`.",
+  responses: {
+    200: sharedBody("AgentIntegrationRevokeResponse"),
+    401: r.unauthorized,
+    403: agentPermissionsManage,
+    404: agentGrantNotFound,
+    409: codedError("Conflict. `agent_integration_revoked`: the permission was already taken back.", ["agent_integration_revoked"]),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/integration-definitions",
+  tags: ["agent-integrations"],
+  summary: "List the company's own systems",
+  description:
+    "Board users of the company. Systems the company defined (\"another system\"), each with the agents holding it; " +
+    "`includeArchived=true` adds archived ones. `canManage` is true for company owners and admins.",
+  query: z.object({ includeArchived: z.enum(["true"]).optional() }),
+  responses: { 200: sharedBody("CompanyIntegrationDefinitionsResponse"), 401: r.unauthorized, 403: r.forbidden },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/integration-definitions",
+  tags: ["agent-integrations"],
+  summary: "Define a system of the company",
+  description:
+    "Company owners and admins. A system that is not built in: its variables (name, secret or not, required or " +
+    "not, labels and help in Turkish and English), key-creation steps, recommended limits and renewal period. The " +
+    "key is `custom-<slug>`, derived from the name when left out, and never changes. Activity: " +
+    "`company.integration_definition.created`.",
+  body: createCompanyIntegrationDefinitionSchema,
+  responses: {
+    201: sharedBody("CompanyIntegrationDefinitionView", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: agentPermissionsManage,
+    409: codedError("Conflict. `agent_integration_definition_exists`: the key is taken (archived keys stay taken).", ["agent_integration_definition_exists"]),
+    422: integrationDefinitionVariableTaken,
+  },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/integration-definitions/{id}",
+  tags: ["agent-integrations"],
+  summary: "Change a system of the company",
+  description:
+    "Company owners and admins; the key never changes. While agents hold the system, a variable they hold cannot be " +
+    "removed or change between secret and plain (409 `agent_integration_definition_in_use`), and a new required " +
+    "variable must first be added as optional and their keys renewed (409 " +
+    "`agent_integration_definition_required_missing`). Activity: `company.integration_definition.updated`.",
+  body: updateCompanyIntegrationDefinitionSchema,
+  responses: {
+    200: sharedBody("CompanyIntegrationDefinitionView"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: agentPermissionsManage,
+    404: integrationDefinitionNotFound,
+    409: codedError(
+      "Conflict. `agent_integration_definition_in_use` / `agent_integration_definition_required_missing`: agents hold " +
+        "the system (`details.agents`, `details.variables`). `agent_integration_definition_archived`: the system is " +
+        "archived.",
+      ["agent_integration_definition_in_use"],
+      ["agent_integration_definition_required_missing"],
+      ["agent_integration_definition_archived"],
+    ),
+    422: integrationDefinitionVariableTaken,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/integration-definitions/{id}/archive",
+  tags: ["agent-integrations"],
+  summary: "Archive a system of the company",
+  description:
+    "Company owners and admins. Archives, never deletes: the key stays taken. Refused while any agent holds the " +
+    "system (409 `agent_integration_definition_in_use`, naming the agents). Activity: " +
+    "`company.integration_definition.archived`.",
+  responses: {
+    200: sharedBody("CompanyIntegrationDefinitionView"),
+    401: r.unauthorized,
+    403: agentPermissionsManage,
+    404: integrationDefinitionNotFound,
+    409: codedError(
+      "Conflict. `agent_integration_definition_in_use`: agents hold the system (`details.agents`). " +
+        "`agent_integration_definition_archived`: already archived.",
+      ["agent_integration_definition_in_use"],
+      ["agent_integration_definition_archived"],
+    ),
+  },
+});
+
+// Password reset links (doc/password-reset-links.md)
+
+const passwordResetLinkResponseHeaders = {
+  "Cache-Control": { schema: { type: "string", enum: ["no-store"] } },
+  "Referrer-Policy": { schema: { type: "string", enum: ["no-referrer"] } },
+};
+const passwordResetLinkNotFound = because(r.notFound, "the link is invalid, expired or already used");
+const passwordResetRateLimited = because(r.tooManyRequests, "too many lookups from this address; `Retry-After` says when to try again");
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/password-reset-access",
+  tags: ["password-reset"],
+  summary: "List which members the viewer may create a password reset link for",
+  description:
+    "Board users of the company. `actorCanCreate` is false unless the viewer owns this company or is an instance " +
+    "admin; `members` is keyed by membership id, each with `canCreate` and the reason when not.",
+  responses: { 200: sharedBody("PasswordResetAccessResponse"), 401: r.unauthorized, 403: r.forbidden },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/members/{memberId}/password-reset-links",
+  tags: ["password-reset"],
+  summary: "Create a one-time password reset link for a member",
+  description:
+    "A company owner who owns every company the member is an active member of, or an instance admin; never for " +
+    "oneself, and owners and instance admins only by an instance admin. The link works once, for 24 hours, and " +
+    "replaces the member's older links. Only the token's hash is stored. Activity: " +
+    "`user.password_reset_link_created`.",
+  responses: {
+    201: sharedBody("PasswordResetLinkCreated", "Created"),
+    401: r.unauthorized,
+    403: because(r.forbidden, "an agent, or a creator these rules do not allow (the message says why)"),
+    404: because(r.notFound, "no such member of this company"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/password-reset/{token}",
+  tags: ["password-reset"],
+  summary: "Read what a password reset link resets",
+  description:
+    "Public: the token is the credential. The member's e-mail and name, the company and who created the link, and " +
+    "when it expires. Rate-limited per address like invites; responses are not cached and send no referrer.",
+  request: { params: z.object({ token: z.string() }) },
+  responses: {
+    200: { ...sharedBody("PasswordResetLinkSummary"), headers: passwordResetLinkResponseHeaders },
+    404: passwordResetLinkNotFound,
+    429: passwordResetRateLimited,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/password-reset/{token}",
+  tags: ["password-reset"],
+  summary: "Set a new password with a reset link",
+  description:
+    "Public: the token is the credential. Sets the new password (8–128 characters), uses up the link and signs the " +
+    "member out on every device. Refused (403) when the creator may no longer reset this member's password. " +
+    "Activity: `user.password_reset_completed`.",
+  request: { params: z.object({ token: z.string() }), body: jsonBody(completePasswordResetSchema) },
+  responses: {
+    200: { ...sharedBody("PasswordResetCompleted"), headers: passwordResetLinkResponseHeaders },
+    400: r.badRequest,
+    403: because(r.forbidden, "the link's creator can no longer reset this password; ask for a new link"),
+    404: passwordResetLinkNotFound,
+    429: passwordResetRateLimited,
   },
 });

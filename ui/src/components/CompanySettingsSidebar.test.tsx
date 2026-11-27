@@ -235,6 +235,22 @@ describe("CompanySettingsSidebar", () => {
         end: true,
       }),
     );
+    // Fork (room setup): rooms and who decides what.
+    expect(sidebarNavItemMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "/company/settings/rooms",
+        label: "Rooms and decisions",
+        end: true,
+      }),
+    );
+    // Fork: the agents' own keys at a glance.
+    expect(sidebarNavItemMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "/company/settings/agent-permissions",
+        label: "Agent permissions",
+        end: true,
+      }),
+    );
     expect(sidebarNavItemMock).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "/company/settings/instance/profile",

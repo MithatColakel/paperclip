@@ -96,6 +96,13 @@ const apiPrefixes: Record<string, string> = {
   "voice-sessions.ts": "/api",
   "tool-gateway.ts": "/api",
   "user-profiles.ts": "/api",
+  // Fork route files (doc/departments.md, doc/password-reset-links.md).
+  "agent-integrations.ts": "/api",
+  "agent-work.ts": "/api",
+  "departments.ts": "/api",
+  "password-reset-links.ts": "/api",
+  "release-work.ts": "/api",
+  "releases.ts": "/api",
 };
 
 const ROUTE_LITERAL_PATTERN =
@@ -1414,5 +1421,120 @@ describe("heartbeat run ID OpenAPI contract", () => {
       }
     }
     expect(checked).toBe(12);
+  });
+});
+
+// Fork: rooms, the Decision Center, releases, creative work, agent work, agent
+// permissions and password reset links (doc/departments.md).
+describe("fork departments OpenAPI contract", () => {
+  const board = [{ BoardSessionAuth: [] }, { BoardApiKeyAuth: [] }];
+  const codesOf = (response: { content: Record<string, { schema: { properties: { code: { enum: string[] } } } }> }) =>
+    response.content["application/json"].schema.properties.code.enum;
+
+  it("marks people-only operations as board and keeps agent reads and writes open", () => {
+    const { spec } = loadSpecRoutes();
+    for (const [method, path] of [
+      ["post", "/api/companies/{companyId}/departments/setup"],
+      ["put", "/api/departments/{id}/members"],
+      ["patch", "/api/department-standing-rules/{id}"],
+      ["get", "/api/companies/{companyId}/decision-center"],
+      ["post", "/api/companies/{companyId}/release-labels/sync"],
+      ["delete", "/api/roadmap-items/{id}/release-notes/store/{locale}"],
+      ["post", "/api/roadmap-items/{id}/release-notes/store/{locale}/approve"],
+      ["get", "/api/agents/{agentId}/integrations/brief"],
+      ["post", "/api/agents/{agentId}/integrations/{key}"],
+      ["post", "/api/integration-definitions/{id}/archive"],
+      ["post", "/api/companies/{companyId}/members/{memberId}/password-reset-links"],
+    ] as const) {
+      expect(spec.paths[path][method].security, `${method} ${path}`).toEqual(board);
+      expect(spec.paths[path][method]["x-paperclip-authorization"], `${method} ${path}`).toEqual({ actor: "board" });
+    }
+    for (const [method, path] of [
+      ["get", "/api/companies/{companyId}/departments"],
+      ["get", "/api/departments/{id}/open-work"],
+      ["get", "/api/issues/{id}/decision-outcomes"],
+      ["post", "/api/companies/{companyId}/roadmap-items"],
+      ["put", "/api/issues/{id}/roadmap-item"],
+      ["put", "/api/issues/{id}/wait-reason"],
+      ["get", "/api/companies/{companyId}/issue-release-tags"],
+      ["put", "/api/roadmap-items/{id}/release-notes/store/{locale}"],
+      ["patch", "/api/roadmap-items/{id}/checklist/{stepKey}"],
+      ["get", "/api/projects/{id}/version-history"],
+      ["post", "/api/creative-items/{id}/comments"],
+      ["get", "/api/companies/{companyId}/agent-work"],
+    ] as const) {
+      expect(spec.paths[path][method]["x-paperclip-authorization"], `${method} ${path}`).toEqual({ actor: "board_or_agent" });
+    }
+    for (const method of ["get", "post"] as const) {
+      const operation = spec.paths["/api/password-reset/{token}"][method];
+      expect(operation.security).toEqual([]);
+      expect(operation.responses["429"]).toBeDefined();
+      expect(operation.responses["200"].headers["Cache-Control"].schema.enum).toEqual(["no-store"]);
+    }
+  });
+
+  it("publishes the fork's error codes, optional bodies and the blocked-task wait", () => {
+    const { spec } = loadSpecRoutes();
+    expect(codesOf(spec.paths["/api/departments/{id}/open-work"].get.responses["404"])).toEqual(["not_found"]);
+    expect(codesOf(spec.paths["/api/issues/{id}/roadmap-item"].put.responses["422"])).toContain("release_wait_is_not_blocked");
+    expect(codesOf(spec.paths["/api/issues/{id}/wait-reason"].delete.responses["422"])).toEqual(["wait_reason_still_needed"]);
+    expect(codesOf(spec.paths["/api/companies/{companyId}/creative-items"].get.responses["400"])).toEqual(["invalid_id", "invalid_query"]);
+    expect(spec.paths["/api/companies/{companyId}/creative-items"].get.parameters).toContainEqual(expect.objectContaining({
+      name: "closedWithinDays", in: "query", required: false, schema: expect.objectContaining({ type: "integer", minimum: 1, maximum: 3650 }),
+    }));
+    expect(codesOf(spec.paths["/api/roadmap-items/{id}/release-notes/internal/generate"].post.responses["409"]))
+      .toEqual(["release_note_overwrite_required", "release_note_changed"]);
+    expect(codesOf(spec.paths["/api/roadmap-items/{id}/release-notes/store/{locale}/approve"].post.responses["403"]))
+      .toContain("release_note_approve_requires_person");
+    for (const path of [
+      "/api/roadmap-items/{id}/release-notes/internal/generate",
+      "/api/roadmap-items/{id}/release-notes/store/{locale}/approve",
+    ]) {
+      const body = spec.paths[path].post.requestBody;
+      expect(body.required, path).toBe(false);
+      expect(body.content["application/json"].schema.properties, path).toHaveProperty("expectedUpdatedAt");
+    }
+    expect(codesOf(spec.paths["/api/integration-definitions/{id}/archive"].post.responses["409"]))
+      .toContain("agent_integration_definition_in_use");
+    expect(JSON.stringify(spec.paths["/api/agents/{agentId}/integrations/{key}"].post.responses)).not.toMatch(/secretIds|secret_ids/);
+
+    // Upstream routes the fork hooks into: the wait on PATCH /issues/{id}, the card on questions and approvals.
+    const patch = spec.paths["/api/issues/{id}"].patch;
+    expect(patch.requestBody.content["application/json"].schema.properties.waitReason.properties.kind.enum)
+      .toEqual(["task", "person", "device", "date", "other"]);
+    expect(patch.responses["422"]["x-paperclip-error-codes"]).toEqual(expect.arrayContaining(["release_wait_is_not_blocked", "blocked_needs_wait"]));
+    expect(spec.paths["/api/issues/{id}/interactions"].post.responses["422"]["x-paperclip-error-codes"]).toEqual(["decision_card_invalid"]);
+    expect(spec.paths["/api/companies/{companyId}/approvals"].post.responses["422"]["x-paperclip-error-codes"]).toEqual(["decision_card_invalid"]);
+    expect(spec.paths["/api/issues/{id}/interactions/{interactionId}/reject"].post.requestBody.content["application/json"].schema.properties)
+      .toHaveProperty("decisionChangesRequested");
+  });
+
+  // Fork (room setup): Settings › Odalar.
+  it("lists the room setup operations as board-only with their refusal codes", () => {
+    const { spec } = loadSpecRoutes();
+    for (const [method, path] of [
+      ["get", "/api/companies/{companyId}/departments/setup-preview"],
+      ["get", "/api/companies/{companyId}/departments/settings"],
+      ["put", "/api/companies/{companyId}/departments/order"],
+      ["put", "/api/departments/{id}/categories"],
+      ["get", "/api/departments/{id}/archive-blockers"],
+      ["post", "/api/departments/{id}/archive"],
+    ] as const) {
+      expect(spec.paths[path][method].security, `${method} ${path}`).toEqual(board);
+      expect(spec.paths[path][method]["x-paperclip-authorization"], `${method} ${path}`).toEqual({ actor: "board" });
+    }
+    expect(spec.paths["/api/departments/{id}/archive-blockers"].get.responses).toHaveProperty("200");
+    expect(codesOf(spec.paths["/api/departments/{id}/members"].put.responses["422"]))
+      .toEqual(["member_not_active", "decider_cannot_decide"]);
+    expect(codesOf(spec.paths["/api/departments/{id}/archive"].post.responses["409"])).toEqual(["department_not_empty"]);
+    expect(spec.paths["/api/departments/{id}/archive"].post.requestBody.required).toBe(false);
+    expect(codesOf(spec.paths["/api/companies/{companyId}/departments/order"].put.responses["409"])).toEqual(["room_order_stale"]);
+    expect(codesOf(spec.paths["/api/companies/{companyId}/departments/order"].put.responses["422"])).toEqual(["room_order_invalid"]);
+    expect(codesOf(spec.paths["/api/departments/{id}/categories"].put.responses["409"])).toEqual(["department_archived"]);
+    expect(codesOf(spec.paths["/api/departments/{id}/agents"].put.responses["409"])).toEqual(["agent_leads_other_room"]);
+    expect(codesOf(spec.paths["/api/departments/{id}"].patch.responses["409"]))
+      .toEqual(["department_key_taken", "agent_leads_other_room", "department_not_empty"]);
+    expect(codesOf(spec.paths["/api/companies/{companyId}/departments"].post.responses["409"]))
+      .toEqual(["agent_leads_other_room", "department_key_taken"]);
   });
 });

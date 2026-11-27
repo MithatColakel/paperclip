@@ -113,7 +113,7 @@ are cleaned up on unmount.
 ## Full agent configuration review
 
 **Agents / Configuration refresh** covers Overview, Instructions, Skills,
-Harness / Runtime, Secrets & variables, Tools, Permissions / Trust, API Keys, and Revisions.
+Harness / Runtime, Secrets & variables, Tools, Permissions and connections, API Keys, and Revisions.
 Additional runtime stories cover Codex, OpenCode, Pi, and Paperclip Runner, plus
 interactive test-failure and save-failure fixtures.
 

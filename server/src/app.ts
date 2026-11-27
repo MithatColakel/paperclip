@@ -158,6 +158,11 @@ import { authRoutes } from "./routes/auth.js";
 import { assetRoutes } from "./routes/assets.js";
 import { accessRoutes } from "./routes/access.js";
 import { passwordResetLinkRoutes } from "./routes/password-reset-links.js";
+import { departmentRoutes } from "./routes/departments.js";
+import { agentIntegrationRoutes } from "./routes/agent-integrations.js";
+import { agentWorkRoutes } from "./routes/agent-work.js";
+import { releaseRoutes } from "./routes/releases.js"; // Fork: release notes, version history.
+import { releaseWorkRoutes } from "./routes/release-work.js"; // Fork (release-work): release tags, blocked waits, label sync.
 import { pluginRoutes } from "./routes/plugins.js";
 import {
   mcpGatewayProtocolRoutes,
@@ -1097,6 +1102,15 @@ export async function createApp(
   );
   // Fork: owner-issued password reset links.
   api.use(passwordResetLinkRoutes(db, { authPublicBaseUrl: opts.authPublicBaseUrl }));
+  // Fork (release-work): release tags, blocked waits, label sync; mounted before departmentRoutes so
+  // roadmap label changes name the caller.
+  api.use(releaseWorkRoutes(db));
+  // Fork: departments, decision routing, roadmap, creative and design items.
+  // Fork: wakes started from department routes (creative comments) need the plugin workers, like approvalRoutes.
+  api.use(departmentRoutes(db, { pluginWorkerManager: workerManager }));
+  api.use(agentIntegrationRoutes(db));
+  api.use(agentWorkRoutes(db));
+  api.use(releaseRoutes(db)); // Fork: release notes, checklist steps, version history.
   let publicMcpEvents: PublicMcpEvents | null = null;
   const grokDispatcher = createGrokRoutineDispatcher(db, () => !isWarmStandby() && !isIdleTaskDrainActive());
   let dotMcpEvents: PublicMcpEvents | null = null;

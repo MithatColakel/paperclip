@@ -1,0 +1,66 @@
+{
+  "releases": {
+    "tag": {
+      "release": "Release: {{label}}",
+      "releaseWithStatus": "Release: {{label}} · {{status}}",
+      "rowChip": "{{label}} · {{status}}",
+      "archived": "Archived",
+      "moved": "Moved: {{from}} → {{to}}",
+      "movedOn": "Moved: {{from}} → {{to}} · {{date}}",
+      "movedTitle": "Release changed: {{from}} → {{to}}, {{date}}",
+      "waiting": "Waiting: {{what}}",
+      "waitingTitle": "Waiting: {{what}}. Note: {{note}}",
+      "moreBlockers": "{{list}} +{{count}}",
+      "hiddenBlockers": "{{count}} hidden tasks",
+      "decision": "a decision",
+      "noReason": "no reason given",
+      "until": "{{what}} · {{date}}",
+      "editWait": "Change what it waits for",
+      "hold": "Put on hold",
+      "holdLabel": "Put the task on hold and say what it waits for"
+    },
+    "status": {
+      "planned": "Planned",
+      "in_progress": "In development",
+      "testing": "In testing",
+      "ready": "Ready to ship",
+      "in_review": "In store review",
+      "released": "Live",
+      "cancelled": "Cancelled"
+    },
+    "waitKind": {
+      "task": "Task",
+      "person": "Person",
+      "device": "Device",
+      "date": "Date",
+      "other": "Something else"
+    },
+    "dialog": {
+      "holdTitle": "Put the task on hold",
+      "editTitle": "What is it waiting for?",
+      "intro": "A task is on hold only for a real wait: a person, a device or a date. Work that only waits for its release to ship is finished, so mark it done. If it waits for another task, add that task as a blocker.",
+      "kindLabel": "What is it waiting for?",
+      "noteLabel": "In a few words",
+      "notePlaceholder": "Example: device test on Berna's iPhone",
+      "dateLabel": "When does the wait end?",
+      "hold": "Put on hold",
+      "save": "Save",
+      "clear": "Remove reason",
+      "saving": "Saving…",
+      "savedHold": "The task is on hold",
+      "savedEdit": "Wait reason saved",
+      "cleared": "Wait reason removed",
+      "noteRequired": "Say what it waits for.",
+      "dateRequired": "Pick the end date."
+    },
+    "errors": {
+      "release_wait_is_not_blocked": "This task waits for a task of its own release. Waiting for a release to ship is not a hold: if the work is finished, mark the task done; the release tag stays on it. If it is not finished, do not put it on hold: keep it in the queue and add the task it waits for as a blocker.",
+      "blocked_needs_wait": "To put the task on hold, say what it waits for or add the task it waits for.",
+      "wait_reason_requires_blocked": "A wait reason can only be set on a task that is on hold.",
+      "wait_reason_needs_blocker": "If the task waits for another task, add that task as a blocker.",
+      "wait_reason_still_needed": "Nothing else explains this hold. Take the task off hold or add the task it waits for before removing the reason.",
+      "wait_person_not_member": "That person is not a member of this company; name them in the note.",
+      "generic": "Could not save. Server reply: {{message}}"
+    }
+  }
+}

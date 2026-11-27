@@ -15,6 +15,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { usePluginSlots } from "@/plugins/slots";
+import { useForkTranslation } from "@/i18n";
 import { agentsApi } from "@/api/agents";
 import { useCompany } from "@/context/CompanyContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -23,6 +24,7 @@ import { SidebarNavItem } from "./SidebarNavItem";
 import { contextualSidebarStyles } from "./contextual-sidebar-styles";
 import {
   AGENT_DETAIL_NAVIGATION,
+  PERMISSIONS_VIEW_LABEL_KEY,
   agentDetailHref,
   agentScopedAuditHref,
   type AgentLocalDetailView,
@@ -60,6 +62,8 @@ export function AgentContextualSidebar({
   labels?: Partial<Record<AgentLocalDetailView, string>>;
 }) {
   const { selectedCompanyId } = useCompany();
+  // Fork: the permissions view's name in the person's language.
+  const { t: forkT } = useForkTranslation();
   const shouldResolveAgent = !agentId || !agentName;
   const { data: resolvedAgent } = useQuery({
     queryKey: [...queryKeys.agents.detail(agentRef), selectedCompanyId ?? null, "contextual-sidebar"],
@@ -103,7 +107,7 @@ export function AgentContextualSidebar({
                     <SidebarNavItem
                       key={item.value}
                       to={href}
-                      label={labels?.[item.value] ?? item.label}
+                      label={labels?.[item.value] ?? (item.value === "permissions" ? forkT(PERMISSIONS_VIEW_LABEL_KEY) : item.label)}
                       icon={localIcons[item.value]}
                     />
                   );

@@ -1,0 +1,66 @@
+{
+  "releases": {
+    "tag": {
+      "release": "Sürüm: {{label}}",
+      "releaseWithStatus": "Sürüm: {{label}} · {{status}}",
+      "rowChip": "{{label}} · {{status}}",
+      "archived": "Arşivde",
+      "moved": "Taşındı: {{from}} → {{to}}",
+      "movedOn": "Taşındı: {{from}} → {{to}} · {{date}}",
+      "movedTitle": "Sürüm değişti: {{from}} → {{to}}, {{date}}",
+      "waiting": "Bekliyor: {{what}}",
+      "waitingTitle": "Bekliyor: {{what}}. Not: {{note}}",
+      "moreBlockers": "{{list}} +{{count}}",
+      "hiddenBlockers": "görülemeyen {{count}} iş",
+      "decision": "bir karar",
+      "noReason": "neden yazılmadı",
+      "until": "{{what}} · {{date}}",
+      "editWait": "Neyi beklediğini değiştir",
+      "hold": "Beklet",
+      "holdLabel": "Görevi beklemeye al ve neyi beklediğini yaz"
+    },
+    "status": {
+      "planned": "Planlanıyor",
+      "in_progress": "Geliştiriliyor",
+      "testing": "Testte",
+      "ready": "Yayına hazır",
+      "in_review": "Mağaza incelemesinde",
+      "released": "Yayında",
+      "cancelled": "İptal"
+    },
+    "waitKind": {
+      "task": "Görev",
+      "person": "Kişi",
+      "device": "Cihaz",
+      "date": "Tarih",
+      "other": "Başka bir şey"
+    },
+    "dialog": {
+      "holdTitle": "Görevi beklemeye al",
+      "editTitle": "Neyi bekliyor?",
+      "intro": "Görev yalnız gerçek bir bekleyişte \"bekliyor\" olur: bir kişi, bir cihaz ya da bir tarih. Sürümün çıkmasını bekleyen iş bitmiştir; onu \"bitti\" yap. Başka bir görevi bekliyorsa o görevi engelleyenlere ekle.",
+      "kindLabel": "Ne bekleniyor?",
+      "noteLabel": "Kısaca yaz",
+      "notePlaceholder": "Örnek: Berna iPhone'unda cihaz testi",
+      "dateLabel": "Bekleme ne zaman biter?",
+      "hold": "Beklemeye al",
+      "save": "Kaydet",
+      "clear": "Nedeni sil",
+      "saving": "Kaydediliyor…",
+      "savedHold": "Görev beklemeye alındı",
+      "savedEdit": "Bekleme nedeni kaydedildi",
+      "cleared": "Bekleme nedeni silindi",
+      "noteRequired": "Neyi beklediğini yaz.",
+      "dateRequired": "Bitiş tarihini seç."
+    },
+    "errors": {
+      "release_wait_is_not_blocked": "Bu görev kendi sürümündeki bir işi bekliyor. Sürümün çıkmasını beklemek \"bekliyor\" sayılmaz: iş bittiyse görevi \"bitti\" yap, sürüm etiketi görevde kalır. İş bitmediyse görevi \"bekliyor\" yapma: sırada bırak ve beklediği işi engelleyen olarak ekle.",
+      "blocked_needs_wait": "\"Bekliyor\" yapmak için görevin neyi beklediğini yaz ya da beklediği görevi engelleyenlere ekle.",
+      "wait_reason_requires_blocked": "Bekleme nedeni yalnız \"bekliyor\" durumundaki bir göreve yazılır.",
+      "wait_reason_needs_blocker": "Görev başka bir görevi bekliyorsa o görevi engelleyenlere ekle.",
+      "wait_reason_still_needed": "Görev başka bir şey beklemiyor. Nedeni silmeden önce görevi \"bekliyor\" durumundan çıkar ya da beklediği görevi engelleyenlere ekle.",
+      "wait_person_not_member": "Beklenen kişi bu şirketin üyesi değil; kişiyi nota yaz.",
+      "generic": "Kaydedilemedi. Sunucunun cevabı: {{message}}"
+    }
+  }
+}

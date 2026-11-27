@@ -153,4 +153,23 @@ describe("company routes", () => {
     // Already-prefixed paths are returned untouched.
     expect(applyCompanyPrefix("/PAP/artifacts", "PAP")).toBe("/PAP/artifacts");
   });
+
+  // Fork screens: without these roots the company-aware Link/useNavigate left
+  // `/roadmap/...` unprefixed and the page only resolved through the
+  // unprefixed redirect, which picks the last selected company.
+  it("prefixes the fork room, decision, roadmap, creative and agent-work routes", () => {
+    for (const path of [
+      "/decision-center",
+      "/building",
+      "/rooms/teknoloji",
+      "/roadmap/item-1",
+      "/creative/item-1",
+      "/agent-work",
+    ]) {
+      expect(isBoardPathWithoutPrefix(path)).toBe(true);
+      expect(extractCompanyPrefixFromPath(path)).toBeNull();
+      expect(applyCompanyPrefix(path, "TES")).toBe(`/TES${path}`);
+      expect(toCompanyRelativePath(`/TES${path}`)).toBe(path);
+    }
+  });
 });

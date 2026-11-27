@@ -93,7 +93,8 @@ export const Secrets: Story = {
 };
 export const Tools: Story = { args: { initialTab: "tools" } };
 export const Permissions: Story = {
-  name: "Permissions / Trust",
+  // Fork: the tab is "Permissions and connections" (agent-detail-navigation.ts).
+  name: "Permissions and connections",
   args: { initialTab: "permissions" },
 };
 export const ApiKeys: Story = {

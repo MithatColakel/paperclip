@@ -1,0 +1,307 @@
+{
+  "creative": {
+    "title": "Creative pipeline",
+    "subtitle": "Videos, ad images and screen designs are made here.",
+    "newItem": "New creative job",
+    "loadError": "Could not load the creative jobs.",
+    "notEnabledTitle": "Rooms are not set up",
+    "notEnabledText": "The creative pipeline opens once the company's rooms are set up. Until then the work stays in tasks.",
+    "openTasks": "Open tasks",
+    "rules": {
+      "everyone": "Anyone can comment; only the deciders decide."
+    },
+    "views": {
+      "label": "Views",
+      "all": "All",
+      "marketing": "From Marketing",
+      "technology": "From Technology",
+      "mine": "Waiting for my decision"
+    },
+    "kindFilter": {
+      "label": "Type",
+      "all": "All",
+      "creative": "Creative",
+      "design": "Design"
+    },
+    "board": {
+      "title": "Production line",
+      "count_one": "{{count}} job · open a card to see its versions and comments",
+      "count_other": "{{count}} jobs · open a card to see their versions and comments",
+      "columnEmpty": "Nothing here in this view",
+      "emptyTitle": "No creative jobs yet",
+      "emptyText": "When someone asks for a video, an image or a screen design, it shows up here.",
+      "mineError": "Could not load the decisions waiting for you; this view may be incomplete.",
+      "oldHidden_one": "{{count}} old job is hidden (closed more than {{days}} days ago).",
+      "oldHidden_other": "{{count}} old jobs are hidden (closed more than {{days}} days ago).",
+      "oldShown_one": "Also showing {{count}} job closed more than {{days}} days ago.",
+      "oldShown_other": "Also showing {{count}} jobs closed more than {{days}} days ago.",
+      "showOld": "Show all",
+      "hideOld": "Hide old ones"
+    },
+    "stages": {
+      "brief": "Brief",
+      "script": "Script",
+      "draft": "Draft",
+      "revision": "Revision",
+      "final": "Final",
+      "live": "Live",
+      "measuring": "Measuring",
+      "stopped": "Stopped",
+      "finished": "Finished",
+      "cancelled": "Cancelled"
+    },
+    "designStages": {
+      "final": "Approved",
+      "live": "In the app"
+    },
+    "kinds": {
+      "creative": "Creative job",
+      "design": "Design proposal"
+    },
+    "sourceKinds": {
+      "campaign": "Campaign",
+      "release": "Release"
+    },
+    "card": {
+      "thumbEmpty": "No file yet",
+      "thumbVideo": "Video",
+      "thumbFile": "File",
+      "design": "Design",
+      "designAt": "Design · {{stage}}",
+      "noDate": "No date",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "overdue": "Overdue · {{date}}",
+      "requestedBy": "Asked by: {{room}}",
+      "belowTarget": "Below target",
+      "maker": "Made by: {{name}}",
+      "unassigned": "Not given to an agent yet"
+    },
+    "flow": {
+      "title": "How a creative job moves",
+      "subtitle": "Every version (v1, v2) is kept; comments are pinned to a version and a second.",
+      "brief": "The asking room writes the brief",
+      "script": "Approval: {{names}}",
+      "draft": "An agent makes the first version (v1)",
+      "revision": "Comments bring a new version (v2, v3)",
+      "final": "Decision: {{names}}",
+      "live": "Goes out with a campaign or a release",
+      "measuring": "Results are measured against the target",
+      "decideLabel": "Continue or stop",
+      "decide": "Below target, a stop decision comes"
+    },
+    "form": {
+      "title": "New creative job",
+      "intro": "Fill in the brief. The deciders of the room for this type make the decision.",
+      "whatSection": "What to make",
+      "kind": "Type",
+      "kinds": {
+        "creative": "Creative",
+        "design": "Product design"
+      },
+      "kindHints": {
+        "creative": "Video, ad image or copy",
+        "design": "App screen or paywall"
+      },
+      "name": "Job name",
+      "nameRequired": "Write the job's name.",
+      "whoSection": "Who asks, and what for",
+      "room": "Who is asking?",
+      "roomNone": "No room chosen",
+      "source": "What is it for?",
+      "sourceNone": "Standalone",
+      "sourceHint": "If you pick a campaign or a release, the task is added to its tasks too.",
+      "campaigns": "Campaigns",
+      "releases": "Releases",
+      "detailsSection": "Details",
+      "formatPlaceholder": "For example: vertical video, 15 s",
+      "formatPicks": "Common formats",
+      "channelPlaceholder": "Where will it run? Separate with commas.",
+      "briefSection": "Brief",
+      "successPlaceholder": "How will we know it worked?",
+      "product": "Product",
+      "productNone": "No product",
+      "productError": "Could not load the products; the list may be incomplete.",
+      "route": "Decision: {{room}} · {{names}}",
+      "routeOwners": "No room is set for this type; the company owner decides.",
+      "assignLead": "Give the job to the room manager: {{agent}}",
+      "noLead": "The room has no manager agent; the task opens without an assignee.",
+      "created": "Creative job created",
+      "error": "Could not create the job: {{message}}",
+      "linkError": "The task was opened ({{task}}) but could not be linked as a creative job: {{message}}. Trying again reuses the same task.",
+      "creating": "Creating…",
+      "create": "Create job",
+      "sourceError": "Could not load the campaigns and releases; the list may be incomplete."
+    },
+    "context": {
+      "title": "Context",
+      "requestedBy": "Asked by",
+      "noRoom": "No room chosen",
+      "for": "For",
+      "standalone": "Standalone job",
+      "product": "Product",
+      "goal": "Goal",
+      "audience": "Audience",
+      "message": "Main message",
+      "format": "Format",
+      "channel": "Channel",
+      "dueDate": "Due date",
+      "successMetric": "Success measure",
+      "notes": "Notes",
+      "briefEmpty": "The brief is not written yet."
+    },
+    "steps": {
+      "title": "Flow",
+      "now": "now",
+      "state": {
+        "done": "done",
+        "current": "current step",
+        "upcoming": "up next"
+      }
+    },
+    "performance": {
+      "title": "Results",
+      "verdict": {
+        "no_data": "No data",
+        "on_target": "Above target",
+        "below_target": "Below target",
+        "mixed": "Mixed"
+      },
+      "empty": "No measurements yet.",
+      "target": "Target: {{value}}",
+      "updated": "Last measured: {{date}}"
+    },
+    "item": {
+      "loadError": "Could not load the creative job.",
+      "notFound": "Creative job not found",
+      "notFoundText": "It may have been deleted or belong to another company.",
+      "back": "Back to the creative pipeline",
+      "task": "Task: {{id}}",
+      "openSource": {
+        "campaign": "Open the campaign",
+        "release": "Open the release"
+      },
+      "media": {
+        "label": "Versions and file",
+        "noVersions": "No versions yet. The first version shows up here when it is ready.",
+        "noFile": "This version has no file.",
+        "otherFile": "This file cannot be shown here.",
+        "openFile": "Open the file",
+        "pinImage": "{{version}} image: click a point to pin your comment there",
+        "imageAlt": "{{version}} image",
+        "pinHint": "Click a spot on the image to pin your comment there. With the keyboard: Enter puts a pin in the middle, the arrow keys move it.",
+        "videoFallback": "Your browser cannot play this video.",
+        "moments": "Commented moments:",
+        "jumpTo": "Move the video to this moment: {{time}}"
+      },
+      "versions": {
+        "title": "Versions",
+        "empty": "No versions yet.",
+        "current": "latest",
+        "verdict": {
+          "pending": "Decision pending",
+          "approved": "Approved",
+          "rejected": "Rejected",
+          "changes_requested": "Changes requested",
+          "answered": "Answered",
+          "cancelled": "Decision closed"
+        },
+        "comments_one": "{{count}} comment",
+        "comments_other": "{{count}} comments"
+      },
+      "comments": {
+        "title": "Comments",
+        "empty": "No comments yet.",
+        "unknownAuthor": "Unknown",
+        "pinNumber": "Pin {{number}}",
+        "point": "On the image: {{x}}% / {{y}}%",
+        "label": "Your comment",
+        "placeholder": "What should change? Keep it short.",
+        "helper": "Your comment is also added to the task, and the agent doing the work is told.",
+        "momentLabel": "Second (optional)",
+        "momentHint": "For example 13 or 0:13. If you add it, the comment is pinned to that moment of the video.",
+        "momentInvalid": "Write the second like 13 or 0:13.",
+        "useCurrentTime": "Use the video's current moment",
+        "removePin": "Remove the pin",
+        "target": "Pin: {{target}}",
+        "add": "Add comment",
+        "added": "Comment added.",
+        "error": "Could not add the comment: {{message}}"
+      },
+      "agents": {
+        "summary": "Agent conversations ({{total}})",
+        "text": "Messages between agents stay in the task; they do not change the decision.",
+        "open": "Read in the task",
+        "loading": "Loading agent messages…",
+        "loadError": "Agent messages could not be loaded.",
+        "empty": "No agent messages among the latest ones.",
+        "more_one": "{{count}} more message in the task",
+        "more_other": "{{count}} more messages in the task",
+        "unknownAgent": "Agent"
+      },
+      "decision": {
+        "title": "Decision",
+        "titleFor": "Decision · {{version}}",
+        "noVersion": "The decision shows up here once there is a version.",
+        "none": "No decision was asked for this version.",
+        "defaultQuestion": "Approve {{version}}?",
+        "decidedBy": "Decided by: {{name}}",
+        "note": "Note: {{note}}",
+        "changesNext": "The agent preparing the work brings a new version with these notes.",
+        "cancelled": "This version's decision card was closed.",
+        "requestChanges": "Request changes…",
+        "rejectNoteLabel": "{{label}}: say why. Your note goes to the agent preparing the work.",
+        "changeNoteLabel": "What should change? Your note goes to the agent preparing the work.",
+        "notDecider": "This is decided by: {{names}}. You can comment.",
+        "missing": "This version has no decision card.",
+        "optionsInTask": "This card has options; it is answered in the task.",
+        "notHere": "This decision cannot be shown here; open it in the task.",
+        "jump": "{{version}} waits for a decision · go to it",
+        "loadError": "Could not load all decision details; refresh the page."
+      },
+      "compare": {
+        "toggle": "Compare",
+        "label": "Show the screen in the app next to the proposal",
+        "current": "In the app now · {{screen}}",
+        "currentVersion": "Approved picture: {{label}}",
+        "proposal": "Proposal · {{version}}",
+        "screen": "Screen",
+        "noPicture": "This screen has no approved picture yet.",
+        "imageAlt": "The {{screen}} screen as it is in the app",
+        "openSource": "Open on the design site"
+      },
+      "activity": {
+        "title": "Activity",
+        "empty": "Nothing recorded yet.",
+        "showAll_one": "Show {{count}} more entry",
+        "showAll_other": "Show {{count}} more entries",
+        "showLess": "Show less",
+        "system": "System",
+        "someone": "Someone",
+        "someAgent": "An agent",
+        "created": "Opened the piece",
+        "stageChanged": "Moved the stage: {{from}} → {{to}}",
+        "stageSet": "Moved the stage: {{to}}",
+        "updated": "Updated the details",
+        "versionAdded": "Added a new version: {{version}}",
+        "versionAddedPlain": "Added a new version",
+        "commented": "Commented",
+        "decisionAsked": "Asked for a decision",
+        "decisionAskedFor": "Asked for a decision: {{version}}",
+        "decisionAnswered": "Decided: {{outcome}}",
+        "decisionAnsweredFor": "Decided ({{version}}): {{outcome}}",
+        "decisionEscalated": "The decision was not answered in time; it went to the company owner",
+        "linkedCampaign": "Linked to the campaign: {{title}}",
+        "linkedRelease": "Linked to the release: {{title}}",
+        "outcome": {
+          "approved": "Approved",
+          "rejected": "Rejected",
+          "changes_requested": "Changes requested",
+          "answered": "Answered",
+          "expired": "Expired",
+          "cancelled": "Decision closed"
+        }
+      }
+    }
+  }
+}

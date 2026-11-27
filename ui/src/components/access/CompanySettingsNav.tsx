@@ -5,12 +5,17 @@ import { useHiddenSettings } from "@/hooks/useHiddenSettings";
 import { useIsInstanceAdmin } from "@/hooks/useIsInstanceAdmin";
 import { INSTANCE_SETTINGS_PATH_PREFIX } from "@/lib/instance-settings";
 import { useLocation, useNavigate } from "@/lib/router";
+import { useForkTranslation } from "@/i18n";
 
 const items = [
   { value: "general", label: "General", href: "/company/settings" },
   { value: "export", label: "Export", href: "/company/export" },
   { value: "import", label: "Import", href: "/company/import" },
   { value: "members", label: "Members", href: "/company/settings/members" },
+  // Fork (room setup): rooms and who decides what; the label is localized below.
+  { value: "rooms", label: "Rooms and decisions", href: "/company/settings/rooms" },
+  // Fork: every agent's own keys at a glance; the label is localized below.
+  { value: "agent-permissions", label: "Agent permissions", href: "/company/settings/agent-permissions" },
   { value: "secrets", label: "Secrets", href: "/company/settings/secrets" },
   { value: "instance-profile", label: "Profile", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/profile` },
   { value: "instance-environments", label: "Environments", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/environments` },
@@ -44,6 +49,14 @@ const hiddenSettingKeyByTab: Partial<Record<CompanySettingsTab, string>> = {
 export function getCompanySettingsTab(pathname: string): CompanySettingsTab {
   if (pathname.includes("/company/settings/connections")) {
     return "connections";
+  }
+
+  if (pathname.includes("/company/settings/agent-permissions")) {
+    return "agent-permissions";
+  }
+
+  if (pathname.includes("/company/settings/rooms")) {
+    return "rooms";
   }
 
   if (pathname.includes(`${INSTANCE_SETTINGS_PATH_PREFIX}/profile`)) {
@@ -117,6 +130,7 @@ export function getCompanySettingsTab(pathname: string): CompanySettingsTab {
 export function CompanySettingsNav() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t: forkT } = useForkTranslation();
   const { hidden: hiddenSettings } = useHiddenSettings();
   // Import is floored server-side on cloud-managed instances (403 cloud_managed), so the
   // tab is suppressed there rather than dead-ending.
@@ -140,7 +154,15 @@ export function CompanySettingsNav() {
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange}>
       <PageTabBar
-        items={visibleItems.map(({ value, label }) => ({ value, label }))}
+        items={visibleItems.map(({ value, label }) => ({
+          value,
+          label:
+            value === "agent-permissions"
+              ? forkT("permissions.settingsNav")
+              : value === "rooms"
+                ? forkT("roomSettings.nav")
+                : label,
+        }))}
         value={activeTab}
         onValueChange={handleTabChange}
         align="start"

@@ -1,0 +1,307 @@
+{
+  "creative": {
+    "title": "Kreatif hattı",
+    "subtitle": "Videolar, reklam görselleri ve ekran tasarımları burada üretilir.",
+    "newItem": "Yeni kreatif iş",
+    "loadError": "Kreatif işler yüklenemedi.",
+    "notEnabledTitle": "Odalar kurulmamış",
+    "notEnabledText": "Kreatif hattı, şirketin odaları kurulunca açılır. O zamana kadar işler görevlerde kalır.",
+    "openTasks": "Görevleri aç",
+    "rules": {
+      "everyone": "Herkes yorum yazabilir; kararı yalnız karar verenler verir."
+    },
+    "views": {
+      "label": "Görünümler",
+      "all": "Tümü",
+      "marketing": "Pazarlamadan gelenler",
+      "technology": "Teknolojiden gelenler",
+      "mine": "Kararımı bekleyenler"
+    },
+    "kindFilter": {
+      "label": "Tür",
+      "all": "Hepsi",
+      "creative": "Kreatif",
+      "design": "Tasarım"
+    },
+    "board": {
+      "title": "Üretim hattı",
+      "count_one": "{{count}} iş · kartı açınca sürümler ve yorumlar görünür",
+      "count_other": "{{count}} iş · kartı açınca sürümler ve yorumlar görünür",
+      "columnEmpty": "Bu görünümde iş yok",
+      "emptyTitle": "Henüz kreatif iş yok",
+      "emptyText": "Bir video, görsel ya da ekran tasarımı istenince burada görünür.",
+      "mineError": "Sana gelen kararlar yüklenemedi; bu görünüm eksik olabilir.",
+      "oldHidden_one": "{{count}} eski iş gizli (kapanalı {{days}} günden fazla oldu).",
+      "oldHidden_other": "{{count}} eski iş gizli (kapanalı {{days}} günden fazla oldu).",
+      "oldShown_one": "Kapanalı {{days}} günden fazla olan {{count}} iş de gösteriliyor.",
+      "oldShown_other": "Kapanalı {{days}} günden fazla olan {{count}} iş de gösteriliyor.",
+      "showOld": "Hepsini göster",
+      "hideOld": "Eskileri gizle"
+    },
+    "stages": {
+      "brief": "Brief",
+      "script": "Senaryo",
+      "draft": "Taslak",
+      "revision": "Düzeltme",
+      "final": "Son hali",
+      "live": "Yayında",
+      "measuring": "Ölçülüyor",
+      "stopped": "Durduruldu",
+      "finished": "Bitti",
+      "cancelled": "İptal"
+    },
+    "designStages": {
+      "final": "Onaylandı",
+      "live": "Uygulamada"
+    },
+    "kinds": {
+      "creative": "Kreatif iş",
+      "design": "Tasarım önerisi"
+    },
+    "sourceKinds": {
+      "campaign": "Kampanya",
+      "release": "Sürüm"
+    },
+    "card": {
+      "thumbEmpty": "Henüz dosya yok",
+      "thumbVideo": "Video",
+      "thumbFile": "Dosya",
+      "design": "Tasarım",
+      "designAt": "Tasarım · {{stage}}",
+      "noDate": "Tarih yok",
+      "today": "Bugün",
+      "tomorrow": "Yarın",
+      "overdue": "Süresi geçti · {{date}}",
+      "requestedBy": "İsteyen: {{room}}",
+      "belowTarget": "Hedefin altında",
+      "maker": "Hazırlayan: {{name}}",
+      "unassigned": "Henüz bir ajana verilmedi"
+    },
+    "flow": {
+      "title": "Bir kreatif iş nasıl ilerler",
+      "subtitle": "Her sürüm (v1, v2) saklanır; yorumlar sürüme ve saniyeye iğnelenir.",
+      "brief": "İsteyen oda brief'i yazar",
+      "script": "Onay: {{names}}",
+      "draft": "Ajan ilk sürümü hazırlar (v1)",
+      "revision": "Yorumlarla yeni sürüm gelir (v2, v3)",
+      "final": "Karar: {{names}}",
+      "live": "Kampanyayla ya da sürümle çıkar",
+      "measuring": "Sonuçlar hedefe göre ölçülür",
+      "decideLabel": "Devam ya da durdur",
+      "decide": "Hedefin altındaysa durdurma kararı gelir"
+    },
+    "form": {
+      "title": "Yeni kreatif iş",
+      "intro": "Brief'i doldur. Kararı, işin türüne göre ilgili odanın karar verenleri verir.",
+      "whatSection": "Ne üretilecek",
+      "kind": "Tür",
+      "kinds": {
+        "creative": "Kreatif",
+        "design": "Ürün tasarımı"
+      },
+      "kindHints": {
+        "creative": "Video, reklam görseli ya da metin",
+        "design": "Uygulama ekranı ya da ödeme ekranı"
+      },
+      "name": "İşin adı",
+      "nameRequired": "İşin adını yaz.",
+      "whoSection": "Kim istiyor, ne için",
+      "room": "Kim istiyor?",
+      "roomNone": "Oda seçilmedi",
+      "source": "Neye bağlı?",
+      "sourceNone": "Bağımsız",
+      "sourceHint": "Kampanya ya da sürüm seçersen görev onun işlerine de eklenir.",
+      "campaigns": "Kampanyalar",
+      "releases": "Sürümler",
+      "detailsSection": "Ayrıntılar",
+      "formatPlaceholder": "Örnek: dikey video, 15 sn",
+      "formatPicks": "Hazır formatlar",
+      "channelPlaceholder": "Nerede yayınlanacak? Virgülle ayır.",
+      "briefSection": "Brief",
+      "successPlaceholder": "Neye bakıp başarılı diyeceğiz?",
+      "product": "Ürün",
+      "productNone": "Ürün seçilmedi",
+      "productError": "Ürünler yüklenemedi; liste eksik olabilir.",
+      "route": "Karar: {{room}} · {{names}}",
+      "routeOwners": "Bu tür için oda seçilmemiş; kararı şirket sahibi verir.",
+      "assignLead": "İşi oda yöneticisine ver: {{agent}}",
+      "noLead": "Odanın yönetici ajanı yok; görev kimseye verilmeden açılır.",
+      "created": "Kreatif iş oluşturuldu",
+      "error": "İş oluşturulamadı: {{message}}",
+      "linkError": "Görev açıldı ({{task}}) ama kreatif işe bağlanamadı: {{message}}. Tekrar denersen aynı görev kullanılır.",
+      "creating": "Oluşturuluyor…",
+      "create": "İşi oluştur",
+      "sourceError": "Kampanyalar ve sürümler yüklenemedi; liste eksik olabilir."
+    },
+    "context": {
+      "title": "Bağlam",
+      "requestedBy": "Kim istedi",
+      "noRoom": "Oda seçilmedi",
+      "for": "Ne için",
+      "standalone": "Bağımsız iş",
+      "product": "Ürün",
+      "goal": "Amaç",
+      "audience": "Hedef kitle",
+      "message": "Ana mesaj",
+      "format": "Format",
+      "channel": "Kanal",
+      "dueDate": "Son tarih",
+      "successMetric": "Başarı ölçütü",
+      "notes": "Notlar",
+      "briefEmpty": "Brief henüz yazılmadı."
+    },
+    "steps": {
+      "title": "Akış",
+      "now": "şu an",
+      "state": {
+        "done": "tamamlandı",
+        "current": "şu anki adım",
+        "upcoming": "sırada"
+      }
+    },
+    "performance": {
+      "title": "Sonuçlar",
+      "verdict": {
+        "no_data": "Veri yok",
+        "on_target": "Hedefin üstünde",
+        "below_target": "Hedefin altında",
+        "mixed": "Karışık"
+      },
+      "empty": "Henüz ölçüm yok.",
+      "target": "Hedef: {{value}}",
+      "updated": "Son ölçüm: {{date}}"
+    },
+    "item": {
+      "loadError": "Kreatif iş yüklenemedi.",
+      "notFound": "Kreatif iş bulunamadı",
+      "notFoundText": "Silinmiş ya da başka bir şirkete ait olabilir.",
+      "back": "Kreatif hattına dön",
+      "task": "Görev: {{id}}",
+      "openSource": {
+        "campaign": "Kampanyayı aç",
+        "release": "Sürümü aç"
+      },
+      "media": {
+        "label": "Sürümler ve dosya",
+        "noVersions": "Henüz sürüm yok. İlk sürüm hazırlanınca burada görünür.",
+        "noFile": "Bu sürümde dosya yok.",
+        "otherFile": "Bu dosya burada gösterilemiyor.",
+        "openFile": "Dosyayı aç",
+        "pinImage": "{{version}} görseli: yorumu iğnelemek için bir noktaya tıkla",
+        "imageAlt": "{{version}} görseli",
+        "pinHint": "Görselde bir yere tıklarsan yorumun oraya iğnelenir. Klavyeyle: Enter ortaya iğne koyar, ok tuşları taşır.",
+        "videoFallback": "Tarayıcın bu videoyu oynatamıyor.",
+        "moments": "Yorum anları:",
+        "jumpTo": "Videoyu bu ana götür: {{time}}"
+      },
+      "versions": {
+        "title": "Sürümler",
+        "empty": "Henüz sürüm yok.",
+        "current": "güncel",
+        "verdict": {
+          "pending": "Karar bekliyor",
+          "approved": "Onaylandı",
+          "rejected": "Reddedildi",
+          "changes_requested": "Düzeltme istendi",
+          "answered": "Cevaplandı",
+          "cancelled": "Karar kapandı"
+        },
+        "comments_one": "{{count}} yorum",
+        "comments_other": "{{count}} yorum"
+      },
+      "comments": {
+        "title": "Yorumlar",
+        "empty": "Henüz yorum yok.",
+        "unknownAuthor": "İsimsiz",
+        "pinNumber": "İğne {{number}}",
+        "point": "Görselde: %{{x}} / %{{y}}",
+        "label": "Yorumun",
+        "placeholder": "Ne değişsin? Kısa yaz.",
+        "helper": "Yorumun göreve de yazılır ve işi yapan ajana haber gider.",
+        "momentLabel": "Saniye (isteğe bağlı)",
+        "momentHint": "Örnek: 13 ya da 0:13. Yazarsan yorum videonun o anına iğnelenir.",
+        "momentInvalid": "Saniyeyi 13 ya da 0:13 gibi yaz.",
+        "useCurrentTime": "Videonun şu anını al",
+        "removePin": "İğneyi kaldır",
+        "target": "İğne: {{target}}",
+        "add": "Yorum ekle",
+        "added": "Yorum eklendi.",
+        "error": "Yorum eklenemedi: {{message}}"
+      },
+      "agents": {
+        "summary": "Ajan konuşmaları ({{total}})",
+        "text": "Ajanların kendi aralarındaki mesajlar görevde durur; kararı etkilemez.",
+        "open": "Görevde oku",
+        "loading": "Ajan mesajları yükleniyor…",
+        "loadError": "Ajan mesajları yüklenemedi.",
+        "empty": "Son mesajlarda ajan mesajı yok.",
+        "more_one": "{{count}} mesaj daha görevde",
+        "more_other": "{{count}} mesaj daha görevde",
+        "unknownAgent": "Ajan"
+      },
+      "decision": {
+        "title": "Karar",
+        "titleFor": "Karar · {{version}}",
+        "noVersion": "Sürüm gelince karar burada görünür.",
+        "none": "Bu sürüm için karar istenmedi.",
+        "defaultQuestion": "{{version}} onaylansın mı?",
+        "decidedBy": "Karar veren: {{name}}",
+        "note": "Not: {{note}}",
+        "changesNext": "Hazırlayan ajan notlarla yeni sürüm getirir.",
+        "cancelled": "Bu sürümün karar kartı kapandı.",
+        "requestChanges": "Düzeltme iste…",
+        "rejectNoteLabel": "{{label}}: nedenini yaz. Notun işi hazırlayan ajana gider.",
+        "changeNoteLabel": "Ne değişsin? Notun işi hazırlayan ajana gider.",
+        "notDecider": "Bu kararı verenler: {{names}}. Sen yorum yazabilirsin.",
+        "missing": "Bu sürümün karar kartı yok.",
+        "optionsInTask": "Bu kartta seçenekler var; cevabı görevde verilir.",
+        "notHere": "Bu karar burada gösterilemiyor; görevde açılır.",
+        "jump": "{{version}} karar bekliyor · karara git",
+        "loadError": "Karar bilgisi tam yüklenemedi; sayfayı yenile."
+      },
+      "compare": {
+        "toggle": "Karşılaştır",
+        "label": "Uygulamadaki hali ile öneriyi yan yana göster",
+        "current": "Uygulamadaki hali · {{screen}}",
+        "currentVersion": "Onaylı görsel: {{label}}",
+        "proposal": "Öneri · {{version}}",
+        "screen": "Ekran",
+        "noPicture": "Bu ekranın onaylı görseli henüz yok.",
+        "imageAlt": "{{screen}} ekranının uygulamadaki hali",
+        "openSource": "Tasarım sitesinde aç"
+      },
+      "activity": {
+        "title": "Etkinlik",
+        "empty": "Henüz kayıt yok.",
+        "showAll_one": "{{count}} kayıt daha göster",
+        "showAll_other": "{{count}} kayıt daha göster",
+        "showLess": "Daha az göster",
+        "system": "Sistem",
+        "someone": "Bir kişi",
+        "someAgent": "Bir ajan",
+        "created": "İşi açtı",
+        "stageChanged": "Aşamayı değiştirdi: {{from}} → {{to}}",
+        "stageSet": "Aşamayı değiştirdi: {{to}}",
+        "updated": "Bilgileri güncelledi",
+        "versionAdded": "Yeni sürüm ekledi: {{version}}",
+        "versionAddedPlain": "Yeni sürüm ekledi",
+        "commented": "Yorum yazdı",
+        "decisionAsked": "Karar istedi",
+        "decisionAskedFor": "Karar istedi: {{version}}",
+        "decisionAnswered": "Karar verdi: {{outcome}}",
+        "decisionAnsweredFor": "Karar verdi ({{version}}): {{outcome}}",
+        "decisionEscalated": "Karar cevapsız kaldı; şirket sahibine gitti",
+        "linkedCampaign": "Kampanyaya bağlandı: {{title}}",
+        "linkedRelease": "Sürüme bağlandı: {{title}}",
+        "outcome": {
+          "approved": "Onaylandı",
+          "rejected": "Reddedildi",
+          "changes_requested": "Düzeltme istendi",
+          "answered": "Cevaplandı",
+          "expired": "Süresi doldu",
+          "cancelled": "Karar kapandı"
+        }
+      }
+    }
+  }
+}

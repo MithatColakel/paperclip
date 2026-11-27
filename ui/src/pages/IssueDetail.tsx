@@ -306,6 +306,10 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { formatIssueActivityAction } from "@/lib/activity-format";
+// Fork (release-work): release tag, what a blocked task waits for, and the wait editor.
+import { IssueReleaseTagSlot } from "@/components/departments/releases/IssueReleaseTag";
+// Fork (release-work): release-work refusals in the viewer's language in the update toasts.
+import { releaseWorkToastText } from "@/components/departments/releases/release-work-toast";
 import { copyTextToClipboard } from "../lib/clipboard";
 import { buildIssuePropertiesPanelKey } from "../lib/issue-properties-panel-key";
 import { openSkillPanelState, shouldSuppressTaskPanelUntilPlan } from "../lib/task-side-panel-state";
@@ -4344,7 +4348,9 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
       pushToast({
         title: "Task update failed",
         body:
-          err instanceof Error ? err.message : "Unable to save task changes",
+          // Fork (release-work): blocked_needs_wait, release_wait_is_not_blocked, wait_reason_* in the viewer's language.
+          releaseWorkToastText(err) ??
+          (err instanceof Error ? err.message : "Unable to save task changes"),
         tone: "error",
       });
     },
@@ -4647,9 +4653,11 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
       pushToast({
         title: "Task update failed",
         body:
-          err instanceof Error
+          // Fork (release-work): blocked_needs_wait, release_wait_is_not_blocked, wait_reason_* in the viewer's language.
+          releaseWorkToastText(err) ??
+          (err instanceof Error
             ? err.message
-            : "Unable to save sub-task changes",
+            : "Unable to save sub-task changes"),
         tone: "error",
       });
     },
@@ -7386,6 +7394,9 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
             Blocked by parked work
           </Badge>
         ) : null}
+
+        {/* Fork (release-work) */}
+        <IssueReleaseTagSlot issue={issue} variant="header" />
 
         {/* Project reads as a tile plus a name, matching the project rows in
               the sidebar and the Projects list rather than a bare outline

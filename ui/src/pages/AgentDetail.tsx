@@ -110,6 +110,8 @@ import { Input } from "@/components/ui/input";
 import { RunTranscriptView, type TranscriptMode } from "../components/transcript/RunTranscriptView";
 import { AgentToolsTab } from "./AgentToolsTab";
 import { AgentChannelsPanel } from "../components/chat/AgentChannelsPanel";
+import { AgentPermissionsTab } from "../components/departments/permissions/AgentPermissionsTab";
+import { useForkTranslation } from "../i18n";
 import {
   appendCapped,
   LIVE_TRANSCRIPT_RENDER_LIMIT,
@@ -150,6 +152,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import {
   AGENT_DETAIL_NAVIGATION,
+  PERMISSIONS_VIEW_LABEL_KEY,
   agentDetailHref,
   agentLegacyAuditSection,
   agentScopedAuditHref,
@@ -783,6 +786,9 @@ export function AgentDetail() {
   const { companies, selectedCompanyId, setSelectedCompanyId } = useCompany();
   const { closePanel } = usePanel();
   const { setBreadcrumbs } = useBreadcrumbs();
+  // Fork: the permissions view's name ("Yetkiler ve bağlantılar") in the person's language.
+  const { t: forkT } = useForkTranslation();
+  const permissionsViewLabel = forkT(PERMISSIONS_VIEW_LABEL_KEY);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -1073,11 +1079,11 @@ export function AgentDetail() {
         const item = AGENT_DETAIL_NAVIGATION
           .flatMap((section) => section.items)
           .find((candidate) => candidate.value === activeView);
-        crumbs.push({ label: item?.label ?? "Overview" });
+        crumbs.push({ label: item?.value === "permissions" ? permissionsViewLabel : item?.label ?? "Overview" });
       }
     }
     setBreadcrumbs(crumbs);
-  }, [setBreadcrumbs, agent, routeAgentRef, canonicalAgentRef, activeView, urlRunId]);
+  }, [setBreadcrumbs, agent, routeAgentRef, canonicalAgentRef, activeView, urlRunId, permissionsViewLabel]);
 
   useEffect(() => {
     closePanel();
@@ -1403,7 +1409,7 @@ export function AgentDetail() {
         </div>
       )}
 
-      {activeView !== "run-detail" && activeView !== "channels" && <h2 className="text-xl font-semibold">{activeView === "secrets" ? "Secrets & variables" : AGENT_DETAIL_NAVIGATION.flatMap(section => section.items).find(item => item.value === activeView)?.label}</h2>}
+      {activeView !== "run-detail" && activeView !== "channels" && <h2 className="text-xl font-semibold">{activeView === "secrets" ? "Secrets & variables" : activeView === "permissions" ? permissionsViewLabel : AGENT_DETAIL_NAVIGATION.flatMap(section => section.items).find(item => item.value === activeView)?.label}</h2>}
 
       {/* View content */}
       {activeView === "overview" && (
@@ -1482,7 +1488,9 @@ export function AgentDetail() {
       )}
 
       {activeView === "permissions" && (
-        <div>
+        <div className="space-y-8">
+          {/* Fork: the agent's own keys for outside systems ("Yetkiler ve bağlantılar"). */}
+          <AgentPermissionsTab agentId={agent.id} agentStatus={currentAgent.status} />
           <ConfigurationTab
             agent={agent}
             companyId={resolvedCompanyId ?? undefined}

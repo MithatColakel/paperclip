@@ -91,6 +91,8 @@ describe("CompanySettingsNav", () => {
     expect(getCompanySettingsTab("/PAP/company/settings/instance/ai-accounts")).toBe("instance-ai-accounts");
     expect(getCompanySettingsTab("/PAP/company/settings/claude-accounts")).toBe("claude-accounts");
     expect(getCompanySettingsTab("/company/settings/devices")).toBe("devices");
+    expect(getCompanySettingsTab("/PAP/company/settings/agent-permissions")).toBe("agent-permissions");
+    expect(getCompanySettingsTab("/PAP/company/settings/rooms")).toBe("rooms");
   });
 
   function renderNav(
@@ -139,6 +141,8 @@ describe("CompanySettingsNav", () => {
           { value: "export", label: "Export" },
           { value: "import", label: "Import" },
           { value: "members", label: "Members" },
+          { value: "rooms", label: "Rooms and decisions" },
+          { value: "agent-permissions", label: "Agent permissions" },
           { value: "secrets", label: "Secrets" },
           { value: "instance-profile", label: "Profile" },
           { value: "instance-environments", label: "Environments" },
@@ -230,6 +234,8 @@ describe("CompanySettingsNav", () => {
       "export",
       "import",
       "members",
+      "rooms",
+      "agent-permissions",
       "secrets",
       "instance-profile",
       "instance-environments",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AGENT_DETAIL_NAVIGATION,
+  PERMISSIONS_VIEW_LABEL_KEY,
   agentDetailHref,
   agentLegacyAuditSection,
   agentScopedAuditHref,
@@ -21,6 +22,12 @@ describe("agent detail navigation", () => {
       "api-keys",
       "revisions",
     ]);
+  });
+
+  it("names the permissions view after the agent's own keys and connections (fork)", () => {
+    const permissions = AGENT_DETAIL_NAVIGATION.flatMap((section) => section.items).find((item) => item.value === "permissions");
+    expect(permissions?.label).toBe("Permissions and connections");
+    expect(PERMISSIONS_VIEW_LABEL_KEY).toBe("permissions.navLabel");
   });
 
   it("canonicalizes legacy local paths", () => {

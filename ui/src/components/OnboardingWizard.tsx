@@ -149,7 +149,9 @@ import {
   Check,
   Loader2,
   ChevronDown,
+  X,
 } from "lucide-react";
+import { useForkTranslation } from "../i18n";
 
 type Step = 0 | 1 | 2 | 3 | 4 | 5;
 // Plugin/external adapters use arbitrary type ids, so this mirrors the master
@@ -498,6 +500,7 @@ function OnboardingWizardInner({
     setOnboardingRouteDismissed: setRouteDismissed,
   } = useDialog();
   const { companies, setSelectedCompanyId, loading: companiesLoading } = useCompany();
+  const { t: forkT } = useForkTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -2754,6 +2757,17 @@ function OnboardingWizardInner({
           className="fixed inset-0 z-50 flex"
           onKeyDown={handleKeyDown}
         >
+          {/* Fork: a visible way out. Upstream removed the close button, which left
+              Escape as the only exit and trapped mouse and touch users. */}
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label={forkT("common.close")}
+            title={forkT("common.close")}
+            className="absolute right-4 top-4 z-10 flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
           {/* Form column — the wizard opens directly on step 1, so there is no
               front-door choice ahead of it, and it fills the width on every
               step (the mission step's half-width split is gone). */}

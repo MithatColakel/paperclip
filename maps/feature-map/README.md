@@ -105,6 +105,16 @@ Use this index to open a recipe or copy its feature and full capability IDs.
 | `instance-operations` | [Instance operations](instance-operations.md) | `instance-operations/install-update`, `instance-operations/server-service`, `instance-operations/configuration`, `instance-operations/diagnostics`, `instance-operations/backup`, `instance-operations/runtime-setup` |
 | `cli-operations` | [CLI/API and local worktrees](cli-operations.md) | `cli-operations/context`, `cli-operations/domain-commands`, `cli-operations/outputs`, `cli-operations/run-controls`, `cli-operations/worktree-instances`, `cli-operations/feedback-export` |
 
+### Rooms, releases, and creative work (fork)
+
+| Feature ID | Recipe | Capability IDs |
+| --- | --- | --- |
+| `departments` | [Rooms and the Decision Center](departments.md) | `departments/rooms`, `departments/decision-routing`, `departments/decision-center`, `departments/standing-rules` |
+| `roadmap` | [Roadmap, releases, and release notes](roadmap.md) | `roadmap/items`, `roadmap/task-links`, `roadmap/blocked-waits`, `roadmap/checklist`, `roadmap/release-notes`, `roadmap/version-history` |
+| `creative` | [Creative pipeline and design proposals](creative.md) | `creative/pieces`, `creative/versions`, `creative/comments`, `creative/design-screens`, `creative/performance` |
+| `agent-work` | [Agent work](agent-work.md) | `agent-work/overview` |
+| `agent-permissions` | [Agent permissions and company systems](agent-permissions.md) | `agent-permissions/grants`, `agent-permissions/company-systems`, `agent-permissions/overview`, `agent-permissions/run-brief` |
+
 ### Contributor surfaces
 
 | Feature ID | Recipe | Capability IDs |

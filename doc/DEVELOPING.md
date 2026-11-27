@@ -2,6 +2,8 @@
 
 This project can run fully in local dev without setting up PostgreSQL manually.
 
+Fork: rooms, decisions, releases, creative work and agent permissions (tables, API, permissions, local testing): see [Rooms and releases (fork)](departments.md).
+
 ## Persistent case handoffs
 
 The Cases experiment supports prompt-driven agent workflows on one ordinary task.

@@ -379,3 +379,24 @@ operation logs retain their app authorization. Workspace `_issuePrivacySources` 
 operation privacy metadata protect app-record disclosure; they do not grant or deny
 filesystem execution or task-bound file browsing. Current trust and sandbox policy,
 publication receipts, binding checks, and lifecycle locks remain authoritative.
+
+## Fork: company owner and room deciders
+
+This fork adds to the single human board described above; it does not replace
+it. A company can set up rooms (departments: for example management,
+technology, marketing and a creative studio). Until it does, Paperclip works as
+described above.
+
+With rooms, the board is the company owners and each room's deciders. Every
+question an agent asks people, and every board approval it requests, comes as a
+short decision card of one type (technical, design, creative, marketing,
+pricing, budget, legal and privacy, access and security, strategy). The card
+goes to the people who decide that type, and each person answers their own
+cards in the Decision Center. A decision nobody answers in time goes to the
+company owners. Rooms also hold standing rules their agents follow instead of
+asking again; every run of an agent gets those rules and a summary of its
+permissions.
+
+Work follows releases: finished work is done and keeps its release tag, a task
+that waits says what it waits for, and work that nobody picked up shows as a
+wait in its room. See [departments](departments.md) for the details.

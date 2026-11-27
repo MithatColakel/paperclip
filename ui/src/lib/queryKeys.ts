@@ -654,6 +654,11 @@ export const queryKeys = {
     forTargetIssue: (companyId: string, issueId: string) =>
       ["decisions", companyId, "target", issueId] as const,
   },
+  departments: {
+    list: (companyId: string) => ["departments", companyId] as const,
+    decisionCenter: (companyId: string, view: string) =>
+      ["departments", companyId, "decision-center", view] as const,
+  },
   decisionQueues: {
     list: (companyId: string) => ["decision-queues", companyId] as const,
     items: (companyId: string, key: string) =>

@@ -274,3 +274,25 @@ export { companyObservability } from "./company_observability.js";
 
 export * from "./prompt_injection_prevention.js";
 export { workflows } from "./workflows.js";
+// Fork: departments, decision routing, roadmap (doc/plans/2026-11-26-departmanlar-ve-karar-merkezi.md).
+export {
+  departments,
+  departmentMembers,
+  departmentAgents,
+  departmentProjects,
+  departmentDecisionCategories,
+  departmentStandingRules,
+  decisionRoutes,
+} from "./departments.js";
+export {
+  roadmapItems,
+  roadmapItemIssues,
+  creativeItems,
+  creativeVersions,
+  creativeComments,
+  performanceMetrics,
+  designScreens,
+  roadmapReleaseNotes,
+} from "./roadmap.js";
+export { agentIntegrationGrants, companyIntegrationDefinitions } from "./agent_integrations.js";
+export { issueWaitReasons } from "./issue_wait_reasons.js";

@@ -24,6 +24,7 @@ import { mergeWakeEpochs, type createResourceWaits } from "../resource-waits/ind
 import type { companySkillService } from "../company-skills.js";
 import { connectionIntentService } from "../connection-intents.js";
 import { prepareConnectionInstructionDelivery } from "../connection-instructions.js";
+import { deliverAgentRunBrief } from "../agent-integration-run-brief.js";
 import { applyConnectorSkills, prepareConnectorSkillDelivery, resolveConnectorAssignments } from "../connector-runtime.js";
 import { resolveManagedGitHubIdentitySelection } from "../git-credentials.js";
 import { resolveAssignedConnectionInstructionsForRun } from "../native-runtime/assigned-mcp-tools.js";
@@ -374,6 +375,10 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
     resolve: () => resolveAssignedConnectionInstructionsForRun(db, { companyId: agent.companyId, agentId: agent.id, runId: run.id }),
     context, config: connectorDelivery.config, native: agent.adapterType === "paperclip_runner",
   }));
+  // Fork: every run carries the agent's run brief: its permission summary (plan §7.6) and its rooms' active
+  // standing rules (§5.3); never in the wake, so resumes keep their prompt.
+  ({ runtimeConfig } = await deliverAgentRunBrief(db,
+    { companyId: agent.companyId, agentId: agent.id, native: agent.adapterType === "paperclip_runner" }, { context, runtimeConfig }));
   const agentIdentity = supportsManagedAgentIdentity(agent.adapterType, agent.adapterConfig, run.runtimeMode === "native" ? run.driverKind : undefined)
     ? await time("configuration_agent_identity", () => agentIdentityService(db).ensureAgentIdentity(agent.companyId, agent.id))
     : undefined;

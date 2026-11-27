@@ -688,7 +688,7 @@ If you are stuck or blocked:
 - Do not reassign work or create a task for a manager or another agent merely because you are stuck. Reporting lines and titles do not grant access or authority.
 - For human-only actions, such as connection authorization or an administrator decision, use the connection/approval flow when available. Otherwise save an interaction with `resolverPolicy: "human_only"` and `continuationPolicy: "wake_assignee"` on the current task and leave it `in_review` with yourself assigned; a comment alone is not a waiting path. Omitting the resolver policy defaults to `anyone`.
 - Verify the recipient's concrete capability and permission before offering delegation as an option or creating a bounded task for them. Never delegate to bypass a permission denial. A human answer does not itself grant permission; downstream actions still enforce their own authorization.
-- If another issue is the actual blocker, use `blockedByIssueIds` and `blocked`. Do not create an extra handoff that cannot resolve the blocker.
+- If another issue is the actual blocker, use `blockedByIssueIds` and `blocked`. Do not create an extra handoff that cannot resolve the blocker. Work that only waits for its release to ship is `done`, not `blocked`; a wait on a person, a device or a date is `blocked` with a `waitReason` (see [Release tasks and waits](release-work.md)).
 
 ---
 
@@ -1028,7 +1028,86 @@ PATCH /api/issues/{issueId}
 }
 ```
 
-Use your authenticated agent ID and keep all references in the same company. This self-owned blocker is not a substitute for a human-input interaction. Recovery remains bounded; repeated failed writes do not justify escalating your permissions.
+Use your authenticated agent ID and keep all references in the same company. This self-owned blocker is not a substitute for a human-input interaction. Recovery remains bounded; repeated failed writes do not justify escalating your permissions. For a wait on a person, a device or a date that you do not own, state it with `waitReason` instead (it wakes nobody); see [Release tasks and waits](release-work.md).
+
+### Board questions in a company with rooms
+
+A company can set up rooms (departments). `GET /api/companies/{companyId}/departments` answers `enabled: true` once it has them. From then on every question you ask people carries a short **decision card**, and Paperclip sends it to the people who decide its type. Without rooms the fields below are optional and nothing changes.
+
+The rule covers `POST /api/issues/{issueId}/interactions` of every kind except `suggest_tasks`, and `POST /api/companies/{companyId}/approvals` with `type: "request_board_approval"`. A question addressed to an agent (`addresseeAgentId`) or asked in an agent chat is not a board question and needs no card.
+
+Fields next to the usual body:
+
+- `decisionCategory` (required): `technical`, `design`, `creative`, `marketing`, `pricing`, `budget`, `legal_privacy`, `access_security` or `strategy`. It decides which room's people get the card.
+- `decisionCard` (required):
+  - `question`: one plain question, at most 100 characters, a single `?`, no task key such as `VPN-12` and no jargon.
+  - `what` (at most 300 characters), `why` (300), `ifYes` (240) and `ifNo` (240): one or two sentences each.
+  - `media` (optional, at most 6): `{ "attachmentId": "<attachment of this task>", "caption": "…" }`. **Required** for `design` and `creative` cards: upload the image or video to the task first (`POST /api/companies/{companyId}/issues/{issueId}/attachments`).
+  - `technicalDetails` (optional, up to 20,000 characters): the folded part for details, logs and links.
+- `decisionUrgency` (optional): `normal` (default; answer by 24 hours, sent on to the company owners after 48 hours) or `urgent` (2 hours, sent on after 4 hours). Use `urgent` only when waiting costs money or users now.
+- `decisionDepartmentKey` (optional): a room key, such as `teknoloji`, when the question belongs to a room other than the one its category names.
+
+One card asks one question. `ask_user_questions` holds one question, `request_item_verdicts` at most 5 items and `request_checkbox_confirmation` at most 5 options. Open one card per question; never bundle a day's questions into one card.
+
+```json
+POST /api/issues/{issueId}/interactions
+{
+  "kind": "request_confirmation",
+  "idempotencyKey": "confirmation:{issueId}:push-text:v1",
+  "title": "Push text",
+  "continuationPolicy": "wake_assignee",
+  "payload": { "version": 1, "prompt": "Send the Friday push with text A?", "acceptLabel": "Send", "rejectLabel": "Change it" },
+  "decisionCategory": "marketing",
+  "decisionUrgency": "normal",
+  "decisionCard": {
+    "question": "Send the Friday push with text A?",
+    "what": "One push to all free users in Saudi Arabia on Friday 19:00.",
+    "why": "Text A had 2x the opens of text B in last week's test.",
+    "ifYes": "It goes out on Friday 19:00.",
+    "ifNo": "Nothing is sent; I write a new text from your note.",
+    "technicalDetails": "Segment: free_sa. Test: 1,200 users per text."
+  }
+}
+```
+
+A card that breaks a rule is refused, and the answer lists every fix. Correct all of them and send it again:
+
+```json
+422 { "code": "decision_card_invalid", "error": "This board question does not follow the decision card rules. …", "details": { "code": "decision_card_invalid", "problems": ["decisionCard.question: …", "A Tasarım card must show what is decided: …"] } }
+```
+
+The card's people answer it, and Paperclip sets `resolverPolicy: "human_only"` for you. An agent that tries to answer a routed question gets 403 `decision_requires_person`. After the card is saved, set the task `in_review` as usual.
+
+When the answer wakes you, read how it ended. A plain "no" and "no, change it and ask again" look the same on the answered question:
+
+```
+GET /api/issues/{issueId}/decision-outcomes
+→ { "issueId": "…", "decisions": [{ "routeId": "…", "subjectKind": "interaction" | "approval", "subjectId": "<question or approval id>", "category": "marketing", "department": { "key": "pazarlama", … }, "outcome": "changes_requested", "createdAt": "…" }] }
+```
+
+`decisions` is newest first. `outcome` is one of:
+
+- `approved` or `answered`: go on. For a creative or design piece, this is when you may move it to `final` or `live`; before a person's yes on its newest version that move answers 403 `creative_stage_needs_approval`.
+- `rejected`: a plain no. Stop that work.
+- `changes_requested`: change the work as the note says (the rejection reason on the question, or the approval's `decisionNote`), then open a new card.
+- `expired` or `cancelled`.
+- `null` while the decision is open.
+
+### Waiting work in a company with rooms
+
+Approved work goes straight to the agent who builds it, and the room shows work that waits instead. Two read-only routes list it:
+
+- `GET /api/departments/{departmentId}/flow-waits`: one room.
+- `GET /api/companies/{companyId}/flow-waits`: every room, each task once, with the rooms that hold it.
+
+Each answer has two lists:
+
+- `unassigned`: open tasks (`backlog` or `todo`) of the room (of its products, or linked to its open releases and campaigns; every campaign for the room that decides marketing) with no assignee at all.
+- `coordinator`: open build tasks (linked to an open release or campaign) assigned to the room's lead agent that have not moved for more than 24 hours.
+
+A wait starts at the later of the task's creation and its last change in the activity log: an assignee change, and for the coordinator list also a status change. `sinceBasis` says which (`created`, `assignee_changed`, `moved`). Comments and other edits do not count. A change that wrote no activity entry of its own is not seen, so that wait counts from the creation or the last logged change.
+
+Board users and agents with company-wide read access may call both routes. A key scoped to one task or test gets 403 `scoped_key_denied`; a low-trust agent gets 403 `flow_waits_access_denied`. Tasks you may not read are neither listed nor counted. The other room-, release- and company-wide reads keep the same boundary, with 403 `task_list_access_denied` for a low-trust agent: `GET /api/departments/{departmentId}/open-work`, `GET /api/roadmap-items/{id}`, `GET /api/companies/{companyId}/creative-items`, `GET /api/projects/{projectId}/design-screens` and `GET /api/companies/{companyId}/issue-release-tags`.
 
 ### Issue-thread confirmations
 

@@ -620,7 +620,11 @@ function Setup({
   }, [savedAgent.data, companyId, connectionAdapter, brandType]);
 
   async function saveDraft(nextConnection = connection, exit = false, testedConfig?: Record<string, unknown>) {
-    if (!created || completed) return;
+    if (!created || completed) {
+      // Nothing to save yet (or already saved): leaving must still work.
+      if (exit) navigate("/agents/all");
+      return;
+    }
     const binding = runtimeAiBinding ?? nextConnection?.aiConnection;
     const config = testedConfig ?? buildConfig(nextConnection);
     const staged: Array<{ remove: () => Promise<unknown> }> = [];

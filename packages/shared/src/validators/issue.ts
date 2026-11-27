@@ -40,6 +40,7 @@ import {
   REQUEST_ITEM_VERDICTS_ITEM_LIMIT,
 } from "../constants.js";
 import { multilineTextSchema } from "./text.js";
+import { decisionRejectInputFields, decisionRoutingInputFields } from "../departments.js";
 import {
   lowTrustReviewPresetPolicySchema,
   trustAuthorizationPolicySchema,
@@ -1978,6 +1979,8 @@ const createIssueThreadInteractionCommon = {
   resolverPolicy: issueThreadInteractionResolverPolicySchema.optional(),
   addresseeAgentId: z.string().guid().nullable().optional(),
   addresseeUserId: z.string().trim().min(1).nullable().optional(),
+  // Fork: decision routing by type and the short decision card (departments.ts).
+  ...decisionRoutingInputFields,
 };
 
 // Validate dual representations on creation, not when reading historical rows.
@@ -2173,6 +2176,8 @@ export type ResolveConfirmationFromComment = z.infer<typeof resolveConfirmationF
 
 export const rejectIssueThreadInteractionSchema = z.object({
   reason: z.string().trim().max(4000).optional(),
+  // Fork: "no, change it and ask again" instead of a plain no (departments.ts).
+  ...decisionRejectInputFields,
 });
 export type RejectIssueThreadInteraction = z.infer<
   typeof rejectIssueThreadInteractionSchema

@@ -92,6 +92,18 @@ const AuditHub = lazy(() => import("./pages/audit/AuditHub").then((module) => ({
 const Costs = lazy(() => import("./pages/Costs").then((module) => ({ default: module.Costs })));
 const WhatNeedsMe = lazy(() => import("./pages/WhatNeedsMe").then((module) => ({ default: module.WhatNeedsMe })));
 const DecisionQueuePage = lazy(() => import("./pages/DecisionQueuePage").then((module) => ({ default: module.DecisionQueuePage })));
+const DecisionCenter = lazy(() => import("./pages/departments/DecisionCenter").then((module) => ({ default: module.DecisionCenter })));
+const Building = lazy(() => import("./pages/departments/Building").then((module) => ({ default: module.Building })));
+const RoomPage = lazy(() => import("./pages/departments/RoomPage").then((module) => ({ default: module.RoomPage })));
+const Roadmap = lazy(() => import("./pages/departments/Roadmap").then((module) => ({ default: module.Roadmap })));
+const RoadmapItemPage = lazy(() => import("./pages/departments/RoadmapItemPage").then((module) => ({ default: module.RoadmapItemPage })));
+const CreativePipeline = lazy(() => import("./pages/departments/CreativePipeline").then((module) => ({ default: module.CreativePipeline })));
+const CreativeItemPage = lazy(() => import("./pages/departments/CreativeItemPage").then((module) => ({ default: module.CreativeItemPage })));
+const AgentWork = lazy(() => import("./pages/departments/AgentWork").then((module) => ({ default: module.AgentWork })));
+const VersionHistory = lazy(() => import("./pages/departments/VersionHistory").then((module) => ({ default: module.VersionHistory })));
+const AgentPermissionsOverview = lazy(() => import("./pages/departments/AgentPermissionsOverview").then((module) => ({ default: module.AgentPermissionsOverview })));
+// Fork (room setup): Settings › Odalar ve kararlar.
+const RoomSettings = lazy(() => import("./pages/departments/RoomSettings").then((module) => ({ default: module.RoomSettings })));
 const BoardChat = lazy(() => import("./pages/BoardChat").then((module) => ({ default: module.BoardChat })));
 const CompanySettings = lazy(() => import("./pages/CompanySettings").then((module) => ({ default: module.CompanySettings })));
 const CompanyConnections = lazy(() => import("./pages/CompanyConnections").then((module) => ({ default: module.CompanyConnections })));
@@ -267,6 +279,8 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       {/* Fork: every member's Claude accounts and devices pages; declared before the plugin settings catch-all. */}
       <Route path="company/settings/claude-accounts" element={<ClaudeAccounts />} />
       <Route path="company/settings/devices" element={<ExecutionDevices />} />
+      <Route path="company/settings/agent-permissions" element={<AgentPermissionsOverview />} />
+      <Route path="company/settings/rooms" element={<RoomSettings />} />
       <Route path="company/settings/:settingsRoutePath/*" element={<CompanySettingsPluginPage />} />
       <Route path="skills/sources" element={<SkillSources />} />
       <Route path="skills/sources/:sourceId" element={<SkillSources />} />
@@ -416,6 +430,15 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       ) : null}
       <Route path="decisions" element={<WhatNeedsMe />} />
       <Route path="decisions/queues/:key" element={<DecisionQueuePage />} />
+      <Route path="decision-center" element={<DecisionCenter />} />
+      <Route path="building" element={<Building />} />
+      <Route path="rooms/:roomKey" element={<RoomPage />} />
+      <Route path="roadmap" element={<Roadmap />} />
+      <Route path="roadmap/:itemId" element={<RoadmapItemPage />} />
+      <Route path="roadmap/versions/:projectId" element={<VersionHistory />} />
+      <Route path="creative" element={<CreativePipeline />} />
+      <Route path="creative/:itemId" element={<CreativeItemPage />} />
+      <Route path="agent-work" element={<AgentWork />} />
       {/* Combined Inbox + Task List: Inbox is a view inside Tasks. Every /inbox/* URL still
           resolves — it redirects into the matching view — and with the flag off
           (or in the legacy shell) the standalone pages stay. /inbox/requests
@@ -833,6 +856,15 @@ export function App() {
             </>
           ) : null}
           <Route path="decisions" element={<UnprefixedBoardRedirect />} />
+          <Route path="decision-center" element={<UnprefixedBoardRedirect />} />
+          <Route path="building" element={<UnprefixedBoardRedirect />} />
+          <Route path="rooms/:roomKey" element={<UnprefixedBoardRedirect />} />
+          <Route path="roadmap" element={<UnprefixedBoardRedirect />} />
+          <Route path="roadmap/:itemId" element={<UnprefixedBoardRedirect />} />
+          <Route path="roadmap/versions/:projectId" element={<UnprefixedBoardRedirect />} />
+          <Route path="creative" element={<UnprefixedBoardRedirect />} />
+          <Route path="creative/:itemId" element={<UnprefixedBoardRedirect />} />
+          <Route path="agent-work" element={<UnprefixedBoardRedirect />} />
           <Route path="u/:userSlug" element={<UnprefixedBoardRedirect />} />
           <Route path="skills/studio" element={<UnprefixedBoardRedirect />} />
           <Route path="skills/studio/new" element={<UnprefixedBoardRedirect />} />

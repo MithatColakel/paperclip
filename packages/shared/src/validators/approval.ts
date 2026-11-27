@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { APPROVAL_TYPES } from "../constants.js";
 import { multilineTextSchema } from "./text.js";
+import { decisionRoutingInputFields } from "../departments.js";
 
 export const createApprovalSchema = z.object({
   type: z.enum(APPROVAL_TYPES),
   requestedByAgentId: z.string().guid().optional().nullable(),
   payload: z.record(z.string(), z.unknown()),
   issueIds: z.array(z.string().guid()).optional(),
+  // Fork: decision routing by type and the short decision card (departments.ts).
+  ...decisionRoutingInputFields,
 });
 
 export type CreateApproval = z.infer<typeof createApprovalSchema>;

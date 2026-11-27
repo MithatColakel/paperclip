@@ -1,4 +1,9 @@
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
+import {
+  clearApprovalOutcomeAfterResubmit,
+  decisionRoutingService,
+  recordApprovalOutcomeAfterDecision,
+} from "../services/departments/index.js";
 import { eq } from "drizzle-orm";
 import { agents, heartbeatRuns, type Db } from "@paperclipai/db";
 import {
@@ -343,7 +348,14 @@ export function approvalRoutes(
       ? rawIssueIds.filter((value: unknown): value is string => typeof value === "string")
       : [];
     const uniqueIssueIds = Array.from(new Set(issueIds));
-    const { issueIds: _issueIds, ...approvalInput } = req.body;
+    const {
+      issueIds: _issueIds,
+      decisionCategory,
+      decisionDepartmentKey,
+      decisionCard,
+      decisionUrgency,
+      ...approvalInput
+    } = req.body;
     const actor = getActorInfo(req);
     const requestedByAgentId = await resolveApprovalRequester(
       companyId,
@@ -358,6 +370,23 @@ export function approvalRoutes(
             { strictMode: strictSecretsMode },
           )
         : approvalInput.payload;
+
+    // Fork: route the approval to the people who decide its type, and check
+    // the short decision card on board approvals agents ask for (departments).
+    const decisionRoute = await decisionRoutingService(db).prepare({
+      companyId,
+      subjectKind: "approval",
+      kind: approvalInput.type,
+      payload: approvalInput.payload,
+      issueId: uniqueIssueIds[0] ?? null,
+      issueProjectId: null,
+      creatorAgentId: requestedByAgentId ?? actor.agentId ?? null,
+      category: decisionCategory ?? (approvalInput.type === "hire_agent" ? "access_security" : null),
+      departmentKey: decisionDepartmentKey ?? null,
+      card: decisionCard,
+      urgency: decisionUrgency ?? null,
+      enforceCard: actor.actorType === "agent" && approvalInput.type === "request_board_approval",
+    });
 
     // Fork: the approval and its issue links commit together, so a rejected
     // link (another company's issue, or a missing one) leaves no pending approval.
@@ -395,6 +424,32 @@ export function approvalRoutes(
       details: { type: approval.type, issueIds: uniqueIssueIds },
     });
 
+    if (decisionRoute) {
+      const route = await decisionRoutingService(db).record({
+        companyId,
+        subjectKind: "approval",
+        subjectId: approval.id,
+        issueId: uniqueIssueIds[0] ?? null,
+        prepared: decisionRoute,
+      });
+      await logActivity(db, {
+        companyId,
+        actorType: actor.actorType,
+        actorId: actor.actorId,
+        agentId: actor.agentId,
+        action: "decision.routed",
+        entityType: "approval",
+        entityId: approval.id,
+        details: {
+          routeId: route?.id ?? null,
+          departmentId: decisionRoute.departmentId,
+          category: decisionRoute.category,
+          deciderUserIds: decisionRoute.deciderUserIds,
+          source: decisionRoute.source,
+        },
+      });
+    }
+
     res.status(201).json(redactApprovalPayload(approval));
   });
 
@@ -407,6 +462,22 @@ export function approvalRoutes(
     res.json(issues);
   });
 
+  /** Fork: an approval routed to a department is decided by its deciders or a company owner. */
+  async function assertApprovalDecider(req: Request, res: Response, approvalId: string): Promise<boolean> {
+    if (req.actor.type === "board" && req.actor.source === "local_implicit") return true;
+    const approval = await svc.getById(approvalId);
+    if (!approval) return true;
+    const denial = await decisionRoutingService(db).checkResolution({
+      companyId: approval.companyId,
+      subjectKind: "approval",
+      subjectId: approvalId,
+      actor: { type: "user", userId: req.actor.userId ?? "board" },
+    });
+    if (!denial) return true;
+    res.status(denial.status).json({ error: denial.message, code: denial.code, details: denial.details });
+    return false;
+  }
+
   router.post("/approvals/:id/approve", validate(approveApprovalSchema), async (req, res) => {
     assertBoard(req);
     const id = req.params.id as string;
@@ -414,6 +485,7 @@ export function approvalRoutes(
       res.status(404).json({ error: "Approval not found" });
       return;
     }
+    if (!(await assertApprovalDecider(req, res, id))) return;
     const decidedByUserId = req.actor.userId ?? "board";
     let payloadPatch: Record<string, unknown> | undefined;
     let placement: ReturnType<typeof hirePlacementCheck> | undefined;
@@ -457,6 +529,8 @@ export function approvalRoutes(
       : await svc.approve(id, decidedByUserId, req.body.decisionNote);
     // Fork: the move's wakes and device re-check, now that the activation has committed.
     await placement?.afterCommit();
+    // Fork: record how a routed decision ended (inert for approvals without a room route; never throws).
+    if (applied) await recordApprovalOutcomeAfterDecision(db, approval.id, { actorType: "user", actorId: decidedByUserId });
 
     if (applied) {
       const linkedIssues = await issueApprovalsSvc.listIssuesForApproval(approval.id);
@@ -571,8 +645,11 @@ export function approvalRoutes(
       res.status(404).json({ error: "Approval not found" });
       return;
     }
+    if (!(await assertApprovalDecider(req, res, id))) return;
     const decidedByUserId = req.actor.userId ?? "board";
     const { approval, applied } = await svc.reject(id, decidedByUserId, req.body.decisionNote);
+    // Fork: record how a routed decision ended (inert for approvals without a room route; never throws).
+    if (applied) await recordApprovalOutcomeAfterDecision(db, approval.id, { actorType: "user", actorId: decidedByUserId });
 
     if (applied) {
       const linkedIssues = await issueApprovalsSvc.listIssuesForApproval(approval.id);
@@ -609,8 +686,11 @@ export function approvalRoutes(
         res.status(404).json({ error: "Approval not found" });
         return;
       }
+      if (!(await assertApprovalDecider(req, res, id))) return;
       const decidedByUserId = req.actor.userId ?? "board";
       const approval = await svc.requestRevision(id, decidedByUserId, req.body.decisionNote);
+      // Fork: a revision request is a "changes requested" outcome for a routed decision.
+      await recordApprovalOutcomeAfterDecision(db, approval.id, { actorType: "user", actorId: decidedByUserId });
 
       await logActivity(db, {
         companyId: approval.companyId,
@@ -647,6 +727,8 @@ export function approvalRoutes(
         : req.body.payload
       : undefined;
     const approval = await svc.resubmit(id, normalizedPayload);
+    // Fork: a resubmitted approval is open again, so its routed outcome is cleared.
+    await clearApprovalOutcomeAfterResubmit(db, approval.id);
     const actor = getActorInfo(req);
     await logActivity(db, {
       companyId: approval.companyId,

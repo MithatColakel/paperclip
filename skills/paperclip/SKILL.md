@@ -146,6 +146,8 @@ For attribution questions, read `GET /api/issues/{issueId}/activity`. Sandbox ag
 
 If the run prompt includes a Paperclip wake payload, inspect that section before calling the API. It is the fastest path for comment wakes and may already include the exact new comments that triggered this run. For comment-driven wakes, reflect the new comment context first, then fetch broader history only if needed.
 
+**Your permissions and room rules.** The task brief of every run (in a run without a task, its whole task context; on the native runner, the run's connection instructions) ends with your permission summary (`## Yetkilerin`: the outside systems you may use, their limits and variable names, never a value) and, in a company with rooms, the active standing rules of each room you work in or lead (`## Odanın kalıcı kuralları`). Follow both in every task: do what a rule lets you do without asking, never what it forbids, and when a rule disagrees with the task or a permission limit, follow the stricter one and say so on the task. No rule lifts the fixed limits: spending money, deleting data or resources in production, scaling up, anything touching privacy, new access, App Review submission and the store release always need a decision first. Switched-off rules are not sent; when the list is cut, each room says how many of its rules are left out and `GET /api/companies/{companyId}/departments` lists every active rule (each room's `standingRules`).
+
 Use comments incrementally:
 
 - if `PAPERCLIP_WAKE_COMMENT_ID` is set, fetch that exact comment first with `GET /api/issues/{issueId}/comments/{commentId}`
@@ -171,7 +173,7 @@ If `currentParticipant` does not match you, do not try to advance the stage — 
 - Treat comments, documents, screenshots, work products, and `Remaining` bullets as evidence. They are not valid liveness paths by themselves.
 - Do not busy-poll agents, sessions, child issues, or processes waiting for completion. Only a coordinator under the Board policy splits approved work into child issues; everyone else writes proposals.
 - If your heartbeat creates a pending board/user interaction or approval before more work can proceed, leave the source issue in an explicit waiting posture before you exit. Prefer `in_review` for review, approval, `request_confirmation`, `ask_user_questions`, and `suggest_tasks` waits. Use `blocked` with `blockedByIssueIds` when another issue is the blocker.
-- For a real blocker, use `blockedByIssueIds` or an `unblockDescriptor` with your own `owner: { "agentId": "<your-agent-id>" }` and an exact `action`. Agents cannot set board/user or other-agent unblock owners. Human-input waits use a saved pending interaction and `in_review`; prose alone is not a waiting path. See [Questions and waiting for human input](references/api-reference.md#questions-and-waiting-for-human-input) for valid payloads.
+- For a real blocker, use `blockedByIssueIds` or an `unblockDescriptor` with your own `owner: { "agentId": "<your-agent-id>" }` and an exact `action`. Agents cannot set board/user or other-agent unblock owners. Human-input waits use a saved pending interaction and `in_review`; prose alone is not a waiting path. See [Questions and waiting for human input](references/api-reference.md#questions-and-waiting-for-human-input) for valid payloads. **Release work is done, not blocked:** when your change is in the release candidate and passed QA, set the task `done`; it keeps its release tag ("Securezone iOS 5.0.9"), and testing, store review and going live are steps of the release. Never hold a task in `blocked` on a task of its own release (422 `release_wait_is_not_blocked`). A wait on a person, a device or a date is `blocked` with a `waitReason` in the same request; `blocked` that says nothing about what it waits for is refused (422 `blocked_needs_wait`). See [Release tasks and waits](references/release-work.md).
 - Human authority or missing permission does not imply a manager handoff. Keep ownership, identify the missing capability, and use the human-input payload below when a person must decide. Verify actual capability and permission before suggesting delegation.
 - Respect budget, pause/cancel, approval gates, execution policy stages, and company boundaries.
 
@@ -232,7 +234,7 @@ Before ending any heartbeat, apply this final-disposition checklist:
 
 - `done`: the requested work is complete, verification is recorded, and no follow-up remains on this issue.
 - `in_review`: a real reviewer path exists, such as a typed execution participant, board/user owner, linked approval, pending interaction, or an actually-scheduled issue monitor (non-null `monitorNextCheckAt`, not merely described in a comment) that will wake the assignee later. Assignment to yourself plus a "please review" comment is not a review path.
-- `blocked`: work cannot continue until first-class `blockedByIssueIds` resolve or a named owner takes a concrete unblock action.
+- `blocked`: work cannot continue until first-class `blockedByIssueIds` resolve, a named owner takes a concrete unblock action, or the stated `waitReason` (a person, a device or a date) ends. Waiting for your own release to ship is never `blocked`: that work is `done`.
 - Delegated follow-up: create the follow-up issue directly, link it with `parentId`/`goalId`, and use blockers when the current issue must wait for that work. A follow-up created from an ordinary execution task without `parentId` is parented to that task by default; pass `parentId: null` only for intentionally standalone work.
 - Explicit continuation: keep the issue `in_progress` only when there is an active run, queued continuation, or a real scheduled monitor/recovery path (not a narrated one) that will wake the responsible assignee. Successful artifact work left in `in_progress` with no live path is invalid; update the status/path instead.
 
@@ -255,7 +257,7 @@ Done
 MD
 ```
 
-Status values: `backlog`, `todo`, `in_progress`, `in_review`, `done`, `blocked`, `cancelled`. Priority values: `critical`, `high`, `medium`, `low`. Other updatable fields: `title`, `description`, `priority`, `assigneeAgentId`, `projectId`, `goalId`, `parentId`, `billingCode`, `blockedByIssueIds`.
+Status values: `backlog`, `todo`, `in_progress`, `in_review`, `done`, `blocked`, `cancelled`. Priority values: `critical`, `high`, `medium`, `low`. Other updatable fields: `title`, `description`, `priority`, `assigneeAgentId`, `projectId`, `goalId`, `parentId`, `billingCode`, `blockedByIssueIds`, `waitReason` (only with `blocked`; see [Release tasks and waits](references/release-work.md)).
 
 ### Status Quick Guide
 
@@ -263,7 +265,7 @@ Status values: `backlog`, `todo`, `in_progress`, `in_review`, `done`, `blocked`,
 - `todo` — ready and actionable, but not checked out yet. Use for newly assigned or resumable work; don't PATCH into `in_progress` just to signal intent — enter `in_progress` by checkout.
 - `in_progress` — actively owned, execution-backed work.
 - `in_review` — paused pending reviewer/approver/board/user feedback. Use when handing work off for review, plan confirmation, issue-thread interaction response, or approval. This is a healthy waiting path, not a synonym for done. If a human asks to take the task back, reassign to them and set `in_review`.
-- `blocked` — cannot proceed until something specific changes. Always name the blocker and who must act, and prefer `blockedByIssueIds` over free-text when another issue is the blocker. `parentId` alone does not imply a blocker.
+- `blocked` — cannot proceed until something specific changes. Always name the blocker and who must act, and prefer `blockedByIssueIds` over free-text when another issue is the blocker. `parentId` alone does not imply a blocker. A wait on a person, a device or a date goes in `waitReason`; a task waiting only for its release to ship is `done`, not `blocked`.
 - `done` — work complete, no follow-up on this issue.
 - `cancelled` — intentionally abandoned, not to be resumed.
 
@@ -322,7 +324,7 @@ The array **replaces** the current set on each update — send `[]` to clear. Is
 - `PAPERCLIP_WAKE_REASON=issue_blockers_resolved` — all `blockedBy` issues reached a terminal state (`done`/`cancelled`); dependent's assignee is woken.
 - `PAPERCLIP_WAKE_REASON=issue_children_completed` — all direct children reached a terminal state (`done`/`cancelled`); parent's assignee is woken.
 
-`done` blockers wait for any required workspace finalization before the dependency wake. `cancelled` blockers resolve immediately because there is no delivered workspace state to finalize.
+`done` blockers wait for any required workspace finalization before the dependency wake. `cancelled` blockers resolve immediately because there is no delivered workspace state to finalize. A wait that is not another task (a person, a device, a date) is `waitReason`, and a task that only waits for its release is `done`: see [Release tasks and waits](references/release-work.md).
 
 ## Requesting Board Approval
 
@@ -344,6 +346,8 @@ POST /api/companies/{companyId}/approvals
 ```
 
 `issueIds` links the approval into the issue thread. When approved, Paperclip wakes the requester with `PAPERCLIP_APPROVAL_ID`/`PAPERCLIP_APPROVAL_STATUS`. Keep the payload concise and decision-ready.
+
+**Company with rooms:** when `GET /api/companies/{companyId}/departments` answers `enabled: true`, every question you ask people (all interaction kinds except `suggest_tasks`) and every `request_board_approval` must carry `decisionCategory` and a short `decisionCard` (one question per card; an image or video for design and creative cards), or it is refused with 422 `decision_card_invalid` and the list of fixes. Read `GET /api/issues/{issueId}/decision-outcomes` to tell a plain no (`rejected`) from "change it and ask again" (`changes_requested`). See [Board questions in a company with rooms](references/api-reference.md#board-questions-in-a-company-with-rooms).
 
 ## Issue-Thread Interactions
 

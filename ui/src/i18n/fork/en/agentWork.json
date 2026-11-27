@@ -1,0 +1,193 @@
+{
+  "agentWork": {
+    "title": "Agent work",
+    "subtitle": "What the agents are doing now, and where work is waiting.",
+    "summary": {
+      "runs_one": "{{count}} run going now",
+      "runs_other": "{{count}} runs going now",
+      "noRuns": "Nothing running now",
+      "agents_one": "{{count}} agent working",
+      "agents_other": "{{count}} agents working",
+      "queuedRuns_one": "{{count}} run waiting for a slot",
+      "queuedRuns_other": "{{count}} runs waiting for a slot",
+      "decisions_one": "{{count}} task waiting for a decision",
+      "decisions_other": "{{count}} tasks waiting for a decision",
+      "limits_one": "{{count}} agent waiting for a limit",
+      "limits_other": "{{count}} agents waiting for a limit"
+    },
+    "refresh": "Refreshes on its own · Last: {{time}}",
+    "links": {
+      "agents": "Agents",
+      "decisionCenter": "Decision center"
+    },
+    "notEnabledText": "Agent work shows here once the company's rooms are set up. Until then, see the agents on the Agents page.",
+    "openAgents": "Open the Agents page",
+    "loadError": "Could not load agent work.",
+    "loadErrorDetail": "Error: {{message}}",
+    "filters": {
+      "room": "Room",
+      "allRooms": "All",
+      "noRoom": "Without a room",
+      "view": "View"
+    },
+    "views": {
+      "agents": "By agent",
+      "timeline": "Today's timeline",
+      "flow": "Flow"
+    },
+    "agents": {
+      "workingTitle": "Working agents",
+      "workingCount": "Agents: {{agents}} · Runs: {{runs}}",
+      "workingCountQueued": "Agents: {{agents}} · Runs: {{runs}} · Waiting for a slot: {{queued}}",
+      "workingHint": "An agent can work on several tasks at once.",
+      "noneWorking": "No agent is working right now.",
+      "waitingTitle": "Not working, work is waiting",
+      "waitingCount": "Agents: {{count}}",
+      "waitingHint": "Their work waits for a decision, its turn, or a limit.",
+      "idleShow_one": "Idle: {{count}} agent · show",
+      "idleShow_other": "Idle: {{count}} agents · show",
+      "idleHide_one": "Idle: {{count}} agent · hide",
+      "idleHide_other": "Idle: {{count}} agents · hide",
+      "lastRun": "Last run: {{time}}",
+      "neverRan": "Has not run yet",
+      "emptyTitle": "No agents in this room",
+      "emptyText": "The selected room has no agents. Pick another room.",
+      "noAgentsTitle": "No agents yet",
+      "noAgentsText": "Once agents are added, their work shows here.",
+      "status": {
+        "idle": "Idle",
+        "active": "Idle",
+        "running": "Working",
+        "paused": "Paused",
+        "error": "Error",
+        "pending_approval": "Waiting for approval"
+      }
+    },
+    "slots": {
+      "title_one": "At most {{count}} task at once",
+      "title_other": "At most {{count}} tasks at once",
+      "full": "full",
+      "free_one": "{{count}} slot free",
+      "free_other": "{{count}} slots free",
+      "over": "over the limit"
+    },
+    "run": {
+      "open": "Open run",
+      "started": "Started: {{time}}",
+      "waitingPlace": "Waiting for a slot",
+      "queuedAt": "Queued: {{time}}",
+      "long": "taking long",
+      "privateTask": "Private task",
+      "privateHint": "You can't see this task; only its timing is shown.",
+      "noTask": "No task",
+      "source": {
+        "timer": "Scheduled check",
+        "assignment": "Task run",
+        "on_demand": "Started by hand",
+        "automation": "Automation",
+        "other": "Run"
+      }
+    },
+    "freeSlot": {
+      "title": "Free slot",
+      "text": "{{max}} tasks can run at once; this slot is free.",
+      "withQueue_one": "{{max}} tasks can run at once; this slot is free, but {{count}} task is queued.",
+      "withQueue_other": "{{max}} tasks can run at once; this slot is free, but {{count}} tasks are queued."
+    },
+    "queue": {
+      "count": "Queued {{count}}",
+      "empty": "Nothing queued",
+      "afterDecision": "after the decision",
+      "listLabel": "Queued tasks"
+    },
+    "waiting": {
+      "decision": "Waiting for a decision · {{who}} · {{age}}",
+      "approval": "Waiting for approval"
+    },
+    "limit": {
+      "label": "Waiting for a limit",
+      "credit": "Waiting for credit",
+      "resumes": "Resets: {{time}}",
+      "unknown": "Reset time unknown",
+      "rule": "When the limit is reached, the work waits for the same account to reset."
+    },
+    "timeline": {
+      "title": "Today's timeline",
+      "range": "{{day}} · {{from}}–{{to}}",
+      "rangeAcrossDays": "{{from}} – {{to}}",
+      "hint": "Each bar is one run, from its start to its end. A run still going reaches now.",
+      "agentColumn": "Agent",
+      "now": "Now {{time}}",
+      "laneSub": "{{used}}/{{max}} at once",
+      "barLabel": "{{task}} · {{from}}–{{to}} · {{elapsed}}",
+      "barLabelRunning": "{{task}} · started: {{from}} · {{elapsed}} · still going",
+      "legend": {
+        "running": "Run going",
+        "long": "Going for over 2 hours",
+        "finished": "Finished run",
+        "failed": "Ended with an error",
+        "now": "Now",
+        "limit": "Waiting for a limit"
+      },
+      "stackNote": "One agent's bars never cover each other: runs at the same time, or short runs close together, move to the row below.",
+      "stackedNow": "With more than one row: {{names}}.",
+      "empty": "No runs in the last 12 hours.",
+      "lanesLabel": "Agents' runs"
+    },
+    "flow": {
+      "title": "Flow",
+      "subtitle": "Which stage the work is in now",
+      "stages": {
+        "queued": "Queued",
+        "running": "Running",
+        "inReview": "In review",
+        "waitingDecision": "Waiting for a decision",
+        "doneToday": "Done today"
+      },
+      "oldest": "Oldest: {{age}}",
+      "doneHint": "Finished today",
+      "empty": "No work in this stage",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more",
+      "unassigned": "Unassigned",
+      "deciders": "Decides: {{names}}",
+      "twoStages": "A task can be in two stages at once: it can run while it also waits for a decision.",
+      "openTasks": "Open tasks"
+    },
+    "rail": {
+      "title": "Where is the flow waiting?",
+      "decisions": "Waiting for a decision",
+      "decisionsDeciders": "Decides: {{names}}",
+      "decisionsNone": "No decisions waiting",
+      "oldestWithTask": "Oldest: {{age}} · {{task}}",
+      "oldest": "Oldest: {{age}}",
+      "queue": "Queued",
+      "queueLeaders": "Longest queues: {{list}}",
+      "queueNone": "Nothing queued",
+      "review": "In review",
+      "reviewNone": "Nothing in review",
+      "limits": "Waiting for a limit",
+      "limitsNone": "No agent is waiting for a limit",
+      "doneToday": "Done today",
+      "doneHint": "Tasks finished today",
+      "tasks_one": "{{count}} task",
+      "tasks_other": "{{count}} tasks",
+      "agentsValue_one": "{{count}} agent",
+      "agentsValue_other": "{{count}} agents",
+      "openDecisions": "Open waiting decisions",
+      "unassigned": "Tasks with no owner",
+      "coordinator": "Waiting with a coordinator",
+      "coordinatorHint": "Build tasks that have not moved for over {{hours}} hours",
+      "waitRoom": "{{room}}: {{count}}",
+      "waitRoomsLabel": "Rooms: {{label}}"
+    },
+    "duration": {
+      "underMinute": "under a minute",
+      "minutes": "{{value}} min",
+      "hours": "{{value}} h",
+      "hoursMinutes": "{{hours}} h {{minutes}} min",
+      "days": "{{value}} d",
+      "daysHours": "{{days}} d {{hours}} h"
+    }
+  }
+}

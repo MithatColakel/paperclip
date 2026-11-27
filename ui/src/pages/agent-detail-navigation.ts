@@ -39,12 +39,16 @@ export const AGENT_DETAIL_NAVIGATION: ReadonlyArray<{
   {
     label: "Governance",
     items: [
-      { value: "permissions", label: "Permissions / Trust" },
+      // Fork: the agent's own keys and trust settings; screens show the localized name (PERMISSIONS_VIEW_LABEL_KEY).
+      { value: "permissions", label: "Permissions and connections" },
       { value: "api-keys", label: "API Keys" },
       { value: "revisions", label: "Revisions" },
     ],
   },
 ] as const;
+
+/** Fork: fork-namespace key of the permissions view's name ("Yetkiler ve bağlantılar" / "Permissions and connections"). */
+export const PERMISSIONS_VIEW_LABEL_KEY = "permissions.navLabel";
 
 export function parseAgentDetailView(value: string | null): AgentLocalDetailView {
   if (value === "instructions" || value === "prompts") return "instructions";

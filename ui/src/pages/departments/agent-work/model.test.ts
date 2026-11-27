@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import {
+  ALL_ROOMS,
+  filterByRoom,
+  flowItemHref,
+  flowItemKey,
+  flowWaitFacts,
+  groupAgents,
+  headerCounts,
+  issueHref,
+  NO_ROOM,
+  oldestListedItem,
+  queueLeaders,
+  railFacts,
+  runCounts,
+  runHref,
+  runSourceKey,
+  summaryLine,
+  timelineAgents,
+} from "./model";
+import { emptyFlowWaits, flowItem, makeAgent, sampleFlowWaits, sampleResponse } from "./testFixtures";
+import { HOUR_MS } from "./time";
+
+const NOW = Date.parse("2026-11-26T09:40:00Z");
+const names = (agents: Array<{ name: string }>) => agents.map((agent) => agent.name);
+
+describe("groupAgents", () => {
+  it("splits agents into working, waiting and idle", () => {
+    const groups = groupAgents(sampleResponse(NOW).agents);
+    expect(names(groups.working)).toEqual(["BackendEngineer", "QA"]);
+    // A usage limit first, then the longest queue.
+    expect(names(groups.waiting)).toEqual(["AppReviewGuard", "SecurefieldiOS"]);
+    expect(names(groups.idle)).toEqual(["Deneme", "Metin Yazarı"]);
+  });
+
+  it("orders waiting agents by limit, then the oldest decision, then the queue", () => {
+    const since = (hours: number) => new Date(NOW - hours * HOUR_MS).toISOString();
+    const waitingItem = (hours: number) => ({
+      subjectKind: "interaction" as const,
+      subjectId: `i-${hours}`,
+      issue: { id: `issue-${hours}`, identifier: null, title: "Soru" },
+      question: null,
+      room: null,
+      deciders: [],
+      urgency: "normal" as const,
+      since: since(hours),
+      deadlineAt: null,
+    });
+    const agents = [
+      makeAgent({ id: "queue", name: "Queue", queued: { count: 9, items: [] } }),
+      makeAgent({ id: "new-decision", name: "New decision", waiting: [waitingItem(1)] }),
+      makeAgent({ id: "old-decision", name: "Old decision", waiting: [waitingItem(20)] }),
+      makeAgent({
+        id: "limit",
+        name: "Limit",
+        limitWait: { kind: "device_login", reason: "usage_limit", since: since(1), resumeAt: null },
+      }),
+    ];
+    expect(names(groupAgents(agents).waiting)).toEqual(["Limit", "Old decision", "New decision", "Queue"]);
+  });
+});
+
+describe("filterByRoom", () => {
+  const agents = sampleResponse(NOW).agents;
+  it("keeps all agents, the agents of one room, or the agents without a room", () => {
+    expect(filterByRoom(agents, ALL_ROOMS)).toHaveLength(agents.length);
+    expect(names(filterByRoom(agents, "pazarlama"))).toEqual(["Metin Yazarı"]);
+    expect(names(filterByRoom(agents, NO_ROOM))).toEqual(["Deneme"]);
+    expect(filterByRoom(agents, "kreatif")).toEqual([]);
+  });
+});
+
+describe("header counts and summary", () => {
+  it("counts running runs, queued runs, working agents, decisions and limits", () => {
+    expect(headerCounts(sampleResponse(NOW))).toEqual({
+      runs: 3,
+      queuedRuns: 1,
+      workingAgents: 2,
+      decisions: 1,
+      limits: 1,
+    });
+  });
+
+  it("counts a queued run apart from the running ones, also for a section of agents", () => {
+    const agents = sampleResponse(NOW).agents;
+    expect(runCounts(agents)).toEqual({ running: 3, queued: 1 });
+    expect(runCounts(agents.filter((agent) => agent.name === "QA"))).toEqual({ running: 1, queued: 1 });
+    expect(runCounts([])).toEqual({ running: 0, queued: 0 });
+  });
+
+  it("builds the header line from the counts, skipping zeros", () => {
+    const t = (key: string, options?: Record<string, unknown>) => `${key.split(".").pop()}=${String(options?.count ?? "")}`;
+    expect(summaryLine({ runs: 3, queuedRuns: 0, workingAgents: 2, decisions: 1, limits: 0 }, t)).toBe(
+      "runs=3 · agents=2 · decisions=1",
+    );
+    expect(summaryLine({ runs: 0, queuedRuns: 0, workingAgents: 0, decisions: 0, limits: 2 }, t)).toBe(
+      "noRuns= · limits=2",
+    );
+  });
+});
+
+describe("rail facts", () => {
+  it("takes the real numbers: oldest decision, queue leaders, review, limits, done today", () => {
+    const data = sampleResponse(NOW);
+    const facts = railFacts(data);
+    expect(facts.decisions).toEqual({
+      count: 1,
+      oldestSince: new Date(NOW - 4 * HOUR_MS).toISOString(),
+      oldestTask: { id: "issue-3", identifier: "VPN-3", title: "Somali alan adı" },
+      deciders: ["Mithat"],
+    });
+    expect(facts.queue).toEqual({
+      count: 13,
+      leaders: [
+        { id: "agent-ios", name: "SecurefieldiOS", count: 6 },
+        { id: "agent-backend", name: "BackendEngineer", count: 3 },
+      ],
+    });
+    expect(facts.review).toMatchObject({ count: 1, oldestTask: { identifier: "VPN-5" } });
+    expect(facts.limits).toEqual({
+      count: 1,
+      agents: [{ id: "agent-guard", name: "AppReviewGuard", resumeAt: new Date(NOW + 10 * HOUR_MS).toISOString() }],
+    });
+    expect(facts.doneToday).toBe(2);
+  });
+
+  it("names a task next to the oldest age only when that task is the oldest one", () => {
+    const since = (hours: number) => new Date(NOW - hours * HOUR_MS).toISOString();
+    const readable = flowItem({
+      issue: { id: "issue-3", identifier: "VPN-3", title: "Somali alan adı" },
+      since: since(4),
+      deciders: [{ userId: "user-mithat", name: "Mithat" }],
+    });
+    expect(oldestListedItem({ oldestSince: since(4), items: [readable] })).toBe(readable);
+    // An older decision sits on a task this viewer cannot read: its age stays, the younger task is not named.
+    expect(oldestListedItem({ oldestSince: since(9), items: [readable] })).toBeNull();
+    expect(oldestListedItem({ oldestSince: null, items: [] })).toBeNull();
+
+    const data = sampleResponse(NOW);
+    data.flow.waitingDecision = { count: 2, oldestSince: since(9), items: [readable] };
+    data.flow.inReview = { ...data.flow.inReview, oldestSince: since(8) };
+    const facts = railFacts(data);
+    expect(facts.decisions).toEqual({ count: 2, oldestSince: since(9), oldestTask: null, deciders: [] });
+    expect(facts.review).toEqual({ count: 1, oldestSince: since(8), oldestTask: null });
+  });
+
+  it("lists at most three queue leaders, longest first", () => {
+    const agents = [1, 5, 3, 5, 2].map((count, index) =>
+      makeAgent({ id: `a${index}`, name: `Agent ${index}`, queued: { count, items: [] } }),
+    );
+    expect(queueLeaders(agents).map((leader) => [leader.name, leader.count])).toEqual([
+      ["Agent 1", 5],
+      ["Agent 3", 5],
+      ["Agent 2", 3],
+    ]);
+  });
+});
+
+describe("links and labels", () => {
+  it("gives the timeline a lane for agents that ran or wait for a limit", () => {
+    expect(names(timelineAgents(sampleResponse(NOW).agents))).toEqual(["AppReviewGuard", "BackendEngineer", "QA"]);
+  });
+
+  it("links tasks by identifier, runs under their agent, and names how a run started", () => {
+    expect(issueHref({ id: "issue-1", identifier: "VPN-1", title: "x" })).toBe("/issues/VPN-1");
+    expect(issueHref({ id: "issue-1", identifier: null, title: "x" })).toBe("/issues/issue-1");
+    expect(runHref("agent-1", "run-1")).toBe("/agents/agent-1/runs/run-1");
+    expect(runSourceKey("timer")).toBe("timer");
+    expect(runSourceKey("something_new")).toBe("other");
+  });
+
+  it("opens a flow chip's task, or the run itself for a run without a task", () => {
+    const task = flowItem({ issue: { id: "issue-1", identifier: "VPN-1", title: "x" }, assigneeAgentId: "agent-1" });
+    const run = flowItem({ run: { id: "run-7", invocationSource: "timer" }, assigneeAgentId: "agent-1" });
+    expect(flowItemHref(task)).toBe("/issues/VPN-1");
+    expect(flowItemHref(run)).toBe("/agents/agent-1/runs/run-7");
+    expect(flowItemHref(flowItem({ run: { id: "run-7", invocationSource: "timer" } }))).toBeNull();
+    expect(flowItemKey(task)).toBe("issue:issue-1");
+    expect(flowItemKey(run)).toBe("run:run-7");
+  });
+});
+
+// Fork (flow-waits): the rail's rows of the rooms' waits (plan §7.12).
+describe("flowWaitFacts", () => {
+  it("gives the company totals, the oldest task and a link to each room", () => {
+    const facts = flowWaitFacts({ flowWaits: sampleFlowWaits(NOW) });
+    expect(facts.unassigned).toEqual({
+      count: 3,
+      oldestSince: new Date(NOW - 4 * 24 * HOUR_MS).toISOString(),
+      oldestTask: { id: "issue-31", identifier: "VPN-31", title: "Panel F3 sayfası" },
+      rooms: [
+        { key: "teknoloji", name: "Teknoloji", count: 2, href: "/rooms/teknoloji" },
+        { key: "pazarlama", name: "Pazarlama", count: 1, href: "/rooms/pazarlama" },
+      ],
+    });
+    expect(facts.coordinator).toMatchObject({ count: 1, oldestTask: { identifier: "VPN-32" }, rooms: [{ key: "teknoloji" }] });
+  });
+
+  it("stays quiet when nothing waits or the server sent no waits", () => {
+    expect(flowWaitFacts({ flowWaits: emptyFlowWaits(NOW) })).toEqual({ unassigned: null, coordinator: null });
+    expect(flowWaitFacts({})).toEqual({ unassigned: null, coordinator: null });
+  });
+});

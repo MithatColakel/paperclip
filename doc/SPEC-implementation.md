@@ -2642,3 +2642,45 @@ Company-managed [Prompt Injection Prevention](prompt-injection-prevention.md)
 optionally classifies existing tool-result boundaries through a shared OpenRouter
 connection. Settings → Connections is permanent; valid model verdicts take
 precedence and dependency failures use the original built-in detector.
+
+## Fork: company owner and room deciders (2026-11-26)
+
+This fork section adds to the board model above; it does not replace it.
+Plan: `doc/plans/2026-11-26-departmanlar-ve-karar-merkezi.md` (§10). Operator
+guide: [departments](departments.md).
+
+A company without rooms (departments) keeps every rule above: one human board,
+nothing routed, upstream's texts. Once a company has an active room, the board is
+not one person but the company owners and each room's deciders:
+
+- **Decision routing.** A question an agent asks people (an issue thread
+  interaction, except `suggest_tasks`, that is not addressed to an agent) and an
+  agent's `request_board_approval` carry a decision category and a short card
+  (`decisionCategory`, `decisionCard`); without them the API answers 422
+  `decision_card_invalid` with every fix in `details.problems`. The decision goes
+  to the room named in the request, else the room that decides the category, the
+  asking agent's room or the product's room; a room without deciders, or no room,
+  sends it to the active company owners. Unanswered decisions go to the owners
+  after 48 hours (urgent: 4).
+- **Who may resolve.** Only the decision's deciders or an active company owner
+  resolve a routed question or approval (403 `decision_department_mismatch`);
+  agents never resolve one (403 `decision_requires_person`). The implicit local
+  board (`local_trusted`) resolves every routed decision. The outcome
+  (`approved`, `rejected`, `changes_requested`, `answered`, `expired`,
+  `cancelled`) is recorded so agents tell a plain no from "change it".
+- **Release work.** A task whose change is in a release candidate and passed QA is
+  `done`, not `blocked`; its release tag stays. `blocked` must say what the task
+  waits for: an unresolved blocker, a pending question or approval, an unblock
+  owner, or a `waitReason` (a task, a person, a device, a date or something else);
+  otherwise 422 `blocked_needs_wait` (plain Turkish with rooms, upstream's English
+  text without). A task of a release cannot be blocked by a task of the same
+  release (422 `release_wait_is_not_blocked`).
+- **Run brief.** Every run of an agent gets, in its task brief, its permission
+  summary and the active standing rules of the rooms it works in or leads; an
+  agent with neither gets nothing.
+- **Wide task reads.** Fork reads that name tasks across a room, a release or the
+  company keep upstream's company-wide boundary: scoped keys get 403
+  `scoped_key_denied`, low-trust agents 403 `task_list_access_denied`
+  (`flow_waits_access_denied` on the waits).
+
+Everything stays company-scoped and every change writes an activity entry.

@@ -1,4 +1,7 @@
 import { taskInterruptionPresentation, taskInterruptionPresentations } from "../services/task-interruption-presentation.js";
+import { decisionRoutingService, recordDecisionOutcomeOnAnswer } from "../services/departments/index.js";
+// Fork (release-work): release tasks are done, not blocked; a blocked task says what it waits for.
+import { afterIssueUpdateReleaseWork, blockedNeedsWaitErrorFor, issueWaitService, releaseWorkIssueUpdateFields, takeIssueWaitReason } from "../services/departments/issue-waits.js";
 import { parseObject } from "../adapters/utils.js";
 import { prepareRestrictedWorkspaceRetry } from "../services/restricted-workspace-retry.js";
 import { issueSummariesQuerySchema, type IssueSummary } from "@paperclipai/shared";
@@ -386,6 +389,8 @@ import {
 const MAX_ISSUE_COMMENT_LIMIT = 500;
 const updateIssueRouteSchema = updateIssueSchema.extend({
   interrupt: z.boolean().optional(),
+  // Fork (release-work): what the task waits for when it is set to blocked.
+  ...releaseWorkIssueUpdateFields,
 });
 // The update schema drops unknown keys. A top-level `monitor` (the runner's
 // set_task_monitor shape) would then return 200 and schedule nothing, so the
@@ -6118,6 +6123,28 @@ export function issueRoutes(
         },
       });
     }
+    // Fork: a question routed to a department is answered by its deciders or a company owner.
+    if (!(req.actor.type === "board" && req.actor.source === "local_implicit")) {
+      const routeDenial = await decisionRoutingService(db).checkResolution({
+        companyId: issue.companyId,
+        subjectKind: "interaction",
+        subjectId: interaction.id,
+        actor:
+          actor.actorType === "agent"
+            ? { type: "agent", agentId: actor.agentId ?? null }
+            : { type: "user", userId: actor.actorId },
+      });
+      if (routeDenial) return denyIssueThreadInteractionResolution(res, routeDenial);
+    }
+    // Fork: once the answer is stored, record how a routed decision ended (a plain
+    // "no" or "change it and ask again"); inert for questions without a route.
+    await recordDecisionOutcomeOnAnswer(db, req, res, {
+      interactionId: interaction.id,
+      actor:
+        actor.actorType === "agent"
+          ? { actorType: "agent", actorId: actor.actorId, agentId: actor.agentId ?? null, runId: runId ?? actor.runId ?? null }
+          : { actorType: "user", actorId: actor.actorId },
+    });
     // Resolving an interaction on another run's issue is a cross-issue mutation
     // like a comment or a PATCH, so it consumes the same per-run budget (§9.3,
     // §9.8.1). This runs last: company/resource access, run attribution,
@@ -13747,6 +13774,8 @@ export function issueRoutes(
     },
     validateIssueMutationBody(updateIssueRouteSchema),
     async (req, res) => {
+      // Fork (release-work): `waitReason` is not an issue field; the fork hooks below use it.
+      const forkWaitReason = takeIssueWaitReason(req.body);
       // Snapshot-guarded writes are policy-only. Do not admit task-control
       // actions that can stop execution before the service takes its row lock.
       if (req.body.expectedExecutionPolicy !== undefined && (
@@ -14406,6 +14435,19 @@ export function issueRoutes(
         }
         const enteringBlocked =
           existing.status !== "blocked" && updateFields.status === "blocked";
+        // Fork (release-work): a release task is never held by a task of its own
+        // release (422 release_wait_is_not_blocked), and a stated waitReason is one
+        // more way to say what a blocked task waits for.
+        const forkWait = await issueWaitService(db).checkUpdate({
+          issue: existing,
+          requestedStatus: req.body.status,
+          requestedBlockerIds: Array.isArray(req.body.blockedByIssueIds)
+            ? [...new Set(req.body.blockedByIssueIds as string[])]
+            : null,
+          nextStatus,
+          waitReason: forkWaitReason,
+          viewer: req.actor,
+        });
         if (enteringBlocked) {
           const requestedBlockerIds = Array.isArray(req.body.blockedByIssueIds)
             ? [...new Set(req.body.blockedByIssueIds as string[])]
@@ -14458,13 +14500,12 @@ export function issueRoutes(
             !hasUnresolvedBlocker &&
             !pendingInteraction &&
             !pendingApproval &&
-            !descriptor
+            !descriptor &&
+            !forkWait.statesWait
           ) {
-            res.status(422).json({
-              error:
-                "Entering blocked requires unresolved blockers, a pending interaction/approval, or unblockDescriptor",
-            });
-            return null;
+            // Fork (release-work): 422 blocked_needs_wait, in plain Turkish once the
+            // company has rooms (upstream's English text otherwise); the rule is in details.hint.
+            throw await blockedNeedsWaitErrorFor(db, existing.companyId);
           }
         }
         if (
@@ -15267,6 +15308,15 @@ export function issueRoutes(
             ),
           },
         });
+      // Fork (release-work): after the "issue.updated" entry, store or drop what the task
+      // waits for and keep its release label; never throws (the update is committed).
+      await afterIssueUpdateReleaseWork(db, {
+        before: existing,
+        after: issue,
+        waitReason: forkWaitReason,
+        labelsReplaced: Array.isArray(req.body.labelIds),
+        actor,
+      });
 
       if (
         existing.status === "in_progress" &&
@@ -17137,10 +17187,45 @@ export function issueRoutes(
       // transaction (see assertRequestConfirmationTargetIsCurrent). We deliberately
       // do not pre-check the revision here: a separate route-level read would be
       // non-atomic with the insert and only duplicate the service gate.
+      // Fork: route the question to the people who decide its type, and check
+      // the short decision card on questions agents ask (departments).
+      const {
+        decisionCategory,
+        decisionDepartmentKey,
+        decisionCard,
+        decisionUrgency,
+        ...interactionBody
+      } = req.body as typeof req.body & {
+        decisionCategory?: import("@paperclipai/shared").DecisionCategory;
+        decisionDepartmentKey?: string;
+        decisionCard?: Record<string, unknown>;
+        decisionUrgency?: import("@paperclipai/shared").DecisionUrgency;
+      };
+      const routesToPeople = !interactionBody.addresseeAgentId && !issue.conversationAgentId;
+      const decisionRoute = routesToPeople
+        ? await decisionRoutingService(db).prepare({
+          companyId: issue.companyId,
+          subjectKind: "interaction",
+          kind: interactionBody.kind,
+          payload: interactionBody.payload,
+          issueId: issue.id,
+          issueProjectId: issue.projectId ?? null,
+          creatorAgentId: actor.agentId ?? null,
+          category: decisionCategory ?? null,
+          departmentKey: decisionDepartmentKey ?? null,
+          card: decisionCard,
+          urgency: decisionUrgency ?? null,
+          enforceCard: req.actor.type === "agent" && interactionBody.kind !== "suggest_tasks",
+        })
+        : null;
+      if (decisionRoute) {
+        if (interactionBody.addresseeUserId) decisionRoute.deciderUserIds = [interactionBody.addresseeUserId];
+        interactionBody.resolverPolicy = "human_only";
+      }
       const interaction = await issueThreadInteractionService(db).create(
         issue,
         {
-          ...req.body,
+          ...interactionBody,
           sourceRunId:
             req.actor.type === "agent"
               ? agentSourceRunId
@@ -17177,6 +17262,34 @@ export function issueRoutes(
             interaction.effectiveResolverPolicySource,
         },
       });
+
+      if (decisionRoute) {
+        const route = await decisionRoutingService(db).record({
+          companyId: issue.companyId,
+          subjectKind: "interaction",
+          subjectId: interaction.id,
+          issueId: issue.id,
+          prepared: decisionRoute,
+        });
+        await logActivity(db, {
+          companyId: issue.companyId,
+          actorType: actor.actorType,
+          actorId: actor.actorId,
+          agentId: actor.agentId,
+          runId: actor.runId,
+          action: "decision.routed",
+          entityType: "issue",
+          entityId: issue.id,
+          details: {
+            interactionId: interaction.id,
+            routeId: route?.id ?? null,
+            departmentId: decisionRoute.departmentId,
+            category: decisionRoute.category,
+            deciderUserIds: decisionRoute.deciderUserIds,
+            source: decisionRoute.source,
+          },
+        });
+      }
 
       if (
         interaction.addresseeAgentId &&

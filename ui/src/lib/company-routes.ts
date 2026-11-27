@@ -31,6 +31,13 @@ const BOARD_ROUTE_ROOTS = new Set([
   "search",
   "settings",
   "timeline",
+  // Fork screens (rooms, decisions, roadmap, creative, agent work).
+  "decision-center",
+  "building",
+  "rooms",
+  "roadmap",
+  "creative",
+  "agent-work",
 ]);
 
 const GLOBAL_ROUTE_ROOTS = new Set(["auth", "invite", "reset-password", "board-claim", "cli-auth", "mcp-connect", "dot-connect", "assistant-connections", "docs", "instance"]);
