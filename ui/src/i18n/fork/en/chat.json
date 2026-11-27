@@ -1,0 +1,27 @@
+{
+  "chat": {
+    "button": {
+      "label": "Chat with {{name}}",
+      "short": "Chat",
+      "opening": "Opening the chat…",
+      "paused": "{{name}} is paused. The chat opens once it is resumed.",
+      "pendingApproval": "{{name}} is not approved yet. The chat opens once it is approved.",
+      "error": "Could not open the chat"
+    },
+    "ask": {
+      "titlePm": "Ask the project manager",
+      "titleAgent": "Chat with {{name}}",
+      "fieldLabel": "Your question",
+      "placeholder": "For example: what is left in the next release?",
+      "send": "Ask",
+      "sending": "Sending…",
+      "hint": "The answer comes in the chat. If you ask for work, it opens the task.",
+      "shortcut": "Ctrl or Cmd with Enter sends it.",
+      "allChats": "All chats",
+      "error": "The question could not be sent. Your text is kept; you can try again.",
+      "paused": "The coordinator is paused. You can ask once it is resumed.",
+      "pendingApproval": "The coordinator is not approved yet. You can ask once it is approved.",
+      "chatOff": "Agent Chat is off on this instance, so questions cannot be sent from here. An instance admin turns it on under Settings › Experimental; it then opens chat in every company on this instance."
+    }
+  }
+}

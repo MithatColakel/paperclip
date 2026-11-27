@@ -99,6 +99,8 @@ const Roadmap = lazy(() => import("./pages/departments/Roadmap").then((module) =
 const RoadmapItemPage = lazy(() => import("./pages/departments/RoadmapItemPage").then((module) => ({ default: module.RoadmapItemPage })));
 const CreativePipeline = lazy(() => import("./pages/departments/CreativePipeline").then((module) => ({ default: module.CreativePipeline })));
 const CreativeItemPage = lazy(() => import("./pages/departments/CreativeItemPage").then((module) => ({ default: module.CreativeItemPage })));
+// Fork (design revisions): a product's screens, each with its chat and revisions.
+const ProductDesigns = lazy(() => import("./pages/departments/ProductDesigns").then((module) => ({ default: module.ProductDesigns })));
 const AgentWork = lazy(() => import("./pages/departments/AgentWork").then((module) => ({ default: module.AgentWork })));
 const VersionHistory = lazy(() => import("./pages/departments/VersionHistory").then((module) => ({ default: module.VersionHistory })));
 const AgentPermissionsOverview = lazy(() => import("./pages/departments/AgentPermissionsOverview").then((module) => ({ default: module.AgentPermissionsOverview })));
@@ -438,6 +440,7 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="roadmap/versions/:projectId" element={<VersionHistory />} />
       <Route path="creative" element={<CreativePipeline />} />
       <Route path="creative/:itemId" element={<CreativeItemPage />} />
+      <Route path="designs/:projectId" element={<ProductDesigns />} />
       <Route path="agent-work" element={<AgentWork />} />
       {/* Combined Inbox + Task List: Inbox is a view inside Tasks. Every /inbox/* URL still
           resolves — it redirects into the matching view — and with the flag off
@@ -864,6 +867,7 @@ export function App() {
           <Route path="roadmap/versions/:projectId" element={<UnprefixedBoardRedirect />} />
           <Route path="creative" element={<UnprefixedBoardRedirect />} />
           <Route path="creative/:itemId" element={<UnprefixedBoardRedirect />} />
+          <Route path="designs/:projectId" element={<UnprefixedBoardRedirect />} />
           <Route path="agent-work" element={<UnprefixedBoardRedirect />} />
           <Route path="u/:userSlug" element={<UnprefixedBoardRedirect />} />
           <Route path="skills/studio" element={<UnprefixedBoardRedirect />} />

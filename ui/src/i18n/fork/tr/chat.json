@@ -1,0 +1,27 @@
+{
+  "chat": {
+    "button": {
+      "label": "{{name}} ile sohbet",
+      "short": "Sohbet",
+      "opening": "Sohbet açılıyor…",
+      "paused": "{{name}} şu an duraklatılmış. Devam ettirilince sohbet açılır.",
+      "pendingApproval": "{{name}} henüz onaylanmadı. Onaylanınca sohbet açılır.",
+      "error": "Sohbet açılamadı"
+    },
+    "ask": {
+      "titlePm": "Proje yöneticisine sor",
+      "titleAgent": "{{name}} ile sohbet",
+      "fieldLabel": "Soru",
+      "placeholder": "Örneğin: sıradaki sürümde neler kaldı?",
+      "send": "Sor",
+      "sending": "Gönderiliyor…",
+      "hint": "Cevap sohbette gelir. İş isterseniz görevi o açar.",
+      "shortcut": "Ctrl ya da Cmd ile Enter'a basınca gider.",
+      "allChats": "Tüm sohbetler",
+      "error": "Soru gönderilemedi. Yazdığınız duruyor; tekrar deneyebilirsiniz.",
+      "paused": "Koordinatör şu an duraklatılmış. Devam ettirilince soru sorulabilir.",
+      "pendingApproval": "Koordinatör henüz onaylanmadı. Onaylanınca soru sorulabilir.",
+      "chatOff": "Sohbet (Agent Chat) bu kurulumda kapalı, bu yüzden buradan soru sorulamıyor. Sistem yöneticisi Ayarlar › Deneysel bölümünden açar; açılınca bu kurulumdaki bütün şirketlerde sohbet açılır."
+    }
+  }
+}

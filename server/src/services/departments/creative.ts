@@ -49,9 +49,15 @@ import {
   type UpdateCreativeItem,
   type UpdateCreativeVersion,
 } from "@paperclipai/shared";
+import { isUniqueViolation } from "../../db-errors.js";
 import { conflict, unprocessable } from "../../errors.js";
-import { creativeActivity, designScreensForProposal } from "./creative-extras.js";
-import { effectiveDecisionOutcome, interactionOutcome } from "./decision-outcome.js";
+import {
+  creativeActivity,
+  designScreensForProposal,
+  readableBuildIssues,
+  resolveDesignScreen,
+  versionVerdict,
+} from "./creative-extras.js";
 import { departmentService } from "./departments.js";
 import { performanceService } from "./performance.js";
 import type { ReleaseActivityActor } from "./release-labels.js";
@@ -133,39 +139,26 @@ export function toCreativeItem(row: CreativeRow): CreativeItem {
     dueDate: toDateString(row.dueDate),
     publishedAt: toIso(row.publishedAt),
     notes: row.notes ?? null,
+    designScreenId: row.designScreenId ?? null,
     createdAt: toIso(row.createdAt)!,
     updatedAt: toIso(row.updatedAt)!,
   };
 }
 
-/**
- * A version's verdict is the answer to its decision card: the outcome the
- * departments hook recorded (a plain "no" or a request for changes), else the
- * one read from the card's own status.
- */
-export function versionVerdict(input: {
-  decisionInteractionId: string | null | undefined;
-  interactionKind: string | null | undefined;
-  interactionStatus: string | null | undefined;
-  interactionResult: unknown;
-  routeOutcome: string | null | undefined;
-}): CreativeVersionVerdict {
-  if (!input.decisionInteractionId || !input.interactionStatus) return "none";
-  if (input.interactionStatus === "pending") return "pending";
-  const outcome = effectiveDecisionOutcome(
-    input.routeOutcome,
-    interactionOutcome({ kind: input.interactionKind ?? "", status: input.interactionStatus, result: input.interactionResult }),
-  );
-  switch (outcome) {
-    case "approved":
-    case "rejected":
-    case "changes_requested":
-    case "answered":
-      return outcome;
-    default:
-      return "cancelled";
-  }
+/** Fork (design revisions): the partial unique index that keeps one open proposal per screen. */
+export const OPEN_SCREEN_PROPOSAL_CONSTRAINT = "creative_items_open_screen_proposal_uq";
+
+/** 409 `design_proposal_open`: the screen already has an open proposal (a race, or a reopened old one). */
+export function openProposalConflict(screenId: string | null | undefined) {
+  return conflict("Bu ekranın açık bir değişiklik işi zaten var.", {
+    code: "design_proposal_open",
+    params: { screenId: screenId ?? null },
+  });
 }
+
+// A version's verdict is the answer to its decision card (moved to creative-extras.ts, where the
+// product screens derive their live picture from it; re-exported here for the existing callers).
+export { versionVerdict };
 
 /** The decision outcome a version's verdict stands for; null while it waits or when nothing was asked. */
 function verdictOutcome(verdict: CreativeVersionVerdict): DecisionRouteOutcome | null {
@@ -394,6 +387,8 @@ export function creativeService(db: Db) {
         pendingQuestionsByIssue(db, companyId, issueIds),
         performance.summaries("creative_item", ids),
       ]);
+    // Fork (design revisions): the build task an approved design opened, when the reader may read it.
+    const buildMap = await readableBuildIssues(db, companyId, rows, options.readCondition);
     const issueMap = new Map(issueRows.map((row) => [row.id, row]));
     const sourceMap = new Map(sourceRows.map((row) => [row.id, row]));
     const projectMap = new Map(projectRows.map((row) => [row.id, row]));
@@ -414,9 +409,13 @@ export function creativeService(db: Db) {
       const preview = previews.get(row.issueId);
       const latest = latestByItem.get(row.id);
       const latestVerdict = latest ? versionVerdict(latest) : null;
+      const buildIssue = row.buildIssueId ? buildMap.get(row.buildIssueId) ?? null : null;
       return [{
         ...toCreativeItem(row),
         projectId,
+        buildIssue,
+        // The approval opened a build task the reader may not read: say so without naming it.
+        buildIssueHidden: Boolean(row.buildIssueId) && !buildIssue,
         issue: {
           id: issue.id,
           identifier: issue.identifier ?? null,
@@ -478,6 +477,11 @@ export function creativeService(db: Db) {
     getVersion,
     getTask,
     toCreativeItem,
+
+    /** Fork (design revisions): the piece a task is (one piece per task), or null. */
+    async getByIssue(issueId: string): Promise<CreativeRow | null> {
+      return db.select().from(creativeItems).where(eq(creativeItems.issueId, issueId)).then((rows) => rows[0] ?? null);
+    },
 
     /** The answer to the decision card of a piece's newest version; null when it has no version. */
     async latestVersionVerdict(itemId: string): Promise<CreativeVersionVerdict | null> {
@@ -563,10 +567,14 @@ export function creativeService(db: Db) {
      * One piece with its versions (each with its decision card), comments and
      * deciders. `viewerUserId` marks the cards the viewer decides.
      */
-    async detail(id: string, viewer: { userId: string | null } = { userId: null }): Promise<CreativeItemDetail | null> {
+    async detail(
+      id: string,
+      viewer: { userId: string | null; readCondition?: SQL<boolean> } = { userId: null },
+    ): Promise<CreativeItemDetail | null> {
       const row = await getRow(id);
       if (!row) return null;
-      const [summary] = await summarize(row.companyId, [row]);
+      // Fork (design revisions): the reader's task filter also hides the build task and other proposals of the screen.
+      const [summary] = await summarize(row.companyId, [row], { readCondition: viewer.readCondition });
       if (!summary) return null;
       const versionAuthor = alias(authUsers, "creative_version_author");
       const versionRows = await db
@@ -652,7 +660,7 @@ export function creativeService(db: Db) {
       const viewerIsOwner = needsOwners && (await depts.activeOwnerUserIds(row.companyId)).includes(viewer.userId!);
       const [performanceSummary, designScreenList, activity] = await Promise.all([
         performance.summaries("creative_item", [row.id]).then((map) => map.get(row.id) ?? null),
-        designScreensForProposal(db, row, summary.issue.title),
+        designScreensForProposal(db, row, summary.issue.title, { readCondition: viewer.readCondition }),
         creativeActivity(db, {
           companyId: row.companyId,
           issueId: row.issueId,
@@ -775,14 +783,23 @@ export function creativeService(db: Db) {
       const source = input.sourceItemId ? await getSource(companyId, input.sourceItemId) : null;
       if (source) assertOpenSource(source);
       const stage: CreativeStage = input.stage ?? "brief";
+      const kind = input.kind ?? "creative";
+      const screenLink = await resolveDesignScreen(
+        db,
+        companyId,
+        kind,
+        input.projectId ?? issue.projectId ?? null,
+        input.designScreenId,
+      );
       return db.transaction(async (tx) => {
         const [row] = await tx
           .insert(creativeItems)
           .values({
             companyId,
             issueId: input.issueId,
-            kind: input.kind ?? "creative",
-            projectId: input.projectId ?? issue.projectId ?? null,
+            kind,
+            projectId: screenLink.projectId,
+            designScreenId: input.designScreenId ?? null,
             sourceItemId: input.sourceItemId ?? null,
             requestedByDepartmentId: input.requestedByDepartmentId ?? null,
             brief: (input.brief ?? {}) as Record<string, unknown>,
@@ -796,6 +813,9 @@ export function creativeService(db: Db) {
           .returning();
         if (source) await linkTaskToSource(tx as unknown as Db, issue, source, input.brief, options.actor);
         return row!;
+      }).catch((error: unknown) => {
+        if (isUniqueViolation(error, OPEN_SCREEN_PROPOSAL_CONSTRAINT)) throw openProposalConflict(input.designScreenId);
+        throw error;
       });
     },
 
@@ -808,6 +828,12 @@ export function creativeService(db: Db) {
         throw unprocessable(`Unknown stage "${input.stage}"`);
       }
       await assertRefs(row.companyId, input);
+      // Fork (design revisions): the screen stays one of the piece's product.
+      const nextScreenId = input.designScreenId !== undefined ? input.designScreenId : row.designScreenId;
+      const nextProjectId = input.projectId !== undefined ? input.projectId ?? null : row.projectId ?? null;
+      if (nextScreenId && (input.designScreenId !== undefined || input.projectId !== undefined)) {
+        await resolveDesignScreen(db, row.companyId, row.kind, nextProjectId, nextScreenId);
+      }
       const sourceChanged = input.sourceItemId !== undefined && (input.sourceItemId ?? null) !== row.sourceItemId;
       const oldSource = sourceChanged && row.sourceItemId
         ? await db
@@ -832,6 +858,7 @@ export function creativeService(db: Db) {
       if (input.dueDate !== undefined) patch.dueDate = input.dueDate;
       if (input.notes !== undefined) patch.notes = input.notes;
       if (input.publishedAt !== undefined) patch.publishedAt = input.publishedAt ? new Date(input.publishedAt) : null;
+      if (input.designScreenId !== undefined) patch.designScreenId = input.designScreenId;
       return db.transaction(async (tx) => {
         const [updated] = await tx.update(creativeItems).set(patch).where(eq(creativeItems.id, row.id)).returning();
         if (sourceChanged) {
@@ -847,6 +874,10 @@ export function creativeService(db: Db) {
           if (newSource) await linkTaskToSource(tx as unknown as Db, task, newSource, brief, options.actor);
         }
         return updated!;
+      }).catch((error: unknown) => {
+        // A stage change that reopens a screen's old proposal while another one is open.
+        if (isUniqueViolation(error, OPEN_SCREEN_PROPOSAL_CONSTRAINT)) throw openProposalConflict(nextScreenId);
+        throw error;
       });
     },
 

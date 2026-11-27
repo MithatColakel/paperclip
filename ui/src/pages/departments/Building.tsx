@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, Network } from "lucide-react";
 import { Link, useNavigate } from "@/lib/router";
@@ -16,6 +16,8 @@ import { PageSkeleton } from "../../components/PageSkeleton";
 import { RoomCard } from "../../components/departments/rooms/RoomCard";
 import { AgentStatusDot } from "../../components/departments/rooms/RoomVisuals";
 import { SectionError } from "../../components/departments/rooms/SectionError";
+// Fork (chat lane, plan §7.13): ask the coordinator straight from the Building.
+import { AskCoordinatorCard } from "../../components/departments/chat/AskCoordinatorCard";
 import {
   agentDisplayStatus,
   computeRoomHighlight,
@@ -39,6 +41,28 @@ import { useNow } from "./building/useNow";
 
 const LEGEND_STATUSES: AgentDisplayStatus[] = ["running", "idle", "paused", "error"];
 
+/** Below the `lg` breakpoint the right rail stacks under the rooms. */
+const STACKED_LAYOUT_QUERY = "(max-width: 63.99rem)";
+
+function stackedNow(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    && window.matchMedia(STACKED_LAYOUT_QUERY).matches;
+}
+
+/** True while the page is one column (phones and narrow windows). */
+function useStackedLayout(): boolean {
+  const [stacked, setStacked] = useState(stackedNow);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(STACKED_LAYOUT_QUERY);
+    const onChange = () => setStacked(media.matches);
+    onChange();
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+  return stacked;
+}
+
 /** Bina: the signed-in person's decisions, every room, this week's dates and who is working now. */
 export function Building() {
   const { t, i18n } = useForkTranslation();
@@ -46,6 +70,10 @@ export function Building() {
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
   const now = useNow();
+  // Fork (chat lane): the ask card sits in the right rail, and at the top when the page is one column.
+  const stacked = useStackedLayout();
+  // The page keeps the typed question, so moving the card across the breakpoint does not lose it.
+  const [askDraft, setAskDraft] = useState("");
 
   useEffect(() => {
     setBreadcrumbs([{ label: t("building.title") }]);
@@ -181,6 +209,8 @@ export function Building() {
         </p>
       </header>
 
+      {stacked ? <AskCoordinatorCard draft={askDraft} onDraftChange={setAskDraft} /> : null}
+
       <DecisionSummary
         data={mineQuery.data}
         isLoading={mineQuery.isLoading}
@@ -270,6 +300,7 @@ export function Building() {
         </div>
 
         <aside className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
+          {stacked ? null : <AskCoordinatorCard draft={askDraft} onDraftChange={setAskDraft} />}
           {roadmapQuery.isLoading ? (
             <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
               {t("common.loading")}

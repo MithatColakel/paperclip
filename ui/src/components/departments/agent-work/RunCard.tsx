@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import type { AgentWorkActiveRun } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
-import { issueHref, runHref, runSourceKey } from "../../../pages/departments/agent-work/model";
+import { isChatLaneRun, issueHref, runHref, runSourceKey } from "../../../pages/departments/agent-work/model";
 import {
   elapsedSince,
   formatDayTime,
@@ -82,6 +82,16 @@ export function RunCard({ agentId, run, now }: RunCardProps) {
         {long ? (
           <span className="status-chip rounded-full border px-2 font-medium" style={toneStyle("long")}>
             {t("agentWork.run.long")}
+          </span>
+        ) : null}
+        {/* Fork (chat lane, plan §7.13): a person waits for this run's answer. */}
+        {isChatLaneRun(run) ? (
+          <span
+            className="status-chip rounded-full border px-2 font-medium"
+            style={toneStyle("review")}
+            title={t("agentWork.lane.badgeTitle")}
+          >
+            {t("agentWork.lane.badge")}
           </span>
         ) : null}
       </span>

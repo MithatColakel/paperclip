@@ -125,6 +125,7 @@
       "route": "Decision: {{room}} · {{names}}",
       "routeOwners": "No room is set for this type; the company owner decides.",
       "assignLead": "Give the job to the room manager: {{agent}}",
+      "assignDesigner": "Give the job to the product's designer: {{agent}}",
       "noLead": "The room has no manager agent; the task opens without an assignee.",
       "created": "Creative job created",
       "error": "Could not create the job: {{message}}",
@@ -210,22 +211,22 @@
         "comments_other": "{{count}} comments"
       },
       "comments": {
-        "title": "Comments",
+        "title": "Chat",
         "empty": "No comments yet.",
         "unknownAuthor": "Unknown",
         "pinNumber": "Pin {{number}}",
         "point": "On the image: {{x}}% / {{y}}%",
-        "label": "Your comment",
-        "placeholder": "What should change? Keep it short.",
-        "helper": "Your comment is also added to the task, and the agent doing the work is told.",
+        "label": "Your message",
+        "placeholder": "Ask a question or say what should change. Keep it short.",
+        "helper": "Your message is also added to the task, and the agent doing the work wakes up right away.",
         "momentLabel": "Second (optional)",
         "momentHint": "For example 13 or 0:13. If you add it, the comment is pinned to that moment of the video.",
         "momentInvalid": "Write the second like 13 or 0:13.",
         "useCurrentTime": "Use the video's current moment",
         "removePin": "Remove the pin",
         "target": "Pin: {{target}}",
-        "add": "Add comment",
-        "added": "Comment added.",
+        "add": "Send",
+        "added": "Sent.",
         "error": "Could not add the comment: {{message}}"
       },
       "agents": {
@@ -268,7 +269,11 @@
         "screen": "Screen",
         "noPicture": "This screen has no approved picture yet.",
         "imageAlt": "The {{screen}} screen as it is in the app",
-        "openSource": "Open on the design site"
+        "openSource": "Open on the design site",
+        "ab": "Compare two revisions",
+        "abClose": "Close the comparison",
+        "live": "In the app now · {{screen}}",
+        "liveVersion": "In the app: {{label}}"
       },
       "activity": {
         "title": "Activity",
@@ -300,7 +305,13 @@
           "answered": "Answered",
           "expired": "Expired",
           "cancelled": "Decision closed"
-        }
+        },
+        "buildTaskCreated": "Opened the build task",
+        "buildTaskCreatedFor": "Opened the build task: {{version}}"
+      },
+      "design": {
+        "screenLink": "The screen's chat and revisions",
+        "buildTitle": "Build"
       }
     }
   }

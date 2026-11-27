@@ -1078,6 +1078,8 @@ A card that breaks a rule is refused, and the answer lists every fix. Correct al
 
 The card's people answer it, and Paperclip sets `resolverPolicy: "human_only"` for you. An agent that tries to answer a routed question gets 403 `decision_requires_person`. After the card is saved, set the task `in_review` as usual.
 
+A creative or design piece's version gets its card in the same call: send `decisionCard` (and `decisionUrgency` if needed) with `POST /api/creative-items/{id}/versions`, and Paperclip makes the routed card with the version's picture (see [Design work](design-work.md)).
+
 When the answer wakes you, read how it ended. A plain "no" and "no, change it and ask again" look the same on the answered question:
 
 ```
@@ -1591,6 +1593,23 @@ Terminal states: `done`, `cancelled`
 | GET    | `/api/companies/:companyId/costs/by-project` | Costs by project                   |
 | GET    | `/api/companies/:companyId/activity`         | Activity log                       |
 | GET    | `/api/companies/:companyId/dashboard`        | Company health summary             |
+
+### Design revisions (company with rooms)
+
+See [Design work](design-work.md).
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET    | `/api/projects/:projectId/design-screens` | A product's screens (live picture, newest revision, status), its roles and deciders |
+| GET    | `/api/design-screens/:screenId` | One screen: every revision, the chat with its decisions and build tasks, the proposals and the open proposal |
+| POST   | `/api/design-screens/:screenId/comments` | Write in a screen's chat; opens or joins the proposal for the designer and wakes the designer (a proposal whose task is closed is cancelled and a new one opens) |
+| POST   | `/api/companies/:companyId/design-screens` | Register a screen with its baseline render (the product's designer, or people) |
+| PATCH  | `/api/design-screens/:screenId` | Change a screen (the product's designer, or people) |
+| GET    | `/api/issues/:issueId/creative-item` | The piece a task is, with its screen and build task |
+| POST   | `/api/creative-items/:id/versions` | Post a revision; with `decisionCard` its routed card is made in the same call |
+| POST   | `/api/creative-items/:id/comments` | Write in a piece's chat (an agent's message wakes nobody) |
+| PUT    | `/api/projects/:projectId/design-roles` | Owners and admins: designer, builder, decision type, design site |
+| POST   | `/api/creative-items/:id/build-task` | Owners, admins, deciders: open a missing build task of an approved design |
 
 ### Secrets
 

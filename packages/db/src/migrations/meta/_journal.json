@@ -2703,6 +2703,13 @@
       "when": 1795709614304,
       "tag": "0387_luxuriant_wallow",
       "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1795782471734,
+      "tag": "0388_complex_multiple_man",
+      "breakpoints": true
     }
   ]
 }

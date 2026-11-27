@@ -34,6 +34,8 @@ const issuesApi = vi.hoisted(() => ({
 }));
 const agentsApi = vi.hoisted(() => ({ list: vi.fn() }));
 const accessApi = vi.hoisted(() => ({ getCurrentBoardAccess: vi.fn() }));
+const heartbeatsApi = vi.hoisted(() => ({ liveRunsForIssue: vi.fn() }));
+const designScreensApi = vi.hoisted(() => ({ retryBuildTask: vi.fn() }));
 const setBreadcrumbs = vi.hoisted(() => vi.fn());
 const pushToast = vi.hoisted(() => vi.fn());
 
@@ -56,6 +58,14 @@ vi.mock("@/api/agents", async (importOriginal) => ({
 vi.mock("@/api/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/access")>()),
   accessApi,
+}));
+vi.mock("@/api/heartbeats", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/heartbeats")>()),
+  heartbeatsApi,
+}));
+vi.mock("@/api/designScreens", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/designScreens")>()),
+  designScreensApi,
 }));
 /** The company-aware router of the app, fixed on company TES (prefixing comes from the real `company-routes`). */
 vi.mock("@/lib/router", async () => {
@@ -142,8 +152,10 @@ function videoItem(overrides: Partial<CreativeItemDetail> = {}): CreativeItemDet
     dueDate: "2026-11-28",
     publishedAt: null,
     notes: null,
+    designScreenId: null,
     createdAt: "2026-11-20T10:00:00.000Z",
     updatedAt: "2026-11-26T10:00:00.000Z",
+    buildIssue: null,
     issue: { id: "issue-1", identifier: "TES-4", title: "Kış dikey videosu", status: "todo", assigneeAgentName: "Video Prodüktörü" },
     project: { id: "project-1", name: "Demo uygulaması" },
     source: { id: "campaign-1", kind: "campaign", title: "Kış kampanyası", status: "live" },
@@ -350,6 +362,8 @@ describe("CreativeItemPage", () => {
     issuesApi.rejectInteraction.mockReset().mockResolvedValue({});
     issuesApi.listComments.mockReset().mockResolvedValue([]);
     agentsApi.list.mockReset().mockResolvedValue([]);
+    heartbeatsApi.liveRunsForIssue.mockReset().mockResolvedValue([]);
+    designScreensApi.retryBuildTask.mockReset();
     pushToast.mockReset();
     setBreadcrumbs.mockClear();
     setSelectedCompanyId.mockReset();
@@ -384,7 +398,10 @@ describe("CreativeItemPage", () => {
     expect(container.textContent).toContain("Deneme → ücretli en az %12");
     expect(container.textContent).toContain("Ajan konuşmaları (14)");
     expect(container.querySelector("a[href='/TES/issues/TES-4']")).toBeTruthy();
-    expect(container.textContent).toContain("Yorumun göreve de yazılır ve işi yapan ajana haber gider.");
+    expect(container.textContent).toContain("Mesajın göreve de yazılır ve işi yapan ajan doğrudan uyanır.");
+    // The agent doing the work, and whether it works on the task now.
+    await waitFor(() => expect(container.querySelector("section[aria-labelledby='creative-comments-title']")?.textContent).toContain("Boşta"));
+    expect(heartbeatsApi.liveRunsForIssue).toHaveBeenCalledWith("issue-1");
     // The card comes with the piece: the decision center is not asked.
     expect(departmentsApi.decisionCenter).not.toHaveBeenCalled();
     // The board link is a plain path; the breadcrumb bar's company-aware link adds the prefix.
@@ -574,11 +591,11 @@ describe("CreativeItemPage", () => {
     const moment = container.querySelector<HTMLInputElement>("#creative-comment-moment")!;
     await typeInto(moment, "abc");
     expect(container.textContent).toContain("Saniyeyi 13 ya da 0:13 gibi yaz.");
-    expect(button("Yorum ekle").disabled).toBe(true);
+    expect(button("Gönder").disabled).toBe(true);
 
     await typeInto(moment, "0:14");
     expect(container.textContent).toContain("İğne: v2 · 0:14");
-    await click(button("Yorum ekle"));
+    await click(button("Gönder"));
     await waitFor(() =>
       expect(creativeApi.addComment).toHaveBeenCalledWith(ITEM_ID, {
         body: "Son kare uzun kalsın.",
@@ -588,7 +605,7 @@ describe("CreativeItemPage", () => {
         pinY: null,
       }),
     );
-    await waitFor(() => expect(container.textContent).toContain("Yorum eklendi."));
+    await waitFor(() => expect(container.textContent).toContain("Gönderildi."));
   });
 
   it("keeps the answer buttons off for people who do not decide", async () => {
@@ -655,7 +672,7 @@ describe("CreativeItemPage", () => {
     expect(container.textContent).toContain("Görselde: %54 / %48");
 
     await typeInto(container.querySelector<HTMLTextAreaElement>("#creative-comment-body")!, "Başlık biraz sola.");
-    await click(button("Yorum ekle"));
+    await click(button("Gönder"));
     await waitFor(() =>
       expect(creativeApi.addComment).toHaveBeenCalledWith(ITEM_ID, {
         body: "Başlık biraz sola.",
@@ -713,6 +730,9 @@ describe("CreativeItemPage", () => {
             status: "changing",
             current: { attachmentId: "att-live", url: "/api/attachments/att-live/content", versionLabel: "5.0.8" },
             lastProposal: { id: ITEM_ID, issueId: "issue-1", title: "Kış dikey videosu", stage: "revision" },
+            live: { attachmentId: "att-live", url: "/api/attachments/att-live/content", versionLabel: "5.0.8", source: "baseline" },
+            latestRevision: null,
+            openProposal: null,
             sourceUrl: "javascript:alert(1)",
             notes: null,
             sortOrder: 0,
@@ -730,7 +750,7 @@ describe("CreativeItemPage", () => {
     const current = container.querySelector<HTMLImageElement>("img[alt='Satın alma · Kampanya ekranı ekranının uygulamadaki hali']");
     expect(current?.getAttribute("src")).toBe("/api/attachments/att-live/content");
     expect(container.textContent).toContain("Uygulamadaki hali · Satın alma · Kampanya ekranı");
-    expect(container.textContent).toContain("Onaylı görsel: 5.0.8");
+    expect(container.textContent).toContain("Uygulamadaki: 5.0.8");
     expect(container.textContent).toContain("Öneri · v1");
     // The proposal stays pinnable next to it.
     expect(container.querySelector("img[alt='v1 görseli']")).toBeTruthy();
@@ -739,6 +759,53 @@ describe("CreativeItemPage", () => {
 
     await click(button("Karşılaştır"));
     expect(container.querySelector("img[alt='Satın alma · Kampanya ekranı ekranının uygulamadaki hali']")).toBeNull();
+  });
+
+  it("compares any two versions side by side", async () => {
+    await renderPage();
+    await waitFor(() => expect(button("İki revizyonu karşılaştır")).toBeTruthy());
+    await click(button("İki revizyonu karşılaştır"));
+    expect(button("Karşılaştırmayı kapat").getAttribute("aria-pressed")).toBe("true");
+    const compare = container.querySelector("section[aria-label='İki revizyonu karşılaştır']")!;
+    const [left, right] = [...compare.querySelectorAll("select")];
+    expect([left!.value, right!.value]).toEqual(["version-1", "version-2"]);
+    expect([...compare.querySelectorAll("video")].map((video) => video.getAttribute("src"))).toEqual([
+      "/api/attachments/att-1/content",
+      "/api/attachments/att-2/content",
+    ]);
+    await click(button("Karşılaştırmayı kapat"));
+    expect(container.querySelector("section[aria-label='İki revizyonu karşılaştır']")).toBeNull();
+  });
+
+  it("links a design proposal to its screen and shows its build task after approval", async () => {
+    creativeApi.get.mockResolvedValue(
+      videoItem({
+        kind: "design",
+        stage: "final",
+        designScreenId: "screen-1",
+        projectId: "project-1",
+        buildIssue: { id: "issue-9", identifier: "TES-9", title: "Yapım", status: "todo", assigneeAgentName: "SecurezoneiOS" },
+      }),
+    );
+    await renderPage();
+    await waitFor(() => expect(container.querySelector("h1")).toBeTruthy());
+    const screenLink = [...container.querySelectorAll("a")].find((anchor) => anchor.textContent === "Ekranın sohbeti ve revizyonları");
+    expect(screenLink?.getAttribute("href")).toBe("/TES/designs/project-1?screen=screen-1");
+    const buildLink = [...container.querySelectorAll("a")].find((anchor) => anchor.textContent === "Yapım görevi: TES-9");
+    expect(buildLink?.getAttribute("href")).toBe("/TES/issues/TES-9");
+    expect(container.textContent).toContain("Şu an: SecurezoneiOS");
+  });
+
+  it("offers a decider to open the missing build task of an approved design", async () => {
+    creativeApi.get.mockResolvedValue(videoItem({ kind: "design", stage: "final", buildIssue: null }));
+    designScreensApi.retryBuildTask.mockResolvedValue({
+      creativeItemId: ITEM_ID,
+      buildIssue: { id: "issue-9", identifier: "TES-9", title: "x", status: "todo", assigneeAgentName: null },
+    });
+    await renderPage();
+    await waitFor(() => expect(container.textContent).toContain("Tasarım onaylandı ama yapım görevi açılmadı."));
+    await click(button("Yapım görevini aç"));
+    await waitFor(() => expect(designScreensApi.retryBuildTask).toHaveBeenCalledWith(ITEM_ID));
   });
 
   it("offers no comparison for a piece that changes no product screen", async () => {

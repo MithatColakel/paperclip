@@ -125,6 +125,7 @@
       "route": "Karar: {{room}} · {{names}}",
       "routeOwners": "Bu tür için oda seçilmemiş; kararı şirket sahibi verir.",
       "assignLead": "İşi oda yöneticisine ver: {{agent}}",
+      "assignDesigner": "İşi ürünün tasarımcısına ver: {{agent}}",
       "noLead": "Odanın yönetici ajanı yok; görev kimseye verilmeden açılır.",
       "created": "Kreatif iş oluşturuldu",
       "error": "İş oluşturulamadı: {{message}}",
@@ -210,22 +211,22 @@
         "comments_other": "{{count}} yorum"
       },
       "comments": {
-        "title": "Yorumlar",
+        "title": "Sohbet",
         "empty": "Henüz yorum yok.",
         "unknownAuthor": "İsimsiz",
         "pinNumber": "İğne {{number}}",
         "point": "Görselde: %{{x}} / %{{y}}",
-        "label": "Yorumun",
-        "placeholder": "Ne değişsin? Kısa yaz.",
-        "helper": "Yorumun göreve de yazılır ve işi yapan ajana haber gider.",
+        "label": "Mesajın",
+        "placeholder": "Soru sor ya da ne değişsin, kısa yaz.",
+        "helper": "Mesajın göreve de yazılır ve işi yapan ajan doğrudan uyanır.",
         "momentLabel": "Saniye (isteğe bağlı)",
         "momentHint": "Örnek: 13 ya da 0:13. Yazarsan yorum videonun o anına iğnelenir.",
         "momentInvalid": "Saniyeyi 13 ya da 0:13 gibi yaz.",
         "useCurrentTime": "Videonun şu anını al",
         "removePin": "İğneyi kaldır",
         "target": "İğne: {{target}}",
-        "add": "Yorum ekle",
-        "added": "Yorum eklendi.",
+        "add": "Gönder",
+        "added": "Gönderildi.",
         "error": "Yorum eklenemedi: {{message}}"
       },
       "agents": {
@@ -268,7 +269,11 @@
         "screen": "Ekran",
         "noPicture": "Bu ekranın onaylı görseli henüz yok.",
         "imageAlt": "{{screen}} ekranının uygulamadaki hali",
-        "openSource": "Tasarım sitesinde aç"
+        "openSource": "Tasarım sitesinde aç",
+        "ab": "İki revizyonu karşılaştır",
+        "abClose": "Karşılaştırmayı kapat",
+        "live": "Uygulamadaki hali · {{screen}}",
+        "liveVersion": "Uygulamadaki: {{label}}"
       },
       "activity": {
         "title": "Etkinlik",
@@ -300,7 +305,13 @@
           "answered": "Cevaplandı",
           "expired": "Süresi doldu",
           "cancelled": "Karar kapandı"
-        }
+        },
+        "buildTaskCreated": "Yapım görevini açtı",
+        "buildTaskCreatedFor": "Yapım görevini açtı: {{version}}"
+      },
+      "design": {
+        "screenLink": "Ekranın sohbeti ve revizyonları",
+        "buildTitle": "Yapım"
       }
     }
   }

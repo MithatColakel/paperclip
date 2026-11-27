@@ -15,8 +15,12 @@ const mocks = vi.hoisted(() => ({
   heartbeats: { liveRunsForCompany: vi.fn() },
   rooms: { roadmap: vi.fn(), createStandingRule: vi.fn(), updateStandingRule: vi.fn() },
   auth: { getSession: vi.fn() },
-  issues: { get: vi.fn() },
+  issues: { get: vi.fn(), addComment: vi.fn() },
   setBreadcrumbs: vi.fn(),
+  // Fork (chat lane): the ask card's visibility and its chat.
+  instanceSettings: { getExperimental: vi.fn() },
+  access: { getCurrentBoardAccess: vi.fn() },
+  agentChats: { ensure: vi.fn() },
 }));
 
 vi.mock("../../../api/departments", () => ({ departmentsApi: mocks.departments }));
@@ -24,6 +28,9 @@ vi.mock("../../../api/agents", () => ({ agentsApi: mocks.agents }));
 vi.mock("../../../api/heartbeats", () => ({ heartbeatsApi: mocks.heartbeats }));
 vi.mock("../../../api/auth", () => ({ authApi: mocks.auth }));
 vi.mock("../../../api/issues", () => ({ issuesApi: mocks.issues }));
+vi.mock("../../../api/instanceSettings", () => ({ instanceSettingsApi: mocks.instanceSettings }));
+vi.mock("../../../api/access", () => ({ accessApi: mocks.access }));
+vi.mock("../../../api/agentChats", () => ({ agentChatsApi: mocks.agentChats }));
 vi.mock("../../../api/rooms", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../api/rooms")>()),
   roomsApi: mocks.rooms,
@@ -172,6 +179,17 @@ function seedApis() {
     user: { id: "local-board", name: "Mithat Çolakel", email: null, image: null },
     sentryDsn: null,
   });
+  // Fork (chat lane): Agent Chat stays off unless a test turns it on.
+  mocks.instanceSettings.getExperimental.mockResolvedValue({ enableAgentChat: false });
+  mocks.access.getCurrentBoardAccess.mockResolvedValue({
+    userId: "local-board",
+    source: "local_implicit",
+    isInstanceAdmin: true,
+    companyIds: ["company-1"],
+    memberships: [],
+  });
+  mocks.agentChats.ensure.mockResolvedValue({ id: "chat-1" });
+  mocks.issues.addComment.mockResolvedValue({ id: "comment-1" });
 }
 
 describe("Building page", () => {
@@ -462,6 +480,69 @@ describe("Building page", () => {
           "1 decision is waiting for you",
         ),
       );
+    });
+  });
+
+  // Fork (chat lane, plan §7.13): ask the coordinator from the Building.
+  describe("asking the project manager", () => {
+    function withProjectManager() {
+      mocks.instanceSettings.getExperimental.mockResolvedValue({ enableAgentChat: true });
+      mocks.agents.list.mockResolvedValue([
+        { id: "agent-be", name: "BackendEngineer", urlKey: "backendengineer", role: "engineer", title: null, status: "running" },
+        { id: "agent-pm", name: "Project Manager", urlKey: "project-manager", role: "pm", title: null, status: "idle" },
+      ]);
+    }
+
+    async function waitForCard() {
+      await act(async () => {
+        await vi.waitFor(() => expect(container.querySelector('[data-testid="ask-coordinator"]')).not.toBeNull());
+      });
+      return container.querySelector<HTMLElement>('[data-testid="ask-coordinator"]')!;
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(window, "matchMedia");
+    });
+
+    it("sits at the top of the right rail", async () => {
+      withProjectManager();
+      await render();
+      const card = await waitForCard();
+      expect(card.closest("aside")).not.toBeNull();
+      expect(card.parentElement?.firstElementChild).toBe(card);
+      expect(card.querySelector("h2")?.textContent).toBe("Ask the project manager");
+      expect(card.textContent).toContain("The answer comes in the chat. If you ask for work, it opens the task.");
+      expect(card.querySelector('a[href="/TES/chats"]')?.textContent).toBe("All chats");
+      expect(container.querySelectorAll('[data-testid="ask-coordinator"]')).toHaveLength(1);
+    });
+
+    it("moves to the top of the page when the page is one column", async () => {
+      withProjectManager();
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: (query: string) => ({
+          matches: true,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+      });
+      await render();
+      const card = await waitForCard();
+      expect(card.closest("aside")).toBeNull();
+      // Right under the greeting, before the decisions.
+      expect(card.previousElementSibling?.tagName).toBe("HEADER");
+      expect(container.querySelectorAll('[data-testid="ask-coordinator"]')).toHaveLength(1);
+    });
+
+    it("stays away when Agent Chat is off, and tells the owner why", async () => {
+      await render();
+      expect(container.querySelector('[data-testid="ask-coordinator"]')).toBeNull();
+      expect(container.querySelector('a[href="/TES/chats"]')).toBeNull();
+      await act(async () => {
+        await vi.waitFor(() => expect(container.querySelector('[data-testid="ask-coordinator-chat-off"]')).not.toBeNull());
+      });
+      expect(container.querySelector('[data-testid="ask-coordinator-chat-off"]')?.textContent).toContain("Agent Chat is off on this instance");
     });
   });
 

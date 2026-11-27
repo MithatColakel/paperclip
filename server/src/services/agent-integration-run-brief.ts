@@ -1,12 +1,15 @@
 /**
  * Fork: the run brief every run of an agent gets, task runs and timer runs
- * alike. It has two parts, each left out when empty:
+ * alike. It has three parts, each left out when empty:
  * 1. the permission summary ("## Yetkilerin", plan §7.6, owner decision 14;
  *    `agent-integration-brief.ts`);
  * 2. the active standing rules of the agent's rooms ("## Odanın kalıcı
- *    kuralları", plan §5.3; `departments/room-rules-brief.ts`).
- * An agent with neither gets nothing. `GET /agents/:agentId/integrations/brief`
- * shows the same text ({@link agentRunBriefFor}).
+ *    kuralları", plan §5.3; `departments/room-rules-brief.ts`);
+ * 3. on a chat turn only (a person writes to the agent in Agent Chat), in a
+ *    company with rooms: the chat rules ("## Sohbet kuralları", plan
+ *    §7.12–§7.14; `departments/chat-brief.ts`).
+ * An agent with none gets nothing. `GET /agents/:agentId/integrations/brief`
+ * shows the text of a normal run, the first two parts ({@link agentRunBriefFor}).
  *
  * Each adapter family gets it through the carrier it reads on every turn:
  * - CLI adapters (claude, codex, gemini, cursor, opencode, …): the run's
@@ -31,6 +34,7 @@ import type { AgentIntegrationBriefResponse, ConnectionInstructionsSnapshot } fr
 import { logger } from "../middleware/logger.js";
 import { agentIntegrationService } from "./agent-integrations.js";
 import { roomRulesBriefFor } from "./departments/room-rules-brief.js";
+import { chatBriefFor } from "./departments/chat-brief.js";
 
 /** The task-context variants an adapter picks from (full or compact, assignment or not). */
 const TASK_CONTEXT_KEYS = [
@@ -43,12 +47,14 @@ const TASK_CONTEXT_KEYS = [
 /** Where the brief went for a run; for tests and logs. */
 export type RunBriefCarrier = "none" | "task_context" | "wake" | "runtime_context";
 
-/** The two parts of the run brief, each exactly as the run text holds it; null when empty. */
+/** The three parts of the run brief, each exactly as the run text holds it; null when empty. */
 export interface AgentRunBriefParts {
   /** The permission summary; null when the agent holds no permission. */
   permissions: string | null;
   /** The active standing rules of the agent's rooms; null when there is none. */
   roomRules: string | null;
+  /** The chat rules: chat turns in a company with rooms only; null (or left out) otherwise. */
+  chat?: string | null;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -60,9 +66,9 @@ function snapshotOf(value: unknown): ConnectionInstructionsSnapshot | null {
   return typeof record.text === "string" && record.text.trim() ? { text: record.text, digest: String(record.digest ?? "") } : null;
 }
 
-/** The run text: the permission summary, then the room rules; null when both are empty. */
+/** The run text: the permission summary, the room rules, then the chat rules; null when all are empty. */
 export function composeAgentRunBrief(parts: AgentRunBriefParts): string | null {
-  const present = [parts.permissions, parts.roomRules].filter(
+  const present = [parts.permissions, parts.roomRules, parts.chat].filter(
     (part): part is string => typeof part === "string" && part.trim().length > 0,
   );
   return present.length > 0 ? present.join("\n\n") : null;
@@ -76,23 +82,28 @@ export function composeAgentRunBrief(parts: AgentRunBriefParts): string | null {
 export async function agentRunBriefFor(db: Db, companyId: string, agentId: string): Promise<AgentIntegrationBriefResponse> {
   const permissions = await agentIntegrationService(db).briefFor(companyId, agentId);
   const roomRules = await roomRulesBriefFor(db, permissions.companyId, permissions.agentId);
-  return { ...permissions, text: composeAgentRunBrief({ permissions: permissions.text, roomRules: roomRules.text }) };
+  // A normal run's text: the chat part goes to chat turns only.
+  return { ...permissions, text: composeAgentRunBrief({ permissions: permissions.text, roomRules: roomRules.text, chat: null }) };
 }
 
 /** The run's text; a part that cannot be built is logged by its name only and left out. */
-async function runBriefText(db: Db, run: { companyId: string; agentId: string }): Promise<string | null> {
-  const leftOut = (part: "permissions" | "room_rules") => (error: unknown) => {
+async function runBriefText(
+  db: Db,
+  run: { companyId: string; agentId: string; conversation?: boolean },
+): Promise<string | null> {
+  const leftOut = (part: "permissions" | "room_rules" | "chat") => (error: unknown) => {
     logger.warn(
       { companyId: run.companyId, agentId: run.agentId, part, err: error instanceof Error ? error.name : "unknown" },
       "a part of the agent's run brief could not be prepared; the run continues without it",
     );
     return null;
   };
-  const [permissions, roomRules] = await Promise.all([
+  const [permissions, roomRules, chat] = await Promise.all([
     agentIntegrationService(db).briefTextForRun(run.companyId, run.agentId).catch(leftOut("permissions")),
     roomRulesBriefFor(db, run.companyId, run.agentId).then((brief) => brief.text).catch(leftOut("room_rules")),
+    run.conversation === true ? chatBriefFor(db, run.companyId, run.agentId).catch(leftOut("chat")) : Promise.resolve(null),
   ]);
-  return composeAgentRunBrief({ permissions, roomRules });
+  return composeAgentRunBrief({ permissions, roomRules, chat });
 }
 
 /** The connection instructions with the brief after them (or the brief alone). */
@@ -133,11 +144,12 @@ function addToPromptSections(context: Record<string, unknown>, brief: string): R
 /**
  * Adds the agent's run brief to the run being prepared. Call it after the
  * upstream connection instructions are delivered; it returns the runtime
- * configuration to use from then on.
+ * configuration to use from then on. `conversation` marks a chat turn, the
+ * only kind of run that gets the chat part.
  */
 export async function deliverAgentRunBrief(
   db: Db,
-  run: { companyId: string; agentId: string; native: boolean },
+  run: { companyId: string; agentId: string; native: boolean; conversation?: boolean },
   delivery: { context: Record<string, unknown>; runtimeConfig: Record<string, unknown> },
 ): Promise<{ runtimeConfig: Record<string, unknown>; carrier: RunBriefCarrier }> {
   const brief = await runBriefText(db, run);

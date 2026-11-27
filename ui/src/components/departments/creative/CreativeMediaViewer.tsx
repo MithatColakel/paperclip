@@ -20,8 +20,11 @@ interface CreativeMediaViewerProps {
   videoRef: RefObject<HTMLVideoElement | null>;
   /** Point picked for the comment being written (images only). */
   draftPin: { x: number; y: number } | null;
-  onPickPoint: (pin: { x: number; y: number }) => void;
+  /** Fork (design revisions): left out where no point can be marked (a screen's baseline); the image is then still. */
+  onPickPoint?: (pin: { x: number; y: number }) => void;
   onSeek: (seconds: number) => void;
+  /** Fork (design revisions): the badge text when "vN" does not name the picture (a screen's revision). */
+  label?: string;
 }
 
 function pinStyle(x: number, y: number): CSSProperties {
@@ -39,33 +42,60 @@ function Placeholder({ icon: Icon, text, children }: { icon: LucideIcon; text: s
 }
 
 /** The selected version's file: an image (with comment pins), a video (with comment moments) or a placeholder. */
-export function CreativeMediaViewer({ version, comments, videoRef, draftPin, onPickPoint, onSeek }: CreativeMediaViewerProps) {
+export function CreativeMediaViewer({
+  version,
+  comments,
+  videoRef,
+  draftPin,
+  onPickPoint,
+  onSeek,
+  label,
+}: CreativeMediaViewerProps) {
   const { t } = useForkTranslation();
 
   if (!version) return <Placeholder icon={ImageIcon} text={t("creative.item.media.noVersions")} />;
   const attachment = version.attachment;
   if (!attachment) return <Placeholder icon={ImageIcon} text={t("creative.item.media.noFile")} />;
 
-  const versionLabel = `v${version.versionNumber}`;
+  const versionLabel = label ?? `v${version.versionNumber}`;
   const kind = mediaKindOf(attachment.contentType);
 
-  if (kind === "image") {
+  if (kind === "image" && !onPickPoint) {
+    // Fork (design revisions): a picture no point can be marked on.
+    return (
+      <figure className="flex flex-col items-center gap-2">
+        <div className="relative inline-block max-w-full overflow-hidden rounded-xl bg-muted">
+          <img
+            src={attachment.url}
+            alt={t("creative.item.media.imageAlt", { version: versionLabel })}
+            className="block max-h-(--sz-70vh) max-w-full"
+          />
+          <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-background px-2 py-0.5 text-xs font-bold text-foreground">
+            {versionLabel}
+          </span>
+        </div>
+      </figure>
+    );
+  }
+
+  if (kind === "image" && onPickPoint) {
+    const pickPoint = onPickPoint;
     const pins = numberedImagePins(comments, version.id);
     const pick = (event: MouseEvent<HTMLButtonElement>) => {
       // Enter or Space on the button: there is no pointer position, so the pin starts in the middle.
       if (event.detail === 0) {
-        if (!draftPin) onPickPoint({ ...KEYBOARD_PIN_START });
+        if (!draftPin) pickPoint({ ...KEYBOARD_PIN_START });
         return;
       }
       const pin = pinFromClick(event, event.currentTarget.getBoundingClientRect());
-      if (pin) onPickPoint(pin);
+      if (pin) pickPoint(pin);
     };
     const nudge = (event: KeyboardEvent<HTMLButtonElement>) => {
       if (!draftPin) return;
       const moved = movePin(draftPin, event.key, event.shiftKey);
       if (!moved) return;
       event.preventDefault();
-      onPickPoint(moved);
+      pickPoint(moved);
     };
     return (
       <figure className="flex flex-col items-center gap-2">

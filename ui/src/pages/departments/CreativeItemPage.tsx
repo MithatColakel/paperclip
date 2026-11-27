@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Clapperboard, Columns2, Inbox } from "lucide-react";
+import { Clapperboard, Columns2, GitCompareArrows, Inbox, LayoutGrid } from "lucide-react";
 import { Link, useNavigate, useParams } from "@/lib/router";
 import { accessApi } from "../../api/access";
 import { ApiError } from "../../api/client";
@@ -24,6 +24,10 @@ import { CreativeMediaViewer } from "../../components/departments/creative/Creat
 import { CreativePerformanceCard } from "../../components/departments/creative/CreativePerformanceCard";
 import { CreativeStageStepper } from "../../components/departments/creative/CreativeStageStepper";
 import { CreativeVersionList } from "../../components/departments/creative/CreativeVersionList";
+// Fork (design revisions): A/B compare, the build task and the screen's chat.
+import { BuildTaskChip } from "../../components/departments/designs/BuildTaskChip";
+import { RevisionCompare, type CompareOption } from "../../components/departments/designs/RevisionCompare";
+import { canManageDesignRoles } from "../../components/departments/designs/design-model";
 import {
   canDecideCreative,
   creativeSourceName,
@@ -51,6 +55,8 @@ export function CreativeItemPage() {
   const [draftPin, setDraftPin] = useState<{ x: number; y: number } | null>(null);
   /** "Karşılaştır": a design proposal next to the screen as it is in the app now. */
   const [compare, setCompare] = useState(false);
+  /** "İki revizyonu karşılaştır": any two versions of the piece side by side. */
+  const [compareVersions, setCompareVersions] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const pendingSeek = useRef<number | null>(null);
   /** Anything but an id is not a piece; the server is not asked about it. */
@@ -87,6 +93,18 @@ export function CreativeItemPage() {
   const versions = useMemo(() => sortVersions(item?.versions ?? []), [item]);
   const selectedVersion = pickVersion(versions, selectedVersionId);
   const newest = latestVersion(versions);
+  /** Versions with a file, for the A/B compare (newest first). */
+  const versionOptions: CompareOption[] = useMemo(
+    () =>
+      versions
+        .filter((version) => version.attachment)
+        .map((version) => ({
+          key: version.id,
+          label: `v${version.versionNumber}`,
+          attachment: version.attachment ? { url: version.attachment.url, contentType: version.attachment.contentType } : null,
+        })),
+    [versions],
+  );
   const title = item?.issue.title ?? "";
 
   /** Opened from another company's link: switch to that company, as the task and project pages do. */
@@ -191,6 +209,12 @@ export function CreativeItemPage() {
     decision: selectedVersion?.decision ?? null,
     viewer: accessQuery.data,
   });
+  /** An approved design's missing build task opens by its owners, admins or deciders. */
+  const viewerId = accessQuery.data?.userId ?? null;
+  const canOpenBuild =
+    canManageDesignRoles(accessQuery.data, item.companyId) ||
+    Boolean(viewerId && item.deciders.some((person) => person.userId === viewerId));
+  const screenHref = item.designScreenId && item.projectId ? `/designs/${item.projectId}?screen=${item.designScreenId}` : null;
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
@@ -231,6 +255,15 @@ export function CreativeItemPage() {
               {t("creative.card.maker", { name: item.issue.assigneeAgentName })}
             </span>
           ) : null}
+          {screenHref ? (
+            <Link
+              to={screenHref}
+              className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 font-medium text-foreground underline-offset-4 hover:underline"
+            >
+              <LayoutGrid aria-hidden="true" className="size-3" />
+              {t("creative.item.design.screenLink")}
+            </Link>
+          ) : null}
         </div>
         {selectedVersion?.verdict === "pending" ? (
           <Button
@@ -255,19 +288,47 @@ export function CreativeItemPage() {
             aria-label={t("creative.item.media.label")}
           >
             <div className="flex min-w-0 flex-col gap-3 xl:flex-1">
-              {canCompare ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 self-start"
-                  aria-pressed={compare}
-                  onClick={() => setCompare((value) => !value)}
-                >
-                  <Columns2 aria-hidden="true" />
-                  {t("creative.item.compare.toggle")}
-                </Button>
+              {canCompare || versionOptions.length >= 2 ? (
+                <div className="flex flex-wrap gap-2">
+                  {canCompare ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      aria-pressed={compare}
+                      onClick={() => {
+                        setCompare((value) => !value);
+                        setCompareVersions(false);
+                      }}
+                    >
+                      <Columns2 aria-hidden="true" />
+                      {t("creative.item.compare.toggle")}
+                    </Button>
+                  ) : null}
+                  {versionOptions.length >= 2 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      aria-pressed={compareVersions}
+                      onClick={() => {
+                        setCompareVersions((value) => !value);
+                        setCompare(false);
+                      }}
+                    >
+                      <GitCompareArrows aria-hidden="true" />
+                      {compareVersions ? t("creative.item.compare.abClose") : t("creative.item.compare.ab")}
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
-              {compare && canCompare ? (
+              {compareVersions && versionOptions.length >= 2 ? (
+                <RevisionCompare
+                  options={versionOptions}
+                  defaultLeft={versionOptions[1]?.key ?? null}
+                  defaultRight={versionOptions[0]?.key ?? null}
+                />
+              ) : compare && canCompare ? (
                 <div className="grid gap-4 md:grid-cols-2" aria-label={t("creative.item.compare.label")} role="group">
                   <CreativeCurrentScreen screens={designScreens} />
                   <div className="flex min-w-0 flex-col gap-2">
@@ -315,6 +376,7 @@ export function CreativeItemPage() {
             issueHref={issueHref}
             loadFailed={accessQuery.isError}
           />
+          {item.kind === "design" ? <BuildTaskChip piece={item} canOpen={canOpenBuild} /> : null}
           <CreativeContextCard item={item} sourceLabel={sourceLabel} />
           <CreativeStageStepper stage={item.stage} kind={item.kind} />
           {item.performance ? <CreativePerformanceCard performance={item.performance} /> : null}

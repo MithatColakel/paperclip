@@ -4,8 +4,8 @@ Product map: [Creative pipeline and design proposals](../feature-map/creative.md
 
 Feature ID: `creative`.
 
-Review date: 2026-11-26. Source: the uncommitted working tree of the fork branch
-`feat/departments-roadmap` (base `285ea240b3`).
+Review date: 2026-11-27. Source: the uncommitted working tree of the fork branch
+`feat/departments-roadmap` (base `0c51aafc07`).
 
 This is a source-reviewed baseline of representative operations and known gaps.
 No live agent execution is claimed. Every operation below is in the OpenAPI
@@ -87,7 +87,8 @@ Agent access: `available` — agent REST and native `call_api` for agents that m
 task.
 
 Policy: task comment access (403 `issue_write_denied`). A person's comment is copied to the task
-thread and wakes the assignee like a task comment; an agent's comment is stored on the piece only.
+thread ("Tasarım sohbeti …" / "Kreatif sohbeti …") and wakes the assignee like a task comment; an
+agent's comment is stored on the piece only.
 
 Evidence: `source-only` — [routes](../../server/src/routes/departments.ts) and the
 [rooms and creative suite](../../server/src/__tests__/departments-rooms-creative.test.ts).
@@ -122,8 +123,58 @@ Verification: `not-run` — as an agent, add a screen and point it at an approve
 product's screens back; as a low-trust agent of that product, assert 403.
 
 Gaps: the [rooms and creative suite](../../server/src/__tests__/departments-rooms-creative.test.ts)
-covers private proposals and the [waits suite](../../server/src/__tests__/departments-flow-waits.test.ts)
-the low-trust and scoped-key refusals; no test covers adding and changing screens yet.
+covers private proposals, the [waits suite](../../server/src/__tests__/departments-flow-waits.test.ts)
+the low-trust and scoped-key refusals and the
+[design revisions suite](../../server/src/__tests__/departments-design-revisions.test.ts) the screen
+write rule (people and the product's designer only, 403 `design_screen_write_denied`).
+
+## `design-revisions`
+
+Capability ID: `creative/design-revisions`.
+
+Review: `baseline`.
+
+API: `present` — representative operation IDs:
+
+- `POST /api/design-screens/{id}/comments`.
+- `GET /api/design-screens/{id}`.
+- `GET /api/issues/{id}/creative-item`.
+- `POST /api/creative-items/{id}/versions` (with `decisionCard`).
+- `PUT /api/projects/{id}/design-roles`.
+- `POST /api/creative-items/{id}/build-task`.
+
+Agent access: `partial` — agent REST and native `call_api` for the screen chat, the screen and
+piece reads and one-call revisions; the product's roles and opening a build task by hand are
+people-only (owners and admins; deciders for the build task).
+
+Policy: the screen chat needs a readable product (else 404) and company-wide read access (a
+low-trust agent 403 `task_list_access_denied`); opening a proposal needs `tasks:assign` for the
+product's designer (422 `design_roles_missing` without one), joining one the task comment check. A
+person's message wakes the designer with `requestedByActorType: user`; an agent that is not the
+proposal's assignee is copied and wakes it too, the designer's own message is stored only. An
+agent's revision card needs its run id (401); a design picture in a company with rooms needs a card
+(422 `design_version_needs_decision`); an approved design takes none (409
+`design_already_approved`). Screens are written by people and the product's designer only (403
+`design_screen_write_denied`). Revision pictures, screen baselines and the tasks that hold them
+are not deleted (409 `attachment_in_design_history` on `DELETE /attachments/:id` and
+`DELETE /issues/:id`). Agents never answer the routed card and never open build tasks:
+the approval opens one for the builder with the designer's review and the coordinator's approval
+stage, and wakes the builder through the app's heartbeat (with the plugin workers). An open
+proposal the writer may not read answers 403 `issue_write_denied` before anything is stored; one
+whose task was closed is cancelled and a new one opens.
+
+Evidence: `source-only` — [design screens](../../server/src/services/departments/design-screens.ts),
+[design approval](../../server/src/services/departments/design-approval.ts),
+[decision cards](../../server/src/services/departments/decision-cards.ts) and the
+[design revisions suite](../../server/src/__tests__/departments-design-revisions.test.ts).
+
+Verification: `not-run` — as the PM agent, write in a screen's chat and assert the designer's
+proposal task and wake; as the designer with its run, post a revision with `decisionCard` and assert
+the routed card with the picture; approve as the decider and assert one build task for the builder.
+
+Gaps: role texts that send agents here are Phase 2; agents read their roles from the product's
+screen list only. The copy of an agent's screen message does not count against its run's
+cross-issue cap.
 
 ## `performance`
 

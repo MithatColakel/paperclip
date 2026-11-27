@@ -675,6 +675,15 @@ describe("activity lines", () => {
     expect(activityText(entry({ kind: "version_added" }), "creative").key).toBe("creative.item.activity.versionAddedPlain");
   });
 
+  it("says when an approved design's build task opened, for which version", () => {
+    expect(activityText(entry({ kind: "build_task_created", versionNumber: 2 }), "design")).toEqual({
+      key: "creative.item.activity.buildTaskCreatedFor",
+      values: { version: "v2" },
+      keyValues: {},
+    });
+    expect(activityText(entry({ kind: "build_task_created" }), "design").key).toBe("creative.item.activity.buildTaskCreated");
+  });
+
   it("names the release or the campaign a task was put into", () => {
     const linked = (kind: "release" | "campaign") =>
       activityText(entry({ kind: "linked", roadmapItem: { id: "r", kind, title: "5.0.9" } }), "creative");
@@ -683,7 +692,7 @@ describe("activity lines", () => {
   });
 
   it("has every line and outcome in both languages", () => {
-    const kinds = ["created", "updated", "version_added", "commented", "decision_asked", "decision_answered", "decision_escalated", "linked"] as const;
+    const kinds = ["created", "updated", "version_added", "commented", "decision_asked", "decision_answered", "decision_escalated", "linked", "build_task_created"] as const;
     const keys = new Set<string>();
     for (const kind of kinds) {
       for (const versionNumber of [null, 1]) {

@@ -15,8 +15,9 @@ interface CreativeCurrentScreenProps {
 }
 
 /**
- * "Karşılaştır": the screen as it is in the app now (its approved picture),
- * shown next to the proposal's selected version.
+ * "Karşılaştır": the screen as it is in the app now, shown next to the
+ * proposal's selected version. Fork (design revisions): that is the screen's
+ * live picture (the approved revision once built), else its baseline.
  */
 export function CreativeCurrentScreen({ screens }: CreativeCurrentScreenProps) {
   const { t } = useForkTranslation();
@@ -26,13 +27,14 @@ export function CreativeCurrentScreen({ screens }: CreativeCurrentScreenProps) {
   if (!screen) return null;
   const name = screen.area && screen.area !== screen.name ? `${screen.area} · ${screen.name}` : screen.name;
   const sourceUrl = webLink(screen.sourceUrl);
+  const picture = screen.live ?? screen.current;
 
   return (
     <figure className="flex min-w-0 flex-col gap-2">
       <figcaption className="flex flex-col gap-1 text-xs text-muted-foreground">
-        <span className="text-sm font-semibold text-foreground">{t("creative.item.compare.current", { screen: name })}</span>
-        {screen.current?.versionLabel ? (
-          <span>{t("creative.item.compare.currentVersion", { label: screen.current.versionLabel })}</span>
+        <span className="text-sm font-semibold text-foreground">{t("creative.item.compare.live", { screen: name })}</span>
+        {picture?.versionLabel ? (
+          <span>{t("creative.item.compare.liveVersion", { label: picture.versionLabel })}</span>
         ) : null}
       </figcaption>
       {screens.length > 1 ? (
@@ -49,9 +51,9 @@ export function CreativeCurrentScreen({ screens }: CreativeCurrentScreenProps) {
           </NativeSelect>
         </div>
       ) : null}
-      {screen.current ? (
+      {picture ? (
         <img
-          src={screen.current.url}
+          src={picture.url}
           alt={t("creative.item.compare.imageAlt", { screen: name })}
           className="mx-auto block max-h-(--sz-70vh) max-w-full rounded-xl bg-muted"
         />

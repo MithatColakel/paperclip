@@ -23,6 +23,7 @@ import { preserveNativeFailedWorkspace } from "./native-runtime/native-failed-wo
 import { nativeRunHasNoWorkspaceAccess } from "./workspace-restore-recovery-state.js";
 import { selectHeartbeatRuntime } from "./heartbeat/runtime-selection.js";
 import { createHeartbeatRunCompletion } from "./heartbeat/run-completion.js";
+import { chatLanePolicyResolver } from "./departments/chat-lane.js";
 export {
   MAX_TURN_CONTINUATION_WAKE_REASON,
   parseSandboxProviderPluginNotReadyFailureMessage,
@@ -1325,6 +1326,7 @@ export function heartbeatService(
     isSameTaskScope,
     runTaskKey,
     filterZombieCoalesceTarget,
+    resolveRunLanePolicy: chatLanePolicyResolver(db), // Fork (chat lane, plan §7.13): off without rooms.
   });
 
   const {

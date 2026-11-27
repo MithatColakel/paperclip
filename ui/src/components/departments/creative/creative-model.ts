@@ -707,6 +707,9 @@ export function activityText(
       return line(entry.roadmapItem?.kind === "release" ? "linkedRelease" : "linkedCampaign", {
         title: entry.roadmapItem?.title ?? "",
       });
+    // Fork (design revisions): the approval opened the build task for the product's builder.
+    case "build_task_created":
+      return version ? line("buildTaskCreatedFor", { version }) : line("buildTaskCreated");
     default:
       return line("updated");
   }

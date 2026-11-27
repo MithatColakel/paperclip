@@ -188,6 +188,12 @@
       "hoursMinutes": "{{hours}} sa {{minutes}} dk",
       "days": "{{value}} gün",
       "daysHours": "{{days}} gün {{hours}} sa"
+    },
+    "lane": {
+      "badge": "Sohbet",
+      "badgeTitle": "Bir kişi bu çalışmanın cevabını bekliyor; sırada öne geçti.",
+      "meter": "Sohbet {{used}}/{{total}}",
+      "meterTitle": "Sohbet yeri: kişilerin sohbetleri ve tasarım yorumları için ayrılan yer. Dolunca normal yer kullanılır."
     }
   }
 }

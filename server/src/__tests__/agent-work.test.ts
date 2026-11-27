@@ -4,12 +4,14 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql, type SQL } from "drizzle-orm";
 import {
+  agentWakeupRequests,
   agents,
   approvals,
   authUsers,
   companies,
   companyMemberships,
   createDb,
+  creativeItems,
   decisionRoutes,
   heartbeatRuns,
   issueApprovals,
@@ -287,6 +289,9 @@ describeEmbeddedPostgres("agent work overview", () => {
     ]);
     expect(backend.activeRuns[1]).toMatchObject({ restricted: false, invocationSource: "timer" });
     expect(backend.activeRuns[2]!.startedAt).toBeNull();
+    // Fork (chat lane): in a company with rooms only coordinators get a chat slot by default; no person woke these runs.
+    expect(backend.chatLaneSlots).toBe(0);
+    expect(backend.activeRuns.map((run) => run.lane)).toEqual(["normal", "normal", "normal"]);
     // Oldest first; the 30-hour-old run is outside the 12-hour window.
     expect(backend.timelineRuns.map((run) => run.id)).toEqual([runIds.finished, runIds.running, runIds.timer]);
     expect(backend.timelineRuns[0]).toMatchObject({ status: "succeeded", finishedAt: ago(2 * HOUR_MS).toISOString() });
@@ -583,6 +588,99 @@ describeEmbeddedPostgres("agent work overview", () => {
     expect(agentOf(agentC.settledRun).timelineRuns).toEqual([]);
     expect(result.flow.running).toMatchObject({ count: 1, oldestSince: ago(30 * HOUR_MS).toISOString() });
     expect(result.flow.running.items.map((item) => item.issue?.identifier)).toEqual(["APR-6"]);
+  });
+
+  // Fork (chat lane, plan §7.13): the lane of each active run and the agent's chat slots, as dispatch applies them.
+  it("marks the runs a person waits for and waits for a slot by lane", async () => {
+    const companyL = randomUUID();
+    const companyN = randomUUID();
+    await db.insert(companies).values([
+      { id: companyL, name: "Lanes", issuePrefix: `L${companyL.replace(/-/g, "").slice(0, 6).toUpperCase()}` },
+      { id: companyN, name: "No rooms", issuePrefix: `N${companyN.replace(/-/g, "").slice(0, 6).toUpperCase()}` },
+    ]);
+    await departmentService(db).applyPreset(companyL, { preset: "app_company" });
+    const agentL = { pm: randomUUID(), designer: randomUUID(), ios: randomUUID(), grok: randomUUID(), plain: randomUUID() };
+    await db.insert(agents).values([
+      { id: agentL.pm, companyId: companyL, name: "Project Manager", role: "pm", status: "running", runtimeConfig: { heartbeat: { maxConcurrentRuns: 1 } } },
+      // An operator gave the designer a chat slot (a designer that is not a coordinator has none by default).
+      { id: agentL.designer, companyId: companyL, name: "SecurezoneDesigner", role: "designer", status: "running", runtimeConfig: { heartbeat: { maxConcurrentRuns: 1, maxConcurrentChatRuns: 1 } } },
+      { id: agentL.ios, companyId: companyL, name: "SecurezoneiOS", role: "engineer", status: "running", runtimeConfig: { heartbeat: { maxConcurrentRuns: 1, maxConcurrentChatRuns: 0 } } },
+      { id: agentL.grok, companyId: companyL, name: "Grok", role: "general", status: "running", adapterType: "paperclip_runner", adapterConfig: { provider: "grok_bot" } },
+      { id: agentL.plain, companyId: companyN, name: "Planner", role: "pm", status: "running" },
+    ]);
+    const issueL = {
+      chat: randomUUID(), pmTask: randomUUID(), designerTask: randomUUID(), designerPiece: randomUUID(),
+      designerQueued: randomUUID(), iosTask: randomUUID(), iosPiece: randomUUID(), grokChat: randomUUID(), plainChat: randomUUID(),
+    };
+    const issueN = randomUUID();
+    const chatOf = (agentId: string) => ({ conversationAgentId: agentId, conversationUserId: users.owner, conversationState: "active" as const });
+    await db.insert(issues).values([
+      { id: issueL.chat, companyId: companyL, title: "Chat with Project Manager", status: "in_progress", priority: "medium", identifier: "LAN-1", assigneeAgentId: agentL.pm, ...chatOf(agentL.pm) },
+      { id: issueL.pmTask, companyId: companyL, title: "Sürüm planı", status: "in_progress", priority: "medium", identifier: "LAN-2", assigneeAgentId: agentL.pm },
+      { id: issueL.designerTask, companyId: companyL, title: "Paywall render", status: "in_progress", priority: "medium", identifier: "LAN-3", assigneeAgentId: agentL.designer },
+      { id: issueL.designerPiece, companyId: companyL, title: "Ana ekran tasarımı", status: "in_progress", priority: "high", identifier: "LAN-4", assigneeAgentId: agentL.designer, createdAt: ago(3 * HOUR_MS) },
+      { id: issueL.designerQueued, companyId: companyL, title: "Mağaza görseli", status: "todo", priority: "high", identifier: "LAN-5", assigneeAgentId: agentL.designer, createdAt: ago(2 * HOUR_MS) },
+      { id: issueL.iosTask, companyId: companyL, title: "5.0.9 düzeltmesi", status: "in_progress", priority: "medium", identifier: "LAN-6", assigneeAgentId: agentL.ios },
+      { id: issueL.iosPiece, companyId: companyL, title: "Ayarlar ekranı", status: "in_progress", priority: "high", identifier: "LAN-7", assigneeAgentId: agentL.ios, createdAt: ago(HOUR_MS) },
+      { id: issueL.grokChat, companyId: companyL, title: "Chat with Grok", status: "in_progress", priority: "medium", identifier: "LAN-8", assigneeAgentId: agentL.grok, ...chatOf(agentL.grok) },
+      { id: issueN, companyId: companyN, title: "Chat with Planner", status: "in_progress", priority: "medium", identifier: "NOR-1", assigneeAgentId: agentL.plain, ...chatOf(agentL.plain) },
+    ]);
+    await db.insert(creativeItems).values([
+      { companyId: companyL, issueId: issueL.designerPiece, kind: "design", stage: "revision" },
+      { companyId: companyL, issueId: issueL.iosPiece, kind: "design", stage: "revision" },
+    ]);
+    const personWake = async (companyId: string, agentId: string, issueId: string) => {
+      const [wake] = await db.insert(agentWakeupRequests).values({
+        companyId, agentId, source: "on_demand", reason: "issue_commented", status: "queued",
+        requestedByActorType: "user", requestedByActorId: users.owner, payload: { issueId },
+      }).returning();
+      return wake!.id;
+    };
+    const runL = {
+      pmNormal: randomUUID(), pmChat: randomUUID(), designerNormal: randomUUID(), designerPiece: randomUUID(),
+      designerQueued: randomUUID(), iosNormal: randomUUID(), iosPiece: randomUUID(), grokChat: randomUUID(), plainChat: randomUUID(),
+    };
+    const run = (id: string, companyId: string, agentId: string, issueId: string, status: "queued" | "running", wakeupRequestId: string | null = null) => ({
+      id, companyId, agentId, scopeKind: "issue" as const, issueId, status, invocationSource: "on_demand", wakeupRequestId,
+      contextSnapshot: { issueId }, createdAt: ago(10 * MINUTE_MS), startedAt: status === "running" ? ago(9 * MINUTE_MS) : null,
+    });
+    await db.insert(heartbeatRuns).values([
+      run(runL.pmNormal, companyL, agentL.pm, issueL.pmTask, "running"),
+      run(runL.pmChat, companyL, agentL.pm, issueL.chat, "running", await personWake(companyL, agentL.pm, issueL.chat)),
+      run(runL.designerNormal, companyL, agentL.designer, issueL.designerTask, "running"),
+      run(runL.designerPiece, companyL, agentL.designer, issueL.designerPiece, "queued", await personWake(companyL, agentL.designer, issueL.designerPiece)),
+      run(runL.designerQueued, companyL, agentL.designer, issueL.designerQueued, "queued"),
+      run(runL.iosNormal, companyL, agentL.ios, issueL.iosTask, "running"),
+      run(runL.iosPiece, companyL, agentL.ios, issueL.iosPiece, "queued", await personWake(companyL, agentL.ios, issueL.iosPiece)),
+      run(runL.grokChat, companyL, agentL.grok, issueL.grokChat, "running", await personWake(companyL, agentL.grok, issueL.grokChat)),
+      run(runL.plainChat, companyN, agentL.plain, issueN, "running", await personWake(companyN, agentL.plain, issueN)),
+    ]);
+
+    const lanes = await agentWorkService(db).overview(companyL, { now });
+    const byName = new Map(lanes.agents.map((agent) => [agent.name, agent]));
+    const laneOf = (name: string) => Object.fromEntries((byName.get(name)?.activeRuns ?? []).map((active) => [active.id, active.lane]));
+    expect(byName.get("Project Manager")!.chatLaneSlots).toBe(1);
+    expect(laneOf("Project Manager")).toEqual({ [runL.pmNormal]: "normal", [runL.pmChat]: "chat" });
+    expect(byName.get("SecurezoneDesigner")!.chatLaneSlots).toBe(1);
+    expect(laneOf("SecurezoneDesigner")).toEqual({ [runL.designerNormal]: "normal", [runL.designerPiece]: "chat", [runL.designerQueued]: "normal" });
+    // Override 0: no chat slot, though a person's comment still makes a chat-lane run.
+    expect(byName.get("SecurezoneiOS")!.chatLaneSlots).toBe(0);
+    expect(laneOf("SecurezoneiOS")).toEqual({ [runL.iosNormal]: "normal", [runL.iosPiece]: "chat" });
+    // A single-turn runner provider gets no lane at all.
+    expect(byName.get("Grok")!.chatLaneSlots).toBe(0);
+    expect(laneOf("Grok")).toEqual({ [runL.grokChat]: "normal" });
+
+    // The designer's chat slot is free, so its piece does not wait for a slot; the iOS agent has none free.
+    const queued = new Map(lanes.flow.queued.items.map((item) => [item.issue?.identifier, item.waitingForSlot]));
+    expect(queued.get("LAN-4")).toBe(false);
+    expect(queued.get("LAN-7")).toBe(true);
+    // A normal queued run keeps today's meaning: it waits for a slot.
+    expect(queued.get("LAN-5")).toBe(true);
+
+    // Without rooms there are no lanes: every run is normal and no agent has chat slots.
+    const plain = (await agentWorkService(db).overview(companyN, { now })).agents.find((agent) => agent.id === agentL.plain)!;
+    expect(plain.chatLaneSlots).toBe(0);
+    expect(plain.activeRuns.map((active) => [active.id, active.lane])).toEqual([[runL.plainChat, "normal"]]);
   });
 
   // Fork (flow-waits): the rail's company totals of the rooms' waits (plan §7.12).

@@ -29,6 +29,7 @@ const creativeApi = vi.hoisted(() => ({
 const departmentsApi = vi.hoisted(() => ({ list: vi.fn(), decisionCenter: vi.fn() }));
 const issuesApi = vi.hoisted(() => ({ create: vi.fn(), acceptInteraction: vi.fn(), rejectInteraction: vi.fn() }));
 const projectsApi = vi.hoisted(() => ({ list: vi.fn() }));
+const designScreensApi = vi.hoisted(() => ({ list: vi.fn() }));
 const setBreadcrumbs = vi.hoisted(() => vi.fn());
 const pushToast = vi.hoisted(() => vi.fn());
 
@@ -45,6 +46,10 @@ vi.mock("@/api/issues", async (importOriginal) => ({
   issuesApi,
 }));
 vi.mock("@/api/projects", () => ({ projectsApi }));
+vi.mock("@/api/designScreens", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/designScreens")>()),
+  designScreensApi,
+}));
 /** The company-aware router of the app, fixed on company TES (prefixing comes from the real `company-routes`). */
 vi.mock("@/lib/router", async () => {
   const React = await import("react");
@@ -141,8 +146,10 @@ function creativeItem(overrides: Partial<CreativeItemSummary> = {}): CreativeIte
     dueDate: null,
     publishedAt: null,
     notes: null,
+    designScreenId: null,
     createdAt: daysAgo(6),
     updatedAt: daysAgo(6),
+    buildIssue: null,
     issue: { id: "issue-1", identifier: "TES-1", title: "Piece", status: "todo", assigneeAgentName: null },
     project: { id: "project-1", name: "Demo" },
     source: null,
@@ -413,6 +420,18 @@ describe("CreativePipeline", () => {
     creativeApi.roadmap.mockReset().mockResolvedValue(ROADMAP);
     creativeApi.create.mockReset();
     projectsApi.list.mockReset().mockResolvedValue(PROJECTS);
+    designScreensApi.list.mockReset().mockImplementation(async (projectId: string) => ({
+      projectId,
+      roles: {
+        projectId,
+        designer: projectId === "project-2" ? { id: "agent-designer", name: "SecurezoneDesigner" } : null,
+        builder: null,
+        coordinator: null,
+        decisionCategory: "design",
+        designSiteUrl: null,
+        updatedAt: null,
+      },
+    }));
     issuesApi.create.mockReset();
     pushToast.mockReset();
     setBreadcrumbs.mockClear();
@@ -493,6 +512,44 @@ describe("CreativePipeline", () => {
     creativeApi.list.mockResolvedValue({ companyId: "company-1", items: [] });
     await renderPage();
     await waitFor(() => expect(container.textContent).toContain("Henüz kreatif iş yok"));
+  });
+
+  it("links the products of design pieces to their screens", async () => {
+    await renderPage();
+    await waitFor(() => expect(cardTitles()).toHaveLength(4));
+    const nav = container.querySelector<HTMLElement>("nav[aria-label='Ürün tasarımları']");
+    expect(nav).toBeTruthy();
+    const links = [...nav!.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]);
+    expect(links).toEqual([["Demo", "/TES/designs/project-1"]]);
+    // Only creative pieces shown: no design links.
+    await click(buttonByText(container, "Kreatif"));
+    expect(container.querySelector("nav[aria-label='Ürün tasarımları']")).toBeNull();
+  });
+
+  it("gives a design piece of a product to the product's designer, else to the room's lead", async () => {
+    issuesApi.create.mockResolvedValue({ id: "issue-new", identifier: "TES-13", title: "Paywall önerisi" });
+    creativeApi.create.mockResolvedValue({ id: "item-new" });
+    await renderPage();
+    await waitFor(() => expect(cardTitles()).toHaveLength(4));
+    await click(buttonByText(container, "Yeni kreatif iş"));
+    let dialog: HTMLElement | null = null;
+    await waitFor(() => {
+      dialog = document.body.querySelector<HTMLElement>("[role='dialog']");
+      expect(dialog).toBeTruthy();
+    });
+    const designKind = dialog!.querySelector<HTMLInputElement>("input[type='radio'][value='design']")!;
+    await click(designKind);
+    // No product yet: the room's lead.
+    expect(dialog!.textContent).toContain("İşi oda yöneticisine ver: Kreatif Yönetmen");
+    const product = dialog!.querySelector<HTMLSelectElement>("#creative-product")!;
+    await waitFor(() => expect([...product.options].map((option) => option.value)).toContain("project-2"));
+    await choose(product, "project-2");
+    await waitFor(() => expect(dialog!.textContent).toContain("İşi ürünün tasarımcısına ver: SecurezoneDesigner"));
+    expect(designScreensApi.list).toHaveBeenCalledWith("project-2");
+    await typeInto(dialog!.querySelector<HTMLInputElement>("#creative-title")!, "Paywall önerisi");
+    await click(buttonByText(dialog!, "İşi oluştur"));
+    await waitFor(() => expect(issuesApi.create).toHaveBeenCalled());
+    expect(issuesApi.create).toHaveBeenCalledWith("company-1", expect.objectContaining({ assigneeAgentId: "agent-designer", projectId: "project-2" }));
   });
 
   it("opens the task first, then the creative item, and goes to it", async () => {

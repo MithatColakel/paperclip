@@ -293,6 +293,8 @@ export {
   performanceMetrics,
   designScreens,
   roadmapReleaseNotes,
+  // Fork (design revisions): who designs and builds each product (migration 0388).
+  projectDesignRoles,
 } from "./roadmap.js";
 export { agentIntegrationGrants, companyIntegrationDefinitions } from "./agent_integrations.js";
 export { issueWaitReasons } from "./issue_wait_reasons.js";

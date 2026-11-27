@@ -31,6 +31,7 @@ import {
   createDepartmentSchema,
   createDepartmentStandingRuleSchema,
   createDesignScreenSchema,
+  createDesignScreenCommentSchema,
   createRoadmapItemSchema,
   generateInternalReleaseNoteSchema,
   grantAgentIntegrationSchema,
@@ -44,6 +45,7 @@ import {
   setDepartmentProjectsSchema,
   setIssueRoadmapItemSchema,
   setRoadmapChecklistStepSchema,
+  setProjectDesignRolesSchema,
   updateCompanyIntegrationDefinitionSchema,
   updateCreativeItemSchema,
   updateCreativeVersionSchema,
@@ -1698,6 +1700,9 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "POST /api/integration-definitions/{id}/archive",
   "GET /api/companies/{companyId}/password-reset-access",
   "POST /api/companies/{companyId}/members/{memberId}/password-reset-links",
+  // Fork (design revisions): product roles (owners and admins) and opening a build task by hand.
+  "PUT /api/projects/{id}/design-roles",
+  "POST /api/creative-items/{id}/build-task",
 
   "GET /api/companies/{companyId}/project-repositories",
   "PUT /api/projects/{id}/repositories",
@@ -14795,6 +14800,19 @@ const creativeVersionRefusal = codedError(
   ["decision_already_answered"],
   ["decision_not_for_people"],
 );
+// Fork (design revisions): the refusals of a version posted with its card in one call.
+const creativeVersionPostRefusal = codedError(
+  "Unprocessable. `decision_already_answered` / `decision_not_for_people`: as for `decisionInteractionId`. " +
+    "`decision_card_invalid`: the card breaks the card rules, needs `attachmentId`, or comes with " +
+    "`decisionInteractionId` (`details.problems` lists every fix). `decision_routing_off`: a card in a company " +
+    "without rooms. `design_version_needs_decision`: a design picture in a company with rooms needs `decisionCard` " +
+    "(`details.hint`). A card or attachment that is not on the piece's task answers 422 without a code.",
+  ["decision_already_answered"],
+  ["decision_not_for_people"],
+  ["decision_card_invalid", z.object({ code: z.literal("decision_card_invalid"), problems: z.array(z.string()) })],
+  ["decision_routing_off"],
+  ["design_version_needs_decision", z.object({ code: z.literal("design_version_needs_decision"), hint: z.string() })],
+);
 
 registerForkRoute({
   method: "get",
@@ -14878,7 +14896,9 @@ registerForkRoute({
   description:
     "Board users and agents who may change the piece's task. Moving to `final` or later needs its deciders. A new " +
     "`sourceItemId` moves the task out of the old release or campaign and into the new one, in the same " +
-    "transaction. Activity: `creative_item.updated`, and `issue.roadmap_item_set` when the source moved.",
+    "transaction. Moving the piece to `stopped`, `finished` or `cancelled` withdraws its version cards that still " +
+    "wait, so a closed design is never approved. Activity: `creative_item.updated`, `issue.roadmap_item_set` when " +
+    "the source moved, and `issue.thread_interaction_withdrawn` for each withdrawn card.",
   body: updateCreativeItemSchema,
   responses: {
     200: sharedBody("CreativeItem"),
@@ -14904,7 +14924,14 @@ registerForkRoute({
     "Board users and agents who may change the piece's task. `attachmentId` is an attachment of the task; " +
     "`decisionInteractionId` is the open question on the same task, asked of people, that decides this version (one " +
     "card per version). A version's `stage` becomes the piece's stage, under the same deciders rule. The answer is " +
-    "the stored version. Activity: `creative_item.version_added`.",
+    "the stored version. Fork (design revisions): with `decisionCard` (and `attachmentId`) the version's routed " +
+    "`request_confirmation` card is made in the same call, with the picture first in its media, routed by " +
+    "`decisionCategory` (else the product's decision type for a design, else `creative`) and the optional " +
+    "`decisionDepartmentKey` / `decisionUrgency`, exactly as `POST /api/issues/{id}/interactions` routes a board " +
+    "question; agents need their run id (401). If the card cannot be made the version is removed again. The piece's " +
+    "older version cards that still wait are withdrawn. A design piece in a company with rooms that sends a picture " +
+    "needs a card. Activity: `creative_item.version_added`, plus `issue.thread_interaction_created` and " +
+    "`decision.routed` for a card.",
   body: createCreativeVersionSchema,
   responses: {
     201: sharedBody("creative version row", "Created"),
@@ -14912,8 +14939,14 @@ registerForkRoute({
     401: r.unauthorized,
     403: creativeWriteForbidden,
     404: creativeNotFound,
-    409: codedError("Conflict. `decision_in_use`: the card already decides another version.", ["decision_in_use"]),
-    422: creativeVersionRefusal,
+    409: paramsCodedError(
+      "Conflict. `decision_in_use`: the card already decides another version. `design_already_approved`: the design " +
+        "is approved (final, live or measuring). `creative_item_closed`: the piece is stopped, finished or cancelled.",
+      "decision_in_use",
+      "design_already_approved",
+      "creative_item_closed",
+    ),
+    422: creativeVersionPostRefusal,
   },
 });
 
@@ -14944,10 +14977,11 @@ registerForkRoute({
   summary: "Comment on a creative piece",
   description:
     "Anyone who may comment on the piece's task. `mediaTimeSec` pins the comment to a second of a video and " +
-    "`pinX`/`pinY` (0–1) to a point of a picture. A person's comment is also copied to the task thread as a " +
-    "suggestion and wakes the task's assignee like `POST /api/issues/{id}/comments` (reason `issue_commented`, the " +
-    "same payload and rule: no wake for a closed task or the agent's own comment). Activity: " +
-    "`creative_item.commented`, plus `issue.comment_added` for the copy.",
+    "`pinX`/`pinY` (0–1) to a point of a picture. A person's comment is also copied to the task thread " +
+    "(\"Tasarım sohbeti …\" for a design, \"Kreatif sohbeti …\" for a creative piece) and wakes the task's " +
+    "assignee like `POST /api/issues/{id}/comments` (reason `issue_commented`, `requestedByActorType: user`, the " +
+    "same payload and rule: no wake for a closed task or the agent's own comment); an agent's comment is stored " +
+    "only. Activity: `creative_item.commented`, plus `issue.comment_added` for the copy.",
   body: createCreativeCommentSchema,
   responses: {
     201: sharedBody("creative comment row", "Created"),
@@ -15002,9 +15036,13 @@ registerForkRoute({
   summary: "List a product's design screens",
   description:
     "Board users and agents who may read the product (404 otherwise), then only with company-wide read access " +
-    "(403), as for the product's version history. The product's screens by area, each with its " +
-    "current picture and the last design proposal that changed it, and the product's open design proposals whose " +
-    "task the caller may read.",
+    "(403), as for the product's version history. The product (`project`), its screens by area and the product's " +
+    "open design proposals whose task the caller may read. Fork (design revisions): each screen also says what it " +
+    "shows, read from every proposal linked to it that the caller may read: `live` (the approved version of the " +
+    "newest proposal that is live, measured or built, else the baseline picture), `latestRevision`, " +
+    "`openProposal` and the display `status` (`retired`; `changing` while a proposal is open or approved but not " +
+    "built; else `live`). `roles` names the product's designer, builder, coordinator (derived from the rooms), " +
+    "decision type and design site; `deciders` who decides its revisions.",
   responses: {
     200: sharedBody("DesignScreensResponse"),
     401: r.unauthorized,
@@ -15013,22 +15051,35 @@ registerForkRoute({
   },
 });
 
+const designScreenWriteForbidden = paramsCodedError(
+  "Forbidden. `design_screen_write_denied`: only board users of the company and the agent that is the product's " +
+    "designer write its screens (`details.params.projectId`).",
+  "design_screen_write_denied",
+);
+
 registerForkRoute({
   method: "post",
   path: "/api/companies/{companyId}/design-screens",
   tags: ["creative"],
   summary: "Add a product design screen",
   description:
-    "Board users and agents of the company. A screen is unique by product, area and name. Activity: " +
-    "`design_screen.created`.",
+    "Board users of the company, and the agent that is the product's designer (every other agent gets 403 " +
+    "`design_screen_write_denied`). A screen is unique by product, area and name; its baseline picture " +
+    "(`currentAttachmentId`) is an attachment of the company, and `lastProposalItemId` a design proposal of the " +
+    "same product. Activity: `design_screen.created`.",
   body: createDesignScreenSchema,
   responses: {
     201: sharedBody("DesignScreen", "Created"),
     400: r.badRequest,
     401: r.unauthorized,
-    403: r.forbidden,
+    403: designScreenWriteForbidden,
     404: forkCompanyNotFound,
-    422: because(r.unprocessable, "a product, attachment or design proposal that is not of this company, or a screen with this area and name already in the product"),
+    422: codedError(
+      "Unprocessable: a product, attachment or design proposal that is not of this company, or a screen with this " +
+        "area and name already in the product (no code). `invalid_design_proposal`: `lastProposalItemId` is a " +
+        "proposal of another product.",
+      ["invalid_design_proposal"],
+    ),
   },
 });
 
@@ -15038,16 +15089,175 @@ registerForkRoute({
   tags: ["creative"],
   summary: "Change a product design screen",
   description:
-    "Board users and agents of the company: its picture, version label, status, last proposal, notes, order or " +
-    "`archived`. Activity: `design_screen.updated`.",
+    "Board users of the company, and the agent that is the product's designer: its picture, version label, status, " +
+    "last proposal (one of the same product), notes, order or `archived`. Activity: `design_screen.updated`.",
   body: updateDesignScreenSchema,
   responses: {
     200: sharedBody("DesignScreen"),
     400: r.badRequest,
     401: r.unauthorized,
-    403: r.forbidden,
+    403: designScreenWriteForbidden,
     404: forkNotFound("a malformed or unknown id, or a screen of another company."),
-    422: because(r.unprocessable, "an attachment or design proposal that is not of this company, or a screen with this area and name already in the product"),
+    422: codedError(
+      "Unprocessable: an attachment or design proposal that is not of this company, or a screen with this area and " +
+        "name already in the product (no code). `invalid_design_proposal`: `lastProposalItemId` is a proposal of " +
+        "another product.",
+      ["invalid_design_proposal"],
+    ),
+  },
+});
+
+// Fork (design revisions): product roles, a screen's revisions and chat, the piece of a task, the build task
+// (plan §7.12, §7.14; doc/departments.md "Design revisions").
+
+registerForkRoute({
+  method: "put",
+  path: "/api/projects/{id}/design-roles",
+  tags: ["creative"],
+  summary: "Set who designs and builds a product",
+  description:
+    "Company owners and admins only (403 otherwise); the product must be one the caller may read (404). A full " +
+    "replace: `designerAgentId` (the agent a screen comment wakes), `builderAgentId` (the agent an approved design " +
+    "goes to), `decisionCategory` (`design`: the creative room decides revisions; `technical`, for internal panels) " +
+    "and `designSiteUrl` (an http or https address; another scheme answers 400 with `params.code` " +
+    "`design_site_url_invalid`). The coordinator is not stored: it is the lead of the first active room that lists the " +
+    "product. The answer is the product's `ProjectDesignRoles`. Activity: `project.design_roles_set` with the new " +
+    "and the previous values.",
+  body: setProjectDesignRolesSchema,
+  responses: {
+    200: sharedBody("ProjectDesignRoles"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkNotFound("a malformed or unknown id, a product of another company, or one the caller may not read."),
+    422: paramsCodedError(
+      "Unprocessable. `design_role_agent_invalid`: the designer or builder is not an agent of the company that works " +
+        "(`details.params.field`).",
+      "design_role_agent_invalid",
+    ),
+  },
+});
+
+const designScreenNotFound = forkNotFound(
+  "a malformed or unknown id, a screen of another company, an archived screen, or one of a product the caller may " +
+    "not read.",
+);
+
+registerForkRoute({
+  method: "get",
+  path: "/api/design-screens/{id}",
+  tags: ["creative"],
+  summary: "Get a design screen with every revision and its chat",
+  description:
+    "The checks of the product's screen list (404, then 403 for a caller outside company-wide read access). " +
+    "`revisions`, newest first: every version of every proposal of the screen whose task the caller may read " +
+    "(`proposal` with its `ordinal`, `label` \"Öneri n · vN\", picture, note, author, verdict, `isLive`), then the " +
+    "baseline picture as kind `baseline`. `comments`: the chat of those proposals, oldest first, each with its " +
+    "`proposalId`. `activity`: the decisions and build tasks of those proposals, newest first, each with its " +
+    "`proposalId` (they stay after a proposal is approved or closed). `proposals` with their build task, " +
+    "`openProposal` (the open one in full, for its decision panel), `roles`, `deciders` and `hiddenProposalCount` " +
+    "(proposals the caller may not read).",
+  responses: {
+    200: sharedBody("DesignScreenDetail"),
+    401: r.unauthorized,
+    403: taskListForbidden,
+    404: designScreenNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/design-screens/{id}/comments",
+  tags: ["creative"],
+  summary: "Write in a design screen's chat",
+  description:
+    "Board users and agents (the PM from a chat); low-trust agents and scoped keys get 403. Serialized per screen: " +
+    "the message goes to the screen's open proposal (brief to revision) or opens one: a task \"<product> · <screen>: " +
+    "tasarım değişikliği\" assigned to the product's designer (the caller needs `tasks:assign` for it; the caller " +
+    "is its creator with its run, so a chat turn links it back) and a design piece in stage `revision` linked to " +
+    "the screen (and to `sourceItemId`, an open release or campaign, checked only when a proposal opens). An open " +
+    "proposal whose task is done or cancelled is over: it is cancelled, its waiting cards are withdrawn and a new " +
+    "one opens. An open proposal the caller may not read answers 403 `issue_write_denied` before anything is " +
+    "stored. The message is stored on the proposal and " +
+    "copied to its task (\"Tasarım sohbeti …\"), which wakes the designer (`requestedByActorType` of the author: " +
+    "`user` for a person); the designer's own message is stored only, and a proposal it opened gets the assignment " +
+    "wake. `versionId` is stored when it is a version of that proposal, else named in the copy. Activity: " +
+    "`design_screen.commented` and, when a proposal opened, `design_screen.proposal_opened`, `issue.created`, " +
+    "`creative_item.created`; plus `issue.comment_added` and `creative_item.commented`.",
+  body: createDesignScreenCommentSchema,
+  responses: {
+    201: sharedBody("DesignScreenCommentResult", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: codedError(
+      "Forbidden: the caller may not assign the designer a task or comment on the open proposal's task (upstream " +
+        "authorization details), or `task_list_access_denied` / `scoped_key_denied` (company-wide read boundary).",
+      ["task_list_access_denied"],
+      ["scoped_key_denied"],
+      ["issue_write_denied"],
+    ),
+    404: designScreenNotFound,
+    409: paramsCodedError(
+      "Conflict. `design_screen_retired`: the screen is retired. `design_proposal_open`: another request opened the " +
+        "screen's proposal at the same moment; send the message again.",
+      "design_screen_retired",
+      "design_proposal_open",
+    ),
+    422: paramsCodedError(
+      "Unprocessable. `design_roles_missing`: the product has no designer (`details.params.projectId`). " +
+        "`invalid_design_version`: `versionId` is not a revision of this screen. `source_archived` / " +
+        "`source_closed`: the release or campaign is archived or over.",
+      "design_roles_missing",
+      "invalid_design_version",
+      "source_archived",
+      "source_closed",
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/issues/{id}/creative-item",
+  tags: ["creative"],
+  summary: "Get the piece behind a task",
+  description:
+    "Board users and agents who may read the task (its id or key). The creative piece or design proposal the task " +
+    "is: its summary with `designScreenId`, `screen` {id, projectId, area, name} and `buildIssue`, so a woken " +
+    "designer finds its work. 404 when the task is not a piece.",
+  responses: {
+    200: sharedBody("IssueCreativeItem"),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkNotFound("an unknown task, one the caller may not read, or a task that is not a piece."),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/creative-items/{id}/build-task",
+  tags: ["creative"],
+  summary: "Open the build task of an approved design",
+  description:
+    "Company owners and admins, and the deciders of the design's decision type. An approval opens the build task " +
+    "by itself; this opens it once when that could not happen (no builder then). The task goes to the product's " +
+    "builder (todo), with a review stage for the designer and an approval stage for the coordinator, in the " +
+    "proposal's release or campaign. Activity: `issue.created`, `design.build_task_created`.",
+  responses: {
+    201: sharedBody("DesignBuildTaskResult", "Created"),
+    401: r.unauthorized,
+    403: codedError(
+      "Forbidden. `design_build_forbidden`: neither a company owner or admin nor a decider of the design.",
+      ["design_build_forbidden"],
+    ),
+    404: creativeNotFound,
+    409: paramsCodedError(
+      "Conflict. `design_build_not_ready`: the piece is not a design in `final` or `live`, or its build task exists.",
+      "design_build_not_ready",
+    ),
+    422: paramsCodedError(
+      "Unprocessable. `design_roles_missing`: the product has no builder (`details.params.role`).",
+      "design_roles_missing",
+    ),
   },
 });
 

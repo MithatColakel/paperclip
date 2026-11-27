@@ -8,6 +8,11 @@
  * (rules/heartbeat-execution-boundaries.mdc): the per-agent concurrency limit
  * is read from the agent row with the same normalization the run queue uses.
  *
+ * Fork (chat lane, plan §7.13): each active run says its dispatch lane and each
+ * agent its chat slots, read with the same rule and policy queue dispatch uses
+ * (`heartbeat/run-lanes.ts`, `departments/chat-lane.ts`); without rooms every
+ * run is normal and no agent has chat slots.
+ *
  * Privacy (doc/ISSUE-PRIVACY.md): a task's identifier and title appear only
  * when the viewer may read the task (`readCondition`, the viewer's
  * `issueReadSqlCondition`). Runs on other tasks keep only their timing, and
@@ -54,6 +59,9 @@ import {
 import { executionIssueCondition } from "./issue-visibility.js";
 // Fork (flow-waits): the rooms' unassigned and coordinator-held tasks for the rail (plan §7.12).
 import { flowWaitsService } from "./departments/flow-waits.js";
+// Fork (chat lane, plan §7.13): the lanes and chat slots as queue dispatch applies them.
+import { classifyRunLanes, countRunningLanes, laneCapacity, type RunLane } from "./heartbeat/run-lanes.js";
+import { effectiveChatLanePolicy, readChatLaneCompany } from "./departments/chat-lane.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const ACTIVE_RUN_STATUSES: string[] = [...AGENT_WORK_ACTIVE_RUN_STATUSES];
@@ -399,6 +407,7 @@ export function agentWorkService(db: Db) {
         doneItems,
         limitRows,
         flowWaits,
+        laneCompany,
       ] = await Promise.all([
         db
           .select({
@@ -422,6 +431,9 @@ export function agentWorkService(db: Db) {
             invocationSource: heartbeatRuns.invocationSource,
             createdAt: heartbeatRuns.createdAt,
             startedAt: heartbeatRuns.startedAt,
+            // Fork (chat lane): what the lane rule reads; only the task id of the context snapshot.
+            wakeupRequestId: heartbeatRuns.wakeupRequestId,
+            contextIssueId: sql<string | null>`${heartbeatRuns.contextSnapshot}->>'issueId'`,
           })
           .from(heartbeatRuns)
           .where(and(eq(heartbeatRuns.companyId, companyId), inArray(heartbeatRuns.status, ACTIVE_RUN_STATUSES)))
@@ -532,7 +544,33 @@ export function agentWorkService(db: Db) {
           .orderBy(asc(resourceWaitEpisodes.since)),
         // Fork (flow-waits): read with the viewer's task predicate, so unreadable tasks are not counted.
         roomWaits.company(companyId, { now, readCondition }),
+        // Fork (chat lane, plan §7.13): lanes exist only in a company with rooms; coordinators get a chat slot.
+        readChatLaneCompany(db, companyId),
       ]);
+
+      // Fork (chat lane, plan §7.13): the lane policy dispatch applies (one rule, chat-lane.ts) and one lane read
+      // for the whole page; agents without a lane stay normal.
+      const chatSlotsByAgent = new Map<string, number>();
+      for (const agent of agentRows) {
+        const lanePolicy = effectiveChatLanePolicy(agent, laneCompany);
+        if (lanePolicy.enabled) chatSlotsByAgent.set(agent.id, lanePolicy.chatSlots);
+      }
+      const runLanes: Map<string, RunLane> = chatSlotsByAgent.size > 0
+        ? await classifyRunLanes(
+          db,
+          activeRunRows
+            .filter((run) => chatSlotsByAgent.has(run.agentId))
+            .map((run) => ({
+              id: run.id,
+              companyId,
+              agentId: run.agentId,
+              issueId: run.issueId,
+              contextSnapshot: run.contextIssueId ? { issueId: run.contextIssueId } : null,
+              wakeupRequestId: run.wakeupRequestId,
+            })),
+        )
+        : new Map();
+      const laneOf = (runId: string): RunLane => runLanes.get(runId) ?? "normal";
 
       // Runs that started before the lookback and are still active belong on the timeline too.
       const timelineRows = [...timelineRunRows];
@@ -655,6 +693,7 @@ export function agentWorkService(db: Db) {
           invocationSource: run.invocationSource,
           createdAt: run.createdAt.toISOString(),
           startedAt: toIso(run.startedAt),
+          lane: laneOf(run.id),
         });
         activeByAgent.set(run.agentId, list);
       }
@@ -720,6 +759,7 @@ export function agentWorkService(db: Db) {
         appearance: resolveAgentAppearance(row.appearance, row.id),
         room: roomByAgent.get(row.id) ?? null,
         maxConcurrentRuns: agentMaxConcurrentRuns(row),
+        chatLaneSlots: chatSlotsByAgent.get(row.id) ?? 0,
         activeRuns: activeByAgent.get(row.id) ?? [],
         timelineRuns: timelineByAgent.get(row.id) ?? [],
         queued: { count: queueCounts.get(row.id) ?? 0, items: queueItemsByAgent.get(row.id) ?? [] },
@@ -777,9 +817,27 @@ export function agentWorkService(db: Db) {
       const runningIssueIds = new Set(
         activeRunRows.filter((run) => run.status === "running" && run.issueId).map((run) => run.issueId),
       );
+      // Fork (chat lane, plan §7.13): a chat-lane run waits only while no slot of either lane is free for it.
+      const runningByAgent = new Map<string, Array<{ id: string }>>();
+      for (const run of activeRunRows) {
+        if (run.status !== "running") continue;
+        runningByAgent.set(run.agentId, [...(runningByAgent.get(run.agentId) ?? []), run]);
+      }
+      const laneSlotsFree = (agentId: string): number => {
+        const agent = agentRows.find((row) => row.id === agentId);
+        if (!agent) return 0;
+        const capacity = laneCapacity({
+          maxConcurrentRuns: agentMaxConcurrentRuns(agent),
+          chatSlots: chatSlotsByAgent.get(agentId) ?? 0,
+          ...countRunningLanes(runningByAgent.get(agentId) ?? [], runLanes),
+        });
+        return capacity.chatFree + capacity.normalFree;
+      };
+      const waitsForSlot = (run: { id: string; agentId: string }) =>
+        laneOf(run.id) !== "chat" || laneSlotsFree(run.agentId) <= 0;
       const slotWaitIssueIds = new Set(
         activeRunRows
-          .filter((run) => run.status === "queued" && run.issueId && !runningIssueIds.has(run.issueId))
+          .filter((run) => run.status === "queued" && run.issueId && !runningIssueIds.has(run.issueId) && waitsForSlot(run))
           .map((run) => run.issueId),
       );
 

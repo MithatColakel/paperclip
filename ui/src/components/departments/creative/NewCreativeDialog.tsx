@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { creativeApi, creativeKeys } from "../../../api/creative";
+import { designScreenKeys, designScreensApi } from "../../../api/designScreens";
 import { issuesApi } from "../../../api/issues";
 import { projectsApi } from "../../../api/projects";
 import { useToastActions } from "../../../context/ToastContext";
@@ -117,7 +118,15 @@ export function NewCreativeDialog({
     const roomId = categoryRoutes[draft.kind === "design" ? "design" : "creative"];
     return departments.find((room) => room.id === roomId) ?? null;
   }, [categoryRoutes, departments, draft.kind]);
-  const lead = routedRoom?.leadAgent ?? null;
+  // Fork (design revisions): a design piece of a product goes to that product's designer; else the room's lead.
+  const rolesQuery = useQuery({
+    queryKey: designScreenKeys.list(draft.projectId),
+    queryFn: () => designScreensApi.list(draft.projectId),
+    enabled: open && draft.kind === "design" && Boolean(draft.projectId),
+    retry: false,
+  });
+  const productDesigner = draft.kind === "design" && draft.projectId ? rolesQuery.data?.roles.designer ?? null : null;
+  const lead = productDesigner ?? routedRoom?.leadAgent ?? null;
   const deciderNames = routedRoom
     ? routedRoom.members
         .filter((member) => member.role === "decider")
@@ -450,7 +459,9 @@ export function NewCreativeDialog({
                   onCheckedChange={(value) => setAssignLead(value === true)}
                 />
                 <Label htmlFor="creative-assign" className="font-normal">
-                  {t("creative.form.assignLead", { agent: lead.name })}
+                  {productDesigner
+                    ? t("creative.form.assignDesigner", { agent: lead.name })
+                    : t("creative.form.assignLead", { agent: lead.name })}
                 </Label>
               </div>
             ) : (

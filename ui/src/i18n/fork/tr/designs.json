@@ -1,0 +1,177 @@
+{
+  "designs": {
+    "title": "Ürün tasarımları",
+    "breadcrumb": "Tasarımlar",
+    "loadError": "Tasarımlar açılamadı.",
+    "notFoundTitle": "Ürün bulunamadı",
+    "notFoundText": "Bu ürün yok ya da sana kapalı.",
+    "back": "Kreatif işlere dön",
+    "roomLink": "Tasarımlar",
+    "roomLinkLabel": "Tasarımlar: {{product}}",
+    "productLink": "Ürünün tasarımları",
+    "header": {
+      "designer": "Tasarımcı: {{name}}",
+      "builder": "Uygulayan: {{name}}",
+      "coordinator": "Yayın onayı: {{name}}",
+      "deciders": "Tasarım onayı: {{names}}",
+      "notSet": "seçilmedi",
+      "decision_design": "Kararı Kreatif odası verir",
+      "decision_technical": "Teknik karar",
+      "site": "Tasarım sitesini aç",
+      "roles": "Roller"
+    },
+    "areas": {
+      "label": "Alanlar",
+      "all": "Tümü"
+    },
+    "grid": {
+      "label": "Ekranlar",
+      "noPicture": "Görsel yok"
+    },
+    "status": {
+      "live": "Uygulamada",
+      "changing": "Değişiyor",
+      "retired": "Eski"
+    },
+    "emptyTitle": "Henüz ekran yok",
+    "empty": "Ekranları ürünün tasarımcısı ekler.",
+    "pickScreen": "Soldan bir ekran seç.",
+    "screen": {
+      "loadError": "Ekran açılamadı.",
+      "hidden": "Sana kapalı öneri: {{count}}",
+      "proposal": "Açık iş: {{task}}",
+      "noLive": "Bu ekranın uygulamadaki görseli henüz yok."
+    },
+    "revisions": {
+      "title": "Revizyonlar",
+      "label": "Öneri {{proposal}} · v{{version}}",
+      "baseline": "Uygulamadaki",
+      "baselineVersion": "Uygulamadaki · {{label}}",
+      "live": "Uygulamada",
+      "empty": "Henüz revizyon yok.",
+      "goBack": "Buna dön",
+      "goBackLabel": "{{label}} revizyonuna dönmeyi yaz",
+      "goBackText": "Şu revizyona dönelim: {{label}}",
+      "by": "Hazırlayan: {{name}}",
+      "verdict": {
+        "pending": "Karar bekliyor",
+        "approved": "Onaylandı",
+        "rejected": "Reddedildi",
+        "changes_requested": "Düzeltme istendi",
+        "answered": "Cevaplandı",
+        "cancelled": "Karar kapandı"
+      }
+    },
+    "compare": {
+      "open": "Karşılaştır",
+      "close": "Karşılaştırmayı kapat",
+      "label": "İki revizyonu karşılaştır",
+      "left": "Sol taraf",
+      "right": "Sağ taraf",
+      "sideBySide": "Yan yana",
+      "onlySelected": "Yalnız seçilen",
+      "mode": "Görünüm",
+      "noPicture": "Bu revizyonun görseli yok.",
+      "imageAlt": "Görsel: {{label}}",
+      "tooFew": "Karşılaştırmak için en az iki görsel gerekir."
+    },
+    "chat": {
+      "title": "Sohbet",
+      "empty": "Henüz mesaj yok.",
+      "label": "Mesajın",
+      "placeholder": "Soru sor ya da ne değişsin yaz.",
+      "helper": "Mesajın tasarımcıya doğrudan gider; PM'i beklemez.",
+      "send": "Gönder",
+      "sending": "Gönderiliyor…",
+      "sent": "Gönderildi.",
+      "noProposalHint": "Yazdığınızda {{name}} için bir değişiklik işi açılır.",
+      "noDesigner": "Bu ürünün tasarımcısı seçilmedi; mesaj gönderilemez.",
+      "retired": "Bu ekran artık kullanılmıyor; buraya mesaj yazılmaz.",
+      "target": "Revizyon: {{label}}",
+      "point": "Görselde: %{{x}} / %{{y}}",
+      "removePin": "İğneyi kaldır",
+      "removeTarget": "Revizyonu çıkar",
+      "unknownAuthor": "İsimsiz",
+      "revisionEvent": "Yeni revizyon: {{label}}",
+      "decisionEvent": "Karar · {{label}}: {{outcome}}",
+      "buildEvent": "Yapım görevi açıldı",
+      "outcome": {
+        "approved": "Onaylandı",
+        "rejected": "Reddedildi",
+        "changes_requested": "Düzeltme istendi",
+        "answered": "Cevaplandı",
+        "expired": "Süresi doldu",
+        "cancelled": "Kapandı"
+      }
+    },
+    "runState": {
+      "label": "Tasarımcının durumu",
+      "running": "Çalışıyor",
+      "queued": "Sırada",
+      "idle": "Boşta"
+    },
+    "build": {
+      "title": "Yapım",
+      "task": "Yapım görevi: {{task}}",
+      "holder": "Şu an: {{name}}",
+      "status": {
+        "backlog": "Beklemede",
+        "todo": "Yapılacak",
+        "in_progress": "Yapılıyor",
+        "in_review": "Kontrolde",
+        "blocked": "Bekliyor",
+        "done": "Bitti",
+        "cancelled": "İptal"
+      },
+      "banner": "Tasarım onaylandı ama yapım görevi açılmadı.",
+      "open": "Yapım görevini aç",
+      "opening": "Açılıyor…",
+      "opened": "Yapım görevi açıldı.",
+      "hidden": "Yapım görevi açıldı."
+    },
+    "decision": {
+      "title": "Açık revizyonun kararı"
+    },
+    "roles": {
+      "title": "Tasarım rolleri",
+      "description": "Kim tasarlar, kim uygular ve tasarım kararını kim verir.",
+      "designer": "Tasarımcı ajan",
+      "builder": "Uygulayan ajan",
+      "none": "Seçilmedi",
+      "decision": "Tasarım kararını kim verir",
+      "decision_design": "Kreatif odası",
+      "decision_technical": "Teknik (Teknoloji odası)",
+      "site": "Tasarım sitesi",
+      "siteHelp": "İsteğe bağlı. Sitenin tam adresini yaz.",
+      "siteInvalid": "Adres http ya da https ile başlamalı.",
+      "coordinator": "Yayın onayı: {{name}}",
+      "noCoordinator": "Ürünü listeleyen odanın yöneticisi yok; yayın onayı aşaması eklenmez.",
+      "save": "Kaydet",
+      "saving": "Kaydediliyor…",
+      "saved": "Roller kaydedildi.",
+      "agentsError": "Ajanlar yüklenemedi."
+    },
+    "errors": {
+      "generic": "Bir sorun çıktı: {{message}}",
+      "rolesLink": "Rolleri seç",
+      "design_roles_missing": "Bu ürünün tasarımcısı ya da uygulayanı seçilmedi.",
+      "design_already_approved": "Bu tasarım onaylandı; yeni revizyon eklenemez.",
+      "creative_item_closed": "Bu iş kapandı.",
+      "design_version_needs_decision": "Revizyon bir karar kartıyla gönderilmeli.",
+      "design_proposal_open": "Bu ekran için aynı anda bir iş daha açıldı; mesajını tekrar gönder.",
+      "design_screen_retired": "Bu ekran artık kullanılmıyor.",
+      "design_screen_write_denied": "Ekranları yalnız tasarımcı ve şirketteki kişiler değiştirir.",
+      "attachment_in_design_history": "Bu görsel bir revizyonda; silinemez.",
+      "design_build_not_ready": "Yapım görevi yalnız onaylı ve yapımı açılmamış bir tasarım için açılır.",
+      "decision_routing_off": "Bu şirkette odalar kurulu değil.",
+      "design_role_agent_invalid": "Seçilen ajan bu şirkette çalışmıyor.",
+      "invalid_design_screen": "Bu ekran bu ürünün değil.",
+      "invalid_design_version": "Bu revizyon bu ekranın değil.",
+      "invalid_design_proposal": "Bu öneri başka bir ürünün.",
+      "design_build_forbidden": "Yapım görevini şirket sahibi, yönetici ya da tasarımın karar vereni açar.",
+      "issue_write_denied": "Bu ekranın açık işine yazma iznin yok.",
+      "task_list_access_denied": "Bu ürünün tasarım işlerini görme iznin yok.",
+      "not_found": "Bulunamadı; sayfayı yenile."
+    }
+  }
+}

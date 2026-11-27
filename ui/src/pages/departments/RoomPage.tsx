@@ -24,6 +24,8 @@ import { SectionError } from "../../components/departments/rooms/SectionError";
 import { RoomOpenWork } from "../../components/departments/rooms/RoomOpenWork";
 import { RoomFlowWaits } from "../../components/departments/rooms/RoomFlowWaits";
 import { StandingRules } from "../../components/departments/rooms/StandingRules";
+// Fork (chat lane, plan §7.13): talk to the room's lead straight from its page.
+import { ChatWithAgentButton } from "../../components/departments/chat/ChatWithAgentButton";
 import {
   agentDisplayStatus,
   agentHref,
@@ -53,9 +55,18 @@ function RoomHeader({
   const { deciders, members } = membersByRole(room);
   return (
     <header className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2.5">
-        <RoomDot color={room.color} className="size-3" />
-        <h1 className="text-2xl font-semibold text-foreground">{room.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <RoomDot color={room.color} className="size-3" />
+          <h1 className="text-2xl font-semibold text-foreground">{room.name}</h1>
+        </div>
+        {room.leadAgent ? (
+          <ChatWithAgentButton
+            agent={room.leadAgent}
+            size="default"
+            label={t("chat.button.label", { name: room.leadAgent.name })}
+          />
+        ) : null}
       </div>
       {room.description ? (
         <p className="max-w-3xl text-sm text-muted-foreground wrap-anywhere">{room.description}</p>

@@ -1,0 +1,177 @@
+{
+  "designs": {
+    "title": "Product designs",
+    "breadcrumb": "Designs",
+    "loadError": "The designs could not be loaded.",
+    "notFoundTitle": "Product not found",
+    "notFoundText": "This product does not exist or is closed to you.",
+    "back": "Back to creative work",
+    "roomLink": "Designs",
+    "roomLinkLabel": "Designs: {{product}}",
+    "productLink": "The product's designs",
+    "header": {
+      "designer": "Designer: {{name}}",
+      "builder": "Builder: {{name}}",
+      "coordinator": "Release approval: {{name}}",
+      "deciders": "Design approval: {{names}}",
+      "notSet": "not set",
+      "decision_design": "The creative room decides",
+      "decision_technical": "Technical decision",
+      "site": "Open the design site",
+      "roles": "Roles"
+    },
+    "areas": {
+      "label": "Areas",
+      "all": "All"
+    },
+    "grid": {
+      "label": "Screens",
+      "noPicture": "No picture"
+    },
+    "status": {
+      "live": "In the app",
+      "changing": "Changing",
+      "retired": "Old"
+    },
+    "emptyTitle": "No screens yet",
+    "empty": "The product's designer adds the screens.",
+    "pickScreen": "Pick a screen on the left.",
+    "screen": {
+      "loadError": "The screen could not be loaded.",
+      "hidden": "Proposals closed to you: {{count}}",
+      "proposal": "Open task: {{task}}",
+      "noLive": "This screen has no picture in the app yet."
+    },
+    "revisions": {
+      "title": "Revisions",
+      "label": "Proposal {{proposal}} · v{{version}}",
+      "baseline": "In the app",
+      "baselineVersion": "In the app · {{label}}",
+      "live": "In the app",
+      "empty": "No revisions yet.",
+      "goBack": "Go back to this",
+      "goBackLabel": "Write that we go back to {{label}}",
+      "goBackText": "Let's go back to this revision: {{label}}",
+      "by": "Made by: {{name}}",
+      "verdict": {
+        "pending": "Waiting for a decision",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "changes_requested": "Changes requested",
+        "answered": "Answered",
+        "cancelled": "Decision closed"
+      }
+    },
+    "compare": {
+      "open": "Compare",
+      "close": "Close the comparison",
+      "label": "Compare two revisions",
+      "left": "Left side",
+      "right": "Right side",
+      "sideBySide": "Side by side",
+      "onlySelected": "Selected only",
+      "mode": "View",
+      "noPicture": "This revision has no picture.",
+      "imageAlt": "Picture: {{label}}",
+      "tooFew": "Comparing needs at least two pictures."
+    },
+    "chat": {
+      "title": "Chat",
+      "empty": "No messages yet.",
+      "label": "Your message",
+      "placeholder": "Ask a question or say what should change.",
+      "helper": "Your message goes straight to the designer; it does not wait for the PM.",
+      "send": "Send",
+      "sending": "Sending…",
+      "sent": "Sent.",
+      "noProposalHint": "When you write, a change task opens for {{name}}.",
+      "noDesigner": "This product has no designer yet; messages cannot be sent.",
+      "retired": "This screen is retired; it takes no new messages.",
+      "target": "Revision: {{label}}",
+      "point": "On the picture: {{x}}% / {{y}}%",
+      "removePin": "Remove the pin",
+      "removeTarget": "Remove the revision",
+      "unknownAuthor": "Unknown",
+      "revisionEvent": "New revision: {{label}}",
+      "decisionEvent": "Decision · {{label}}: {{outcome}}",
+      "buildEvent": "Build task opened",
+      "outcome": {
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "changes_requested": "Changes requested",
+        "answered": "Answered",
+        "expired": "Expired",
+        "cancelled": "Closed"
+      }
+    },
+    "runState": {
+      "label": "The designer's state",
+      "running": "Working",
+      "queued": "Queued",
+      "idle": "Idle"
+    },
+    "build": {
+      "title": "Build",
+      "task": "Build task: {{task}}",
+      "holder": "Now with: {{name}}",
+      "status": {
+        "backlog": "On hold",
+        "todo": "To do",
+        "in_progress": "In progress",
+        "in_review": "Being checked",
+        "blocked": "Waiting",
+        "done": "Done",
+        "cancelled": "Cancelled"
+      },
+      "banner": "The design is approved but its build task did not open.",
+      "open": "Open the build task",
+      "opening": "Opening…",
+      "opened": "The build task is open.",
+      "hidden": "The build task is open."
+    },
+    "decision": {
+      "title": "Decision on the open revision"
+    },
+    "roles": {
+      "title": "Design roles",
+      "description": "Who designs, who builds and who decides the design.",
+      "designer": "Designer agent",
+      "builder": "Builder agent",
+      "none": "Not set",
+      "decision": "Who decides the design",
+      "decision_design": "Creative room",
+      "decision_technical": "Technical (technology room)",
+      "site": "Design site",
+      "siteHelp": "Optional. Write the site's full address.",
+      "siteInvalid": "The address must start with http or https.",
+      "coordinator": "Release approval: {{name}}",
+      "noCoordinator": "No room that lists the product has a manager; no release approval stage is added.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Roles saved.",
+      "agentsError": "The agents could not be loaded."
+    },
+    "errors": {
+      "generic": "Something went wrong: {{message}}",
+      "rolesLink": "Choose the roles",
+      "design_roles_missing": "This product has no designer or builder yet.",
+      "design_already_approved": "This design is approved; no new revision can be added.",
+      "creative_item_closed": "This job is closed.",
+      "design_version_needs_decision": "A revision must come with a decision card.",
+      "design_proposal_open": "Another task for this screen opened at the same moment; send your message again.",
+      "design_screen_retired": "This screen is no longer used.",
+      "design_screen_write_denied": "Only the designer and the company's people change the screens.",
+      "attachment_in_design_history": "This picture is in a revision; it cannot be deleted.",
+      "design_build_not_ready": "A build task opens only for an approved design without one.",
+      "decision_routing_off": "This company has no rooms set up.",
+      "design_role_agent_invalid": "The chosen agent does not work in this company.",
+      "invalid_design_screen": "This screen is not of this product.",
+      "invalid_design_version": "This revision is not of this screen.",
+      "invalid_design_proposal": "This proposal is of another product.",
+      "design_build_forbidden": "A company owner, an admin or the design's decider opens the build task.",
+      "issue_write_denied": "You may not write on this screen's open task.",
+      "task_list_access_denied": "You may not see this product's design work.",
+      "not_found": "Not found; reload the page."
+    }
+  }
+}

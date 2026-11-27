@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { FolderKanban } from "lucide-react";
+import { FolderKanban, LayoutGrid } from "lucide-react";
 import type { DepartmentProjectSummary, DepartmentSummary } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { roomsApi, roomsKeys } from "../../../api/rooms";
@@ -36,12 +36,23 @@ export function RoomProjects({ companyId, projects }: { companyId: string; proje
               query?.data?.unassignedOpenTasks.find((entry) => entry.projectId === project.id)?.count ?? 0;
             return (
               <article key={project.id} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4">
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <FolderKanban aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  <Link to={`/projects/${project.id}`} className="truncate hover:underline">
-                    {project.name}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
+                    <FolderKanban aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                    <Link to={`/projects/${project.id}`} className="truncate hover:underline">
+                      {project.name}
+                    </Link>
+                  </h3>
+                  {/* Fork (design revisions): the product's screens, their chats and revisions. */}
+                  <Link
+                    to={`/designs/${project.id}`}
+                    aria-label={t("designs.roomLinkLabel", { product: project.name })}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent md:min-h-9"
+                  >
+                    <LayoutGrid aria-hidden="true" className="size-3.5" />
+                    {t("designs.roomLink")}
                   </Link>
-                </h3>
+                </div>
                 {query?.isLoading ? <p className="text-sm text-muted-foreground">{t("common.loading")}</p> : null}
                 {query?.isError ? (
                   <SectionError

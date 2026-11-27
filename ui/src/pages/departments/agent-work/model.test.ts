@@ -7,6 +7,7 @@ import {
   flowWaitFacts,
   groupAgents,
   headerCounts,
+  isChatLaneRun,
   issueHref,
   NO_ROOM,
   oldestListedItem,
@@ -18,7 +19,7 @@ import {
   summaryLine,
   timelineAgents,
 } from "./model";
-import { emptyFlowWaits, flowItem, makeAgent, sampleFlowWaits, sampleResponse } from "./testFixtures";
+import { chatLaneAgent, emptyFlowWaits, flowItem, makeAgent, sampleFlowWaits, sampleResponse } from "./testFixtures";
 import { HOUR_MS } from "./time";
 
 const NOW = Date.parse("2026-11-26T09:40:00Z");
@@ -199,5 +200,21 @@ describe("flowWaitFacts", () => {
   it("stays quiet when nothing waits or the server sent no waits", () => {
     expect(flowWaitFacts({ flowWaits: emptyFlowWaits(NOW) })).toEqual({ unassigned: null, coordinator: null });
     expect(flowWaitFacts({})).toEqual({ unassigned: null, coordinator: null });
+  });
+});
+
+// Fork (chat lane, plan §7.13).
+describe("chat-lane runs", () => {
+  it("tells a run a person waits for from normal work", () => {
+    expect(isChatLaneRun({ lane: "chat" })).toBe(true);
+    expect(isChatLaneRun({ lane: "normal" })).toBe(false);
+    expect(isChatLaneRun({})).toBe(false);
+  });
+
+  it("counts chat turns like any run in the header, queued ones as waiting", () => {
+    const pm = chatLaneAgent(NOW);
+    expect(pm.activeRuns.filter(isChatLaneRun).map((run) => run.id)).toEqual(["run-pm-2", "run-pm-3"]);
+    expect(runCounts([pm])).toEqual({ running: 2, queued: 1 });
+    expect(groupAgents([pm]).working.map((agent) => agent.id)).toEqual(["agent-pm"]);
   });
 });

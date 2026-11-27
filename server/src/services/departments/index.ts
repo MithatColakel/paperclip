@@ -19,6 +19,23 @@ export {
   recordDecisionOutcomeOnAnswer,
 } from "./decision-outcome.js";
 export { performanceService, summarizeMetrics, toPerformanceMetric } from "./performance.js";
-export { designScreenService } from "./design-screens.js";
+export {
+  assertAttachmentNotInDesignHistory,
+  assertIssueNotInDesignHistory,
+  designScreenService,
+  proposalTaskDescription,
+} from "./design-screens.js";
+// Fork (design revisions): product roles, one-call revisions, the shared piece comment path and approval.
+export { designRolesService, type DesignRolesService } from "./design-roles.js";
+export { createRoutedDecisionCard, postVersionWithCard, versionCardMedia, type DecisionCardActor } from "./decision-cards.js";
+export { addPieceComment, pieceCommentCopy, pieceCommentPrefix, wakeAssigneeForTaskComment } from "./piece-comments.js";
+export {
+  buildTaskClosingLine,
+  buildTaskExecutionPolicy,
+  buildTaskTexts,
+  onDecisionRecorded,
+  openBuildTask,
+} from "./design-approval.js";
+export { designScreenStates, revisionLabel, isApprovedDesignStage } from "./creative-extras.js";
 // Fork (room setup): Settings › Odalar.
 export { roomSetupService, type RoomSetupService, type ArchiveOutcome, type CategoryChange } from "./room-setup.js";

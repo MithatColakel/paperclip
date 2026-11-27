@@ -5,6 +5,7 @@ import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { creativeKeys } from "../../../api/creative";
+import { designScreenKeys } from "../../../api/designScreens";
 import { departmentsApi } from "../../../api/departments";
 import { issuesApi } from "../../../api/issues";
 import { useToastActions } from "../../../context/ToastContext";
@@ -91,6 +92,8 @@ export function CreativeDecisionPanel({
       setNote("");
       // The piece first, so its version shows the answer before the decision center drops the card.
       await queryClient.invalidateQueries({ queryKey: creativeKeys.all });
+      // Fork (design revisions): the product's screens show the answer too (an approval opens the build task).
+      await queryClient.invalidateQueries({ queryKey: designScreenKeys.all });
       await queryClient.invalidateQueries({ queryKey: ["departments"] });
     },
     onError: (error) => {

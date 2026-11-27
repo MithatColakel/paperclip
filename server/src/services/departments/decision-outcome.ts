@@ -24,6 +24,7 @@ import {
 } from "@paperclipai/shared";
 import { logger } from "../../middleware/logger.js";
 import { logActivity } from "../activity-log.js";
+import type { IssueAssignmentWakeupDeps } from "../issue-assignment-wakeup.js";
 
 /** The decisions of one task an agent or person reads at most (newest first). */
 export const ISSUE_DECISION_OUTCOMES_LIMIT = 100;
@@ -331,13 +332,16 @@ function holdSuccessfulJsonResponse(res: Response, work: () => Promise<void>, de
  * how the decision ended once the answer is stored, before the response
  * leaves, so a screen that refreshes right after the answer already reads
  * it. Questions without a route are left alone, and a failed record never
- * fails the answer itself.
+ * fails the answer itself. `deps.heartbeat` wakes the builder of an approved
+ * design; without it the app's heartbeat that `departmentRoutes` registered
+ * is used (design-approval.ts).
  */
 export async function recordDecisionOutcomeOnAnswer(
   db: Db,
   req: Request,
   res: Response,
   input: { interactionId: string; actor: DecisionOutcomeActor },
+  deps: { heartbeat?: IssueAssignmentWakeupDeps } = {},
 ): Promise<void> {
   let route: DecisionRouteRow | null = null;
   try {
@@ -357,7 +361,13 @@ export async function recordDecisionOutcomeOnAnswer(
   holdSuccessfulJsonResponse(
     res,
     async () => {
-      await decisionOutcomeService(db).recordInteraction(routeRow, { changesRequested, actor: input.actor });
+      const outcome = await decisionOutcomeService(db).recordInteraction(routeRow, { changesRequested, actor: input.actor });
+      // Fork (design revisions): an approved design moves on to its builder (design-approval.ts).
+      // An ending is recorded once, so this runs once per card; it logs its own errors.
+      if (outcome) {
+        const { onDecisionRecorded } = await import("./design-approval.js");
+        await onDecisionRecorded(db, { interactionId: input.interactionId, outcome, actor: input.actor }, deps);
+      }
     },
     { routeId: routeRow.id, interactionId: input.interactionId },
   );

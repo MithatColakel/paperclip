@@ -118,6 +118,19 @@ export const creativeItems = pgTable(
     dueDate: date("due_date"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     notes: text("notes"),
+    /**
+     * Fork (design revisions, plan §7.14): the product screen a design
+     * proposal changes. Every proposal of a screen stays linked, so the
+     * screen lists all of their revisions; at most one is open at a time
+     * (creative_items_open_screen_proposal_uq). Design pieces only.
+     */
+    designScreenId: uuid("design_screen_id").references((): AnyPgColumn => designScreens.id, { onDelete: "set null" }),
+    /**
+     * Fork (design revisions, plan §7.12): the build task the approval of a
+     * design opened for the product's builder. Set once, so approving twice
+     * opens one task.
+     */
+    buildIssueId: uuid("build_issue_id").references(() => issues.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -125,6 +138,15 @@ export const creativeItems = pgTable(
     issueUniqueIdx: uniqueIndex("creative_items_issue_unique_idx").on(table.issueId),
     companyStageIdx: index("creative_items_company_stage_idx").on(table.companyId, table.kind, table.stage),
     sourceIdx: index("creative_items_source_idx").on(table.sourceItemId),
+    designScreenIdx: index("creative_items_design_screen_idx").on(table.designScreenId, table.createdAt),
+    // One open proposal per screen: a screen comment finds it or opens it (409 design_proposal_open on a race).
+    openScreenProposalUq: uniqueIndex("creative_items_open_screen_proposal_uq")
+      .on(table.designScreenId)
+      .where(sql`${table.designScreenId} is not null and ${table.stage} in ('brief','script','draft','revision')`),
+    designScreenKindCheck: check(
+      "creative_items_design_screen_kind_chk",
+      sql`${table.designScreenId} is null or ${table.kind} = 'design'`,
+    ),
   }),
 );
 
@@ -240,6 +262,38 @@ export const designScreens = pgTable(
       table.projectId,
       table.area,
       table.name,
+    ),
+  }),
+);
+
+/**
+ * Fork (design revisions, plan §7.12, §7.14): who works on a product's
+ * design. A screen comment wakes the designer; an approved design goes
+ * straight to the builder; the decision type routes the revision cards
+ * (`design` to the creative room, `technical` for internal panels). The
+ * coordinator who approves the build before release is derived from the
+ * rooms, not stored. One row per product.
+ */
+export const projectDesignRoles = pgTable(
+  "project_design_roles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").notNull().unique().references(() => projects.id, { onDelete: "cascade" }),
+    designerAgentId: uuid("designer_agent_id").references(() => agents.id, { onDelete: "set null" }),
+    builderAgentId: uuid("builder_agent_id").references(() => agents.id, { onDelete: "set null" }),
+    /** design | technical */
+    decisionCategory: text("decision_category").notNull().default("design"),
+    designSiteUrl: text("design_site_url"),
+    updatedByUserId: text("updated_by_user_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    companyIdx: index("project_design_roles_company_idx").on(table.companyId),
+    decisionCategoryCheck: check(
+      "project_design_roles_decision_category_check",
+      sql`${table.decisionCategory} in ('design','technical')`,
     ),
   }),
 );

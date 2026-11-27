@@ -4,7 +4,7 @@ import type { AgentWorkAgent, AgentWorkTimelineRun } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { cn } from "../../../lib/utils";
 import { runHref, runSourceKey, timelineAgents } from "../../../pages/departments/agent-work/model";
-import { runningCount } from "../../../pages/departments/agent-work/slots";
+import { laneSlotUse } from "../../../pages/departments/agent-work/slots";
 import {
   formatClock,
   formatDay,
@@ -137,6 +137,21 @@ interface TimelineViewProps {
 }
 
 /** "Bugünün çizelgesi": one lane per agent, one bar per run; overlapping runs stack downward. */
+/**
+ * The line under an agent's name: its normal slots in use (chat turns in its chat slots do not count, as on
+ * the agents view), its chat slots when it has or uses any, and its room.
+ */
+function timelineLaneSub(agent: AgentWorkAgent, t: Translate): string {
+  const lanes = laneSlotUse(agent);
+  return [
+    t("agentWork.timeline.laneSub", { used: lanes.normalUsed, max: agent.maxConcurrentRuns }),
+    lanes.showChat ? t("agentWork.lane.meter", { used: lanes.chatUsed, total: lanes.chatTotal }) : null,
+    agent.room?.name,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function TimelineView({ agents, windowStart, now }: TimelineViewProps) {
   const { t, language } = useAgentWorkText();
   const axis = useMemo(() => buildAxis(Date.parse(windowStart), now), [windowStart, now]);
@@ -230,15 +245,7 @@ export function TimelineView({ agents, windowStart, now }: TimelineViewProps) {
                         avatarClassName="hidden sm:inline-flex"
                       />
                       <span className="truncate text-xs text-muted-foreground">
-                        {[
-                          t("agentWork.timeline.laneSub", {
-                            used: runningCount(agent.activeRuns),
-                            max: agent.maxConcurrentRuns,
-                          }),
-                          agent.room?.name,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+                        {timelineLaneSub(agent, t)}
                       </span>
                     </div>
                     <div className="relative mx-4 min-w-0 flex-1 py-1">

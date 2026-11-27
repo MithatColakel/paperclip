@@ -1834,6 +1834,17 @@ its process-wide execution and wakeup promise sets. Forwarding callbacks preserv
 construction order for retry and recovery services. Keep queue policy changes
 separate from this extraction and from adapter execution changes.
 
+Dispatch lanes (fork, chat lane) are in `server/src/services/heartbeat/run-lanes.ts`.
+It owns the lane rule (a person's chat turn, or a person's comment on a design or
+creative piece the agent holds, is a chat-lane run; it is derived from stored wake,
+issue and creative-item rows on every pass), the per-lane slot math and the lane
+order. `startNextQueuedRunForAgent` in `queue.ts` asks the optional
+`resolveRunLanePolicy` dependency (wired in `heartbeat.ts` to the fork policy
+`departments/chat-lane.ts`, on only in companies with rooms) and, when the lanes are
+off, runs its original code path unchanged. `claimQueuedRun` stays the only gate.
+The module imports neither `heartbeat.ts` nor departments code; see
+[departments](departments.md#direct-chat-and-the-chat-lane).
+
 Run lifecycle handling is in `server/src/services/heartbeat/run-lifecycle.ts`.
 It owns status transitions, run events and progress, liveness classification,
 completion handoffs, issue-comment finalization, and runtime/cost settlement.

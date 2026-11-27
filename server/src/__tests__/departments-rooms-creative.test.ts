@@ -348,7 +348,7 @@ describeEmbeddedPostgres("rooms, creative pieces and their routes (routes + post
     expect(res.status, JSON.stringify(res.body)).toBe(201);
 
     const [taskComment] = await db.select().from(issueComments).where(eq(issueComments.issueId, work.id));
-    expect(taskComment!.body).toBe("Düzeltme önerisi (3. saniye): Logo daha erken görünsün");
+    expect(taskComment!.body).toBe("Kreatif sohbeti (3. saniye): Logo daha erken görünsün");
     expect(wakeup).toHaveBeenCalledTimes(1);
     expect(wakeup).toHaveBeenCalledWith(designerId, {
       source: "automation",
@@ -377,7 +377,7 @@ describeEmbeddedPostgres("rooms, creative pieces and their routes (routes + post
         actorId: users.berfu,
         details: expect.objectContaining({
           commentId: taskComment!.id,
-          bodySnippet: "Düzeltme önerisi (3. saniye): Logo daha erken görünsün",
+          bodySnippet: "Kreatif sohbeti (3. saniye): Logo daha erken görünsün",
           identifier: work.identifier,
           source: "creative_item",
           creativeItemId: item.id,
@@ -607,6 +607,10 @@ describeEmbeddedPostgres("rooms, creative pieces and their routes (routes + post
         sourceUrl: "https://design.example.test/kampanya",
       })
       .returning();
+    // Screens are written by people and the product's designer only (design revisions); this agent is neither.
+    const agentWrite = await request(app(agent(designerId))).patch(`/api/design-screens/${screen!.id}`).send({ notes: "x" });
+    expect(agentWrite.status).toBe(403);
+    expect(agentWrite.body.code).toBe("design_screen_write_denied");
     // A screen this proposal does not change, and an archived one, stay out.
     await db.insert(designScreens).values([
       { companyId, projectId: appProjectId, area: "Ana ekran", name: "Ana ekran", status: "live" },

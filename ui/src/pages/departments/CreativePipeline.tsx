@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Clapperboard, Inbox, Plus } from "lucide-react";
-import { useNavigate } from "@/lib/router";
+import { Link, useNavigate } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { creativeApi, creativeKeys } from "../../api/creative";
 import { departmentsApi } from "../../api/departments";
@@ -90,6 +90,12 @@ export function CreativePipeline() {
     () => new Map(roadmapItems.map((item) => [item.id, item.label])),
     [roadmapItems],
   );
+  /** Fork (design revisions): the products of the design pieces; each chip opens the product's screens. */
+  const designProducts = useMemo(() => {
+    const products = new Map<string, string>();
+    for (const item of items) if (item.kind === "design" && item.project) products.set(item.project.id, item.project.name);
+    return [...products].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [items]);
 
   const views = useMemo<PipelineView[]>(() => {
     const roomViews = (["marketing", "technology"] as const).filter((key) =>
@@ -195,6 +201,21 @@ export function CreativePipeline() {
           ))}
         </div>
       </div>
+
+      {designProducts.length > 0 && kind !== "creative" ? (
+        <nav className="flex flex-wrap items-center gap-2" aria-label={t("designs.title")}>
+          <span className="text-xs text-muted-foreground">{t("designs.title")}</span>
+          {designProducts.map((product) => (
+            <Link
+              key={product.id}
+              to={`/designs/${product.id}`}
+              className="inline-flex min-h-11 items-center rounded-full border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent md:min-h-9"
+            >
+              {product.name}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
 
       {activeView === "mine" && mineQuery.isError ? (
         <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive">

@@ -1,5 +1,5 @@
 import { taskInterruptionPresentation, taskInterruptionPresentations } from "../services/task-interruption-presentation.js";
-import { decisionRoutingService, recordDecisionOutcomeOnAnswer } from "../services/departments/index.js";
+import { assertAttachmentNotInDesignHistory, assertIssueNotInDesignHistory, decisionRoutingService, recordDecisionOutcomeOnAnswer } from "../services/departments/index.js";
 // Fork (release-work): release tasks are done, not blocked; a blocked task says what it waits for.
 import { afterIssueUpdateReleaseWork, blockedNeedsWaitErrorFor, issueWaitService, releaseWorkIssueUpdateFields, takeIssueWaitReason } from "../services/departments/issue-waits.js";
 import { parseObject } from "../adapters/utils.js";
@@ -16279,6 +16279,8 @@ export function issueRoutes(
     );
     if (!existing) return;
     if (!(await assertAgentIssueMutationAllowed(req, res, existing))) return;
+    // Fork (design revisions): a task that holds a design's revisions stays (409 attachment_in_design_history).
+    await assertIssueNotInDesignHistory(db, existing);
     const attachments = await svc.listAttachments(id);
 
     const issue = await svc.remove(id);
@@ -20118,6 +20120,8 @@ export function issueRoutes(
     if (!(await assertAgentIssueMutationAllowed(req, res, issue))) return;
     if (!(await assertDeliverableMutationAllowedByRunContext(req, res, issue)))
       return;
+    // Fork (design revisions): a picture in a design's revision history stays (409 attachment_in_design_history).
+    await assertAttachmentNotInDesignHistory(db, attachment);
 
     try {
       await storage.deleteObject(attachment.companyId, attachment.objectKey);

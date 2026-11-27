@@ -741,11 +741,27 @@ export interface CreativeItem {
   dueDate: string | null;
   publishedAt: string | null;
   notes: string | null;
+  /** Fork (design revisions): the product screen a design proposal changes. */
+  designScreenId: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
+/** Fork (design revisions): the build task an approved design opened for the product's builder. */
+export interface DesignBuildIssue {
+  id: string;
+  identifier: string | null;
+  title: string;
+  status: string;
+  /** Who holds it now: the builder, or the designer and the coordinator at their review and approval stages. */
+  assigneeAgentName: string | null;
+}
+
 export interface CreativeItemSummary extends CreativeItem {
+  /** Fork (design revisions): the build task the approval opened; null before approval or when the reader may not read it. */
+  buildIssue: DesignBuildIssue | null;
+  /** Fork (design revisions): true when the approval opened a build task the reader may not read (no details). */
+  buildIssueHidden?: boolean;
   issue: { id: string; identifier: string | null; title: string; status: string; assigneeAgentName: string | null };
   project: { id: string; name: string } | null;
   /** The release or campaign the piece was made for: the context people need. */
@@ -859,6 +875,8 @@ export const CREATIVE_ACTIVITY_KINDS = [
   "decision_answered",
   "decision_escalated",
   "linked",
+  // Fork (design revisions): the approval opened the build task for the product's builder.
+  "build_task_created",
 ] as const;
 export type CreativeActivityKind = (typeof CREATIVE_ACTIVITY_KINDS)[number];
 
@@ -888,9 +906,25 @@ export interface DesignScreen {
   area: string;
   name: string;
   platform: string | null;
+  /**
+   * What the screen shows people (fork, design revisions): `retired` when it
+   * was retired; else `changing` while a proposal is open or approved but not
+   * built yet; else `live`.
+   */
   status: DesignScreenStatus;
+  /** The baseline picture the designer registered (the stored current picture). */
   current: { attachmentId: string; url: string; versionLabel: string | null } | null;
   lastProposal: { id: string; issueId: string; title: string; stage: CreativeStage } | null;
+  /**
+   * Fork (design revisions): the picture in the product now: the approved
+   * version of the newest proposal that is live, measured or built, else the
+   * baseline.
+   */
+  live: { attachmentId: string; url: string; versionLabel: string | null; source: "baseline" | "proposal" } | null;
+  /** The newest revision of any proposal of the screen the reader may read. */
+  latestRevision: { attachmentId: string; url: string; label: string } | null;
+  /** The open proposal (brief to revision), when the reader may read its task. */
+  openProposal: { id: string; issueId: string; title: string; stage: CreativeStage } | null;
   sourceUrl: string | null;
   notes: string | null;
   sortOrder: number;
@@ -899,10 +933,186 @@ export interface DesignScreen {
 
 export interface DesignScreensResponse {
   projectId: string;
+  /** Fork (design revisions): the product's name, for the page header. */
+  project: { id: string; name: string };
   screens: DesignScreen[];
   /** Open design proposals of the product. */
   proposals: CreativeItemSummary[];
+  /** Fork (design revisions): who designs and builds the product, and who approves the build. */
+  roles: ProjectDesignRoles;
+  /** Who decides the product's design revisions (by its decision type). */
+  deciders: DecisionCenterPerson[];
 }
+
+// ---------------------------------------------------------------------------
+// Fork (design revisions): a chat under each design, every revision listed,
+// approval moves the design to its builder (plan §7.12, §7.14; decisions 27, 29)
+// ---------------------------------------------------------------------------
+
+/** How a product's design revisions are decided: by the creative room (`design`) or as technical work. */
+export const DESIGN_DECISION_CATEGORIES = ["design", "technical"] as const;
+export type DesignDecisionCategory = (typeof DESIGN_DECISION_CATEGORIES)[number];
+
+/** Stages in which a screen's proposal is open: a screen comment reuses it. */
+export const DESIGN_OPEN_PROPOSAL_STAGES: readonly CreativeStage[] = ["brief", "script", "draft", "revision"];
+/** Stages of an approved design: no new revision may be posted on it. */
+export const DESIGN_APPROVED_STAGES: readonly CreativeStage[] = ["final", "live", "measuring"];
+
+/** Stable codes of the design revision routes (the UI shows each in the viewer's language). */
+export const DESIGN_ERROR_CODES = [
+  "design_roles_missing",
+  "design_already_approved",
+  "creative_item_closed",
+  "design_version_needs_decision",
+  "design_proposal_open",
+  "design_screen_retired",
+  "design_screen_write_denied",
+  "attachment_in_design_history",
+  "design_build_not_ready",
+  "decision_routing_off",
+  // Refusals of the inputs and the build retry.
+  "design_role_agent_invalid",
+  "invalid_design_screen",
+  "invalid_design_version",
+  "invalid_design_proposal",
+  "design_build_forbidden",
+] as const;
+export type DesignErrorCode = (typeof DESIGN_ERROR_CODES)[number];
+
+export interface DesignRoleAgent {
+  id: string;
+  name: string;
+}
+
+/**
+ * Who works on a product's design: the designer a screen comment wakes, the
+ * builder an approved design goes to, and the coordinator (the lead of the
+ * first room that lists the product) who approves the build before release.
+ */
+export interface ProjectDesignRoles {
+  projectId: string;
+  designer: DesignRoleAgent | null;
+  builder: DesignRoleAgent | null;
+  /** Derived from the rooms; null when no room with a lead lists the product. */
+  coordinator: DesignRoleAgent | null;
+  decisionCategory: DesignDecisionCategory;
+  designSiteUrl: string | null;
+  /** Null while the product has no roles saved. */
+  updatedAt: string | null;
+}
+
+/** One picture in a screen's history: a version of one of its proposals, or the baseline. */
+export interface DesignRevision {
+  /** Stable list key: the version id, or `baseline`. */
+  key: string;
+  kind: "version" | "baseline";
+  /** The proposal the version belongs to; `ordinal` counts the screen's proposals from 1, oldest first. */
+  proposal: {
+    id: string;
+    issueId: string;
+    identifier: string | null;
+    title: string;
+    stage: CreativeStage;
+    ordinal: number;
+  } | null;
+  versionId: string | null;
+  versionNumber: number | null;
+  /** Turkish label ("Öneri 1 · v2"; the baseline: its version label or "Uygulamadaki"); the UI builds its own. */
+  label: string;
+  attachment: { id: string; contentType: string | null; url: string } | null;
+  note: string | null;
+  createdBy: { kind: "user" | "agent"; id: string; name: string | null } | null;
+  verdict: CreativeVersionVerdict;
+  /** The picture in the product now. */
+  isLive: boolean;
+  createdAt: string | null;
+}
+
+/** A chat line of a screen: a comment on one of its proposals. */
+export interface DesignScreenComment extends CreativeComment {
+  proposalId: string;
+}
+
+/**
+ * A history line of one of a screen's proposals that its chat shows: a
+ * decision on a revision (`decision_answered`) or the build task the
+ * approval opened (`build_task_created`).
+ */
+export interface DesignScreenActivityEntry extends CreativeActivityEntry {
+  proposalId: string;
+}
+
+export interface DesignScreenDetail {
+  screen: DesignScreen;
+  project: { id: string; name: string };
+  roles: ProjectDesignRoles;
+  deciders: DecisionCenterPerson[];
+  /** Newest first; the baseline last. */
+  revisions: DesignRevision[];
+  /** Oldest first. */
+  comments: DesignScreenComment[];
+  /**
+   * Decisions and build tasks of every proposal the reader may read (closed
+   * and approved ones too), newest first, so the chat keeps them after the
+   * proposal is no longer open.
+   */
+  activity: DesignScreenActivityEntry[];
+  /** Every proposal of the screen the reader may read, newest first, each with its build task. */
+  proposals: CreativeItemSummary[];
+  /** The open proposal in full (for its decision panel), or null. */
+  openProposal: CreativeItemDetail | null;
+  /** Proposals of the screen whose task the reader may not read (left out above). */
+  hiddenProposalCount: number;
+}
+
+/** `POST /api/design-screens/:id/comments`: the comment, the proposal it went to and whether this call opened it. */
+export interface DesignScreenCommentResult {
+  comment: CreativeComment;
+  proposal: CreativeItemSummary;
+  openedProposal: boolean;
+}
+
+/** `GET /api/issues/:id/creative-item`: the piece behind a task, so a woken designer finds its work. */
+export interface IssueCreativeItem extends CreativeItemSummary {
+  screen: { id: string; projectId: string; area: string; name: string } | null;
+}
+
+/** `POST /api/creative-items/:id/build-task`: the build task opened for an approved design. */
+export interface DesignBuildTaskResult {
+  creativeItemId: string;
+  buildIssue: DesignBuildIssue;
+}
+
+export const setProjectDesignRolesSchema = z.object({
+  designerAgentId: z.string().uuid().nullable(),
+  builderAgentId: z.string().uuid().nullable(),
+  decisionCategory: z.enum(DESIGN_DECISION_CATEGORIES).optional().default("design"),
+  /** A web address only: the build task and the agents' roles quote it (no `javascript:`, `data:` or `ftp:`). */
+  designSiteUrl: z
+    .string()
+    .trim()
+    .url()
+    .max(500)
+    .refine((value) => /^https?:\/\//i.test(value), {
+      message: "designSiteUrl must start with http:// or https://",
+      params: { code: "design_site_url_invalid" },
+    })
+    .nullable()
+    .optional()
+    .default(null),
+});
+export type SetProjectDesignRoles = z.infer<typeof setProjectDesignRolesSchema>;
+
+export const createDesignScreenCommentSchema = z.object({
+  body: z.string().trim().min(1).max(4000),
+  /** A version of the screen's open proposal the comment is about; another version is named in the task copy. */
+  versionId: z.string().uuid().nullable().optional(),
+  pinX: z.number().min(0).max(1).nullable().optional(),
+  pinY: z.number().min(0).max(1).nullable().optional(),
+  /** The release or campaign a new proposal belongs to. */
+  sourceItemId: z.string().uuid().nullable().optional(),
+});
+export type CreateDesignScreenComment = z.infer<typeof createDesignScreenCommentSchema>;
 
 export interface CreativeItemsResponse {
   companyId: string;
@@ -1087,6 +1297,8 @@ export const createCreativeItemSchema = z.object({
   channel: z.string().trim().max(80).nullable().optional(),
   dueDate: isoDateSchema.nullable().optional(),
   notes: z.string().trim().max(5000).nullable().optional(),
+  /** Fork (design revisions): the product screen a design piece changes (a screen of the same product). */
+  designScreenId: z.string().uuid().nullable().optional(),
 });
 export type CreateCreativeItem = z.infer<typeof createCreativeItemSchema>;
 
@@ -1102,6 +1314,15 @@ export const createCreativeVersionSchema = z.object({
   note: z.string().trim().max(2000).nullable().optional(),
   /** The decision card (on the same task) that asks about this version. */
   decisionInteractionId: z.string().uuid().nullable().optional(),
+  /**
+   * Fork (design revisions): the card asking about this version, made in the
+   * same call (needs `attachmentId`; the picture is put first in its media).
+   * Routing fields as on `POST /issues/:id/interactions`.
+   */
+  decisionCard: decisionCardSchema.optional(),
+  decisionCategory: z.enum(DECISION_CATEGORIES).optional(),
+  decisionDepartmentKey: departmentKeySchema.optional(),
+  decisionUrgency: z.enum(DECISION_URGENCIES).optional(),
 });
 export type CreateCreativeVersion = z.infer<typeof createCreativeVersionSchema>;
 

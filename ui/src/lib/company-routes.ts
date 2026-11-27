@@ -38,6 +38,8 @@ const BOARD_ROUTE_ROOTS = new Set([
   "roadmap",
   "creative",
   "agent-work",
+  // Fork (design revisions): a product's screens, their chats and revisions.
+  "designs",
 ]);
 
 const GLOBAL_ROUTE_ROOTS = new Set(["auth", "invite", "reset-password", "board-claim", "cli-auth", "mcp-connect", "dot-connect", "assistant-connections", "docs", "instance"]);

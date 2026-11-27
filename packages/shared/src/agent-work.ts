@@ -42,7 +42,16 @@ export interface AgentWorkActiveRun {
   /** When the run was queued. */
   createdAt: string;
   startedAt: string | null;
+  /**
+   * Fork (chat lane, plan §7.13): `chat` when a person waits for this run (a chat
+   * turn, or a person's comment on a design or creative piece the agent holds);
+   * it goes first in the agent's queue and may use a chat slot.
+   */
+  lane: AgentWorkRunLane;
 }
+
+/** Fork (chat lane, plan §7.13): the dispatch lane of an active run. */
+export type AgentWorkRunLane = "chat" | "normal";
 
 export interface AgentWorkTimelineRun {
   id: string;
@@ -101,6 +110,13 @@ export interface AgentWorkAgent {
   room: AgentWorkRoom | null;
   /** The agent's "at most N runs at once" setting. */
   maxConcurrentRuns: number;
+  /**
+   * Fork (chat lane, plan §7.13): extra places for chat-lane runs on top of
+   * `maxConcurrentRuns`, as dispatch applies them: 0 when the lane is off for the
+   * agent or the company has no rooms; by default 1 for a coordinator (role `pm`
+   * or a room's lead) and 0 for every other agent.
+   */
+  chatLaneSlots: number;
   activeRuns: AgentWorkActiveRun[];
   /** Runs that overlap the timeline window, oldest first. */
   timelineRuns: AgentWorkTimelineRun[];
@@ -132,7 +148,11 @@ export interface AgentWorkFlowItem {
   since: string | null;
   /** Decision stage only: who decides. */
   deciders: AgentWorkPerson[];
-  /** Queued stage: the task's run is queued and waits for a free slot. */
+  /**
+   * Queued stage: the task's run is queued and waits for a free slot. Fork (chat
+   * lane): a chat-lane run waits only when both its chat slots and the normal
+   * slots are taken.
+   */
   waitingForSlot: boolean;
 }
 

@@ -4,11 +4,11 @@ navigation: {"section":"Rooms, releases, and creative work (fork)","sectionOrder
 
 # Creative pipeline and design proposals
 
-Marketing pieces (video, picture, copy) and product design proposals are tasks with a brief, versions, pinned comments and a decision card per version, made for a release or campaign; product screens keep their current design, and campaigns and pieces record their numbers against targets.
+Marketing pieces (video, picture, copy) and product design proposals are tasks with a brief, versions, pinned comments and a decision card per version, made for a release or campaign; product screens keep their current design, each with a chat that goes straight to the product's designer and every revision listed, and an approved design goes to the product's builder; campaigns and pieces record their numbers against targets.
 
 Feature ID: `creative`.
 
-Implementation: [creative pipeline](../../ui/src/pages/departments/CreativePipeline.tsx), [piece page](../../ui/src/pages/departments/CreativeItemPage.tsx), [creative model](../../ui/src/components/departments/creative/creative-model.ts), [routes](../../server/src/routes/departments.ts), [creative service](../../server/src/services/departments/creative.ts), [design screens](../../server/src/services/departments/design-screens.ts), [performance](../../server/src/services/departments/performance.ts).
+Implementation: [creative pipeline](../../ui/src/pages/departments/CreativePipeline.tsx), [piece page](../../ui/src/pages/departments/CreativeItemPage.tsx), [product designs page](../../ui/src/pages/departments/ProductDesigns.tsx), [creative model](../../ui/src/components/departments/creative/creative-model.ts), [design model](../../ui/src/components/departments/designs/design-model.ts), [routes](../../server/src/routes/departments.ts), [creative service](../../server/src/services/departments/creative.ts), [design screens](../../server/src/services/departments/design-screens.ts), [design approval](../../server/src/services/departments/design-approval.ts), [performance](../../server/src/services/departments/performance.ts).
 
 Agent access: [companion](../agent-access-map/creative.md).
 
@@ -18,6 +18,7 @@ Agent access: [companion](../agent-access-map/creative.md).
 - `versions`: `creative/versions` — add versions with their picture or video and the decision card that decides them; from `final` on only the piece's deciders, an owner or admin, or the agent doing the task move it.
 - `comments`: `creative/comments` — comment on a version at a video second or a picture point; a person's comment also reaches the task thread and wakes the agent doing the task.
 - `design-screens`: `creative/design-screens` — keep each product screen's current picture and the last proposal that changed it, and compare a proposal with the screen it changes.
+- `design-revisions`: `creative/design-revisions` — write in a screen's chat (the product's designer gets a proposal task and wakes at once, never through the PM), list every revision of every proposal, switch between them and compare two, and let a decider's approval open one build task for the product's builder with the designer's check and the coordinator's approval.
 - `performance`: `creative/performance` — record a campaign's or piece's numbers with targets and read whether they are on target.
 
 ## How to get to it (user POV)
@@ -29,6 +30,10 @@ Open **Creative pipeline** (`/creative`); filter by kind, stage and **Waiting fo
 ### `piece-page`
 
 Open a piece (`/creative/:itemId`) for its brief and context, versions with their decisions, comments on the media, numbers and history; a design proposal also shows the product screens it changes.
+
+### `product-designs`
+
+Open a product's designs (`/designs/:projectId`) from **Designs** on a room's product card or from the **Product designs** row of product links on **Creative pipeline** (shown when design pieces have a product). Pick a screen; switch revisions, **Compare** two, write in the chat (it shows whether the designer is working, queued or idle), answer the open revision's card, and follow the build task after approval. Owners and admins set the designer, builder, decision type and design site with **Roles**.
 
 ## Driving it with Playwright and the Paperclip API
 
@@ -46,9 +51,18 @@ Automated: [rooms and creative routes](../../server/src/__tests__/departments-ro
 
 Manual: As the agent, add a version with a decision card on the same task. As the decider, choose **Request changes…** and confirm the version reads "Changes requested". Comment at a video second as a person and confirm the copy in the task thread and a new run of the assignee; an agent's own comment wakes nobody. As a member who does not decide creative work, moving the piece to `final` answers 403 `creative_stage_deciders_only`.
 
+### `product-designs`
+
+Automated: [design revision routes](../../server/src/__tests__/departments-design-revisions.test.ts) cover the screen chat (one proposal, parallel first messages, the designer's wake as a person's or an agent's request), one-call revisions with routed cards, the approval to one build task with its review and approval stages, privacy (a build task the reader may not read shows as `buildIssueHidden`), the chat's decision lines past many messages and the history guard (the picture and the task that holds it); [product designs page](../../ui/src/pages/departments/designs/ProductDesigns.test.tsx), [design chat](../../ui/src/components/departments/designs/DesignChat.test.tsx) (a point only with its revision, a refresh when the designer's run ends), [revision compare](../../ui/src/components/departments/designs/RevisionCompare.test.tsx) and [design model](../../ui/src/components/departments/designs/design-model.test.ts) cover the page.
+
+Manual: Set a product's roles, register a screen with a baseline render as the designer, write in its chat as a person and confirm the proposal task for the designer and the designer's run; post two revisions with cards, compare them, approve the newer one and confirm the build task for the builder in the proposal's release.
+
 ## Gotchas
 
 - A piece is its task: task privacy, task write access and comment access apply, and a private task's piece answers 404.
 - A decision card must be an open question on the same task, asked of people, and decides one version only.
 - Moving a piece to another release or campaign moves its task too; check both the piece and the task's roadmap entry.
 - Performance numbers are recorded by people or agents; nothing pulls them from ad or store platforms.
+- A screen's chat never goes through the PM; only one proposal per screen is open at a time, and an approved design takes no new revision (start a new proposal by writing in the chat again).
+- A proposal whose task was closed while its piece stayed open is cancelled by the next message, which opens a new proposal; closing a piece withdraws its waiting cards, and an answer to a closed design's card opens no build task.
+- After approval the designer, not the server, usually closes the proposal task (the approval wakes it); a chat that asked for the change hears back only then.

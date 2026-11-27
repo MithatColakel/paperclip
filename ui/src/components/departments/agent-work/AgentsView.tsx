@@ -4,11 +4,11 @@ import type { AgentWorkAgent } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { RoomChip } from "../RoomChip";
 import { groupAgents, issueHref, runCounts } from "../../../pages/departments/agent-work/model";
-import { runningCount, slotMeter } from "../../../pages/departments/agent-work/slots";
+import { laneSlotUse, runningCount, slotMeter } from "../../../pages/departments/agent-work/slots";
 import { formatDayTime } from "../../../pages/departments/agent-work/time";
 import { AgentName } from "./AgentName";
 import { RunCard } from "./RunCard";
-import { SlotMeterView } from "./SlotMeterView";
+import { ChatSlotMeterView, SlotMeterView } from "./SlotMeterView";
 import { agentStatusTone, toneStyle } from "./tone";
 import { useAgentWorkText } from "./useAgentWorkText";
 import { LimitNote, WaitingChip } from "./WaitNotes";
@@ -63,14 +63,17 @@ function FreeSlot({ max, queued }: { max: number; queued: number }) {
 
 function WorkingAgentRow({ agent, now }: { agent: AgentWorkAgent; now: number }) {
   const running = runningCount(agent.activeRuns);
-  const meter = slotMeter(running, agent.maxConcurrentRuns);
+  // Fork (chat lane): chat turns in the chat slots stay off the normal meter.
+  const lanes = laneSlotUse(agent);
+  const meter = slotMeter(lanes.normalUsed, agent.maxConcurrentRuns);
   const queuedRuns = agent.activeRuns.length - running;
   return (
     <li className="flex flex-col gap-4 p-4 @3xl:flex-row @3xl:items-start" aria-label={agent.name}>
       <div className="flex min-w-0 flex-col gap-2 @3xl:w-48 @3xl:shrink-0">
         <AgentName agent={agent} />
         {agent.room ? <RoomChip name={agent.room.name} color={agent.room.color} className="self-start" /> : null}
-        <SlotMeterView used={running} max={agent.maxConcurrentRuns} />
+        <SlotMeterView used={lanes.normalUsed} max={agent.maxConcurrentRuns} />
+        {lanes.showChat ? <ChatSlotMeterView used={lanes.chatUsed} total={lanes.chatTotal} /> : null}
       </div>
       <div className="flex min-w-0 flex-1 flex-wrap items-stretch gap-3">
         {agent.activeRuns.map((run) => (
@@ -111,7 +114,10 @@ function WaitingAgentRow({ agent, now }: { agent: AgentWorkAgent; now: number })
         ))}
         {agent.queued.count > 0 ? <QueueSummary agent={agent} /> : null}
       </div>
-      <SlotMeterView used={0} max={agent.maxConcurrentRuns} compact className="@xl:shrink-0" />
+      <div className="flex flex-col gap-1 @xl:shrink-0">
+        <SlotMeterView used={0} max={agent.maxConcurrentRuns} compact />
+        {agent.chatLaneSlots > 0 ? <ChatSlotMeterView used={0} total={agent.chatLaneSlots} /> : null}
+      </div>
     </li>
   );
 }

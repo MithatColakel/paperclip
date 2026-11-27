@@ -25,6 +25,7 @@ export function makeAgent(fields: Partial<AgentWorkAgent> & Pick<AgentWorkAgent,
     appearance: appearanceForPalette("arctic-blue"),
     room: null,
     maxConcurrentRuns: 1,
+    chatLaneSlots: 0,
     activeRuns: [],
     timelineRuns: [],
     queued: { count: 0, items: [] },
@@ -109,8 +110,8 @@ export function sampleResponse(now: number): AgentWorkResponse {
     room: TECH_ROOM,
     maxConcurrentRuns: 2,
     activeRuns: [
-      { id: "run-be-1", status: "running", issue: vpn1, restricted: false, invocationSource: "assignment", createdAt: ago(46 * MINUTE_MS), startedAt: ago(45 * MINUTE_MS) },
-      { id: "run-be-2", status: "running", issue: null, restricted: false, invocationSource: "timer", createdAt: ago(21 * MINUTE_MS), startedAt: ago(20 * MINUTE_MS) },
+      { id: "run-be-1", status: "running", issue: vpn1, restricted: false, invocationSource: "assignment", createdAt: ago(46 * MINUTE_MS), startedAt: ago(45 * MINUTE_MS), lane: "normal" },
+      { id: "run-be-2", status: "running", issue: null, restricted: false, invocationSource: "timer", createdAt: ago(21 * MINUTE_MS), startedAt: ago(20 * MINUTE_MS), lane: "normal" },
     ],
     timelineRuns: [
       { id: "run-be-0", status: "succeeded", issue: vpn3, restricted: false, invocationSource: "assignment", startedAt: ago(3 * HOUR_MS), finishedAt: ago(2 * HOUR_MS) },
@@ -149,8 +150,8 @@ export function sampleResponse(now: number): AgentWorkResponse {
     room: TECH_ROOM,
     maxConcurrentRuns: 2,
     activeRuns: [
-      { id: "run-qa-1", status: "running", issue: null, restricted: true, invocationSource: "assignment", createdAt: ago(11 * MINUTE_MS), startedAt: ago(10 * MINUTE_MS) },
-      { id: "run-qa-2", status: "queued", issue: vpn4, restricted: false, invocationSource: "assignment", createdAt: ago(3 * MINUTE_MS), startedAt: null },
+      { id: "run-qa-1", status: "running", issue: null, restricted: true, invocationSource: "assignment", createdAt: ago(11 * MINUTE_MS), startedAt: ago(10 * MINUTE_MS), lane: "normal" },
+      { id: "run-qa-2", status: "queued", issue: vpn4, restricted: false, invocationSource: "assignment", createdAt: ago(3 * MINUTE_MS), startedAt: null, lane: "normal" },
     ],
     timelineRuns: [
       { id: "run-qa-1", status: "running", issue: null, restricted: true, invocationSource: "assignment", startedAt: ago(10 * MINUTE_MS), finishedAt: null },
@@ -225,4 +226,27 @@ export function sampleResponse(now: number): AgentWorkResponse {
       },
     },
   };
+}
+
+/**
+ * Fork (chat lane, plan §7.13): the project manager at its limit of normal work
+ * with a person's chat turn in its chat slot and a second one queued for it.
+ */
+export function chatLaneAgent(now: number) {
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  return makeAgent({
+    id: "agent-pm",
+    name: "Project Manager",
+    role: "pm",
+    status: "running",
+    room: TECH_ROOM,
+    maxConcurrentRuns: 1,
+    chatLaneSlots: 1,
+    activeRuns: [
+      { id: "run-pm-1", status: "running", issue: issue("issue-40", "VPN-40", "Sürüm planı"), restricted: false, invocationSource: "assignment", createdAt: ago(31 * MINUTE_MS), startedAt: ago(30 * MINUTE_MS), lane: "normal" },
+      { id: "run-pm-2", status: "running", issue: null, restricted: true, invocationSource: "on_demand", createdAt: ago(2 * MINUTE_MS), startedAt: ago(MINUTE_MS), lane: "chat" },
+      { id: "run-pm-3", status: "queued", issue: null, restricted: true, invocationSource: "on_demand", createdAt: ago(MINUTE_MS), startedAt: null, lane: "chat" },
+    ],
+    lastRunAt: ago(MINUTE_MS),
+  });
 }

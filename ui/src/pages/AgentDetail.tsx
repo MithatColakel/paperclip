@@ -64,6 +64,7 @@ import { StarToggle } from "../components/StarToggle";
 import { Identity } from "../components/Identity";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { AgentActionButtons } from "../components/AgentActionButtons";
+import { ChatWithAgentButton } from "../components/departments/chat/ChatWithAgentButton";
 import { InlineBanner } from "../components/InlineBanner";
 import { BuiltInBundlePanel } from "../components/BuiltInBundlePanel";
 import { ConfigureBuiltInAgentModal } from "../components/ConfigureBuiltInAgentModal";
@@ -1328,6 +1329,8 @@ export function AgentDetail() {
                 : undefined
             }
           >
+            {/* Fork: chat with this agent (plan §7.13). */}
+            <ChatWithAgentButton agent={currentAgent} />
             {mobileLiveRun && (
               <Link
                 to={`/agents/${canonicalAgentRef}/runs/${mobileLiveRun.id}`}

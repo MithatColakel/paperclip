@@ -376,9 +376,11 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
     context, config: connectorDelivery.config, native: agent.adapterType === "paperclip_runner",
   }));
   // Fork: every run carries the agent's run brief: its permission summary (plan §7.6) and its rooms' active
-  // standing rules (§5.3); never in the wake, so resumes keep their prompt.
+  // standing rules (§5.3); never in the wake, so resumes keep their prompt. A chat turn (prepareConversationTurn
+  // set conversationMode before this point) also gets the chat rules (§7.13).
   ({ runtimeConfig } = await deliverAgentRunBrief(db,
-    { companyId: agent.companyId, agentId: agent.id, native: agent.adapterType === "paperclip_runner" }, { context, runtimeConfig }));
+    { companyId: agent.companyId, agentId: agent.id, native: agent.adapterType === "paperclip_runner",
+      conversation: context.conversationMode === true }, { context, runtimeConfig }));
   const agentIdentity = supportsManagedAgentIdentity(agent.adapterType, agent.adapterConfig, run.runtimeMode === "native" ? run.driverKind : undefined)
     ? await time("configuration_agent_identity", () => agentIdentityService(db).ensureAgentIdentity(agent.companyId, agent.id))
     : undefined;

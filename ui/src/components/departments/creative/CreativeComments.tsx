@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { creativeApi, creativeKeys } from "../../../api/creative";
 import { useForkTranslation } from "../../../i18n";
+import { AgentRunState } from "../designs/AgentRunState";
 import { CreativeAgentMessages } from "./CreativeAgentMessages";
 import { Avatar } from "./CreativeChips";
 import {
@@ -33,7 +34,11 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** People's comments pinned to a version and a moment or point; new ones also reach the agent through the task. */
+/**
+ * The piece's chat: people's messages pinned to a version and a moment or
+ * point; a new one also reaches the agent doing the work through the task and
+ * wakes it at once (its state shows next to the box).
+ */
 export function CreativeComments({
   item,
   selectedVersion,
@@ -198,6 +203,14 @@ export function CreativeComments({
         <p id="creative-comment-help" className="text-xs text-muted-foreground">
           {t("creative.item.comments.helper")}
         </p>
+        {item.issue.assigneeAgentName && item.issue.status !== "done" && item.issue.status !== "cancelled" ? (
+          <AgentRunState
+            issueId={item.issueId}
+            agentName={item.issue.assigneeAgentName}
+            // The agent's run ended: read its reply or a new version without a reload.
+            onWorkEnded={() => void queryClient.invalidateQueries({ queryKey: creativeKeys.all })}
+          />
+        ) : null}
 
         {selectedKind === "video" ? (
           <div className="flex flex-wrap items-end gap-2">

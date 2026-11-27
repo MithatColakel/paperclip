@@ -20,6 +20,10 @@ const mocks = vi.hoisted(() => ({
   access: { getCurrentBoardAccess: vi.fn() },
   issues: { acceptInteraction: vi.fn(), rejectInteraction: vi.fn() },
   setBreadcrumbs: vi.fn(),
+  // Fork (chat lane): the header's chat with the room lead.
+  instanceSettings: { getExperimental: vi.fn() },
+  auth: { getSession: vi.fn() },
+  openChat: vi.fn(),
 }));
 
 vi.mock("../../../api/departments", () => ({ departmentsApi: mocks.departments }));
@@ -27,6 +31,9 @@ vi.mock("../../../api/agents", () => ({ agentsApi: mocks.agents }));
 vi.mock("../../../api/heartbeats", () => ({ heartbeatsApi: mocks.heartbeats }));
 vi.mock("../../../api/access", () => ({ accessApi: mocks.access }));
 vi.mock("../../../api/issues", () => ({ issuesApi: mocks.issues }));
+vi.mock("../../../api/instanceSettings", () => ({ instanceSettingsApi: mocks.instanceSettings }));
+vi.mock("../../../api/auth", () => ({ authApi: mocks.auth }));
+vi.mock("../../../hooks/useAgentChatNavigation", () => ({ useOpenAgentChat: () => mocks.openChat }));
 vi.mock("../../../api/rooms", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../api/rooms")>()),
   roomsApi: mocks.rooms,
@@ -202,6 +209,10 @@ function seedApis() {
     keyId: null,
   });
   mocks.issues.acceptInteraction.mockResolvedValue({});
+  // Fork (chat lane): Agent Chat stays off unless a test turns it on.
+  mocks.instanceSettings.getExperimental.mockResolvedValue({ enableAgentChat: false });
+  mocks.auth.getSession.mockResolvedValue({ session: { id: "s", userId: "local-board" }, user: { id: "local-board", name: "Owner" } });
+  mocks.openChat.mockResolvedValue(undefined);
   mocks.departments.rejectDecision.mockResolvedValue({});
   mocks.rooms.updateStandingRule.mockImplementation(async (id: string, patch: { archived?: boolean }) => ({
     id,
@@ -422,6 +433,29 @@ describe("Room page", () => {
     await click(button("Approve"));
     await waitUntil(() => expect(mocks.issues.acceptInteraction).toHaveBeenCalledWith("issue-1", "d-tech"));
     await waitUntil(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["roadmap", "company-1"] }));
+  });
+
+  // Fork (chat lane, plan §7.13): talk to the room's lead from its header.
+  it("offers a chat with the room lead in the header when Agent Chat is on", async () => {
+    mocks.instanceSettings.getExperimental.mockResolvedValue({ enableAgentChat: true });
+    await render("/TES/rooms/teknoloji", "Securezone 5.0.8");
+    const chat = () => container.querySelector<HTMLButtonElement>('header button[aria-label="Chat with BackendEngineer"]');
+    await waitUntil(() => expect(chat()).not.toBeNull());
+    expect(chat()!.textContent).toBe("Chat with BackendEngineer");
+    await click(chat());
+    expect(mocks.openChat).toHaveBeenCalledWith(expect.objectContaining({ id: "agent-be" }));
+  });
+
+  it("has no header chat without a lead, or while Agent Chat is off", async () => {
+    await render("/TES/rooms/teknoloji", "Securezone 5.0.8");
+    expect(container.querySelector('header button[aria-label^="Chat with"]')).toBeNull();
+
+    mocks.instanceSettings.getExperimental.mockResolvedValue({ enableAgentChat: true });
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    client.clear();
+    await render("/TES/rooms/pazarlama", "Pazarlama ve büyüme");
+    expect(container.querySelector('header button[aria-label^="Chat with"]')).toBeNull();
   });
 
   it("lists the room's agents with the lead first", async () => {

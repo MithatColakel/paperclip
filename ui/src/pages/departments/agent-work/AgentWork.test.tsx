@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { AgentWorkResponse, DepartmentsResponse } from "@paperclipai/shared";
 import { i18n } from "../../../i18n";
 import { AgentWork } from "../AgentWork";
-import { sampleFlowWaits, sampleResponse } from "./testFixtures";
+import { chatLaneAgent, sampleFlowWaits, sampleResponse } from "./testFixtures";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -330,6 +330,46 @@ describe("AgentWork page", () => {
     await renderPage();
     await eventually(() => expect(container.querySelector('[role="alert"]')?.textContent).toContain("sunucu yanıt vermedi"));
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Ajanların işleri yüklenemedi.");
+  });
+
+  // Fork (chat lane, plan §7.13): a person's chat turn has its own place and badge.
+  it("shows the chat slot apart from the normal places and marks chat turns", async () => {
+    const pmAgent = chatLaneAgent(Date.now());
+    // Its two running runs are on the timeline too.
+    pmAgent.timelineRuns = pmAgent.activeRuns
+      .filter((run) => run.status === "running")
+      .map((run) => ({
+        id: run.id,
+        status: "running",
+        issue: run.issue,
+        restricted: run.restricted,
+        invocationSource: run.invocationSource,
+        startedAt: run.startedAt!,
+        finishedAt: null,
+      }));
+    data = { ...data, agents: [...data.agents, pmAgent] };
+    await renderPage();
+    await eventually(() => expect(container.querySelector('li[aria-label="Project Manager"]')).toBeTruthy());
+    const pm = container.querySelector<HTMLElement>('li[aria-label="Project Manager"]')!;
+    // One normal place of one, plus the chat slot: never "2/1".
+    expect(pm.querySelector('[data-testid="slot-pills"]')?.parentElement?.textContent).toContain("1/1");
+    expect(pm.textContent).not.toContain("2/1");
+    const chatMeter = pm.querySelector<HTMLElement>('[data-testid="chat-slot-meter"]')!;
+    expect(chatMeter.textContent).toContain("Sohbet 1/1");
+    expect(chatMeter.querySelectorAll('[data-pill="chat"]')).toHaveLength(1);
+    const badges = [...pm.querySelectorAll("article")].map((card) => card.textContent?.includes("Sohbet") ?? false);
+    expect(badges).toEqual([false, true, true]);
+    // Agents without a chat lane keep a single meter.
+    const backend = container.querySelector<HTMLElement>('li[aria-label="BackendEngineer"]')!;
+    expect(backend.querySelector('[data-testid="chat-slot-meter"]')).toBeNull();
+
+    // The timeline's line under the name splits the lanes the same way: never "2/1".
+    await click(button("Bugünün çizelgesi"));
+    const lanes = container.querySelector<HTMLElement>('ul[aria-label="Ajanların çalışmaları"]')!;
+    const pmLane = lanes.querySelector<HTMLElement>('li[aria-label="Project Manager"]')!;
+    expect(pmLane.textContent).toContain("1/1 aynı anda · Sohbet 1/1");
+    expect(pmLane.textContent).not.toContain("2/1");
+    expect(lanes.querySelector<HTMLElement>('li[aria-label="BackendEngineer"]')?.textContent).not.toContain("Sohbet");
   });
 
   it("speaks English when the viewer picked English", async () => {

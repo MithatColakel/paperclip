@@ -165,6 +165,7 @@ describe("company routes", () => {
       "/roadmap/item-1",
       "/creative/item-1",
       "/agent-work",
+      "/designs/project-1",
     ]) {
       expect(isBoardPathWithoutPrefix(path)).toBe(true);
       expect(extractCompanyPrefixFromPath(path)).toBeNull();

@@ -2,6 +2,9 @@ import type { Agent, DepartmentSummary } from "@paperclipai/shared";
 import { AGENT_ROLES } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { useForkTranslation } from "../../../i18n";
+// Fork (chat lane, plan §7.13): a chat action on each agent row.
+import { ChatWithAgentButton } from "../chat/ChatWithAgentButton";
+import { useChatEntryAccess } from "../chat/chat-entry";
 import { AgentBadge, AgentStatusDot } from "./RoomVisuals";
 import { agentHref, roomAgentsWithLead, type AgentDisplayStatus } from "./room-helpers";
 
@@ -23,6 +26,8 @@ const STATUS_ORDER: Record<AgentDisplayStatus, number> = {
 /** Ajanlar: every agent of the room with its role and status, the room lead first. */
 export function RoomAgentsTable({ room, agentsById, statusOf }: RoomAgentsTableProps) {
   const { t } = useForkTranslation();
+  // The chat column shows only for people who may use direct chat.
+  const chatEntry = useChatEntryAccess();
   const leadId = room.leadAgent?.id ?? null;
   const rows = roomAgentsWithLead(room)
     .map((agent) => ({ agent, status: statusOf(agent), full: agentsById.get(agent.id) }))
@@ -57,6 +62,12 @@ export function RoomAgentsTable({ room, agentsById, statusOf }: RoomAgentsTableP
             <th scope="col" className="px-4 py-2.5 font-medium">{t("rooms.agents.name")}</th>
             <th scope="col" className="px-4 py-2.5 font-medium">{t("rooms.agents.role")}</th>
             <th scope="col" className="px-4 py-2.5 font-medium">{t("rooms.agents.status")}</th>
+            {chatEntry.visible ? (
+              // Below md the chat action sits in the agent's cell, where it is on screen without scrolling.
+              <th scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">
+                <span className="sr-only">{t("chat.button.short")}</span>
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -76,6 +87,11 @@ export function RoomAgentsTable({ room, agentsById, statusOf }: RoomAgentsTableP
                       {t("rooms.agents.lead")}
                     </span>
                   ) : null}
+                  {chatEntry.visible ? (
+                    <span data-testid="room-agent-chat-phone" className="inline-flex md:hidden">
+                      <ChatWithAgentButton agent={row.agent} variant="ghost" size="icon-sm" className="size-11" />
+                    </span>
+                  ) : null}
                 </div>
               </td>
               <td className="px-4 py-3 text-muted-foreground">{roleOf(row)}</td>
@@ -85,6 +101,11 @@ export function RoomAgentsTable({ room, agentsById, statusOf }: RoomAgentsTableP
                   {t(`rooms.agentStatus.${row.status}`)}
                 </span>
               </td>
+              {chatEntry.visible ? (
+                <td className="hidden px-2 py-1 text-right md:table-cell">
+                  <ChatWithAgentButton agent={row.agent} variant="ghost" size="icon-sm" />
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>

@@ -188,6 +188,12 @@
       "hoursMinutes": "{{hours}} h {{minutes}} min",
       "days": "{{value}} d",
       "daysHours": "{{days}} d {{hours}} h"
+    },
+    "lane": {
+      "badge": "Chat",
+      "badgeTitle": "A person is waiting for this run's answer; it went ahead in the queue.",
+      "meter": "Chat {{used}}/{{total}}",
+      "meterTitle": "Chat slots: places kept for people's chats and design comments. When they are full, a normal slot is used."
     }
   }
 }

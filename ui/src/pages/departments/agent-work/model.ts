@@ -27,6 +27,11 @@ export function filterByRoom(agents: readonly AgentWorkAgent[], roomKey: string)
   return agents.filter((agent) => agent.room?.key === roomKey);
 }
 
+/** Fork (chat lane, plan §7.13): a run a person waits for (a chat turn, or a comment on a piece). */
+export function isChatLaneRun(run: { lane?: string }): boolean {
+  return run.lane === "chat";
+}
+
 /** An agent with a run going or waiting for a place. */
 export function isWorking(agent: AgentWorkAgent): boolean {
   return agent.activeRuns.length > 0;

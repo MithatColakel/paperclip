@@ -23,7 +23,7 @@ Agent access: [companion](../agent-access-map/departments.md).
 
 ### `building`
 
-Open **Building** (`/building`) in a company with rooms; open a room card or **Rooms** in the sidebar (`/rooms/:roomKey`). Without rooms the pages show the "not set up" state.
+Open **Building** (`/building`) in a company with rooms; open a room card or **Rooms** in the sidebar (`/rooms/:roomKey`). Without rooms the pages show the "not set up" state. Fork (chat lane): with Agent Chat on, the owner, admins and room deciders see Building's "Proje yöneticisine sor" card (right rail; at the top when the page is one column), which posts the question into their chat with the coordinator and opens it, and a "<lead> ile sohbet" button in a room's header; see [agent chat](agent-chat.md#rooms-entry-points).
 
 ### `decision-center`
 
@@ -39,7 +39,7 @@ Preconditions: follow the [baseline](./README.md#before-driving-a-journey). Appl
 
 ### `building`
 
-Automated: [rooms and creative routes](../../server/src/__tests__/departments-rooms-creative.test.ts) cover room setup, open work and access; [waits](../../server/src/__tests__/departments-flow-waits.test.ts) covers the waits, that a room's open-task count, open work and waits agree (also for a task that only a campaign makes the room's), and the low-trust and scoped-key refusals; [waits card](../../ui/src/components/departments/rooms/RoomFlowWaits.test.tsx) covers the card; [Building](../../ui/src/pages/departments/building/Building.test.tsx) and [room page](../../ui/src/pages/departments/building/RoomPage.test.tsx) cover rendering with real response shapes.
+Automated: [rooms and creative routes](../../server/src/__tests__/departments-rooms-creative.test.ts) cover room setup, open work and access; [waits](../../server/src/__tests__/departments-flow-waits.test.ts) covers the waits, that a room's open-task count, open work and waits agree (also for a task that only a campaign makes the room's), and the low-trust and scoped-key refusals; [waits card](../../ui/src/components/departments/rooms/RoomFlowWaits.test.tsx) covers the card; [Building](../../ui/src/pages/departments/building/Building.test.tsx) and [room page](../../ui/src/pages/departments/building/RoomPage.test.tsx) cover rendering with real response shapes, including the ask card's place and the header chat button; [ask card](../../ui/src/components/departments/chat/AskCoordinatorCard.test.tsx) covers sending a question.
 
 Manual: Open **Building**, compare each room's counts with `GET /api/companies/{companyId}/departments` (`totals` count each task once), open a room and check its open work against `GET /api/departments/{id}/open-work`: the "Open tasks" tile equals the open work's total. Leave a task of a room's product unassigned in `todo` and find it in the room's "Bekleyen işler" card and in `GET /api/departments/{id}/flow-waits`. A private task must not appear or be counted for a member who cannot read it.
 

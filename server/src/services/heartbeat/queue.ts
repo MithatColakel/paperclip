@@ -159,6 +159,19 @@ import {
 import { isHeartbeatWakeOnDemandEnabled } from "../heartbeat-policy.js";
 import { isUuidLike } from "@paperclipai/shared";
 import { retryChatControlAdmission } from "../chat-control-admission-retry.js";
+// Fork (chat lane, plan §7.13): dispatch lanes for a person's chat turns.
+import {
+  CHAT_LANE_RUN_EVENT,
+  canStartAnyQueued,
+  classifyRunLanes,
+  countRunningLanes,
+  laneCapacity,
+  laneSlots,
+  listRunningRunsForLanes,
+  orderForLanes,
+  readRunLanePolicy,
+  type RunLanePolicy,
+} from "./run-lanes.js";
 
 import type { HeartbeatServiceOptions } from "../heartbeat.js";
 import type { createHeartbeatRunState } from "./run-state.js";
@@ -214,6 +227,8 @@ export interface HeartbeatQueueDependencies extends Pick<HeartbeatRetryDependenc
   resumeQueuedCommentInterrupt: (companyId: string, queueId: string) => Promise<unknown>;
   resumeSavedLegacyComments: (companyId: string, queueId: string) => Promise<unknown>;
   formatIssueIdentifierLink: (identifier: string | null, fallback: string) => string;
+  // Fork (chat lane, plan §7.13): the agent's dispatch lanes (run-lanes.ts). Without it the lanes are off.
+  resolveRunLanePolicy?: (agent: typeof agents.$inferSelect) => Promise<RunLanePolicy>;
 }
 
 const HEARTBEAT_MAX_CONCURRENT_RUNS_DEFAULT = AGENT_DEFAULT_MAX_CONCURRENT_RUNS;
@@ -2274,12 +2289,18 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
         return [];
       }
       const policy = parseHeartbeatPolicy(agent);
-      const runningCount = await countRunningRunsForAgent(agentId);
+      // Fork (chat lane, plan §7.13): off unless the fork policy turns it on; off runs today's path unchanged.
+      const lanePolicy = await readRunLanePolicy(dependencies.resolveRunLanePolicy, agent);
+      // Fork (chat lane, plan §7.13): the lanes read the running runs once instead of counting them.
+      const runningRuns = lanePolicy.enabled ? await listRunningRunsForLanes(db, agentId) : null;
+      const runningCount = runningRuns ? runningRuns.length : await countRunningRunsForAgent(agentId);
       const availableSlots = Math.max(
         0,
         policy.maxConcurrentRuns - runningCount,
       );
-      if (availableSlots <= 0) return [];
+      if (availableSlots <= 0 && !runningRuns) return [];
+      // Fork (chat lane, plan §7.13): every normal and chat slot is taken, so nothing can start.
+      if (runningRuns && runningCount >= policy.maxConcurrentRuns + lanePolicy.chatSlots) return [];
 
       const queuedRuns = await db
         .select()
@@ -2294,6 +2315,18 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
         .orderBy(asc(heartbeatRuns.createdAt));
       if (queuedRuns.length === 0) return [];
       if (queuedRuns.every(run => !run.startedAt) && !await canStartNewExternalBotWork(agent)) return [];
+      // Fork (chat lane, plan §7.13): classify running and queued runs in one pass, then the free slots per lane.
+      const lanes = runningRuns ? await classifyRunLanes(db, [...runningRuns, ...queuedRuns]) : null;
+      const slots = runningRuns && lanes
+        ? laneSlots(laneCapacity({
+          maxConcurrentRuns: policy.maxConcurrentRuns,
+          chatSlots: lanePolicy.chatSlots,
+          ...countRunningLanes(runningRuns, lanes),
+        }))
+        : null;
+      // Fork (chat lane, plan §7.13): nothing fits (every slot taken, or only a chat slot free and no chat-lane run
+      // queued), so return before the reads below, as today's pass does for an agent whose slots are all taken.
+      if (slots && lanes && !canStartAnyQueued(slots, queuedRuns, lanes)) return [];
 
       const dependencyReadiness = await listQueuedRunDependencyReadiness(
         agent.companyId,
@@ -2367,10 +2400,15 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
           return leftPriorityRank - rightPriorityRank;
         return left.createdAt.getTime() - right.createdAt.getTime();
       });
+      // Fork (chat lane, plan §7.13): chat-lane runs first, the oldest first; the rest keep today's order.
+      const dispatchOrder = lanes ? orderForLanes(prioritizedRuns, lanes) : prioritizedRuns;
 
       const claimedRuns: Array<typeof heartbeatRuns.$inferSelect> = [];
-      for (const queuedRun of prioritizedRuns) {
-        if (claimedRuns.length >= availableSlots) break;
+      for (const queuedRun of dispatchOrder) {
+        if (slots ? slots.left <= 0 : claimedRuns.length >= availableSlots) break;
+        // Fork (chat lane, plan §7.13): a normal run needs a normal slot; a chat-lane run takes a chat slot first.
+        const lane = lanes?.get(queuedRun.id) ?? "normal";
+        if (slots && !slots.fits(lane)) continue;
         let claimed: typeof heartbeatRuns.$inferSelect | null;
         try {
           claimed = await claimQueuedRun(queuedRun, companyAgents, deferredPostCommitEffects);
@@ -2387,6 +2425,12 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
           continue;
         }
         if (claimed) claimedRuns.push(claimed);
+        // Fork (chat lane, plan §7.13): the run log says why this run started ahead; a failed note never stops it.
+        if (claimed && slots?.take(lane) === "chat") {
+          await appendRunEvent(claimed, { ...CHAT_LANE_RUN_EVENT, payload: { lane: "chat" } }).catch((err) => {
+            logger.warn({ err, runId: queuedRun.id }, "could not record the chat-lane start; the run continues");
+          });
+        }
       }
       if (claimedRuns.length === 0) return [];
 
