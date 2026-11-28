@@ -70,7 +70,7 @@ API: `present` — POST /api/issues/{id}/interactions/{interactionId}/cancel.
 
 Agent access: `restricted` — board-only cancellation, including the CLI interaction:cancel client. An ordinary agent cannot use this route.
 
-Policy: Only a pending question on an eligible task can be cancelled. Record cancellation and empty answers with attribution. Persist any waiting native-run cancellation intent before attempting shutdown; a deferred shutdown remains recoverable.
+Policy: Only a pending question on an eligible task can be cancelled. Record cancellation and empty answers with attribution. Persist any waiting native-run cancellation intent before attempting shutdown; a deferred shutdown remains recoverable. Fork: in a company with rooms, a question routed to a room is cancelled (or skipped) only by its deciders or an active owner (403 `decision_department_mismatch`); see [the Decision Center entry](departments.md#decision-center).
 
 Evidence: `source-only` — [interaction routes](../../server/src/routes/issues.ts), [interaction service](../../server/src/services/issue-thread-interactions.ts); reviewed at `3bbc2104b65caf9f7763938a01260a5673e12f7a`. No live proof.
 
@@ -84,7 +84,7 @@ API: `present` — POST /api/issues/{id}/interactions/{interactionId}/withdraw.
 
 Agent access: `partial` — board or permitted creator/current-assignee agent with valid authenticated run and containment. No dedicated CLI withdraw command.
 
-Policy: Validate task visibility, creator/current-assignee authority, run context and current review restrictions. Reject an executing linked tool request. Persist native-question cancellation intent before shutdown. Withdrawal by the current assignee does not self-wake; other callers retain ordinary eligible continuation rules.
+Policy: Validate task visibility, creator/current-assignee authority, run context and current review restrictions. Reject an executing linked tool request. Persist native-question cancellation intent before shutdown. Withdrawal by the current assignee does not self-wake; other callers retain ordinary eligible continuation rules. Fork: in a company with rooms, a person withdraws a question routed to a room only as its decider, an active owner or the person who asked it (403 `decision_department_mismatch`); agents keep these rules; see [the Decision Center entry](departments.md#decision-center).
 
 Evidence: `source-only` — [interaction routes](../../server/src/routes/issues.ts), [interaction service](../../server/src/services/issue-thread-interactions.ts); reviewed at `3bbc2104b65caf9f7763938a01260a5673e12f7a`. No live proof.
 

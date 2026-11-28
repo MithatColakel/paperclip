@@ -25,7 +25,7 @@ Agent access: [companion](../agent-access-map/navigation-preferences.md).
 
 ### `sidebar-deep-links`
 
-Use starred/recent/sidebar links and direct company-prefixed URLs.
+Use starred/recent/sidebar links and direct company-prefixed URLs. Fork (UI tour A): inside a company the app opens on **Bina** (`/building`), the company switch, the last-page memory's fallback and "Uygulamaya dön" go there too, and the fork menu replaces the sidebar (Karar merkezi first; Paperclip's other pages, the old dashboard included as "Eski pano", wait under **Daha fazla** at their usual addresses); see [departments](departments.md) and `doc/departments.md` ("The fork shell").
 
 ### `profile-announcements`
 

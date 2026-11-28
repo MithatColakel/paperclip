@@ -40,6 +40,8 @@ import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/tabs";
 import { PluginLauncherOutlet } from "@/plugins/launchers";
 import { PluginSlotMount, PluginSlotOutlet, usePluginSlots } from "@/plugins/slots";
+// Fork (UI tour A1): after archiving, Bina instead of the old dashboard inside the fork shell (lib/fork-home.ts).
+import { useForkHomePath } from "../lib/fork-home";
 import {
   isStarred,
   resourceMembershipState,
@@ -336,6 +338,7 @@ export function ProjectDetail() {
   const { pushToast } = useToastActions();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const forkHomePath = useForkHomePath(); // Fork (UI tour A1): see the import.
   const location = useLocation();
   const [fieldSaveStates, setFieldSaveStates] = useState<Partial<Record<ProjectConfigFieldKey, ProjectFieldSaveState>>>({});
   const [dismissedLeftProjectIds, setDismissedLeftProjectIds] = useState<Set<string>>(() => new Set());
@@ -470,7 +473,7 @@ export function ProjectDetail() {
       const name = updatedProject?.name ?? project?.name ?? "Project";
       if (archived) {
         pushToast({ title: `"${name}" has been archived`, tone: "success" });
-        navigate("/dashboard");
+        navigate(forkHomePath);
       } else {
         pushToast({ title: `"${name}" has been unarchived`, tone: "success" });
       }

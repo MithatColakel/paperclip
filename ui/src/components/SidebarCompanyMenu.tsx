@@ -45,6 +45,8 @@ import { TruncatedText } from "./TruncatedText";
 import { FlyoutHeader, FlyoutOptions } from "./ui/flyout";
 
 import { PluginOrganizationSwitcher } from "./PluginOrganizationSwitcher";
+// Fork (UI tour A1): switching company opens Bina inside the fork shell.
+import { useForkHomePath } from "@/lib/fork-home";
 
 interface SidebarCompanyMenuProps {
   open?: boolean;
@@ -166,6 +168,8 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange, showChevron = 
   const rail = collapsed && !peeking;
   const location = useLocation();
   const navigate = useNavigate();
+  // Fork (UI tour A1): "/dashboard" outside the fork shell, Bina inside it.
+  const forkHomePath = useForkHomePath();
   const open = controlledOpen ?? internalOpen;
   const setOpen = onOpenChange ?? setInternalOpen;
   const sensors = useSensors(
@@ -227,7 +231,7 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange, showChevron = 
     setOpen(false);
     if (isMobile) setSidebarOpen(false);
     if (shouldLeaveCurrentRoute) {
-      navigate(`/${company.issuePrefix}/dashboard`);
+      navigate(`/${company.issuePrefix}${forkHomePath}`);
     }
   }
 

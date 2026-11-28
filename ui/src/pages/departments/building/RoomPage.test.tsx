@@ -27,6 +27,17 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../api/departments", () => ({ departmentsApi: mocks.departments }));
+// Fork (UI tour B6): decisions are answered in the Karar merkezi; tests that answer on the
+// room page turn the one switch off (lib/fork-decisions.ts) to check the old cards.
+const centerSwitch = vi.hoisted(() => ({ on: true }));
+vi.mock("../../../lib/fork-decisions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../lib/fork-decisions")>();
+  return {
+    ...actual,
+    useDecisionsOnlyInCenter: (companyId: string | null | undefined) =>
+      actual.useDecisionsOnlyInCenter(companyId) && centerSwitch.on,
+  };
+});
 vi.mock("../../../api/agents", () => ({ agentsApi: mocks.agents }));
 vi.mock("../../../api/heartbeats", () => ({ heartbeatsApi: mocks.heartbeats }));
 vi.mock("../../../api/access", () => ({ accessApi: mocks.access }));
@@ -49,6 +60,19 @@ vi.mock("../../../context/CompanyContext", async (importOriginal) => ({
 vi.mock("../../../context/BreadcrumbContext", () => ({
   useBreadcrumbs: () => ({ setBreadcrumbs: mocks.setBreadcrumbs }),
 }));
+// Fork (UI tour A3, UX list A5): the setup guide's ready-made rooms and the Kreatif room's pipeline tab.
+const forkShellMocks = vi.hoisted(() => ({
+  setupPreview: vi.fn(),
+  creative: { list: vi.fn(), roadmap: vi.fn() },
+}));
+vi.mock("../../../api/roomSettings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../api/roomSettings")>()),
+  roomSettingsApi: { setupPreview: forkShellMocks.setupPreview },
+}));
+vi.mock("../../../api/creative", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../api/creative")>()),
+  creativeApi: forkShellMocks.creative,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -58,8 +82,8 @@ const techRoom: DepartmentSummary = makeRoom({
   name: "Teknoloji",
   description: "Uygulamalar, sunucular ve panel bu odada yapılır.",
   members: [
-    { userId: "local-board", name: "Mithat Çolakel", role: "decider" },
-    { userId: "u-salih", name: "Salih", role: "member" },
+    { userId: "local-board", name: "Deniz Örnek", role: "decider" },
+    { userId: "u-member", name: "Örnek Üye", role: "member" },
   ],
   leadAgent: { id: "agent-be", name: "BackendEngineer", title: "Platform lideri", status: "idle" },
   agents: [
@@ -67,7 +91,7 @@ const techRoom: DepartmentSummary = makeRoom({
     { id: "agent-be", name: "BackendEngineer", title: "Platform lideri", status: "idle" },
     { id: "agent-no", name: "NodeOps", title: null, status: "error" },
   ],
-  projects: [{ id: "project-ios", name: "Securezone iOS" }],
+  projects: [{ id: "project-ios", name: "Örnek iOS" }],
   categories: ["technical"],
   standingRules: [
     { id: "rule-1", body: "Premium kullanıcıya teklif yok.", createdByUserId: "local-board", createdAt: "2026-11-01T00:00:00.000Z", archivedAt: null },
@@ -170,7 +194,7 @@ function seedApis() {
             project: { id: "project-demo", name: "Demo" },
             targetDate: "2026-12-05",
           }),
-          makeItem({ id: "r-508", title: "Securezone 5.0.8", status: "ready", departmentId: "room-tech", projectId: "project-ios" }),
+          makeItem({ id: "r-508", title: "Örnek 5.0.8", status: "ready", departmentId: "room-tech", projectId: "project-ios" }),
           makeItem({
             id: "video",
             kind: "campaign",
@@ -185,17 +209,17 @@ function seedApis() {
     }
     return {
       companyId: "company-1",
-      unassignedOpenTasks: [{ projectId: "project-ios", projectName: "Securezone iOS", count: 40 }],
+      unassignedOpenTasks: [{ projectId: "project-ios", projectName: "Örnek iOS", count: 40 }],
       items: [
         makeItem({
           id: "r-508",
-          title: "Securezone 5.0.8",
+          title: "Örnek 5.0.8",
           status: "ready",
           projectId: filter.projectId ?? null,
           targetDate: "2026-11-28",
           issueCounts: { total: 12, done: 9, open: 3 },
         }),
-        makeItem({ id: "r-507", title: "Securezone 5.0.7", status: "released", projectId: filter.projectId ?? null }),
+        makeItem({ id: "r-507", title: "Örnek 5.0.7", status: "released", projectId: filter.projectId ?? null }),
       ],
     };
   });
@@ -238,6 +262,7 @@ describe("Room page", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     seedApis();
+    centerSwitch.on = true;
     await i18n.changeLanguage("en");
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -300,12 +325,12 @@ describe("Room page", () => {
   }
 
   it("shows the room's people, numbers, decisions, products and shortcuts", async () => {
-    await render("/TES/rooms/teknoloji", "Securezone 5.0.8");
+    await render("/TES/rooms/teknoloji", "Örnek 5.0.8");
     const text = container.textContent ?? "";
     expect(container.querySelector("h1")?.textContent).toBe("Teknoloji");
     expect(text).toContain("Uygulamalar, sunucular ve panel bu odada yapılır.");
-    expect(text).toContain("Mithat Çolakel");
-    expect(text).toContain("Salih");
+    expect(text).toContain("Deniz Örnek");
+    expect(text).toContain("Örnek Üye");
     expect(container.querySelector('a[href="/TES/agents/backendengineer"]')?.textContent).toContain("BackendEngineer");
     expect(button("Decisions")?.textContent).toBe("Decisions1");
     expect(button("Agents")?.textContent).toBe("Agents3");
@@ -316,9 +341,9 @@ describe("Room page", () => {
     expect(mocks.departments.decisionCenter).toHaveBeenCalledWith("company-1", "all");
 
     expect(mocks.rooms.roadmap).toHaveBeenCalledWith("company-1", { projectId: "project-ios" });
-    expect(text).toContain("Securezone 5.0.8Ready to ship");
+    expect(text).toContain("Örnek 5.0.8Ready to ship");
     expect(text).toContain("Release · Target: Nov 28 · Tasks: 9 / 12");
-    expect(text).not.toContain("Securezone 5.0.7");
+    expect(text).not.toContain("Örnek 5.0.7");
     expect(text).toContain("40 open tasks are not in a release");
 
     // Releases and campaigns assigned to the room outside its product list.
@@ -329,7 +354,7 @@ describe("Room page", () => {
     expect(assigned?.textContent).toContain("Ones outside the products above.");
     expect(assigned?.textContent).toContain("Release · Product: Demo · Target: Dec 5");
     expect(assigned?.querySelector('a[href="/TES/roadmap/demo"]')).not.toBeNull();
-    expect(assigned?.textContent).not.toContain("Securezone 5.0.8");
+    expect(assigned?.textContent).not.toContain("Örnek 5.0.8");
     expect(assigned?.textContent).not.toContain("Tanıtım videosu");
 
     expect(container.querySelector('a[href="/TES/roadmap?room=teknoloji"]')).not.toBeNull();
@@ -339,7 +364,7 @@ describe("Room page", () => {
   });
 
   it("shows the room's open tasks by priority and the first in line", async () => {
-    await render("/TES/rooms/teknoloji", "Securezone 5.0.8");
+    await render("/TES/rooms/teknoloji", "Örnek 5.0.8");
     await waitUntil(() => expect(container.querySelector("#room-open-work-title")).not.toBeNull());
     const card = container.querySelector('section[aria-labelledby="room-open-work-title"]')!;
     await waitUntil(() => expect(card.textContent).toContain("9 tasks"));
@@ -358,13 +383,13 @@ describe("Room page", () => {
       byPriority: { critical: 0, high: 0, medium: 0, low: 0 },
       top: [],
     });
-    await render("/TES/rooms/teknoloji", "Securezone 5.0.8");
+    await render("/TES/rooms/teknoloji", "Örnek 5.0.8");
     await waitUntil(() => expect(container.textContent).toContain("This room has no open tasks."));
   });
 
   // Fork (flow-waits): plan §7.12.
   it("shows the room's waiting work on the overview only when something waits", async () => {
-    await render("/TES/rooms/teknoloji", "Securezone 5.0.8");
+    await render("/TES/rooms/teknoloji", "Örnek 5.0.8");
     await waitUntil(() => expect(mocks.rooms.flowWaits).toHaveBeenCalledWith("room-tech"));
     expect(container.querySelector('section[aria-labelledby="room-waits-title"]')).toBeNull();
 
@@ -427,7 +452,32 @@ describe("Room page", () => {
     expect(assigned?.textContent).not.toContain("Ones outside the products above.");
   });
 
+  // Fork (UI tour B6): with rooms the decisions are short rows to the Karar merkezi.
+  it("lists the room's decisions as rows that open the Karar merkezi, filtered to the room", async () => {
+    await render("/TES/rooms/teknoloji", "Panel düzeltmesi canlıya çıksın mı?");
+    const overview = container.querySelector('section[aria-labelledby="room-decisions-title"]')!;
+    const row = overview.querySelector('ul[aria-label="Waiting decisions"] a');
+    expect(row?.getAttribute("href")).toBe("/TES/decision-center/interaction/d-tech");
+    expect(row?.textContent).toContain("Panel düzeltmesi canlıya çıksın mı?");
+    expect(row?.textContent).toContain("Technical");
+    expect(overview.querySelector('a[href="/TES/decision-center?room=teknoloji"]')?.textContent).toContain(
+      "Open in the Decision center (this room)",
+    );
+    expect(button("Approve")).toBeUndefined();
+    expect(button("Reject")).toBeUndefined();
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render("/TES/rooms/teknoloji?tab=decisions", "Panel düzeltmesi canlıya çıksın mı?");
+    const all = container.querySelector('section[aria-labelledby="room-all-decisions-title"]')!;
+    expect(all.querySelectorAll('ul[aria-label="Waiting decisions"] li')).toHaveLength(1);
+    expect(all.querySelector('a[href="/TES/decision-center?room=teknoloji"]')).not.toBeNull();
+    expect(button("Approve")).toBeUndefined();
+    expect(mocks.issues.acceptInteraction).not.toHaveBeenCalled();
+  });
+
   it("refreshes the room's releases after a decision is answered here", async () => {
+    centerSwitch.on = false;
     await render("/TES/rooms/teknoloji", "Panel düzeltmesi canlıya çıksın mı?");
     const invalidate = vi.spyOn(client, "invalidateQueries");
     await click(button("Approve"));
@@ -438,7 +488,7 @@ describe("Room page", () => {
   // Fork (chat lane, plan §7.13): talk to the room's lead from its header.
   it("offers a chat with the room lead in the header when Agent Chat is on", async () => {
     mocks.instanceSettings.getExperimental.mockResolvedValue({ enableAgentChat: true });
-    await render("/TES/rooms/teknoloji", "Securezone 5.0.8");
+    await render("/TES/rooms/teknoloji", "Örnek 5.0.8");
     const chat = () => container.querySelector<HTMLButtonElement>('header button[aria-label="Chat with BackendEngineer"]');
     await waitUntil(() => expect(chat()).not.toBeNull());
     expect(chat()!.textContent).toBe("Chat with BackendEngineer");
@@ -447,7 +497,7 @@ describe("Room page", () => {
   });
 
   it("has no header chat without a lead, or while Agent Chat is off", async () => {
-    await render("/TES/rooms/teknoloji", "Securezone 5.0.8");
+    await render("/TES/rooms/teknoloji", "Örnek 5.0.8");
     expect(container.querySelector('header button[aria-label^="Chat with"]')).toBeNull();
 
     mocks.instanceSettings.getExperimental.mockResolvedValue({ enableAgentChat: true });
@@ -532,7 +582,7 @@ describe("Room page", () => {
 
   it("does not offer rule changes to a team member who does not decide", async () => {
     mocks.access.getCurrentBoardAccess.mockResolvedValue({
-      userId: "u-salih",
+      userId: "u-member",
       source: "session",
       isInstanceAdmin: false,
       companyIds: ["company-1"],
@@ -550,6 +600,7 @@ describe("Room page", () => {
   });
 
   it("asks for changes with the marker, rejects without it, and shows the answer on the card", async () => {
+    centerSwitch.on = false;
     await render("/TES/rooms/teknoloji?tab=decisions", "Panel düzeltmesi canlıya çıksın mı?");
     await click(button("Change…"));
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
@@ -573,6 +624,7 @@ describe("Room page", () => {
   });
 
   it("sends a plain no without the marker", async () => {
+    centerSwitch.on = false;
     await render("/TES/rooms/teknoloji?tab=decisions", "Panel düzeltmesi canlıya çıksın mı?");
     await click(button("Reject"));
     await waitUntil(() =>
@@ -587,5 +639,55 @@ describe("Room page", () => {
     expect(container.textContent).toContain("There is no room with this name: yok.");
     expect(button("Back to the building")).toBeTruthy();
     expect(mocks.departments.decisionCenter).not.toHaveBeenCalled();
+  });
+
+  // Fork (UI tour A3): a room's address in a company without rooms shows the setup guide as the page.
+  it("shows the setup guide at a room's address while the company has no rooms", async () => {
+    mocks.departments.list.mockResolvedValue({ companyId: "company-1", enabled: false, categoryRoutes: {}, departments: [] });
+    forkShellMocks.setupPreview.mockResolvedValue({
+      companyId: "company-1",
+      preset: "app_company",
+      name: "App company",
+      rooms: [
+        { key: "yonetim", name: "Management", description: null, color: null, categories: [], state: "new", departmentId: null },
+      ],
+      categoryMoves: [],
+      routing: [],
+      owners: [],
+      timing: {},
+    });
+    await render("/TES/rooms/teknoloji", "This company has no rooms yet");
+    expect(container.querySelector("h1")?.textContent).toBe("This company has no rooms yet");
+    await waitUntil(() => expect(container.querySelector('a[href="/TES/company/settings/rooms?setup=1"]')?.textContent).toBe("Set up rooms"));
+    expect(button("Overview")).toBeUndefined();
+    expect(mocks.departments.decisionCenter).not.toHaveBeenCalled();
+    expect(mocks.agents.list).not.toHaveBeenCalled();
+  });
+
+  // Fork (UX list A5): the room that decides creative work carries the creative pipeline as a tab.
+  it("gives the Kreatif room a Creative pipeline tab with the pipeline in it", async () => {
+    forkShellMocks.creative.list.mockResolvedValue({ companyId: "company-1", items: [] });
+    forkShellMocks.creative.roadmap.mockResolvedValue({ companyId: "company-1", items: [], unassignedOpenTasks: [] });
+    await render("/TES/rooms/kreatif?tab=creative", "Open on its own page");
+    const tabGroup = container.querySelector('[role="group"][aria-label="Room sections"]')!;
+    const tabs = [...tabGroup.querySelectorAll("button")].map((tab) => tab.textContent?.replace(/\d+$/, ""));
+    expect(tabs).toEqual(["Overview", "Creative pipeline", "Decisions", "Agents", "Rules"]);
+    expect(button("Creative pipeline")?.getAttribute("aria-pressed")).toBe("true");
+    // The pipeline sits under the room's own title, as a section; the room keeps its breadcrumbs.
+    expect(container.querySelector("h1")?.textContent).toBe("Kreatif stüdyo");
+    expect([...container.querySelectorAll("h2")].some((heading) => heading.textContent === "Creative pipeline")).toBe(true);
+    expect(container.querySelector('a[href="/TES/creative"]')?.textContent).toBe("Open on its own page");
+    expect(mocks.setBreadcrumbs).toHaveBeenLastCalledWith([
+      { label: "Building", href: "/building" },
+      { label: "Kreatif stüdyo" },
+    ]);
+    await waitUntil(() => expect(forkShellMocks.creative.list).toHaveBeenCalled());
+  });
+
+  it("keeps other rooms on their overview when the address asks for the creative tab", async () => {
+    await render("/TES/rooms/teknoloji?tab=creative", "Örnek 5.0.8");
+    expect(button("Creative pipeline")).toBeUndefined();
+    expect(button("Overview")?.getAttribute("aria-pressed")).toBe("true");
+    expect(forkShellMocks.creative.list).not.toHaveBeenCalled();
   });
 });

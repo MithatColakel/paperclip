@@ -5,12 +5,15 @@
  * list and escalates questions nobody answered in time.
  * Plan: doc/plans/2026-11-26-departmanlar-ve-karar-merkezi.md.
  */
-import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
+import type { Request } from "express";
+import { and, desc, eq, inArray, lt, or, type SQL } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import {
   agents,
   approvals,
+  assets,
   authUsers,
+  companyMemberships,
   decisionRoutes,
   departments,
   issueAttachments,
@@ -18,6 +21,7 @@ import {
   issues,
 } from "@paperclipai/db";
 import {
+  DECISION_CARD_LIMITS,
   DECISION_CATEGORIES,
   DECISION_DEADLINE_HOURS,
   DECISION_ESCALATION_HOURS,
@@ -26,15 +30,25 @@ import {
   type DecisionCard,
   type DecisionCategory,
   type DecisionCenterItem,
+  type DecisionCenterMedia,
   type DecisionCenterResponse,
   type DecisionSubjectKind,
   type DecisionUrgency,
+  type IssueReviewPolicy,
 } from "@paperclipai/shared";
+import { GENERIC_ATTACHMENT_CONTENT_TYPES, normalizeContentType } from "../../attachment-types.js";
 import { unprocessable } from "../../errors.js";
 import { logActivity } from "../activity-log.js";
+import {
+  evaluateIssueThreadInteractionResolverAudience,
+  type IssueThreadInteractionResolverRestriction,
+} from "../issue-thread-interaction-resolution.js";
+import { isIssueReviewVerdictInteraction, resolveIssueReviewRequester } from "../issue-review-policy.js";
 import { departmentService } from "./departments.js";
 
 const HOUR_MS = 60 * 60 * 1000;
+/** Fork (Tour B): an id no row has, so an empty id filter reads nothing (an empty `IN ()` is not valid SQL). */
+const NO_ID = "00000000-0000-0000-0000-000000000000";
 
 export interface PreparedDecisionRoute {
   category: DecisionCategory | null;
@@ -73,6 +87,77 @@ function asCard(value: unknown): DecisionCard | null {
   return parsed.success ? parsed.data : null;
 }
 
+// ---------------------------------------------------------------------------
+// Fork (Tour B, cards-and-list): who may answer a card where it is shown.
+// ---------------------------------------------------------------------------
+
+/**
+ * What the answer routes let the viewer do. `canWrite` mirrors the company
+ * write check every answer route runs (`assertCompanyAccess` on a POST: an
+ * active membership that is not `viewer`; instance admins and the local board
+ * pass); `skipsRouteCheck` is the local board (`local_implicit`), which the
+ * issues and approvals hooks let answer every routed decision.
+ */
+export interface DecisionViewerAccess {
+  canWrite: boolean;
+  skipsRouteCheck: boolean;
+}
+
+/** The viewer access of a request's actor in one company, judged as the answer routes judge it. */
+export function decisionViewerAccess(actor: Request["actor"], companyId: string): DecisionViewerAccess {
+  if (actor.type !== "board") return { canWrite: false, skipsRouteCheck: false };
+  if (actor.source === "local_implicit") return { canWrite: true, skipsRouteCheck: true };
+  if (!(actor.companyIds ?? []).includes(companyId)) return { canWrite: false, skipsRouteCheck: false };
+  if (actor.isInstanceAdmin || !Array.isArray(actor.memberships)) return { canWrite: true, skipsRouteCheck: false };
+  const membership = actor.memberships.find((item) => item.companyId === companyId);
+  return {
+    canWrite: Boolean(membership && membership.status === "active" && membership.membershipRole !== "viewer"),
+    skipsRouteCheck: false,
+  };
+}
+
+/** Interaction kinds whose answer may be bound to an issue review (`resolvePendingReviewInteractionRestriction`). */
+const REVIEW_VERDICT_KINDS: ReadonlySet<string> = new Set(["request_confirmation", "request_checkbox_confirmation"]);
+
+/** At most this many characters of a hire's agent name reach the card. */
+const HIRE_AGENT_NAME_MAX = 120;
+
+function hireAgentName(type: string, payload: Record<string, unknown>): string | null {
+  if (type !== "hire_agent" || typeof payload.name !== "string") return null;
+  const name = payload.name.trim().slice(0, HIRE_AGENT_NAME_MAX);
+  return name.length > 0 ? name : null;
+}
+
+function attachmentContentUrl(attachmentId: string) {
+  return `/api/attachments/${attachmentId}/content`;
+}
+
+/** A video type read from a file name (the content route's `inferVideoContentTypeFromFilename`). */
+function videoContentTypeFromFilename(filename: string | null | undefined): string | null {
+  const lower = (filename ?? "").toLowerCase();
+  if (lower.endsWith(".mp4") || lower.endsWith(".m4v")) return "video/mp4";
+  if (lower.endsWith(".webm")) return "video/webm";
+  if (lower.endsWith(".mov") || lower.endsWith(".qt") || lower.endsWith(".quicktime")) return "video/quicktime";
+  return null;
+}
+
+/**
+ * The type a card's picture or video is served with, by the rule of the
+ * attachment content route (`resolveAttachmentResponseContentType` in
+ * routes/issues.ts, private there): a generic stored type such as
+ * `application/octet-stream` (an upload sent without a type, e.g. `curl -F` or
+ * an agent) takes a video type from the file name, so the card shows a player
+ * and not a file link. The decision center test compares the two.
+ */
+export function decisionMediaContentType(
+  storedContentType: string | null | undefined,
+  originalFilename: string | null | undefined,
+): string {
+  const stored = normalizeContentType(storedContentType);
+  if (!GENERIC_ATTACHMENT_CONTENT_TYPES.includes(stored)) return stored;
+  return videoContentTypeFromFilename(originalFilename) ?? stored;
+}
+
 export function decisionRoutingService(db: Db) {
   const depts = departmentService(db);
 
@@ -83,6 +168,25 @@ export function decisionRoutingService(db: Db) {
       .from(authUsers)
       .where(inArray(authUsers.id, userIds));
     return new Map(rows.map((row) => [row.id, row.name ?? null]));
+  }
+
+  /** Fork (Tour B): a viewer's write access read from their membership, for callers that pass no actor. */
+  async function membershipViewerAccess(companyId: string, userId: string): Promise<DecisionViewerAccess> {
+    if (!userId) return { canWrite: false, skipsRouteCheck: false };
+    const rows = await db
+      .select({ status: companyMemberships.status, membershipRole: companyMemberships.membershipRole })
+      .from(companyMemberships)
+      .where(
+        and(
+          eq(companyMemberships.companyId, companyId),
+          eq(companyMemberships.principalType, "user"),
+          eq(companyMemberships.principalId, userId),
+        ),
+      );
+    return {
+      canWrite: rows.some((row) => row?.status === "active" && row.membershipRole !== "viewer"),
+      skipsRouteCheck: false,
+    };
   }
 
   async function getRoute(subjectKind: DecisionSubjectKind, subjectId: string): Promise<DecisionRouteRow | null> {
@@ -229,16 +333,52 @@ export function decisionRoutingService(db: Db) {
       };
     },
 
-    async center(companyId: string, viewerUserId: string, view: "mine" | "all", options: { issueIds?: string[] } = {}): Promise<DecisionCenterResponse> {
+    /**
+     * The open decisions of a company for one viewer. Options (all optional, so
+     * older callers keep working):
+     * - `issueIds`: only questions on these tasks (and no approvals, unless `approvalIds` is set too);
+     * - `approvalIds`: only these approvals (and no questions, unless `issueIds` is set too),
+     *   so one approval's item is read by its id (the decision detail);
+     * - `readCondition`: the caller's task privacy filter (`issueReadSqlCondition`):
+     *   questions on tasks they may not read are left out and not counted, and
+     *   a card shows no picture of such a task;
+     * - `approvalReadCondition`: the caller's approval privacy filter
+     *   (`approvalReadSqlCondition`): approvals linked to a task they may not
+     *   read are left out and not counted, as the approval routes answer 404 for them;
+     * - `viewer`: what the answer routes let the viewer do (`decisionViewerAccess`);
+     *   read from the viewer's membership when left out.
+     */
+    async center(
+      companyId: string,
+      viewerUserId: string,
+      view: "mine" | "all",
+      options: {
+        issueIds?: string[];
+        // Fork (UI tour B, history-and-integration): one approval, and approval privacy.
+        approvalIds?: string[];
+        readCondition?: SQL<boolean>;
+        approvalReadCondition?: SQL<boolean>;
+        viewer?: DecisionViewerAccess;
+      } = {},
+    ): Promise<DecisionCenterResponse> {
       const owners = new Set(await depts.activeOwnerUserIds(companyId));
       const viewerIsOwner = owners.has(viewerUserId);
+      const viewerAccess = options.viewer ?? (await membershipViewerAccess(companyId, viewerUserId));
 
       const interactionWhere = [
         eq(issueThreadInteractions.companyId, companyId),
         eq(issueThreadInteractions.status, "pending"),
       ];
-      if (options.issueIds) interactionWhere.push(inArray(issueThreadInteractions.issueId, options.issueIds.length ? options.issueIds : ["00000000-0000-0000-0000-000000000000"]));
-      const interactionRows = await db
+      if (options.issueIds) interactionWhere.push(inArray(issueThreadInteractions.issueId, options.issueIds.length ? options.issueIds : [NO_ID]));
+      // Fork (Tour B): a private task's questions reach only people who may read the task.
+      if (options.readCondition) interactionWhere.push(options.readCondition);
+      // Fork (Tour B, history-and-integration): `approvalIds` alone reads no questions.
+      const readsInteractions = options.approvalIds === undefined || options.issueIds !== undefined;
+      const readsApprovals = options.issueIds === undefined || options.approvalIds !== undefined;
+      const approvalWhere = [eq(approvals.companyId, companyId), eq(approvals.status, "pending")];
+      if (options.approvalIds) approvalWhere.push(inArray(approvals.id, options.approvalIds.length ? options.approvalIds : [NO_ID]));
+      if (options.approvalReadCondition) approvalWhere.push(options.approvalReadCondition);
+      const interactionRows = !readsInteractions ? [] : await db
         .select({
           id: issueThreadInteractions.id,
           issueId: issueThreadInteractions.issueId,
@@ -250,9 +390,18 @@ export function decisionRoutingService(db: Db) {
           addresseeUserId: issueThreadInteractions.addresseeUserId,
           addresseeAgentId: issueThreadInteractions.addresseeAgentId,
           createdByAgentId: issueThreadInteractions.createdByAgentId,
+          createdByUserId: issueThreadInteractions.createdByUserId,
+          effectiveResolverPolicy: issueThreadInteractions.effectiveResolverPolicy,
+          resolverPolicyProvenance: issueThreadInteractions.resolverPolicyProvenance,
           createdAt: issueThreadInteractions.createdAt,
           issueIdentifier: issues.identifier,
           issueTitle: issues.title,
+          issueStatus: issues.status,
+          issueReviewPolicy: issues.reviewPolicy,
+          issueCreatedByAgentId: issues.createdByAgentId,
+          issueCreatedByUserId: issues.createdByUserId,
+          issueConversationAgentId: issues.conversationAgentId,
+          issueConversationUserId: issues.conversationUserId,
         })
         .from(issueThreadInteractions)
         .innerJoin(issues, eq(issues.id, issueThreadInteractions.issueId))
@@ -260,7 +409,7 @@ export function decisionRoutingService(db: Db) {
         .orderBy(desc(issueThreadInteractions.createdAt))
         .limit(500);
 
-      const approvalRows = options.issueIds
+      const approvalRows = !readsApprovals
         ? []
         : await db
           .select({
@@ -272,7 +421,7 @@ export function decisionRoutingService(db: Db) {
             createdAt: approvals.createdAt,
           })
           .from(approvals)
-          .where(and(eq(approvals.companyId, companyId), eq(approvals.status, "pending")))
+          .where(and(...approvalWhere))
           .orderBy(desc(approvals.createdAt))
           .limit(200);
 
@@ -304,14 +453,87 @@ export function decisionRoutingService(db: Db) {
       const deciderIds = Array.from(new Set(routeRows.flatMap((row) => row.deciderUserIds ?? [])));
       const names = await userNames(deciderIds);
 
+      // Fork (Tour B): an issue review may exclude the person who asked for it
+      // from answering its verdict (the issues route's review restriction); only
+      // pending confirmations on tasks in review under `not_creator` are read.
+      const reviewRestrictions = new Map<string, IssueThreadInteractionResolverRestriction>();
+      for (const row of interactionRows) {
+        const policy = row.issueReviewPolicy as IssueReviewPolicy | null;
+        if (row.issueStatus !== "in_review" || !REVIEW_VERDICT_KINDS.has(row.kind)) continue;
+        if (policy == null || policy === "anyone" || policy === "human_only") continue;
+        const issue = {
+          id: row.issueId,
+          companyId,
+          reviewPolicy: policy,
+          createdByAgentId: row.issueCreatedByAgentId,
+          createdByUserId: row.issueCreatedByUserId,
+        };
+        const interaction = { id: row.id, createdByAgentId: row.createdByAgentId, createdByUserId: row.createdByUserId };
+        if (!(await isIssueReviewVerdictInteraction(db, { issue, interaction }))) continue;
+        const requester = await resolveIssueReviewRequester(db, issue);
+        reviewRestrictions.set(row.id, {
+          policy: "not_creator",
+          source: "issue_review",
+          excludedActor: requester ? { type: requester.type, id: requester.id } : null,
+        });
+      }
+
+      // Fork (Tour B): the cards' pictures and videos, read in one query. A card
+      // shows only attachments of its own task, and none of a task the viewer may not read.
+      const mediaIds = Array.from(
+        new Set(routeRows.flatMap((row) => asCard(row.card)?.media?.map((media) => media.attachmentId) ?? [])),
+      );
+      const mediaRows = mediaIds.length
+        ? await db
+          .select({
+            id: issueAttachments.id,
+            issueId: issueAttachments.issueId,
+            contentType: assets.contentType,
+            originalFilename: assets.originalFilename,
+          })
+          .from(issueAttachments)
+          .innerJoin(assets, eq(assets.id, issueAttachments.assetId))
+          .innerJoin(issues, eq(issues.id, issueAttachments.issueId))
+          .where(and(eq(issueAttachments.companyId, companyId), inArray(issueAttachments.id, mediaIds), options.readCondition))
+        : [];
+      const mediaMap = new Map(mediaRows.map((row) => [row.id, row]));
+      const cardMedia = (card: DecisionCard | null, taskId: string | null): DecisionCenterMedia[] => {
+        if (!card?.media?.length || !taskId) return [];
+        const seen = new Set<string>();
+        const media: DecisionCenterMedia[] = [];
+        for (const entry of card.media) {
+          const row = mediaMap.get(entry.attachmentId);
+          if (!row || row.issueId !== taskId || seen.has(row.id)) continue;
+          seen.add(row.id);
+          media.push({
+            attachmentId: row.id,
+            url: attachmentContentUrl(row.id),
+            contentType: decisionMediaContentType(row.contentType, row.originalFilename),
+            caption: entry.caption?.trim() ? entry.caption.trim() : null,
+          });
+        }
+        return media.slice(0, DECISION_CARD_LIMITS.mediaMax);
+      };
+
       const items: DecisionCenterItem[] = [];
       const build = (
         route: DecisionRouteRow | undefined,
-        base: Omit<DecisionCenterItem, "routeId" | "category" | "department" | "card" | "urgency" | "deadlineAt" | "escalated" | "deciders" | "isMine">,
-        unroutedMine: boolean,
+        base: Omit<
+          DecisionCenterItem,
+          "routeId" | "category" | "department" | "card" | "urgency" | "deadlineAt" | "escalated" | "deciders" | "isMine"
+          | "viewerCanAnswer" | "answeringAsOwner" | "media"
+        >,
+        input: { unroutedMine: boolean; audienceAllows: boolean; taskId: string | null },
       ) => {
         const department = route?.departmentId ? departmentMap.get(route.departmentId) ?? null : null;
         const deciders = route?.deciderUserIds ?? [];
+        const card = route ? asCard(route.card) : null;
+        // Fork (Tour B): the rule the answer routes apply. A routed card is answered by its
+        // deciders or a company owner (the local board answers every one); an unrouted one by
+        // anyone the upstream audience rules let through. Every answer needs write access.
+        const isDecider = route ? deciders.includes(viewerUserId) : false;
+        const routeAllows = !route || isDecider || viewerIsOwner || viewerAccess.skipsRouteCheck;
+        const viewerCanAnswer = viewerAccess.canWrite && input.audienceAllows && routeAllows;
         items.push({
           ...base,
           routeId: route?.id ?? null,
@@ -319,12 +541,15 @@ export function decisionRoutingService(db: Db) {
           department: department
             ? { id: department.id, key: department.key, name: department.name, color: department.color ?? null }
             : null,
-          card: route ? asCard(route.card) : null,
+          card,
           urgency: (route?.urgency as DecisionUrgency | undefined) ?? "normal",
           deadlineAt: toIso(route?.deadlineAt),
           escalated: (route?.escalationLevel ?? 0) > 0,
           deciders: deciders.map((userId) => ({ userId, name: names.get(userId) ?? null })),
-          isMine: route ? deciders.includes(viewerUserId) : unroutedMine,
+          isMine: route ? isDecider : input.unroutedMine,
+          viewerCanAnswer,
+          answeringAsOwner: viewerCanAnswer && Boolean(route) && !isDecider && viewerIsOwner,
+          media: cardMedia(card, input.taskId),
         });
       };
 
@@ -337,6 +562,22 @@ export function decisionRoutingService(db: Db) {
           if (row.addresseeAgentId) continue;
         }
         const agent = row.createdByAgentId ? agentMap.get(row.createdByAgentId) : undefined;
+        // A direct chat's questions are answered only by the person the chat belongs to.
+        const chatAllows = !row.issueConversationAgentId || row.issueConversationUserId === viewerUserId;
+        const audienceAllows =
+          chatAllows
+          && evaluateIssueThreadInteractionResolverAudience({
+            actor: { type: "user", userId: viewerUserId },
+            interaction: {
+              createdByAgentId: row.createdByAgentId,
+              createdByUserId: row.createdByUserId,
+              addresseeAgentId: row.addresseeAgentId,
+              addresseeUserId: row.addresseeUserId,
+              effectiveResolverPolicy: row.effectiveResolverPolicy,
+              resolverPolicyProvenance: row.resolverPolicyProvenance,
+            },
+            additionalRestriction: reviewRestrictions.get(row.id) ?? null,
+          }).allowed;
         build(
           route,
           {
@@ -351,7 +592,11 @@ export function decisionRoutingService(db: Db) {
             createdAt: toIso(row.createdAt)!,
             payload: readRecord(row.payload),
           },
-          row.addresseeUserId === viewerUserId || (!row.addresseeUserId && viewerIsOwner),
+          {
+            unroutedMine: row.addresseeUserId === viewerUserId || (!row.addresseeUserId && viewerIsOwner),
+            audienceAllows,
+            taskId: row.issueId,
+          },
         );
       }
 
@@ -371,10 +616,12 @@ export function decisionRoutingService(db: Db) {
             summary: typeof payload.summary === "string" ? payload.summary : null,
             createdByAgent: agent ? { id: agent.id, name: agent.name } : null,
             createdAt: toIso(row.createdAt)!,
-            // Only board approvals carry text the card needs; hire payloads stay out.
+            // Only board approvals carry text the card needs; hire payloads stay out
+            // (a hire's card names its agent through `hireAgentName` alone).
             payload: row.type === "request_board_approval" ? payload : {},
+            hireAgentName: hireAgentName(row.type, payload),
           },
-          viewerIsOwner,
+          { unroutedMine: viewerIsOwner, audienceAllows: true, taskId: route?.issueId ?? null },
         );
       }
 

@@ -3,13 +3,17 @@
  * wait, which are idle, the header counts and the facts of the right rail.
  * Pure functions over the server's AgentWorkResponse.
  */
-import type {
-  AgentWorkAgent,
-  AgentWorkFlowItem,
-  AgentWorkFlowStage,
-  AgentWorkIssueRef,
-  AgentWorkResponse,
-  CompanyFlowWaitList,
+import {
+  AGENT_WORK_STATES,
+  compareAgentWorkAgents,
+  type AgentWorkAgent,
+  type AgentWorkFlowItem,
+  type AgentWorkFlowStage,
+  type AgentWorkIssueRef,
+  type AgentWorkResponse,
+  type AgentWorkRoom,
+  type AgentWorkState,
+  type CompanyFlowWaitList,
 } from "@paperclipai/shared";
 import { runningCount } from "./slots";
 import type { Translate } from "./time";
@@ -37,39 +41,33 @@ export function isWorking(agent: AgentWorkAgent): boolean {
   return agent.activeRuns.length > 0;
 }
 
-/** Not working, but its work waits: for a decision, a usage limit, or its turn in the queue. */
-export function isWaiting(agent: AgentWorkAgent): boolean {
-  return !isWorking(agent) && (agent.waiting.length > 0 || agent.limitWait !== null || agent.queued.count > 0);
-}
-
-export interface AgentGroups {
-  working: AgentWorkAgent[];
-  waiting: AgentWorkAgent[];
-  idle: AgentWorkAgent[];
-}
-
-function oldestWaitTime(agent: AgentWorkAgent): number {
-  const times = agent.waiting.map((item) => Date.parse(item.since)).filter(Number.isFinite);
-  return times.length > 0 ? Math.min(...times) : Number.POSITIVE_INFINITY;
+/** Fork (agent work UX §C1): the agents of one room, or the agents without a room (`room` null). */
+export interface RoomGroup {
+  room: AgentWorkRoom | null;
+  agents: AgentWorkAgent[];
 }
 
 /**
- * Working agents keep the server's order (by name). Waiting agents show a
- * usage limit first, then the oldest decision, then the longest queue.
+ * Every agent, grouped by room in the owner's order (Yönetim, Teknoloji,
+ * Kreatif Stüdyo, Pazarlama ve Büyüme, then other rooms), each room's lead
+ * first and the rest by name; agents without a room last.
  */
-export function groupAgents(agents: readonly AgentWorkAgent[]): AgentGroups {
-  const working = agents.filter(isWorking);
-  const waiting = agents.filter(isWaiting).sort((a, b) => {
-    const limitOrder = Number(b.limitWait !== null) - Number(a.limitWait !== null);
-    if (limitOrder !== 0) return limitOrder;
-    const waitOrder = oldestWaitTime(a) - oldestWaitTime(b);
-    if (Number.isFinite(waitOrder) && waitOrder !== 0) return waitOrder;
-    const hasWaitOrder = Number(b.waiting.length > 0) - Number(a.waiting.length > 0);
-    if (hasWaitOrder !== 0) return hasWaitOrder;
-    return b.queued.count - a.queued.count;
+export function groupByRoom(agents: readonly AgentWorkAgent[]): RoomGroup[] {
+  const groups: RoomGroup[] = [];
+  for (const agent of [...agents].sort(compareAgentWorkAgents)) {
+    const last = groups[groups.length - 1];
+    if (last && (last.room?.id ?? null) === (agent.room?.id ?? null)) last.agents.push(agent);
+    else groups.push({ room: agent.room, agents: [agent] });
+  }
+  return groups;
+}
+
+/** How many of the agents are in each state, in the order the page names them. */
+export function stateCounts(agents: readonly Pick<AgentWorkAgent, "state">[]): Array<{ state: AgentWorkState; count: number }> {
+  return AGENT_WORK_STATES.flatMap((state) => {
+    const count = agents.filter((agent) => agent.state === state).length;
+    return count > 0 ? [{ state, count }] : [];
   });
-  const idle = agents.filter((agent) => !isWorking(agent) && !isWaiting(agent));
-  return { working, waiting, idle };
 }
 
 export interface HeaderCounts {
@@ -211,11 +209,6 @@ export function flowWaitFacts(data: Partial<Pick<AgentWorkResponse, "flowWaits">
   };
 }
 
-/** Agents that get a lane on the timeline: they ran in the window or wait for a limit. */
-export function timelineAgents(agents: readonly AgentWorkAgent[]): AgentWorkAgent[] {
-  return agents.filter((agent) => agent.timelineRuns.length > 0 || agent.limitWait !== null);
-}
-
 const RUN_SOURCES = ["timer", "assignment", "on_demand", "automation"] as const;
 export type RunSourceKey = (typeof RUN_SOURCES)[number] | "other";
 
@@ -224,7 +217,7 @@ export function runSourceKey(invocationSource: string): RunSourceKey {
   return (RUN_SOURCES as readonly string[]).includes(invocationSource) ? (invocationSource as RunSourceKey) : "other";
 }
 
-/** "VPN-12 · Title", or the title alone when the task has no identifier. */
+/** "TST-12 · Title", or the title alone when the task has no identifier. */
 export function issueLabel(issue: AgentWorkIssueRef): string {
   return issue.identifier ? `${issue.identifier} · ${issue.title}` : issue.title;
 }

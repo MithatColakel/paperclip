@@ -20,7 +20,6 @@
       "agents": "Ajanlar",
       "decisionCenter": "Karar merkezi"
     },
-    "notEnabledText": "Ajanların işleri, şirketin odaları kurulunca burada görünür. O zamana kadar ajanları Ajanlar sayfasında görebilirsin.",
     "openAgents": "Ajanlar sayfasını aç",
     "loadError": "Ajanların işleri yüklenemedi.",
     "loadErrorDetail": "Hata: {{message}}",
@@ -108,6 +107,7 @@
       "label": "Limit bekliyor",
       "credit": "Kredi bekliyor",
       "resumes": "Açılış: {{time}}",
+      "resumesPassed": "Açılış saati geçti ({{time}}), yeniden deneme bekleniyor",
       "unknown": "Açılış saati belli değil",
       "rule": "Limit dolunca iş aynı hesapta sıfırlanmayı bekler."
     },
@@ -194,6 +194,155 @@
       "badgeTitle": "Bir kişi bu çalışmanın cevabını bekliyor; sırada öne geçti.",
       "meter": "Sohbet {{used}}/{{total}}",
       "meterTitle": "Sohbet yeri: kişilerin sohbetleri ve tasarım yorumları için ayrılan yer. Dolunca normal yer kullanılır."
+    },
+    "state": {
+      "label": {
+        "running": "Çalışıyor",
+        "queued": "Sırada",
+        "waiting": "Bekliyor",
+        "idle": "Boş"
+      },
+      "line": {
+        "running_one": "{{count}} çalışma sürüyor",
+        "running_other": "{{count}} çalışma sürüyor",
+        "queuedRuns_one": "{{count}} çalışma sırada",
+        "queuedRuns_other": "{{count}} çalışma sırada",
+        "queuedTasks_one": "{{count}} iş sırada",
+        "queuedTasks_other": "{{count}} iş sırada",
+        "decision_one": "{{count}} iş karar bekliyor",
+        "decision_other": "{{count}} iş karar bekliyor",
+        "blocked_one": "{{count}} iş engelli",
+        "blocked_other": "{{count}} iş engelli",
+        "paused_one": "Duraklatıldı · {{count}} iş bekliyor",
+        "paused_other": "Duraklatıldı · {{count}} iş bekliyor",
+        "error_one": "Hata verdi · {{count}} iş bekliyor",
+        "error_other": "Hata verdi · {{count}} iş bekliyor",
+        "pendingApproval_one": "Onay bekliyor · {{count}} iş bekliyor",
+        "pendingApproval_other": "Onay bekliyor · {{count}} iş bekliyor",
+        "limit": "Limit dolu · Açılış: {{time}}",
+        "limitPassed": "Limit dolu · Açılış saati geçti ({{time}}), yeniden deneme bekleniyor",
+        "limitUnknown": "Limit dolu · açılış saati belli değil",
+        "credit": "Kredi bitti · Açılış: {{time}}",
+        "creditPassed": "Kredi bitti · Açılış saati geçti ({{time}}), yeniden deneme bekleniyor",
+        "creditUnknown": "Kredi bitti · açılış saati belli değil"
+      }
+    },
+    "rooms": {
+      "none": "Odası olmayanlar",
+      "allAgents": "Bütün ajanlar",
+      "agents_one": "{{count}} ajan",
+      "agents_other": "{{count}} ajan",
+      "lead": "Lider",
+      "leadTitle": "Odanın lideri",
+      "stateCount": "{{label}}: {{count}}"
+    },
+    "queueRuns": {
+      "title": "Sıradaki çalışmalar",
+      "count_one": "{{count}} çalışma",
+      "count_other": "{{count}} çalışma",
+      "full": "Yerlerin hepsi dolu ({{used}}/{{max}})",
+      "position": "{{position}}. sırada",
+      "waited": "{{duration}} bekliyor",
+      "listLabel": "Sıradaki çalışmalar ve neden uyandığı"
+    },
+    "wake": {
+      "blockersResolved": "{{task}} bitti, devam ediyor",
+      "blockersCancelled": "{{task}} iptal edildi, devam ediyor",
+      "blockersResolvedHidden": "Beklediği iş bitti, devam ediyor",
+      "assigned": "Yeni görev atandı",
+      "commented": "{{name}} yorum yazdı",
+      "commentedSomeone": "Yeni yorum geldi",
+      "chatMessage": "{{name}} sohbette yazdı",
+      "chatMessageSomeone": "Sohbette yeni mesaj var",
+      "mentioned": "{{name}} bir yorumda ajanı çağırdı",
+      "mentionedSomeone": "Bir yorumda ajan çağrıldı",
+      "decisionAnswered": "{{name}} soruyu cevapladı",
+      "decisionAnsweredSomeone": "Soru cevaplandı",
+      "childrenCompleted": "Alt görevler bitti",
+      "reviewRequested": "İnceleme istendi",
+      "approvalRequested": "Onay istendi",
+      "changesRequested": "Düzeltme istendi",
+      "approvalApproved": "Onay verildi",
+      "reopened": "{{name}} görevi yeniden açtı",
+      "reopenedSomeone": "Görev yeniden açıldı",
+      "statusChanged": "Görevin durumu değişti",
+      "unblockRequested": "Engelin kaldırılması istendi",
+      "retry": "Yarım kalan çalışma yeniden deneniyor",
+      "continuation": "Yarım kalan işe devam ediyor",
+      "limitReset": "Limit açıldı, devam ediyor",
+      "monitor": "Takip zamanı geldi",
+      "recovery": "Sistem işi yeniden başlattı",
+      "timer": "Zamanlı kontrol",
+      "manual": "Elle başlatıldı",
+      "other": "Yeni çalışma isteği"
+    },
+    "blocked": {
+      "title": "Engelli işler",
+      "count_one": "{{count}} iş",
+      "count_other": "{{count}} iş",
+      "hidden_one": "Görme iznin olmayan {{count}} engelli iş daha var.",
+      "hidden_other": "Görme iznin olmayan {{count}} engelli iş daha var.",
+      "listLabel": "Engelli işler ve bekledikleri",
+      "since": "Engelli: {{age}}",
+      "kind": {
+        "task": "Başka işi bekleyen: {{count}}",
+        "unblocked": "Engeli kalkan: {{count}}",
+        "release": "Sürüm bekleyen: {{count}}",
+        "decision": "Karar bekleyen: {{count}}",
+        "person": "Kişi bekleyen: {{count}}",
+        "device": "Cihaz bekleyen: {{count}}",
+        "date": "Tarih bekleyen: {{count}}",
+        "limit": "Limit bekleyen: {{count}}",
+        "other": "Başka nedenle: {{count}}",
+        "missing": "Nedeni yazılmamış: {{count}}"
+      },
+      "reason": {
+        "task": "Başka bir işi bekliyor",
+        "unblocked": "Engeli kalktı, sırasını bekliyor",
+        "release": "Sürümü bekliyor: {{release}}",
+        "decision": "Karar bekliyor",
+        "person": "Bir kişiyi bekliyor: {{name}}",
+        "personUnknown": "Bir kişiyi bekliyor",
+        "device": "Cihaz bekliyor",
+        "date": "Tarih bekliyor: {{date}}",
+        "limit": "Hesap limitini bekliyor · Açılış: {{time}}",
+        "limitPassed": "Hesap limitini bekliyor · Açılış saati geçti ({{time}}), yeniden deneme bekleniyor",
+        "limitUnknown": "Hesap limitini bekliyor",
+        "other": "Başka bir şey bekliyor",
+        "missing": "Neden yazılmamış"
+      },
+      "blocker": "{{task}} · {{holder}} · {{status}}",
+      "blockerNoHolder": "{{task}} · kimsede değil · {{status}}",
+      "blockerRelease": "Sürüm: {{release}}",
+      "hiddenBlockers_one": "Görme iznin olmayan {{count}} iş daha",
+      "hiddenBlockers_other": "Görme iznin olmayan {{count}} iş daha",
+      "missingHint": "Bu iş engelli ama neyi beklediği yazılmamış.",
+      "unblockedHint": "Bu işin beklediği işler bitti. Ajan sırası gelince işe devam eder."
+    },
+    "notStarted": {
+      "count_one": "{{count}} iş bekliyor, henüz başlatılmadı",
+      "count_other": "{{count}} iş bekliyor, henüz başlatılmadı",
+      "hint": "Bu işler başlatılmayı bekliyor; ajan onları kendiliğinden almaz."
+    },
+    "list": {
+      "showAll": "Tümünü göster ({{count}})",
+      "showLess": "Daha az göster"
+    },
+    "plan": {
+      "legend": "Sıradaki iş (tahmini)",
+      "barLabel": "Sıradaki: {{task}} · tahmini {{from}}–{{to}} · {{duration}}",
+      "queuedTask": "Sırada bekleyen iş",
+      "laneEstimate": "çalışma: {{duration}} (tahmini)",
+      "basis": {
+        "agent": "Süre, ajanın son 24 saatteki ortalama çalışma süresinden tahmin edildi. 1 dakikadan kısa ve 6 saatten uzun çalışmalar sayılmadı.",
+        "company": "Bu ajanın son 24 saatte sayılan bir çalışması yok; süre, şirketin ortalamasından tahmin edildi. 1 dakikadan kısa ve 6 saatten uzun çalışmalar sayılmadı.",
+        "default": "Son 24 saatte sayılan bir çalışma yok; süre için varsayılan değer kullanıldı."
+      },
+      "note": "Şimdi çizgisinin sağındaki kesik çizgili çubuklar sıradaki işlerdir: önce sıradaki çalışmalar, sonra öncelik sırasıyla yapılacak işler. Süreler tahminidir.",
+      "later_one": "+{{count}} iş daha (tahmini)",
+      "later_other": "+{{count}} iş daha (tahmini)",
+      "paused": "Ajan çalışamıyor; plan yok",
+      "limitUnknown": "Limit açılınca başlar (tahmini saat yok)"
     }
   }
 }

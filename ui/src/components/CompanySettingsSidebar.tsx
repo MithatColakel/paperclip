@@ -33,6 +33,9 @@ import { useHiddenSettings } from "@/hooks/useHiddenSettings";
 import { useIsInstanceAdmin } from "@/hooks/useIsInstanceAdmin";
 import { usePluginSlots } from "@/plugins/slots";
 import { useForkTranslation } from "@/i18n";
+// Fork (UI tour A4): inside the fork shell the grouped, translated settings menu replaces the list below.
+import { useForkShellActive } from "@/lib/fork-home";
+import { ForkSettingsSidebar } from "./departments/nav/ForkSettingsSidebar";
 import { SidebarNavItem } from "./SidebarNavItem";
 import { ContextualSidebarFrame } from "./ContextualSidebarFrame";
 import { primarySidebarStyles } from "./primary-sidebar-styles";
@@ -53,6 +56,8 @@ export function CompanySettingsSidebar() {
   const { selectedCompanyId } = useCompany();
   // Fork: localized names of the fork's settings pages.
   const { t: forkT } = useForkTranslation();
+  // Fork (UI tour A4): true inside Layout's ForkShellProvider.
+  const forkShellActive = useForkShellActive();
   const { hidden: hiddenSettings } = useHiddenSettings();
   const showPage = (pageKey: string) => !hiddenSettings.has(pageKey);
   const showPlugins = showPage("instance.plugins");
@@ -92,6 +97,21 @@ export function CompanySettingsSidebar() {
     enabled: showPlugins,
   });
   const sidebarPlugins = (plugins ?? []).filter((plugin) => !isSandboxProviderOnly(plugin));
+
+  // Fork (UI tour A4): the same visibility rules, in groups and the viewer's language; "Uygulamaya dön" opens Bina.
+  if (forkShellActive) {
+    return (
+      <ForkSettingsSidebar
+        showPage={showPage}
+        showPlugins={showPlugins}
+        isInstanceAdmin={showAiAccounts}
+        isCloud={isCloud}
+        joinRequests={badges?.joinRequests ?? 0}
+        pluginPages={companySettingsPluginSlots}
+        plugins={sidebarPlugins}
+      />
+    );
+  }
 
   return (
     <ContextualSidebarFrame

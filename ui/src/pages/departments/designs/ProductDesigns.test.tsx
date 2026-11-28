@@ -38,6 +38,17 @@ const pushToast = vi.hoisted(() => vi.fn());
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => companyState }));
 vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBreadcrumbs }) }));
 vi.mock("@/context/ToastContext", () => ({ useToastActions: () => ({ pushToast }) }));
+// Fork (UI tour B6): these tests answer in the panel with the one switch off (lib/fork-decisions.ts);
+// the Karar merkezi link is tested with it on.
+const centerSwitch = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/fork-decisions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/fork-decisions")>();
+  return {
+    ...actual,
+    useDecisionsOnlyInCenter: (companyId: string | null | undefined) =>
+      actual.useDecisionsOnlyInCenter(companyId) && centerSwitch.on,
+  };
+});
 vi.mock("@/api/departments", () => ({ departmentsApi }));
 vi.mock("@/api/designScreens", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/designScreens")>()),
@@ -412,11 +423,31 @@ describe("ProductDesigns", () => {
       { id: "agent-old", name: "Eski", status: "terminated" },
     ]);
     setBreadcrumbs.mockClear();
+    centerSwitch.on = false;
   });
 
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+  });
+
+  // Fork (UI tour B6): with rooms the decision panel shows the status and the link; the chat and revisions stay.
+  it("sends the open proposal's decision to the Karar merkezi when the company has rooms", async () => {
+    centerSwitch.on = true;
+    await renderPage();
+    await waitFor(() =>
+      expect(container.querySelector("#creative-decision [data-testid='creative-decision-center-link']")).toBeTruthy(),
+    );
+    const panel = container.querySelector<HTMLElement>("#creative-decision")!;
+    expect(panel.textContent).toContain("Yeni ana ekran onaylansın mı?");
+    expect(panel.querySelector("a[href='/TES/decision-center/interaction/interaction-2']")?.textContent).toContain(
+      "Karar merkezinde cevapla",
+    );
+    expect([...panel.querySelectorAll("button")]).toHaveLength(0);
+    // The revisions and the design chat stay where they are.
+    expect(revisionButton("Öneri 1 · v2")).toBeTruthy();
+    expect(container.querySelector("textarea")).toBeTruthy();
+    expect(issuesApi.acceptInteraction).not.toHaveBeenCalled();
   });
 
   it("shows the product's roles, its screens and the first screen with every revision", async () => {
@@ -560,7 +591,7 @@ describe("ProductDesigns", () => {
     await waitFor(() => expect(container.textContent).toContain("Yapım görevi: TES-9"));
     const link = [...container.querySelectorAll("a")].find((anchor) => anchor.textContent === "Yapım görevi: TES-9");
     expect(link?.getAttribute("href")).toBe("/TES/issues/TES-9");
-    expect(container.textContent).toContain("Kontrolde");
+    expect(container.textContent).toContain("İncelemede");
     expect(container.textContent).toContain("Şu an: SecurezoneDesigner");
   });
 
@@ -570,11 +601,15 @@ describe("ProductDesigns", () => {
     await waitFor(() => expect(container.textContent).toContain("Ekranları ürünün tasarımcısı ekler."));
   });
 
-  it("shows the not-set-up state for a company without rooms", async () => {
+  // Fork (UI tour A3): a product's screens open without rooms too, under a one-line band.
+  it("opens without rooms under the one-line band", async () => {
     departmentsApi.list.mockResolvedValue({ ...DEPARTMENTS, enabled: false });
     await renderPage();
-    await waitFor(() => expect(container.textContent).toContain("Odalar kurulmamış"));
-    expect(designScreensApi.list).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(container.textContent).toContain("Odalar kurulunca kararlar türüne göre doğru kişiye gider"),
+    );
+    expect(designScreensApi.list).toHaveBeenCalled();
+    expect(container.textContent).not.toContain("Odalar kurulmamış");
   });
 
   it("treats a malformed product id as a missing product", async () => {

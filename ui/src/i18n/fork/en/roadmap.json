@@ -7,7 +7,6 @@
     "newRelease": "New release",
     "newCampaign": "New campaign",
     "loadError": "The roadmap could not be loaded.",
-    "notEnabledText": "The roadmap opens once the company's rooms are set up.",
     "viewLabel": "View",
     "views": {
       "timeline": "Timeline",
@@ -48,7 +47,7 @@
     "emptyRoomTitle": "No plans in this room",
     "emptyRoomText": "Choose All to see every plan.",
     "undatedTitle": "No dates",
-    "undatedText": "Plans without dates are not on the timeline. Open a plan to give it dates.",
+    "undatedText": "These plans are not on the timeline because they have no dates. Open a plan to give it dates.",
     "columns": {
       "plan": "Plan",
       "kind": "Kind",
@@ -62,10 +61,40 @@
     "unassigned": {
       "title": "Tasks not in a release",
       "text": "Open tasks that are not in a release yet, per product. Products without a release are counted too.",
+      "textPick": "Open tasks that are not in a release yet, per product. Add a task to a release with one click; undo it from the notice if it was a mistake.",
       "none": "Every open task of the products is in a release.",
       "noProduct": "Tasks without a product",
       "count_one": "{{count}} task",
-      "count_other": "{{count}} tasks"
+      "count_other": "{{count}} tasks",
+      "target": "Target release",
+      "put": "Add to release",
+      "putLabel": "Add to release: {{task}} → {{release}}",
+      "putting": "Adding…",
+      "putDone": "Task added to the release",
+      "putDoneBody": "{{task}} → {{release}}",
+      "putError": "Could not add the task to the release: {{message}}",
+      "refusedWaiting": "A task in this release waits for this one: {{tasks}}. A waiting task and the task it waits for cannot be in one release.",
+      "refusedBlockers": "This task waits for a task in this release: {{tasks}}. A waiting task and the task it waits for cannot be in one release.",
+      "noRelease": "This product has no open release.",
+      "newRelease": "Open a new release",
+      "showLess": "Show fewer",
+      "productTasks": "Product tasks",
+      "noRoom": "No room",
+      "empty": "No open task of this room's products is outside a release.",
+      "undo": "Undo",
+      "undone": "The task is out of the release again",
+      "undoError": "Could not undo: {{message}}",
+      "targetEnd": "ends {{date}}",
+      "targetPick": "Choose a release",
+      "earlyGroup": "Planned or in progress",
+      "lateGroup": "In testing or close to going out",
+      "lateOnly": "Every open release is in testing or close to going out. To add a task anyway, choose the release, or open a new release.",
+      "showMore": "Show more",
+      "shown": "Showing {{shown}} of {{total}} tasks",
+      "loadingMore": "Loading…",
+      "loadMoreError": "Could not load more tasks: {{message}}",
+      "createdStay": "The release is open. Add tasks to it from this list.",
+      "undoMoved": "The task is no longer in that release; there is nothing to undo."
     },
     "rowRule": {
       "title": "Row rule",
@@ -336,15 +365,6 @@
         },
         "actionsHelpCampaign": "If finished work is not accepted, reopen the task or open a fix task."
       },
-      "taskStatus": {
-        "backlog": "Backlog",
-        "todo": "To do",
-        "in_progress": "In progress",
-        "in_review": "In review",
-        "done": "Done",
-        "blocked": "Blocked",
-        "cancelled": "Cancelled"
-      },
       "priority": {
         "critical": "Critical",
         "high": "High",
@@ -547,6 +567,74 @@
       "target": "Target: {{date}}",
       "noTarget": "No target date",
       "tasksDone": "{{done}}/{{total}} tasks done"
+    },
+    "estimate": {
+      "legend": "Estimated date",
+      "mark": "estimated",
+      "startNote": "estimated start",
+      "targetNote": "estimated end",
+      "bothNote": "estimated dates",
+      "dated": "{{date}} (estimated)",
+      "how": {
+        "first_task_started": "Start: the day its first task started.",
+        "first_task_linked": "Start: the day its first task joined the release. No task has started yet.",
+        "released": "End: the day the release went out.",
+        "no_open_tasks": "No open task is left; the end counts as today.",
+        "pace_release_one": "Estimated end: over the last {{days}} days this release finished {{pace}} tasks a day on average. {{count}} open task is left.",
+        "pace_release_other": "Estimated end: over the last {{days}} days this release finished {{pace}} tasks a day on average. {{count}} open tasks are left.",
+        "pace_product_one": "Estimated end: this release finished nothing lately, so the product's pace is used. Over the last {{days}} days it finished {{pace}} tasks a day on average. {{count}} open task is left.",
+        "pace_product_other": "Estimated end: this release finished nothing lately, so the product's pace is used. Over the last {{days}} days it finished {{pace}} tasks a day on average. {{count}} open tasks are left.",
+        "noEnd": "No estimated end: no task of this product was finished in the last {{days}} days.",
+        "wait_until": "A waiting task waits until {{date}}; the release cannot end before then.",
+        "queued_one": "Earlier releases of the same product have {{count}} open task; this release is counted after them.",
+        "queued_other": "Earlier releases of the same product have {{count}} open tasks; this release is counted after them."
+      }
+    },
+    "flow": {
+      "label": "Release flow",
+      "labelNow": "Release flow, now: {{step}}",
+      "steps": {
+        "planned": "Planned",
+        "building": "In progress",
+        "testing": "Testing",
+        "review": "Review",
+        "store": "Store",
+        "live": "Live"
+      },
+      "now": "now",
+      "stepTitle": "{{step}} · status: {{status}}",
+      "cancelled": "Cancelled",
+      "nowStatus": "now ({{status}})",
+      "stepStatus": "status: {{status}}"
+    },
+    "work": {
+      "title": "Releases",
+      "text": "Each release's flow, its tasks and what is waiting.",
+      "tasks": "Tasks",
+      "dates": "Dates",
+      "noTasks": "No tasks yet",
+      "done_one": "{{count}} done",
+      "done_other": "{{count}} done",
+      "open_one": "{{count}} open",
+      "open_other": "{{count}} open",
+      "waiting_one": "{{count}} waiting",
+      "waiting_other": "{{count}} waiting",
+      "waitingTitle": "Waiting tasks",
+      "moreWaiting_one": "{{count}} more task is waiting; see the release page.",
+      "moreWaiting_other": "{{count}} more tasks are waiting; see the release page.",
+      "roomFromProduct": "The room comes from the release's product.",
+      "noRoom": "No room",
+      "unassignedAgent": "Unassigned",
+      "openRelease": "Open release",
+      "roomFromProductShort": "from its product",
+      "taskList": "Tasks ({{count}})",
+      "taskListLabel": "The release's tasks",
+      "moreTasks_one": "{{count}} more task is on the release page.",
+      "moreTasks_other": "{{count}} more tasks are on the release page."
+    },
+    "undatedReason": {
+      "noTasks": "No tasks to estimate dates from",
+      "cancelled": "Cancelled, so no dates are estimated"
     }
   }
 }

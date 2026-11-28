@@ -8,6 +8,8 @@ import {
   type ContextualSidebarSurface,
 } from "@/lib/shell-navigation";
 import { cn } from "@/lib/utils";
+// Fork (UI tour A1): the dashboard fallback is Bina inside the fork shell.
+import { useForkHomePath } from "@/lib/fork-home";
 import { SidebarNavExpandedProvider } from "./SidebarNavItem";
 
 export function ContextualSidebarFrame({
@@ -30,12 +32,14 @@ export function ContextualSidebarFrame({
   const navigate = useNavigate();
   const { selectedCompany } = useCompany();
   const { isMobile, setSidebarOpen } = useSidebar();
+  // Fork (UI tour A1): "/dashboard" becomes Bina inside the fork shell; other fallbacks stay.
+  const forkFallbackTo = useForkHomePath(fallbackTo);
 
   function goBack() {
     navigate(readContextualSidebarOrigin({
       surface,
       companyPrefix: selectedCompany?.issuePrefix,
-      fallbackTo,
+      fallbackTo: forkFallbackTo,
     }));
     if (isMobile) setSidebarOpen(false);
   }

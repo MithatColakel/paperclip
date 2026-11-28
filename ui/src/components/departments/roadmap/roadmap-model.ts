@@ -145,11 +145,60 @@ export function isPlanOver(item: Pick<RoadmapItemSummary, "status">): boolean {
   return ROADMAP_TERMINAL_STATUSES.includes(item.status);
 }
 
+// ---------------------------------------------------------------------------
+// Fork (roadmap B2–B3): the dates and the room a plan is shown with
+// ---------------------------------------------------------------------------
+
+/** The dates a plan is drawn with, and which of them are estimates ("tahmini"). */
+export interface PlanDates {
+  startDate: string | null;
+  targetDate: string | null;
+  startEstimated: boolean;
+  targetEstimated: boolean;
+}
+
+/**
+ * B3: the server's schedule (a release's own dates, else dates from its
+ * tasks, estimates marked); the plan's own dates when the payload has none.
+ */
+export function planDates(item: Pick<RoadmapItemSummary, "startDate" | "targetDate" | "schedule">): PlanDates {
+  const schedule = item.schedule;
+  if (!schedule) {
+    return { startDate: item.startDate, targetDate: item.targetDate, startEstimated: false, targetEstimated: false };
+  }
+  return {
+    startDate: schedule.startDate,
+    targetDate: schedule.targetDate,
+    startEstimated: Boolean(schedule.startDate && schedule.startEstimated),
+    targetEstimated: Boolean(schedule.targetDate && schedule.targetEstimated),
+  };
+}
+
+/** The days a plan covers on the timeline (`itemSpan` of `planDates`). */
+export function planSpan(item: Pick<RoadmapItemSummary, "startDate" | "targetDate" | "schedule">): DaySpan | null {
+  const dates = planDates(item);
+  return itemSpan(dates.startDate, dates.targetDate);
+}
+
+/** True when any date the plan is drawn with is an estimate. */
+export function isEstimated(dates: PlanDates): boolean {
+  return dates.startEstimated || dates.targetEstimated;
+}
+
+/** B2: the plan's room: its own, else (a release with none) its product's room as the server gives it. */
+export function planRoomId(item: { departmentId: string | null; department?: { id: string } | null }): string | null {
+  return item.department?.id ?? item.departmentId ?? null;
+}
+
 /**
  * The visible range for a set of plans. Only plans that are still running
  * widen it: plans that are over are history and never pull the timeline into
  * the past (or toward a cancelled date). They still show where they overlap
  * the range, cut at its edge, and are listed in the list view.
+ *
+ * Roadmap B3: only a plan's own dates widen it. An estimated date (a start
+ * from old tasks, an end up to a year ahead) never does, so one guess cannot
+ * squeeze every other bar; an estimated bar is cut at the range's edge.
  */
 export function planTimelineRange(
   items: readonly RoadmapItemSummary[],
@@ -159,7 +208,8 @@ export function planTimelineRange(
   const spans: DaySpan[] = [];
   for (const item of items) {
     if (isPlanOver(item)) continue;
-    const span = itemSpan(item.startDate, item.targetDate);
+    const dates = planDates(item);
+    const span = itemSpan(dates.startEstimated ? null : dates.startDate, dates.targetEstimated ? null : dates.targetDate);
     if (span) spans.push(span);
   }
   return timelineRange(spans, today, options);
@@ -222,8 +272,9 @@ function laneKindFor(kind: RoadmapItemKind): LaneKind {
 
 /**
  * One lane per product for releases, then one lane per room for campaigns.
- * Products are sorted by name; rooms follow the company's room order. Plans
- * without a product or room get their own lane at the end of their group.
+ * Products follow their room in the company's room order (roadmap B2), then
+ * their name; campaign rooms follow the room order. Plans without a product
+ * or room get their own lane at the end of their group.
  */
 export function buildLanes(
   items: readonly RoadmapItemSummary[],
@@ -253,7 +304,7 @@ export function buildLanes(
   }
   const roomRank = new Map(roomOrder.map((room, index) => [room.id, (room.sortOrder ?? 0) * 10_000 + index]));
   const rank = (lane: RoadmapLane) => {
-    const id = lane.kind === "room" ? lane.department?.id ?? null : null;
+    const id = lane.department?.id ?? null;
     if (!id) return Number.MAX_SAFE_INTEGER;
     return roomRank.get(id) ?? Number.MAX_SAFE_INTEGER - 1;
   };
@@ -261,16 +312,19 @@ export function buildLanes(
   return Array.from(lanes.values()).sort((a, b) => {
     if (a.kind !== b.kind) return a.kind === "product" ? -1 : 1;
     if (a.kind === "product") {
-      return noProduct(a) - noProduct(b) || collator.compare(a.name ?? "", b.name ?? "");
+      return noProduct(a) - noProduct(b) || rank(a) - rank(b) || collator.compare(a.name ?? "", b.name ?? "");
     }
     return rank(a) - rank(b) || collator.compare(a.name ?? "", b.name ?? "");
   });
 }
 
-/** Plans of one room (`all` keeps every plan). */
-export function filterByRoom<T extends { departmentId: string | null }>(items: readonly T[], roomId: string): T[] {
+/** Plans of one room (`all` keeps every plan); a release with no room of its own goes with its product's room. */
+export function filterByRoom<T extends { departmentId: string | null; department?: { id: string } | null }>(
+  items: readonly T[],
+  roomId: string,
+): T[] {
   if (roomId === "all") return [...items];
-  return items.filter((item) => item.departmentId === roomId);
+  return items.filter((item) => planRoomId(item) === roomId);
 }
 
 export interface PlacedPlan {
@@ -278,6 +332,8 @@ export interface PlacedPlan {
   span: DaySpan;
   row: number;
   geometry: BarGeometry;
+  /** B3: which of the drawn dates are estimates. */
+  dates: PlanDates;
 }
 
 export interface LaneLayout {
@@ -286,17 +342,18 @@ export interface LaneLayout {
   placed: PlacedPlan[];
   /** Plans with dates that fall completely outside the visible range. */
   outOfRange: RoadmapItemSummary[];
-  /** Plans with neither a start nor a target date. */
+  /** Plans with neither a start nor a target date, not even one from their tasks. */
   undated: RoadmapItemSummary[];
 }
 
-/** Places the dated plans of a lane into rows for the visible range. */
+/** Places the dated plans of a lane into rows for the visible range (estimated dates included, B3). */
 export function layoutLane(lane: RoadmapLane, range: TimelineRange): LaneLayout {
-  const visible: Array<DaySpan & { item: RoadmapItemSummary; geometry: BarGeometry }> = [];
+  const visible: Array<DaySpan & { item: RoadmapItemSummary; geometry: BarGeometry; dates: PlanDates }> = [];
   const outOfRange: RoadmapItemSummary[] = [];
   const undated: RoadmapItemSummary[] = [];
   for (const item of lane.items) {
-    const span = itemSpan(item.startDate, item.targetDate);
+    const dates = planDates(item);
+    const span = itemSpan(dates.startDate, dates.targetDate);
     if (!span) {
       undated.push(item);
       continue;
@@ -306,7 +363,7 @@ export function layoutLane(lane: RoadmapLane, range: TimelineRange): LaneLayout 
       outOfRange.push(item);
       continue;
     }
-    visible.push({ ...span, item, geometry });
+    visible.push({ ...span, item, geometry, dates });
   }
   const { rowCount, placed } = stackLane(visible);
   return {
@@ -317,6 +374,7 @@ export function layoutLane(lane: RoadmapLane, range: TimelineRange): LaneLayout 
       span: { start: entry.start, end: entry.end },
       row,
       geometry: entry.geometry,
+      dates: entry.dates,
     })),
     outOfRange,
     undated,

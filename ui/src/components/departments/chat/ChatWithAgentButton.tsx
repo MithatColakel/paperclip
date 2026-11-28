@@ -20,7 +20,10 @@ export interface ChatWithAgentButtonProps {
   variant?: "default" | "outline" | "ghost" | "secondary";
   /** `default` marks a primary action (44px tall on phones); the icon sizes show only the icon. */
   size?: ChatButtonSize;
-  /** The visible text; "Sohbet" by default. The accessible name always names the agent. */
+  /**
+   * The visible text; "Sohbet" by default. The accessible name always names the agent and starts
+   * with a given label ("<label>: <agent>", or the label itself when it already names the agent).
+   */
   label?: string;
   className?: string;
 }
@@ -60,7 +63,14 @@ function ChatWithAgentButtonReady({
 
   const name = full.name;
   const iconOnly = size === "icon" || size === "icon-sm";
-  const accessibleName = t("chat.button.label", { name });
+  // A visible label leads the accessible name (WCAG 2.5.3, label in name), so saying the text on the
+  // button works with voice control; the name still says which agent ("Oda yöneticisine sor: <ad>").
+  const accessibleName =
+    !iconOnly && label
+      ? label.includes(name)
+        ? label
+        : `${label}: ${name}`
+      : t("chat.button.label", { name });
   const reason = availability === "paused"
     ? t("chat.button.paused", { name })
     : availability === "pendingApproval"

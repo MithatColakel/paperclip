@@ -94,6 +94,9 @@ import { StatusIcon } from "../components/StatusIcon";
 import { cn } from "../lib/utils";
 import { StatusBadge } from "../components/StatusBadge";
 import { approvalLabel, defaultTypeIcon, typeIcon } from "../components/ApprovalPayload";
+// Fork (UI tour B6): with rooms, a pending approval is answered in the Karar merkezi or on its approval page.
+import { useApprovalAnswerPlace } from "../components/departments/decisions/links/useApprovalAnsweredInCenter";
+import { InboxApprovalCenterLink } from "../components/departments/decisions/links/CenterApprovalBanner";
 import { timeAgo } from "../lib/timeAgo";
 import { Button } from "@/components/ui/button";
 import {
@@ -542,7 +545,10 @@ function ApprovalInboxRow({
 }) {
   const Icon = typeIcon[approval.type] ?? defaultTypeIcon;
   const label = approvalLabel(approval.type, approval.payload as Record<string, unknown> | null);
+  // Fork (UI tour B6): with rooms, a link to where it is answered replaces Approve / Reject (lib/fork-decisions.ts).
+  const forkAnswerPlace = useApprovalAnswerPlace(approval);
   const showResolutionButtons =
+    !forkAnswerPlace &&
     approval.type !== "budget_override_required" &&
     ACTIONABLE_APPROVAL_STATUSES.has(approval.status);
   const showUnreadSlot = unreadState !== null;
@@ -650,6 +656,7 @@ function ApprovalInboxRow({
           </Button>
         </div>
       ) : null}
+      {forkAnswerPlace ? <InboxApprovalCenterLink approvalId={approval.id} place={forkAnswerPlace} /> : null}
     </div>
   );
 }

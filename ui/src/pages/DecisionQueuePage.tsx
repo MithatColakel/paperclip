@@ -46,6 +46,9 @@ import { DecisionDateChips, type AttentionCustomRange } from "../components/Deci
 import { IssueGroupHeader } from "../components/IssueGroupHeader";
 import { Button } from "../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
+// Fork (UI tour B6): with rooms the queues show system alerts; approvals and questions are in the Karar merkezi.
+import { SystemAlertsIntro, SystemAlertsQueueRail, useSystemAlertsTitle } from "../components/departments/decisions/links/SystemAlerts";
+import { systemAlertItems } from "../components/departments/decisions/links/decision-link-model";
 
 /**
  * Queue page. A single queue's pending
@@ -65,6 +68,8 @@ export function DecisionQueuePage() {
   const queryClient = useQueryClient();
   const params = useParams<{ key: string }>();
   const queueKey = params.key ?? "";
+  // Fork (UI tour B6): "Sistem uyarıları" while the company has rooms (lib/fork-decisions.ts); null otherwise.
+  const forkSystemAlertsTitle = useSystemAlertsTitle(selectedCompanyId);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const { dismiss, snooze } = useInboxDismissals(selectedCompanyId);
 
@@ -128,8 +133,8 @@ export function DecisionQueuePage() {
   }, [agents]);
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "Decisions", href: "/decisions" }, { label: queue?.title ?? queueKey }]);
-  }, [setBreadcrumbs, queue?.title, queueKey]);
+    setBreadcrumbs([{ label: forkSystemAlertsTitle ?? "Decisions", href: "/decisions" }, { label: queue?.title ?? queueKey }]);
+  }, [setBreadcrumbs, queue?.title, queueKey, forkSystemAlertsTitle]);
 
   // Re-hydrate per-company preferences when the company changes.
   useEffect(() => {
@@ -145,8 +150,10 @@ export function DecisionQueuePage() {
   );
 
   const activeItems = useMemo(
-    () => (feed?.items ?? []).filter((item) => !(item.dismissal?.isActive ?? false)),
-    [feed],
+    () =>
+      systemAlertItems(feed?.items ?? [], forkSystemAlertsTitle !== null) // Fork (UI tour B6)
+        .filter((item) => !(item.dismissal?.isActive ?? false)),
+    [feed, forkSystemAlertsTitle],
   );
 
   // Aging shelf (§4.4): items the server flags as idle past retention leave the
@@ -229,6 +236,7 @@ export function DecisionQueuePage() {
           <h1 className="text-xl font-bold">{queue?.title ?? queueKey}</h1>
           {queue?.description && <p className="mt-0.5 text-sm text-muted-foreground">{queue.description}</p>}
         </div>
+        {forkSystemAlertsTitle ? <SystemAlertsIntro /> : null /* Fork (UI tour B6): approvals and questions moved */}
         <DecisionsToolbar
           query={searchQuery}
           onQueryChange={setSearchQuery}
@@ -244,7 +252,9 @@ export function DecisionQueuePage() {
       </div>
 
       <div className="space-y-2">
+        {forkSystemAlertsTitle ? <SystemAlertsQueueRail companyId={selectedCompanyId} activeQueueKey={queueKey} /> : ( // Fork (UI tour B6): system-alert counts
         <DecisionQueueRail companyId={selectedCompanyId} activeQueueKey={queueKey} />
+        )}
         <DecisionDateChips
           value={dateRange}
           custom={customRange}

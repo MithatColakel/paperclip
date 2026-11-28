@@ -48,6 +48,12 @@ import { queryKeys } from "../lib/queryKeys";
 import { attentionBadgeCount } from "../lib/attention";
 import { useInboxBadge } from "../hooks/useInboxBadge";
 import { useDecisionCenterBadge } from "../hooks/useDecisionCenter";
+// Fork (UI tour B6): with rooms the old Decisions page is "Sistem uyarıları", for owners and admins.
+import { useDecisionsOnlyInCenter } from "../lib/fork-decisions";
+import { SystemAlertsNavItem } from "./departments/decisions/links/SystemAlerts";
+// Fork (UI tour A2): inside the fork shell (Layout's ForkShellProvider) the fork's menu replaces the nav below.
+import { useForkShell } from "./departments/nav/useForkShell";
+import { ForkSidebar } from "./departments/nav/ForkSidebar";
 import { useForkTranslation } from "../i18n";
 import { useStreamlinedUiEnabled } from "../hooks/useStreamlinedUiEnabled";
 import { usePublishSharedQueryData, useSharedPollingQuery } from "../hooks/useSharedPolling";
@@ -71,6 +77,10 @@ export function Sidebar({ children }: { children?: ReactNode }) {
   const rail = collapsed && !peeking;
   const inboxBadge = useInboxBadge(selectedCompanyId);
   const decisionCenter = useDecisionCenterBadge(selectedCompanyId);
+  // Fork (UI tour B6): lib/fork-decisions.ts switch and the company's rooms.
+  const forkSystemAlerts = useDecisionsOnlyInCenter(selectedCompanyId);
+  // Fork (UI tour A2): role, rooms and decision counts for the fork's menu; reads nothing outside the fork shell.
+  const forkShell = useForkShell(selectedCompanyId, streamlinedUiEnabled);
   const { t: forkT } = useForkTranslation();
   const { data: experimentalSettings } = useQuery({
     queryKey: queryKeys.instance.experimentalSettings,
@@ -133,6 +143,34 @@ export function Sidebar({ children }: { children?: ReactNode }) {
     companyId: selectedCompanyId,
     companyPrefix: selectedCompany?.issuePrefix ?? null,
   };
+
+  // Fork (UI tour A2): the fork's left menu reuses the flags and badges above; upstream's nav stays for the switch off.
+  if (forkShell.active) {
+    return (
+      <ForkSidebar
+        shell={forkShell}
+        upstream={{
+          inboxBadge,
+          combinedInboxTasks,
+          agentChatEnabled,
+          showWorkspacesLink,
+          showStatusCards,
+          showGoalsLink,
+          showCases,
+          showDecisions,
+          forkSystemAlerts,
+          attentionFeed,
+          attentionCount,
+          conferenceRoomChatEnabled,
+          pluginContext,
+          rail,
+          onNewTask: () => openNewIssue(),
+        }}
+      >
+        {children}
+      </ForkSidebar>
+    );
+  }
 
   return (
     <aside
@@ -211,7 +249,7 @@ export function Sidebar({ children }: { children?: ReactNode }) {
               <SidebarNavItem to="/agent-work" label={forkT("nav.agentWork")} icon={Activity} />
             </>
           ) : null}
-          {showDecisions ? (
+          {showDecisions && !forkSystemAlerts ? (
             <SidebarNavItem
               to="/decisions"
               label={forkT("nav.decisions")}
@@ -220,6 +258,7 @@ export function Sidebar({ children }: { children?: ReactNode }) {
               badgeLabel="decisions"
             />
           ) : null}
+          {showDecisions && forkSystemAlerts ? <SystemAlertsNavItem companyId={selectedCompanyId} feed={attentionFeed} /> : null}
           {showStatusCards ? (
             <SidebarNavItem to="/status" label={forkT("nav.status")} icon={LayoutGrid} textBadge="beta" />
           ) : null}

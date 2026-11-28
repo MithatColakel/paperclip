@@ -1,0 +1,135 @@
+{
+  "nav2": {
+    "menuLabel": "Ana menü",
+    "more": "Daha fazla",
+    "oldDashboard": "Eski pano",
+    "badge": {
+      "decisions": "karar bekliyor",
+      "unread": "okunmamış"
+    },
+    "rooms": {
+      "setUp": "Odaları kur",
+      "notSetUp": "Odalar henüz kurulmadı",
+      "pendingNoun_one": "karar bekliyor",
+      "pendingNoun_other": "karar bekliyor"
+    },
+    "menuMode": {
+      "label": "Menü",
+      "simple": "Sade",
+      "full": "Tam",
+      "note": "Sade menüde kararlar, Bina, gelen kutusu, yol haritası, odaların ve sohbet var. Tam menüde bütün ana sayfalar var."
+    },
+    "settings": {
+      "label": "Ayarlar",
+      "back": "Uygulamaya dön",
+      "setUpChip": "Kur",
+      "setUpChipLabel": "Odalar henüz kurulmadı",
+      "groups": {
+        "personal": "Kişisel",
+        "company": "Şirket",
+        "running": "Çalıştırma",
+        "server": "Sunucu (yöneticiler)"
+      },
+      "items": {
+        "profile": "Profil",
+        "general": "Genel",
+        "members": "Üyeler ve davetler",
+        "rooms": "Odalar ve kararlar",
+        "agentPermissions": "Ajan yetkileri",
+        "secrets": "Gizli anahtarlar",
+        "connections": "Bağlantılar",
+        "export": "Dışa aktar",
+        "import": "İçe aktar",
+        "claudeAccounts": "Claude hesapları",
+        "devices": "Cihazlar",
+        "environments": "Ortamlar",
+        "access": "Erişim",
+        "plugins": "Eklentiler",
+        "adapters": "Adaptörler",
+        "experimental": "Deneysel",
+        "allDevices": "Bütün cihazlar ve hesaplar"
+      }
+    },
+    "mobile": {
+      "label": "Telefon menüsü",
+      "home": "Ana sayfa",
+      "decisions": "Kararlar",
+      "new": "Yeni",
+      "chat": "Sohbet",
+      "inbox": "Gelen",
+      "menu": "Menü",
+      "sheetTitle": "Yeni ekle",
+      "sheetText": "Ne eklemek istiyorsun?",
+      "newTask": "Yeni görev",
+      "newTaskText": "Bir işi yaz, bir ajana ver."
+    },
+    "palette": {
+      "heading": "Şirket",
+      "building": "Bina",
+      "decisionCenter": "Karar merkezi",
+      "roadmap": "Yol haritası",
+      "agentWork": "Ajanların işleri",
+      "room": "Oda: {{name}}"
+    },
+    "setup": {
+      "title": "Bu şirkette odalar henüz kurulmadı",
+      "text": "Odalar şirketin bölümleridir: yönetim, teknoloji, pazarlama gibi.",
+      "text2": "Odalar kurulunca her karar, türüne göre doğru kişiye gider.",
+      "presetLabel": "Hazır yapının odaları",
+      "presetLoading": "Hazır odalar yükleniyor…",
+      "presetError": "Hazır odalar şu an gösterilemiyor.",
+      "takes": "Verdiği kararlar: {{types}}",
+      "setUp": "Odaları kur",
+      "preview": "Önce bak",
+      "hidePreview": "Gizle",
+      "ownerSetsUp": "Odaları şirket sahibi kurar.",
+      "openCenter": "Karar merkezine git"
+    },
+    "band": {
+      "text": "Odalar kurulunca kararlar türüne göre doğru kişiye gider",
+      "setUp": "Kur",
+      "setUpLabel": "Odaları kur"
+    },
+    "firstAgent": {
+      "title": "İlk ajanı ekle",
+      "text": "Bu şirkette henüz ajan yok. İlk ajanı ekleyince işler başlar.",
+      "action": "İlk ajanı ekle",
+      "titleOther": "Henüz ajan yok",
+      "ownerAdds": "İlk ajanı şirket sahibi ekler."
+    },
+    "creative": {
+      "tab": "Kreatif hattı",
+      "openFull": "Ayrı sayfada aç"
+    },
+    "alerts": {
+      "title": "Sistem uyarıları",
+      "subtitle": "Takılan işler: hata veren çalışmalar, onarım bekleyenler, katılma istekleri, bütçe ve engeller.",
+      "empty": "Şu an uyarı yok.",
+      "loadError": "Uyarılar şu an yüklenemedi.",
+      "retry": "Yeniden dene",
+      "seeAll_one": "Hepsini gör ({{count}})",
+      "seeAll_other": "Hepsini gör ({{count}})",
+      "seeAllPlain": "Hepsini gör",
+      "listLabel": "Uyarılar",
+      "kinds": {
+        "failed_run": "Hata veren çalışma",
+        "recovery_action": "Onarım gerekiyor",
+        "join_request": "Katılma isteği",
+        "budget_alert": "Bütçe uyarısı",
+        "blocker_attention": "Engelli iş",
+        "agent_error_alert": "Ajan hatası",
+        "resource_wait_alert": "Cihaz ya da hesap bekleniyor",
+        "review": "İnceleme",
+        "decision": "Ajanın kararı",
+        "issue_thread_interaction": "Ajana sorulan soru",
+        "productivity_review": "Verim incelemesi",
+        "approval": "Onay",
+        "other": "Uyarı"
+      }
+    },
+    "center": {
+      "all": "Hepsi"
+    },
+    "roadmapEmpty": "İlk sürümü “Yeni sürüm” düğmesiyle ekle. Kampanyalar odalar kurulunca eklenir."
+  }
+}

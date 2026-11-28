@@ -120,6 +120,14 @@ describe("ChatWithAgentButton", () => {
     expect(icon!.textContent).toBe("");
   });
 
+  // Final review (WCAG 2.5.3): a voice-control user says the text they see on the button.
+  it("starts the accessible name with a visible label that does not name the agent", async () => {
+    await render(<ChatWithAgentButton agent={{ id: "agent-pm", name: "Project Manager" }} label="Oda yöneticisine sor" />);
+    const button = container.querySelector<HTMLButtonElement>("button")!;
+    expect(button.textContent).toBe("Oda yöneticisine sor");
+    expect(button.getAttribute("aria-label")).toBe("Oda yöneticisine sor: Project Manager");
+  });
+
   it("is disabled with the reason for a paused or unapproved agent, and hidden for a terminated one", async () => {
     await render(
       <>

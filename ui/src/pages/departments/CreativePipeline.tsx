@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Clapperboard, Inbox, Plus } from "lucide-react";
-import { Link, useNavigate } from "@/lib/router";
+import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { creativeApi, creativeKeys } from "../../api/creative";
 import { departmentsApi } from "../../api/departments";
@@ -14,6 +14,8 @@ import { EmptyState } from "../../components/EmptyState";
 import { PageSkeleton } from "../../components/PageSkeleton";
 import { CreativeCard } from "../../components/departments/creative/CreativeCard";
 import { NewCreativeDialog } from "../../components/departments/creative/NewCreativeDialog";
+// Fork (UI tour A3): the pipeline works without rooms, with a one-line band; UX list A5: it is also a tab of the Kreatif room.
+import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
 import {
   CLOSED_VISIBLE_DAYS,
   PIPELINE_FLOW_STAGES,
@@ -38,10 +40,13 @@ function toggleClass(active: boolean) {
   );
 }
 
-/** Kreatif hattı: every creative piece and design proposal, by production stage. */
-export function CreativePipeline() {
+/**
+ * Kreatif hattı: every creative piece and design proposal, by production stage.
+ * `embedded`: shown as the Kreatif room's tab (UX list A5) — no breadcrumbs of
+ * its own, no page padding and a section heading; `/creative` keeps the page.
+ */
+export function CreativePipeline({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useForkTranslation();
-  const navigate = useNavigate();
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
   const [view, setView] = useState<PipelineView>("all");
@@ -51,8 +56,10 @@ export function CreativePipeline() {
   const [showOldClosed, setShowOldClosed] = useState(false);
 
   useEffect(() => {
+    // Inside the room page the room sets the breadcrumbs.
+    if (embedded) return;
     setBreadcrumbs([{ label: t("creative.title") }]);
-  }, [setBreadcrumbs, t]);
+  }, [embedded, setBreadcrumbs, t]);
 
   const companyId = selectedCompanyId ?? "";
   const departmentsQuery = useQuery({
@@ -66,19 +73,19 @@ export function CreativePipeline() {
   const itemsQuery = useQuery({
     queryKey: creativeKeys.list(companyId, closedWithinDays),
     queryFn: () => creativeApi.list(companyId, closedWithinDays ? { closedWithinDays } : undefined),
-    enabled: Boolean(selectedCompanyId) && enabled,
+    enabled: Boolean(selectedCompanyId),
     // Switching between "recent" and "all" keeps the board on screen while the other list loads.
     placeholderData: keepPreviousData,
   });
   const mineQuery = useQuery({
     queryKey: queryKeys.departments.decisionCenter(companyId, "mine"),
     queryFn: () => departmentsApi.decisionCenter(companyId, "mine"),
-    enabled: Boolean(selectedCompanyId) && enabled,
+    enabled: Boolean(selectedCompanyId),
   });
   const roadmapQuery = useQuery({
     queryKey: creativeKeys.roadmapOptions(companyId),
     queryFn: () => creativeApi.roadmap(companyId),
-    enabled: Boolean(selectedCompanyId) && enabled,
+    enabled: Boolean(selectedCompanyId),
   });
 
   const departments = useMemo(() => departmentsQuery.data?.departments ?? [], [departmentsQuery.data]);
@@ -134,19 +141,6 @@ export function CreativePipeline() {
     return <EmptyState icon={Inbox} title={t("creative.loadError")} message="" />;
   }
 
-  if (!enabled) {
-    return (
-      <EmptyState
-        icon={Inbox}
-        title={t("creative.notEnabledTitle")}
-        message={t("creative.notEnabledText")}
-        action={t("creative.openTasks")}
-        hideActionIcon
-        onAction={() => navigate("/issues")}
-      />
-    );
-  }
-
   const flowSteps: Array<{ key: string; label: string; meta: string }> = [
     ...PIPELINE_FLOW_STAGES.map((stage) => ({
       key: stage,
@@ -157,16 +151,28 @@ export function CreativePipeline() {
   ];
 
   return (
-    <div className="flex flex-col gap-6 p-6 md:p-8">
+    <div className={embedded ? "flex flex-col gap-6" : "flex flex-col gap-6 p-6 md:p-8"}>
+      {!enabled ? <RoomlessBand companyId={companyId} /> : null}
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <h1 className="text-2xl font-semibold text-foreground">{t("creative.title")}</h1>
+          {embedded ? (
+            <h2 className="text-lg font-semibold text-foreground">{t("creative.title")}</h2>
+          ) : (
+            <h1 className="text-2xl font-semibold text-foreground">{t("creative.title")}</h1>
+          )}
           <p className="text-sm text-muted-foreground">{t("creative.subtitle")}</p>
         </div>
-        <Button type="button" className="min-h-11" onClick={() => setFormOpen(true)}>
-          <Plus aria-hidden="true" />
-          {t("creative.newItem")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {embedded ? (
+            <Button asChild variant="outline" className="min-h-11 md:min-h-9">
+              <Link to="/creative">{t("nav2.creative.openFull")}</Link>
+            </Button>
+          ) : null}
+          <Button type="button" className="min-h-11" onClick={() => setFormOpen(true)}>
+            <Plus aria-hidden="true" />
+            {t("creative.newItem")}
+          </Button>
+        </div>
       </header>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

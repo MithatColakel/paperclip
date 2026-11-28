@@ -37,6 +37,8 @@ import {
 } from "./lib/onboarding-route";
 import { filterHiddenInstanceSettingsPath, normalizeRememberedInstanceSettingsPath } from "./lib/instance-settings";
 import { useCloudInstance } from "./hooks/useCloudInstance";
+// Fork (UI tour A1): the app opens on Bina (lib/fork-home.ts).
+import { forkHomeOr } from "./lib/fork-home";
 import { useStreamlinedUiEnabled } from "./hooks/useStreamlinedUiEnabled";
 import { cloudStackCreateUrl } from "./lib/cloudLinks";
 import { navigateTopLevel } from "@/lib/browserNavigation";
@@ -93,6 +95,8 @@ const Costs = lazy(() => import("./pages/Costs").then((module) => ({ default: mo
 const WhatNeedsMe = lazy(() => import("./pages/WhatNeedsMe").then((module) => ({ default: module.WhatNeedsMe })));
 const DecisionQueuePage = lazy(() => import("./pages/DecisionQueuePage").then((module) => ({ default: module.DecisionQueuePage })));
 const DecisionCenter = lazy(() => import("./pages/departments/DecisionCenter").then((module) => ({ default: module.DecisionCenter })));
+// Fork (decision detail, UI tour B4): one decision with its context.
+const DecisionDetail = lazy(() => import("./pages/departments/DecisionDetail").then((module) => ({ default: module.DecisionDetail })));
 const Building = lazy(() => import("./pages/departments/Building").then((module) => ({ default: module.Building })));
 const RoomPage = lazy(() => import("./pages/departments/RoomPage").then((module) => ({ default: module.RoomPage })));
 const Roadmap = lazy(() => import("./pages/departments/Roadmap").then((module) => ({ default: module.Roadmap })));
@@ -163,7 +167,8 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
   const mergedTasks = streamlinedUiEnabled && combinedInboxTasksEnabled;
   return (
     <>
-      <Route index element={<Navigate to="dashboard" replace />} />
+      {/* Fork (UI tour A1): the company opens on Bina; the old dashboard stays at /dashboard. */}
+      <Route index element={<Navigate to={forkHomeOr("dashboard")} replace />} />
       <Route path="dashboard" element={<Dashboard />} />
       <Route path="dashboard/live" element={<DashboardLive />} />
       <Route
@@ -433,6 +438,7 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="decisions" element={<WhatNeedsMe />} />
       <Route path="decisions/queues/:key" element={<DecisionQueuePage />} />
       <Route path="decision-center" element={<DecisionCenter />} />
+      <Route path="decision-center/:subjectKind/:subjectId" element={<DecisionDetail />} />
       <Route path="building" element={<Building />} />
       <Route path="rooms/:roomKey" element={<RoomPage />} />
       <Route path="roadmap" element={<Roadmap />} />
@@ -695,7 +701,8 @@ function CompanyRootRedirect() {
     return <NoCompaniesStartPage />;
   }
 
-  return <Navigate to={`/${targetCompany.issuePrefix}/dashboard`} replace />;
+  // Fork (UI tour A1): the app opens on Bina.
+  return <Navigate to={`/${targetCompany.issuePrefix}${forkHomeOr("/dashboard")}`} replace />;
 }
 
 function StatusCardsLegacyRedirect() {
@@ -860,6 +867,7 @@ export function App() {
           ) : null}
           <Route path="decisions" element={<UnprefixedBoardRedirect />} />
           <Route path="decision-center" element={<UnprefixedBoardRedirect />} />
+          <Route path="decision-center/:subjectKind/:subjectId" element={<UnprefixedBoardRedirect />} />
           <Route path="building" element={<UnprefixedBoardRedirect />} />
           <Route path="rooms/:roomKey" element={<UnprefixedBoardRedirect />} />
           <Route path="roadmap" element={<UnprefixedBoardRedirect />} />

@@ -1,0 +1,135 @@
+{
+  "nav2": {
+    "menuLabel": "Main menu",
+    "more": "More",
+    "oldDashboard": "Old dashboard",
+    "badge": {
+      "decisions": "waiting",
+      "unread": "unread"
+    },
+    "rooms": {
+      "setUp": "Set up rooms",
+      "notSetUp": "Rooms are not set up yet",
+      "pendingNoun_one": "decision waiting",
+      "pendingNoun_other": "decisions waiting"
+    },
+    "menuMode": {
+      "label": "Menu",
+      "simple": "Simple",
+      "full": "Full",
+      "note": "The simple menu has decisions, the Building, the inbox, the roadmap, your rooms and chat. The full menu has every main page."
+    },
+    "settings": {
+      "label": "Settings",
+      "back": "Back to app",
+      "setUpChip": "Set up",
+      "setUpChipLabel": "Rooms are not set up yet",
+      "groups": {
+        "personal": "Personal",
+        "company": "Company",
+        "running": "Runs",
+        "server": "Server (admins)"
+      },
+      "items": {
+        "profile": "Profile",
+        "general": "General",
+        "members": "Members and invites",
+        "rooms": "Rooms and decisions",
+        "agentPermissions": "Agent permissions",
+        "secrets": "Secrets",
+        "connections": "Connections",
+        "export": "Export",
+        "import": "Import",
+        "claudeAccounts": "Claude accounts",
+        "devices": "Devices",
+        "environments": "Environments",
+        "access": "Access",
+        "plugins": "Plugins",
+        "adapters": "Adapters",
+        "experimental": "Experimental",
+        "allDevices": "All devices and accounts"
+      }
+    },
+    "mobile": {
+      "label": "Mobile navigation",
+      "home": "Home",
+      "decisions": "Decisions",
+      "new": "New",
+      "chat": "Chat",
+      "inbox": "Inbox",
+      "menu": "Menu",
+      "sheetTitle": "Add new",
+      "sheetText": "What do you want to add?",
+      "newTask": "New task",
+      "newTaskText": "Write down a job and give it to an agent."
+    },
+    "palette": {
+      "heading": "Company",
+      "building": "Building",
+      "decisionCenter": "Decision center",
+      "roadmap": "Roadmap",
+      "agentWork": "Agent work",
+      "room": "Room: {{name}}"
+    },
+    "setup": {
+      "title": "This company has no rooms yet",
+      "text": "Rooms are the company's departments, such as management, technology and marketing.",
+      "text2": "Once rooms are set up, every decision goes to the right person for its type.",
+      "presetLabel": "Rooms in the ready-made setup",
+      "presetLoading": "Loading the ready-made rooms…",
+      "presetError": "The ready-made rooms cannot be shown right now.",
+      "takes": "Decides on: {{types}}",
+      "setUp": "Set up rooms",
+      "preview": "Preview first",
+      "hidePreview": "Hide",
+      "ownerSetsUp": "The company owner sets up the rooms.",
+      "openCenter": "Go to the decision center"
+    },
+    "band": {
+      "text": "Once rooms are set up, decisions go to the right person for their type",
+      "setUp": "Set up",
+      "setUpLabel": "Set up rooms"
+    },
+    "firstAgent": {
+      "title": "Add the first agent",
+      "text": "This company has no agents yet. Work starts once you add the first one.",
+      "action": "Add the first agent",
+      "titleOther": "No agents yet",
+      "ownerAdds": "The company owner adds the first agent."
+    },
+    "creative": {
+      "tab": "Creative pipeline",
+      "openFull": "Open on its own page"
+    },
+    "alerts": {
+      "title": "System alerts",
+      "subtitle": "Stuck work: failed runs, recovery needed, join requests, budget and blockers.",
+      "empty": "No alerts right now.",
+      "loadError": "The alerts cannot be loaded right now.",
+      "retry": "Try again",
+      "seeAll_one": "See all ({{count}})",
+      "seeAll_other": "See all ({{count}})",
+      "seeAllPlain": "See all",
+      "listLabel": "Alerts",
+      "kinds": {
+        "failed_run": "Failed run",
+        "recovery_action": "Recovery needed",
+        "join_request": "Join request",
+        "budget_alert": "Budget alert",
+        "blocker_attention": "Blocked work",
+        "agent_error_alert": "Agent error",
+        "resource_wait_alert": "Waiting for a device or account",
+        "review": "Review",
+        "decision": "Agent's decision",
+        "issue_thread_interaction": "Question to an agent",
+        "productivity_review": "Productivity review",
+        "approval": "Approval",
+        "other": "Alert"
+      }
+    },
+    "center": {
+      "all": "All"
+    },
+    "roadmapEmpty": "Add the first release with the “New release” button. Campaigns come once rooms are set up."
+  }
+}

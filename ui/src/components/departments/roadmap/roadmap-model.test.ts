@@ -8,10 +8,14 @@ import {
   dayToIso,
   dependencyPairs,
   filterByRoom,
+  isEstimated,
   isPlanOver,
   itemSpan,
   layoutLane,
   localDayNumber,
+  planDates,
+  planRoomId,
+  planSpan,
   planTimelineRange,
   stackLane,
   startOfWeek,
@@ -335,6 +339,109 @@ describe("lanes", () => {
     expect(Object.fromEntries(layout.placed.map((entry) => [entry.item.id, entry.row]))).toEqual({ a: 0, b: 1, c: 0 });
     expect(layout.undated.map((item) => item.id)).toEqual(["undated"]);
     expect(layout.outOfRange.map((item) => item.id)).toEqual(["old"]);
+  });
+});
+
+describe("dates from tasks and estimates (roadmap B3)", () => {
+  const schedule = (overrides: Partial<NonNullable<RoadmapItemSummary["schedule"]>> = {}) => ({
+    startDate: null,
+    startBasis: null,
+    startEstimated: false,
+    targetDate: null,
+    targetBasis: null,
+    targetEstimated: false,
+    pace: null,
+    ...overrides,
+  });
+
+  it("uses the server's schedule, and the plan's own dates when there is none", () => {
+    expect(planDates(plan({ id: "old", startDate: "2026-11-12", targetDate: "2026-11-28" }))).toEqual({
+      startDate: "2026-11-12",
+      targetDate: "2026-11-28",
+      startEstimated: false,
+      targetEstimated: false,
+    });
+    const estimated = plan({
+      id: "est",
+      schedule: schedule({
+        startDate: "2026-11-20",
+        startBasis: "first_task_started",
+        startEstimated: true,
+        targetDate: "2026-12-04",
+        targetBasis: "pace_release",
+        targetEstimated: true,
+      }),
+    });
+    expect(planDates(estimated)).toEqual({
+      startDate: "2026-11-20",
+      targetDate: "2026-12-04",
+      startEstimated: true,
+      targetEstimated: true,
+    });
+    expect(planSpan(estimated)).toEqual(span("2026-11-20", "2026-12-04"));
+    expect(isEstimated(planDates(estimated))).toBe(true);
+    // A missing date is never marked estimated.
+    expect(planDates(plan({ id: "half", schedule: schedule({ startDate: "2026-11-20", startEstimated: true, targetEstimated: true }) })))
+      .toMatchObject({ startEstimated: true, targetEstimated: false });
+  });
+
+  it("puts an undated release with an estimate on the timeline, cut at the edge, without widening the range", () => {
+    const today = d("2026-11-26");
+    const plain = planTimelineRange([], today);
+    // An estimate a year ahead and a start from tasks months ago: the range stays the default one.
+    const far = plan({
+      id: "far",
+      schedule: schedule({ startDate: "2026-07-01", startEstimated: true, targetDate: "2027-11-20", targetEstimated: true }),
+    });
+    const range = planTimelineRange([far], today);
+    expect(range).toEqual(plain);
+    const lane = buildLanes([far, plan({ id: "none" })])[0]!;
+    const layout = layoutLane(lane, range);
+    expect(layout.placed.map((entry) => entry.item.id)).toEqual(["far"]);
+    expect(layout.placed[0]!.dates).toMatchObject({ startEstimated: true, targetEstimated: true });
+    // Drawn across the whole range, cut at both edges.
+    expect(layout.placed[0]!.geometry).toMatchObject({ leftPct: 0, widthPct: 100, clippedStart: true, clippedEnd: true });
+    expect(layout.undated.map((item) => item.id)).toEqual(["none"]);
+  });
+
+  it("widens the range for a release's own dates, never for its estimated ones", () => {
+    const today = d("2026-11-26");
+    // Its own start is in March; its end is a guess for next November.
+    const ownStart = plan({
+      id: "own-start",
+      schedule: schedule({ startDate: "2027-03-01", startBasis: "stored", targetDate: "2027-11-20", targetEstimated: true }),
+    });
+    const range = planTimelineRange([ownStart], today);
+    expect(range.end).toBeGreaterThan(d("2027-03-01"));
+    expect(range.end).toBeLessThan(d("2027-04-01"));
+    expect(range.start).toBe(planTimelineRange([], today).start);
+  });
+});
+
+describe("rooms of releases (roadmap B2)", () => {
+  const ops = { id: "room-ops", key: "yonetim", name: "Yönetim", color: null };
+  const tech = { id: "room-tech", key: "teknoloji", name: "Teknoloji", color: null };
+
+  it("files a release with no room of its own under its product's room", () => {
+    const roomless = plan({ id: "roomless", departmentId: null, department: tech, departmentSource: "product" });
+    expect(planRoomId(roomless)).toBe("room-tech");
+    expect(planRoomId(plan({ id: "none", departmentId: null, department: null }))).toBeNull();
+    expect(filterByRoom([roomless], "room-tech").map((item) => item.id)).toEqual(["roomless"]);
+  });
+
+  it("orders product lanes by their room's place, then by name", () => {
+    const lanes = buildLanes(
+      [
+        plan({ id: "a", projectId: "p-a", project: { id: "p-a", name: "Alpha" }, departmentId: tech.id, department: tech }),
+        plan({ id: "z", projectId: "p-z", project: { id: "p-z", name: "Zeta" }, departmentId: ops.id, department: ops }),
+        plan({ id: "loose", projectId: "p-l", project: { id: "p-l", name: "Beta" }, departmentId: null, department: null }),
+      ],
+      [
+        { id: ops.id, sortOrder: 0 },
+        { id: tech.id, sortOrder: 10 },
+      ],
+    );
+    expect(lanes.map((lane) => lane.name)).toEqual(["Zeta", "Alpha", "Beta"]);
   });
 });
 

@@ -5,8 +5,10 @@ approvals: rooms (departments) that decide by type, a Decision Center for the
 people who decide, release-based development with release notes, a creative
 pipeline, an agent work overview and per-agent keys for outside systems.
 
-A company without rooms behaves as upstream: nothing is routed and the fork
-pages show a "not set up" state. Everything is company-scoped.
+A company without rooms routes nothing (its decisions go to the company's owners);
+the fork pages still work there with a one-line band, and Bina and a room's address
+show a setup guide instead of the rooms (see [The fork shell](#the-fork-shell-ui-tour-a)).
+Everything is company-scoped.
 
 Plan and decisions: `doc/plans/2026-11-26-departmanlar-ve-karar-merkezi.md`.
 Maps: [rooms](../maps/feature-map/departments.md), [roadmap](../maps/feature-map/roadmap.md),
@@ -32,11 +34,99 @@ work: [release tasks and waits](../skills/paperclip/references/release-work.md).
   4 hours); a server timer checks every 15 minutes.
 - **Decision Center** (`/decision-center`). Each person sees and answers the decisions
   routed to them; "change it" is recorded apart from a plain no, so agents can tell
-  them apart.
+  them apart. Every card type is answered on the card itself: confirmations and board
+  approvals with the card's own buttons, questions, item verdicts, test steps and task
+  suggestions with Paperclip's own controls shown compact inside the card (no second
+  header or title) and in the viewer's language; a question cancelled there reads
+  "İptal edildi", not "Cevaplandı". A hire, a strategy approval or a budget stop opens
+  its approval page. When an agent names a confirmation's buttons itself
+  (`payload.acceptLabel` / `rejectLabel`, such as "Submitted" / "Not yet"), one plain
+  line right under the buttons says what each one means: the decision card's `ifYes` /
+  `ifNo` when it has both ("“Submitted”: … · “Not yet”: …"), else a plain yes and no
+  ("“Submitted”: evet · “Not yet”: hayır — cevabın ajana gider ve iş buna göre devam
+  eder."), on the card and on the decision's page; the buttons point to the line
+  (`aria-describedby`) and the server receives the same answer as before
+  (`buttonMeaningOf` in `decision-card-model.ts`; UX list E2). A creative or design
+  version's card carries the fork's own stored pair ("Onayla" / "Düzelt", made by
+  `postVersionWithCard`), not an agent's words: the card and the piece's decision panel
+  show it in the viewer's language ("Approve" / "Revise") and add no line for it
+  (`hasForkButtonWords`, exact pair only). Once answered with one of
+  those words, the card's answered status and the toast keep the word that was pressed
+  ("Onaylandı · “Submitted”", `pressedOwnWordOf`; UX list E4); "Verdiğim kararlar" and an answered
+  decision's page still say only Onaylandı / Reddedildi, because the server does not
+  return the word yet.
+  The list leaves out questions on tasks the viewer may not read and
+  approvals they may not read (the approval routes answer 404 for those), and counts
+  only what it lists. Each card says whether the viewer may answer it
+  (`viewerCanAnswer`, the answer routes' rule; the owner answering someone else's card
+  sees "Sahip olarak cevaplıyorsun"), carries its pictures and videos (`media`, served
+  with the type the attachment route uses) and a hire's agent name only. Tabs, filters
+  and order live in the address (`?tab=mine|all|history&room=&type=&urgency=&sort=`;
+  a room page links `?room=<key>`); the list refreshes every 60 seconds. Keyboard: J / K
+  move between cards, A and R ask first and send only on a second press or Enter (a
+  held key never answers, also not on the card that takes its place), D opens the
+  change note, Enter opens the decision's page and ? lists the keys. The right column
+  shows today's count, rooms with open cards, why a card came to the viewer, the answer
+  times and, for one filtered room, what that room decides.
+  **Verdiğim kararlar** (`?tab=history&days=7|30|90`, read from
+  `GET /companies/:companyId/decision-center?view=history&days=`, 1–90, default 30)
+  lists the decisions the viewer gave, routed or not (cards replaced or expired without
+  their choice, and questions in a direct chat, stay out), newest first: when, the
+  question (to its page), the outcome, the room, the note and "what happened next" —
+  work started, done, waiting (with what the blocked task waits for), asked again (a
+  card asked after the answer waits on the task, or the approval itself was resubmitted
+  after "change it"), waiting for a decision (an older open card, or one asked in
+  parallel, waits on the task), task cancelled, not started yet, or no movement for more
+  than 24 hours (a task update, a comment or a run that started counts as movement; the
+  answer starts the clock; a blocked task waiting for a date still to come is not idle).
+  No movement is yellow with the hours only after an approval, "change it" or an answer;
+  after a plain no or a cancelled question it stays grey. A request for changes on an
+  approval stays listed after the agent resubmits it: upstream then clears the
+  approval's decider and note, so the history reads the person's choice from the
+  approval routes' activity entries (`approval.approved`, `approval.rejected`,
+  `approval.revision_requested`), shows it without the note and links the approval as
+  asked again. Each row opens the task and asks the lead of the room doing the work in a
+  direct chat (shown only to people who may chat; the row also names the lead).
+  **Takipte** above the list holds the work approved in the last 30 days that is not
+  finished yet, each task once, the longest idle first, whatever window the tab shows;
+  a task counts only while the person's newest decision on it is an approval (after a
+  later "no" or "change it" on the same task, such as a rejected new version, it leaves);
+  the Building shows a chip "Takipte: N onayladığın iş 24 saattir hareketsiz" when
+  N > 0. Both read the same 30-day history and refresh every 5 minutes (answering a
+  card refreshes them at once). Questions and notes are shown as written (no run-secret
+  redaction, as in the list; the decision's page redacts).
+  Each decision, open or answered, also has a detail page
+  (`/decision-center/:subjectKind/:subjectId`, read from
+  `GET /companies/:companyId/decision-center/items/:subjectKind/:subjectId`): the card
+  or how it ended (what was chosen; a withdrawn or expired card shows as closed), where
+  it came from (task, parent, release or campaign, piece, the asking agent and its room
+  lead), how it got here (assignment, earlier decisions on the task with their notes,
+  the time running out, escalation), the pictures of the version the decision is about,
+  up to 3 similar decisions of the last 60 days, the room's active rules and the task's
+  5 newest comments by people. After a person approved their last 5 decisions of one
+  room and type, the page suggests a standing rule that leaves the type to the room; it
+  is saved only when they confirm, "Not now" holds until a new run of approvals, and it
+  is never offered for budget, pricing, legal and privacy, access and security, or a
+  question, task or card about a store submission, release, deploy or device test.
 - **Roadmap** (`/roadmap`). Releases (product + platform + version) and campaigns,
   with status, dates, a checklist per platform, tasks with a one-line summary each,
   release notes and a version history per product (`/roadmap/versions/:projectId`).
   Every release is mirrored as a task label, so the task list filters by release.
+  The roadmap page (UX list B2–B5) reads `GET /companies/:companyId/roadmap?include=tasks&tz=<zone>`:
+  a release without a room of its own shows its product's room (`departmentSource`);
+  an undated release is drawn on the timeline with dates estimated from its tasks
+  (`schedule`, marked as estimates; the start is the day its work began, the target
+  comes from its own pace, else the product's, and waits for a dated wait); each release
+  row shows its flow (planned → building → test → review → store → live), its tasks
+  (`taskList`, open first) and what its blocked tasks wait for (`waiting`). Under the
+  timeline, **Sürüme bağlanmamış işler** lists per product the open tasks in no release
+  (`unassignedTasks`, highest priority first); **Sürüme koy** puts one into the chosen
+  release with one click (`PUT /issues/:id/roadmap-item`), the notice's **Geri al** takes
+  it out again within 10 seconds (only while the task is still in that release), and
+  **Daha fazla göster** (the list starts with 5 per product) first shows the rest of the
+  first 25, then reads 25 more per click (`GET /companies/:companyId/roadmap/unassigned`).
+  Names are given only to callers with company-wide read access; others get the counts.
+  Moving released releases out of the roadmap waits for the owner's answer.
 - **Release work rules.** Finished release work is `done`, not `blocked`; a blocked task
   says what it really waits for (see [Release rules](#release-rules)).
 - **Creative pipeline** (`/creative`). Creative pieces and design proposals are tasks
@@ -45,6 +135,27 @@ work: [release tasks and waits](../skills/paperclip/references/release-work.md).
   screens and performance numbers against targets.
 - **Agent work** (`/agent-work`). A read-only view of what each agent does now, its
   last 12 hours, its queue and waits, and where work waits in the company flow.
+  Every agent is shown, in the owner's room order (each room's lead first), with a
+  one-line state (working, in line, waiting or idle). Each queued run says why the agent
+  woke ("TES-12 bitti, devam ediyor", "Yeni görev atandı", "Ayşe yorum yazdı") and its
+  place in line ("Yerlerin hepsi dolu (2/2)", "5. sırada"); each blocked task says what it waits
+  for (a task with its number, holder and status, a release, a decision, a person, a
+  device, a date, an account limit; "unblocked" when every blocker finished and it waits
+  for the agent's turn; "no reason written" otherwise); each agent says how many of its
+  tasks sit in the backlog, not started yet, and today's timeline adds its next work to
+  the right of "now" as an estimate. Source: `GET /companies/:companyId/agent-work`
+  (`state`, `stateReason`, `wake`, `queuePosition`, `blocked`, `notStarted`, `estimate`,
+  `plan`, `planTotal`; see the OpenAPI description). The place in line repeats queue
+  dispatch's order (`dispatchOrder` in `server/src/services/agent-work.ts`, mirroring
+  `heartbeat/queue.ts`); `server/src/__tests__/heartbeat-agent-work-queue-order.test.ts`
+  feeds the same queued runs to both and fails when they differ. It does not model the
+  worktree cutoff (a filter, not an order) or the short workspace-finalize barrier of a
+  blocker that just finished; a run whose task still waits for an unfinished task is shown
+  last and is cancelled by dispatch instead of started. The page reads a run's task from
+  its task column first, then from its context; dispatch reads only the context. The suite
+  includes a run whose task is only in its context (both rank it by that task); every
+  insert path writes the column from the context, so a column naming another task than
+  the context is not expected and not tested.
 - **Agent permissions.** Owners and admins give an agent its own key for an outside
   system (built-in or defined by the company) with limits and an expiry, check,
   renew and take it back. Every run of the agent gets a summary of what it holds.
@@ -54,7 +165,10 @@ work: [release tasks and waits](../skills/paperclip/references/release-work.md).
 - **Languages.** The fork pages are in Turkish and English; each person picks a
   language in the account menu. The server stores people-facing refusals in Turkish
   and adds a stable `code` (and `details.params`) so the UI words them in the
-  viewer's language.
+  viewer's language. A task's status has one name on every fork page (core.json
+  `taskStatus.*`, read through `ui/src/components/departments/task-status.ts`):
+  Başlatılmadı, Yapılacak, Yapılıyor, İncelemede, Bekliyor, Bitti, İptal; "Sırada" is
+  kept for a run waiting in line.
 
 **Run brief.** Every run of an agent, task runs and timer runs alike, gets one text in
 its task brief (the native runner: in its connection instructions): its permission
@@ -117,8 +231,8 @@ Source: `server/src/routes/departments.ts`, `release-work.ts`, `releases.ts`,
 | --- | --- |
 | Rooms | `GET/POST /companies/:companyId/departments`, `POST …/departments/setup`, `GET …/departments/setup-preview`, `GET …/departments/settings`, `PUT …/departments/order`, `GET /organization-presets`, `PATCH /departments/:id`, `PUT /departments/:id/members` · `agents` · `projects` · `categories`, `GET /departments/:id/archive-blockers`, `POST /departments/:id/archive`, `GET /departments/:id/open-work`, `PUT /companies/:companyId/decision-category-routes`, `POST /departments/:id/standing-rules`, `PATCH /department-standing-rules/:id` |
 | Waiting work | `GET /departments/:id/flow-waits` (one room), `GET /companies/:companyId/flow-waits` (every room, each task once); see [Room counts and waiting work](#room-counts-and-waiting-work) |
-| Decisions | `GET /companies/:companyId/decision-center?view=mine\|all`, `GET /issues/:id/decision-outcomes`; questions and approvals keep the upstream routes, with `decisionCategory`, `decisionCard`, `decisionUrgency`, `decisionDepartmentKey`, and `decisionChangesRequested` on reject |
-| Roadmap | `GET /companies/:companyId/roadmap`, `POST /companies/:companyId/roadmap-items`, `GET/PATCH /roadmap-items/:id`, `GET /release-templates`, `GET /issues/:id/roadmap-items`, `PUT /issues/:id/roadmap-item`, `PATCH /roadmap-items/:id/checklist/:stepKey` |
+| Decisions | `GET /companies/:companyId/decision-center?view=mine\|all` (`issueId`: one task's questions only), `GET /companies/:companyId/decision-center?view=history&days=` (the viewer's own decisions and what happened since), `GET /companies/:companyId/decision-center/items/:subjectKind/:subjectId`, `GET /issues/:id/decision-outcomes`; questions and approvals keep the upstream routes, with `decisionCategory`, `decisionCard`, `decisionUrgency`, `decisionDepartmentKey`, and `decisionChangesRequested` on reject |
+| Roadmap | `GET /companies/:companyId/roadmap` (`include=tasks` names tasks for company-wide readers; `tz` sets the day for estimates), `GET /companies/:companyId/roadmap/unassigned?projectId=&offset=` (a product's open tasks in no release, 25 at a time), `POST /companies/:companyId/roadmap-items`, `GET/PATCH /roadmap-items/:id`, `GET /release-templates`, `GET /issues/:id/roadmap-items`, `PUT /issues/:id/roadmap-item`, `PATCH /roadmap-items/:id/checklist/:stepKey` |
 | Release work | `GET /companies/:companyId/issue-release-tags?issueIds=`, `PUT/DELETE /issues/:id/wait-reason`, `PATCH /issues/:id` with `waitReason`, `POST /companies/:companyId/release-labels/sync` |
 | Release notes | `GET /roadmap-items/:id/release-notes`, `POST …/release-notes/internal/generate`, `PUT …/release-notes/internal`, `PUT/DELETE …/release-notes/store/:locale`, `POST …/store/:locale/approve`, `GET /projects/:id/version-history` |
 | Creative | `GET/POST /companies/:companyId/creative-items`, `GET/PATCH /creative-items/:id`, `POST /creative-items/:id/versions`, `PATCH /creative-versions/:id`, `POST /creative-items/:id/comments`, `GET/POST /companies/:companyId/performance-metrics`, `GET /projects/:id/design-screens`, `POST /companies/:companyId/design-screens`, `PATCH /design-screens/:id` |
@@ -136,6 +250,18 @@ release tags) keep upstream's company-wide boundary
 `company_scope:read`, such as a low-trust agent, gets 403 `task_list_access_denied`
 (`flow_waits_access_denied` on the waits). Within them, tasks the caller may not read
 are neither listed nor counted.
+Routes that change a task (putting it into a release or campaign with
+`PUT /issues/:id/roadmap-item`, creative pieces and their versions) check the task
+itself: a task the caller may not read answers 404 like a missing one, and one they may
+read but not change 403 `issue_write_denied`. For `PUT /issues/:id/roadmap-item` the
+route keeps the read and write checks itself, so those two hold whatever the mount order
+(`server/src/__tests__/departments-roadmap-item-access.test.ts`: a private task, a
+low-trust agent outside its boundary or reading only through a mention, task-bridge and
+skill-test keys, a viewer and other companies). The release-work router checks the same
+first in the app and adds the agent run lock (another agent's task while its run works
+on it, 403 `issue_write_assignee_run_lock`), which only that router checks
+(`release-work.test.ts`); `server/src/app.ts` must keep it mounted before the departments
+router, and the access suite's last test checks that order.
 Every change writes an activity entry (`department.*`, `decision.routed`,
 `roadmap_item.*`, `issue.roadmap_item_set`, `issue.release_changed`,
 `issue.wait_reason_*`, `creative_item.*`, `design_screen.*`, `design.build_task_*`,
@@ -268,6 +394,7 @@ another company.
 | Write, switch off or on a room's standing rules | yes | own room | no | no (reads active rules) |
 | See the Decision Center | yes | yes | yes | no |
 | Answer a routed decision | owners² | own decisions | no | no |
+| Cancel, skip or (as a person) withdraw a routed question | owners² | own decisions | no (only withdraw one they asked) | cancel and skip: no (board-only routes); withdraw: the agent that asked or the assignee |
 | Create and change releases and campaigns, tick checklist steps | yes | yes | yes | yes¹ |
 | Put a task into a release, set what a blocked task waits for | with task write access | same | same | same |
 | Draft and write release notes | yes | yes | yes | yes¹ |
@@ -590,6 +717,275 @@ through the app's heartbeat (built with the plugin workers, which a sandbox prov
 such as the Mac fleet needs): `departmentRoutes` registers it at startup for the
 approval hook, which the issue answer routes call without one.
 
+## Upstream hooks of the Decision Center card and page (UI tour B1, B4)
+
+The center answers questions, item verdicts, test steps and task suggestions with
+Paperclip's own controls inside its card. Two upstream components take one optional
+prop for that, `forkView`; every upstream caller leaves it out and gets exactly
+upstream's component, so dropping the prop restores upstream behaviour. The prop's type
+and the label hook are in `ui/src/components/departments/decisions/interaction-fork-view.ts`;
+the only caller that passes it is `DecisionInteractionAnswer.tsx`.
+
+| File | Hook | What it does |
+| --- | --- | --- |
+| `ui/src/components/AttentionInteractionResolver.tsx` | optional prop `forkView`, passed on to the card; each line marked `// Fork:` | Its loading and "no longer available" texts come from `forkView.label`; a cancelled question calls `forkView.onCancelled` instead of `onResolved`, so the card reads "İptal edildi" |
+| `ui/src/components/IssueThreadInteractionCard.tsx` | optional prop `forkView` in a context provider; `forkView.compact` leaves out the card's frame and header (kind and status badge, title, summary, audience, "proposed by") and the question card's kind badge; each sub-component with words starts with a `// Fork:` comment over its `forkLabel` hook | The pending controls of `ask_user_questions`, `request_checkbox_confirmation` (and its approve / change / reject row), `request_item_verdicts` and `suggest_tasks` read `forkLabel(key, english)`, which returns upstream's English text unless the fork view gives a word |
+| `ui/src/App.tsx` (B4) | the lazy `DecisionDetail` import, the company route `decision-center/:subjectKind/:subjectId` and its `UnprefixedBoardRedirect` route, each under a `// Fork` comment | The decision's own page (`pages/departments/DecisionDetail.tsx`); an address without the company prefix gets it added, as the other fork routes do |
+| `ui/src/index.css` (B1) | the `.status-chip.status-chip-strong` block (light and dark) after upstream's `.status-chip`, under a `/* Fork */` comment | A status chip whose small label stays readable on the light hues (WCAG AA); only fork chips add the class, so upstream's chips are unchanged |
+
+On an upstream sync, a conflict in a `forkLabel(...)` line resolves by taking upstream's
+new line and wrapping its English text again (the keys are in
+`FORK_INTERACTION_LABEL_KEYS`). Both files are in the hook list of plan
+`2026-11-27-vpn-yapi/arayuz-turu.md` §10 ("Tur B'de gerçekte eklenenler"). Tests: upstream's `IssueThreadInteractionCard.test.tsx`
+and `AttentionInteractionResolver.test.ts(x)` (no change without the prop) and
+`interaction-fork-view.test.tsx` (both modes).
+
+Still in English inside the compact controls (upstream text without a hook; more hooks
+would widen the upstream conflict list): the item-verdict progress ("0 of 3 decided",
+"Not decided", the "already applied" note) and its aria-labels; the task-suggestion and
+checkbox selection counts ("2 draft issues", "All 2 draft issues selected", "1 of 3
+options selected") and their validation messages; the per-item "Applying…" chip; the
+answer boxes' aria-labels; and the whole `questionSet` form (`task-chat/QuestionForm.tsx`).
+
+## Decisions only in the Decision Center (UI tour B6)
+
+When a company has rooms, a pending decision asked of a person is answered only in
+the Decision Center. Other pages still show it, with "Karar merkezinde aç / cevapla"
+(a link to `/decision-center/:subjectKind/:subjectId`) instead of answer buttons.
+One switch turns it all off: `DECISIONS_ONLY_IN_CENTER` in `ui/src/lib/fork-decisions.ts`
+(`useDecisionsOnlyInCenter(companyId)` is true only with the switch on and the company's
+rooms set up; it is false while the room list loads or fails, and outside a
+QueryClientProvider, where it fetches nothing).
+
+- **What moves.** A task question moves when it is pending, not addressed to an agent,
+  of a kind the center answers in its card, and routed to a room (`routeId` in the
+  center's list). Questions in a direct chat with an agent and questions asked before
+  the company had rooms are never routed, so they stay answerable where they are. No
+  pending approval keeps one-click Approve / Reject in the Inbox or on the approvals list:
+  a board approval links to the center ("Karar merkezinde aç"); a hire, a strategy
+  approval, a budget stop and any other type link to their own approval page ("Onay
+  sayfasında aç", with the center's reason), where they keep their buttons. Both rules
+  read `answerModeOf` in `components/departments/decisions/decision-card-model.ts`, the
+  center's own rule. Approvals sent back for changes and answered cards stay as before.
+- **Who sees what.** The notice says who decides and how long the card may wait, in the
+  thread too. People who may answer get "Karar merkezinde cevapla"; everyone else gets
+  "Karar merkezinde aç" (the creative and design panel also names who decides). A routed
+  plan confirmation keeps Paperclip's plan preview above the notice in the thread;
+  elsewhere the notice links to the plan ("Planı gör", `#document-plan`).
+- **While it loads.** On a task, a candidate card shows "Karar bilgisi yükleniyor…" until
+  the center's list is known. A task page reads only its own task's open questions
+  (`GET /companies/:companyId/decision-center?view=all&issueId=<task>`, no approvals),
+  never the company's whole list. The list is read once more when it was read before this
+  browser first saw the question (both times on the browser's clock, so a clock that
+  differs from the server's changes nothing). If the list fails, Paperclip's buttons come
+  back so answering stays possible; the list is not read again on every remount
+  (`retryOnMount: false`), only on focus or reconnect. Known gap: while the room list
+  itself loads (a cold deep link to a task, the Inbox or an approval page, before the
+  sidebar's read of the same list is back), the rule is still off, so Paperclip's
+  buttons can show for that one read before the notice replaces them. The server's room
+  check still refuses anyone who does not decide; closing the gap on the approval pages
+  needs a third "loading" answer from `useApprovalAnswerPlace` and its upstream call
+  sites (Inbox, the approval page, the task page's linked approvals), left for a later
+  round.
+- **Fork pages.** The room page (overview and Decisions tab) and the release page's
+  decisions are short rows (question, type, time left, who decides) that open the
+  decision's page; the room page adds "Karar merkezinde aç (bu oda)"
+  (`/decision-center?room=<key>`). The creative item and product design decision panel
+  shows the status, the question and "Karar merkezinde cevapla"; versions, revisions and
+  the chat stay. Components: `ui/src/components/departments/decisions/links/`.
+- **System alerts.** On "Sistem uyarıları" and its queue pages the queue chips count
+  system alerts only, from the desk's own full feed; a queue whose every item moved to
+  the center (such as Questions) is left out, unless it is the one on screen. The queue
+  pages say where approvals and questions went, as the main page does.
+- **Server.** Closing a routed question without an answer runs the same room check as
+  accept and reject: `POST /issues/:id/interactions/:interactionId/cancel`, `.../skip` and,
+  for a person, `.../withdraw` (403 `decision_department_mismatch` for a member who does
+  not decide; its deciders and active owners may; the local board skips the check; the
+  person who asked may still withdraw; agents keep Paperclip's rules: refused by cancel
+  and skip, the creator or assignee may withdraw). It reads only a route of the same task
+  and company, so another task's route is never shown.
+- **Paperclip's card anywhere else.** `IssueThreadInteractionCard` guards itself: any
+  caller that renders it without the center's fork view (Skill Studio's interactions,
+  the apps review queue, the attention rows, the classic and new task threads) gets the
+  notice in place of a routed pending card's controls (so `IssueChatThread.tsx` needs no
+  hook of its own and is upstream's file again;
+  `links/IssueChatThreadRoutedDecision.test.tsx` keeps the classic thread covered); inside the Decision Center
+  (`forkView` set) it keeps its controls and reads nothing for the rule. The task page's
+  linked approvals (activity tab, `IssueDetail.tsx`) follow the Inbox rule: a pending
+  approval keeps its card without Approve / Reject, with "Karar merkezinde aç" (a board
+  approval) or "Onay sayfasında aç" and the center's reason (any other type); an approval
+  sent back for changes stays as it was (`LinkedApprovalGate`).
+- **Known exception** (a file outside this change): the Inbox of the non-streamlined
+  shell (`pages/LegacyInbox.tsx`, shown only when the streamlined UI is off; production
+  uses the streamlined shell) keeps one-click Approve / Reject on its approval rows. The
+  server's room check still guards routed questions there.
+- **Questions from before the rooms.** A pending question asked before the company had
+  rooms is not routed, so it keeps Paperclip's buttons on its task and is also listed and
+  answerable in the center. On the first deploy such cards answer in two places until
+  they are answered; routing them needs a one-off step with the owner's approval.
+- **Governed confirmations.** A confirmation that gates a tool call (`payload.toolAction`,
+  "approve = run"), binds a secret (`payload.secretProposal`) or asks for a connection
+  only its addressee may give (`payload.connectionAuthorization`) is answered in the
+  center with Paperclip's own full card inside the decision card (app, risk, preview,
+  "always allow"), never with the card's buttons or A / R / D (`isGovernedConfirmation`
+  in `decision-card-model.ts`). These cards are created by the services and are not
+  routed, so they leave "Sistem uyarıları" for the center like other questions. Pages
+  outside the center (the apps review queue, task threads) show Paperclip's card for them
+  at once, without reading the center's list (`isCenterQuestionCandidate` leaves them out).
+
+Upstream hooks (each a `// Fork:` comment with one condition or one fork component; the
+switch off restores the upstream behaviour):
+
+| File | Condition | Why |
+| --- | --- | --- |
+| `ui/src/components/IssueThreadInteractionCard.tsx` (the exported card) | `useRoutedDecisionNotice(forkView \|\| shouldHideInteractionCard(interaction) ? null : interaction)` at the top, before upstream's own early return; the notice is returned in place of the card | Every caller outside the Decision Center (Skill Studio, the apps review queue, the attention rows, the task threads) shows a routed pending card's notice instead of its controls; with the center's `forkView` the card is upstream's; a card upstream hides stays hidden |
+| `ui/src/pages/IssueDetail.tsx` (activity tab, linked approvals) | `LinkedApprovalGate` around each `ApprovalCard` (`components/departments/decisions/links/LinkedApprovalGate.tsx`; it clones the card without `onApprove` / `onReject` and adds the center or approval-page banner) | Same rule as the Inbox approval rows: no pending approval keeps Approve / Reject on the task page |
+| `ui/src/components/task-chat/TaskChatInteractionCard.tsx` | `useRoutedDecisionNotice` at the top (short form in the timeline, with the plan preview when the card may show it) | New task view: the thread row and the composer takeover show the notice |
+| `ui/src/components/task-chat/TaskChatCompactInteractionCard.tsx` | same hook at the top | The component with the answer controls stays guarded for any caller |
+| `ui/src/pages/Inbox.tsx` (`ApprovalInboxRow`) | `useApprovalAnswerPlace(approval)` hides Approve / Reject for every pending approval; `InboxApprovalCenterLink` | Inbox approval rows link to the center (board approvals) or to their approval page (every other type) |
+| `ui/src/pages/ApprovalDetail.tsx` | same hook hides Approve / Reject / Request revision; `CenterApprovalBanner` on top | The approval page points to the center; approval-page types keep their buttons |
+| `ui/src/pages/Approvals.tsx` | `useDecisionsOnlyInCenter` + `approvalAnswerPlace` → `CenterApprovalCard` | The approvals list shows the card and where it is answered, no buttons |
+| `ui/src/pages/WhatNeedsMe.tsx` | `useSystemAlertsTitle`: title, breadcrumb, `systemAlertItems` filter, `SystemAlertsIntro`, `SystemAlertsQueueRail` in place of `DecisionQueueRail` | The old Decisions page is "Sistem uyarıları": approvals and questions not asked of an agent leave; failed runs, recovery, join requests, budget alerts, blocked work, reviews and agents' own decisions stay; the queue chips count only those |
+| `ui/src/pages/DecisionQueuePage.tsx` | `useSystemAlertsTitle`: breadcrumb, `systemAlertItems` filter, `SystemAlertsIntro`, `SystemAlertsQueueRail` in place of `DecisionQueueRail` | Same for each queue |
+| `ui/src/components/Sidebar.tsx` | `useDecisionsOnlyInCenter` hides the Decisions row; `SystemAlertsNavItem` | The row reads "Sistem uyarıları", shows only to owners and admins and counts system alerts only |
+| `server/src/routes/issues.ts` (cancel, skip and withdraw routes) | one fork call each, `routedQuestionCloseDenial` (`server/src/services/departments/decision-close-guard.ts`): a person (not the local board; for withdraw, not the one who asked) and a route of this task → `checkResolution`; a refusal goes to the route's own `denyIssueThreadInteractionResolution` | A routed question is closed without an answer only by its deciders or an owner |
+
+Tests: `ui/src/components/departments/decisions/links/*.test.ts(x)` (each hook with rooms
+and without; `CardAndLinkedApprovalGuards.test.tsx` covers the card's own guard and the
+task page's linked approvals with the switch on and off and for a company without rooms,
+and keeps both hooks wired), the room, release, creative and design page tests, upstream's
+`IssueThreadInteractionCard`, `IssueChatThread`, `TaskChatInteractionCard`,
+`AttentionInteractionResolver`, `AttentionQueueRow`, `ReviewQueueCard`, `SkillStudio` and
+`IssueDetail` suites (unchanged behaviour without rooms), and
+`server/src/__tests__/departments-decision-cancel.test.ts`.
+
+## The fork shell (UI tour A)
+
+The company shell opens on Bina and uses the fork's menus. One switch turns it all
+off: `FORK_SHELL_ENABLED` in `ui/src/lib/fork-home.ts` (with `FORK_HOME_PATH =
+"/building"`). `Layout` wraps its tree in `ForkShellProvider`; every hook below reads
+`useForkShellActive()`, so the same components rendered anywhere else (their own tests,
+the legacy shell) keep Paperclip's behaviour.
+
+- **Home (A1).** The index route, the root address, a company switch, the last-page
+  memory's fallback, the archived-company bounce, the contextual sidebar's back button,
+  "Uygulamaya dön" in settings, the phone's Home tab and the palette all go to Bina.
+  A remembered `/dashboard` (the last-page memory, `paperclip.companyPaths`) becomes Bina
+  once per browser (`paperclip.fork.homePathsMigrated`); a later visit to "Eski pano" is
+  remembered as usual. The old dashboard stays at `/dashboard` ("Daha fazla › Eski pano").
+  Bina opens without rooms (the setup guide stands where the rooms go; the "done in 24
+  hours" tile is left out because the server sends those counts only with rooms) and
+  offers "İlk ajanı ekle" (Paperclip's onboarding wizard at its agent step) to a company
+  with no agents.
+- **Left menu (A2, UX list A).** `components/departments/nav/ForkSidebar.tsx` with the
+  rules in `fork-nav-model.ts` and the reads in `useForkShell.ts` (room list, board access
+  snapshot, the viewer's decision counts; the same query keys as the rest of the app).
+  Full menu (owners and admins): Karar merkezi (dark badge: my decisions), Bina, Yol
+  haritası, Ajanların işleri, Gelen kutusu (`FORK_NAV_SHOW_INBOX`, an open owner
+  question), Sohbet, the plugins' rows (Mac Fleet; Paperclip's slots unchanged), every
+  room (light badge: its waiting decisions; without rooms "Odaları kur"), and a closed
+  "Daha fazla" group with Paperclip's other pages at their usual addresses (Görevler,
+  Projeler and starred projects, Kreatif hattı, the old Decisions page / Sistem uyarıları,
+  Durum, Toplantı odası, Rutinler, Çıktılar, Vakalar, Hedefler, Çalışma alanları, Ajanlar,
+  Beceriler, Bağlayıcılar, Denetim, Eski pano). Simple menu (everyone else): Karar merkezi,
+  Bina, Gelen kutusu, Yol haritası (plan §2.2; the marketing deciders' campaigns live
+  there), their own rooms ("Odalar henüz kurulmadı" without rooms) and Sohbet for
+  deciders. The account menu's "Menü: Sade / Tam" changes it per person (kept in this
+  browser, `paperclip.fork.menuMode`); "Daha fazla" stays for owners and admins. Admins
+  get the full menu by default: an admin the plan puts on the simple menu picks "Sade"
+  there once.
+  If the board access read fails, the menu is the owner's (as Paperclip offered every
+  page to everyone; the server still decides what opens). With upstream's Combined
+  Inbox + Task List flag the inbox row is drawn as "Görevler" with the inbox's count
+  (that flag makes the inbox a view of Tasks). In the collapsed icon rail the light
+  counts (rooms, inbox) show as dots.
+- **Setup guide and room-less pages (A3).** `components/departments/setup/`:
+  `RoomsSetupGuide` on Bina and `/rooms/:key` (the setup preview's rooms; owners and
+  admins get "Önce bak" and "Odaları kur" → `/company/settings/rooms?setup=1`, everyone
+  else "Odaları şirket sahibi kurar" and "Karar merkezine git"), `RoomlessBand` on the
+  Karar merkezi, a decision's page (`/decision-center/:kind/:id`), the roadmap, a release,
+  version history, product designs, the creative pipeline and piece, and Ajanların işleri.
+  Those pages read their data without rooms and hide room filters, the room column and
+  "Yeni kampanya" (a campaign belongs to a room). Room words go too (a `roomless` prop):
+  a decision card names only its type, never "Odaya yönlenmemiş" (`DecisionCenterCard`,
+  also on a release's decisions); Bina's decision summary drops its "Odalara göre" line;
+  Ajanların işleri lists every agent in one list and its timeline has no room rows
+  (`AgentsView`, `TimelineView`); the roadmap's box of tasks with no release words its
+  empty state without a room (`RoadmapUnassigned`); a decision's page leaves out the
+  room rules and the similar decisions (both are per room). No page shows the old "Odalar kurulmamış" wall any more.
+- **Settings menu (A4).** `ForkSettingsSidebar`: Kişisel (Profil), Şirket, Çalıştırma and
+  Sunucu, in the viewer's language, a "Kur" chip on "Odalar ve kararlar" without rooms;
+  addresses and the hidden-settings rules are upstream's. Sunucu ("yöneticiler") shows to
+  the company's owners and admins and to instance admins; "Bütün cihazlar ve hesaplar"
+  stays for instance admins, as upstream. Whether "yöneticiler" should mean instance
+  admins only is an open owner question (Paperclip showed these rows to every board member).
+- **Phone menu (A5).** `ForkMobileBottomNav` (English name "Mobile navigation", Turkish
+  "Telefon menüsü"): Ana sayfa (Bina), Kararlar (badge), "+" "Yeni görev" (opens the new
+  task at once while it is the only thing "+" adds; with a second entry such as "Sorun
+  bildir", not built yet, it opens a sheet), Sohbet for people who may chat (otherwise
+  the inbox), Menü (the drawer).
+- **Palette (A6).** `ForkCommandPages`: Bina, Karar merkezi, Yol haritası, each room,
+  Ajanların işleri; "Dashboard" reads "Eski pano".
+- **Inbox badge (A7).** Inside the fork shell approvals are counted in the Karar merkezi
+  badge only (`inboxBadgeApprovals`).
+- **Kreatif hattı in the Kreatif room (UX list A5).** The room that decides creative work
+  has a "Kreatif hattı" tab (`?tab=creative`) with the pipeline; `/creative` stays.
+- **Sistem uyarıları on Ajanların işleri (UX list A4).** Owners and admins see the stuck-work
+  alerts the old Decisions page kept (the same attention feed and filter as "Sistem
+  uyarıları"); "Hepsini gör" opens that page, which stays. The section shows while the
+  page's overview loads or fails too; on its own it reads the feed every five minutes and
+  when the window gets focus again (the sidebar's old Decisions row, when its experimental
+  flag is on, keeps its one-minute refresh of the same query). Without rooms that page
+  also lists approvals and questions, so "Hepsini gör" carries no count there. Room pages
+  do not show a room's own slice of these alerts yet: the attention feed names a task's
+  product but not who holds it, so a room filter could only go by product. Whether the
+  section on Ajanların işleri is enough (UX list A4 also names the room pages) is a
+  question for the owner.
+
+Upstream hooks (each a `// Fork:` line with one condition or one fork call; the switch off
+restores upstream):
+
+| File | Hook |
+| --- | --- |
+| `ui/src/App.tsx` | index route and `CompanyRootRedirect` use `forkHomeOr(...)` |
+| `ui/src/components/Layout.tsx` | `ForkShellProvider` around the tree; the archived-company bounce uses `forkHomeOr` |
+| `ui/src/components/Sidebar.tsx` | `useForkShell(...)`; early return of `ForkSidebar` with upstream's flags and badges while the fork shell is on |
+| `ui/src/components/SidebarCompanyMenu.tsx` | company switch navigates to `useForkHomePath()` |
+| `ui/src/components/SidebarAccountMenu.tsx` | `ForkMenuModeRow` next to the language row (renders nothing outside the fork shell) |
+| `ui/src/components/ContextualSidebarFrame.tsx` | back fallback through `useForkHomePath(fallbackTo)` |
+| `ui/src/components/CompanySettingsSidebar.tsx` | early return of `ForkSettingsSidebar` with upstream's visibility values |
+| `ui/src/components/MobileBottomNav.tsx` | early return of `ForkMobileBottomNav` |
+| `ui/src/components/CommandPalette.tsx` | `ForkCommandPages` above "Pages"; the dashboard item's label from `useForkDashboardLabel()` |
+| `ui/src/lib/company-page-memory.ts` | optional `fallbackPath` (default `/dashboard`) |
+| `ui/src/hooks/useCompanyPageMemory.ts` | `migrateRememberedHomePaths` around the stored paths; `fallbackPath: forkHomeOr(...)` |
+| `ui/src/hooks/useInboxBadge.ts` | `inboxBadgeApprovals(approvals, useForkShellActive())` |
+| `ui/src/components/BreadcrumbBar.tsx` | `useForkShellActive()`; both crumb links go through `resolveForkHomePath(...)`, so the company crumb of the settings, access, connections, import, export, plugin, adapter, join-request and tool pages (`href: "/dashboard"`) opens Bina and every other crumb keeps its address |
+| `ui/src/pages/ProjectDetail.tsx` | archiving a project navigates to `useForkHomePath()`: Bina, not the old dashboard (for example after archiving the Onboarding project) |
+| `ui/src/pages/CompanySettings.tsx` | archiving a company opens the next company at `useForkHomePath()` (Bina) |
+| `tests/e2e/archived-company-url.spec.ts` | the bounce may land on `/building` as well as `/dashboard` |
+| `tests/e2e/sidebar-takeover.spec.ts` | "Back to app" may open `/building`; the home row may be "Building" |
+
+Known exceptions (left as upstream on purpose; each is reached only through a page that
+names the dashboard or a switched-off experiment, and a hook there would widen the
+upstream conflict list): the not-found page's "Open dashboard" button (its "Go home"
+link goes through the root redirect, so it already lands on Bina); the redirects of the
+experimental route gates when their flag is off (`StatusCardsExperimentalGate`,
+`CasesExperimentalGate`, `ConferenceRoomChatGate`, `IsolatedWorkspacesRouteGate`); the
+live dashboard page (`/dashboard/live`) and its links, which belong to the old dashboard;
+and the design guide's own sidebar (`DesignSidebar`). `AgentActionButtons` opens an
+agent's own "dashboard" tab (`/agents/:id/dashboard`), not the company dashboard.
+
+Tests: `ui/src/components/departments/nav/*.test.ts(x)` (four roles × with and without
+rooms, the failed access read, the combined inbox flag, the icon rail, settings, phone,
+palette, Sistem uyarıları, the inbox badge rule, the home routes, the dashboard exits
+(`forkHomeExits.test.tsx`: the breadcrumb hook inside and outside the shell, and the
+archive exits kept wired) and the memory migration), `ui/src/components/departments/setup/RoomsSetupGuide.test.tsx`,
+`ui/src/lib/fork-home.test.ts`, and the fork page tests' no-room cases (Room page,
+release, creative piece and the pages with the band). The upstream unit tests of every
+touched file run unchanged. Two upstream browser tests carry a `// Fork:` line (table
+above); `tests/e2e/new-task-picker-touch.spec.ts` runs unchanged, as the phone menu keeps
+the names it reads ("Mobile navigation", "New Task").
+
 ## Local testing
 
 1. Create an isolated instance (see [Worktree-local Instances](DEVELOPING.md#worktree-local-instances));
@@ -606,6 +1002,8 @@ approval hook, which the issue answer routes call without one.
    - server: `departments-decision-routing`, `departments-decision-outcome`,
      `departments-rooms-creative`, `departments-room-setup`, `departments-flow-waits`, `release-work`, `release-notes`,
      `release-label-format`, `release-from-blocked-script`, `agent-work`,
+     `heartbeat-agent-work-queue-order` (assembled heartbeat with a stand-in adapter),
+     `departments-roadmap-item-access`,
      `agent-integrations`, `agent-integrations-definitions`, `room-rules-brief` (in
      `server/src/__tests__/`), `services/heartbeat/execution-configuration-permission-brief`
      and `openapi-routes`;

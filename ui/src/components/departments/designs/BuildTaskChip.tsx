@@ -9,6 +9,7 @@ import { useToastActions } from "../../../context/ToastContext";
 import { useForkTranslation } from "../../../i18n";
 import { ToneChip } from "../creative/CreativeChips";
 import { designErrorText } from "./design-model";
+import { taskStatusLabel } from "../task-status";
 
 const STATUS_TONE: Record<string, string> = {
   backlog: "--status-task-backlog",
@@ -67,7 +68,7 @@ export function BuildTaskChip({ piece, builderName, canOpen, onOpenRoles }: Buil
         >
           {t("designs.build.task", { task: build.identifier ?? build.title })}
         </Link>
-        <ToneChip tone={STATUS_TONE[status]!}>{t(`designs.build.status.${status}`)}</ToneChip>
+        <ToneChip tone={STATUS_TONE[status]!}>{taskStatusLabel(status, t)}</ToneChip>
         {holder ? <span className="text-xs text-muted-foreground">{t("designs.build.holder", { name: holder })}</span> : null}
       </div>
     );

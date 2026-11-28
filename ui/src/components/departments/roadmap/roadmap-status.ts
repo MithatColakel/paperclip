@@ -9,6 +9,7 @@ import {
   ROADMAP_TERMINAL_STATUSES,
   type PerformanceSummary,
   type ReleasePlatform,
+  type ReleaseStatus,
   type RoadmapChecklistItem,
   type RoadmapItemKind,
   type RoadmapItemStatus,
@@ -144,6 +145,58 @@ export function stepStates(
     status,
     state: index === -1 || position > index ? "upcoming" : position < index ? "done" : "current",
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Fork (roadmap B4): a release's way in the owner's six words
+// ---------------------------------------------------------------------------
+
+/**
+ * The owner's words for a release's way (UX list 2026-11-27, B4): planlandı →
+ * yapılıyor → test → inceleme → mağaza → yayında. They map one to one onto the
+ * stored release statuses, in their order:
+ *
+ *   planned     → `planned`   (planlandı)
+ *   in_progress → `building`  (yapılıyor)
+ *   testing     → `testing`   (test)
+ *   ready       → `review`    (inceleme: tested; the release candidate is checked against the store rules
+ *                              and by the owner's device test before it goes out)
+ *   in_review   → `store`     (mağaza: in the store's review)
+ *   released    → `live`      (yayında)
+ *
+ * `cancelled` has no step.
+ */
+export const RELEASE_FLOW_STEPS = ["planned", "building", "testing", "review", "store", "live"] as const;
+export type ReleaseFlowStep = (typeof RELEASE_FLOW_STEPS)[number];
+
+export const RELEASE_FLOW_STEP_BY_STATUS: Record<Exclude<ReleaseStatus, "cancelled">, ReleaseFlowStep> = {
+  planned: "planned",
+  in_progress: "building",
+  testing: "testing",
+  ready: "review",
+  in_review: "store",
+  released: "live",
+};
+
+export interface ReleaseFlowEntry {
+  step: ReleaseFlowStep;
+  /** The stored status behind the step. */
+  status: RoadmapItemStatus;
+  state: StepState;
+}
+
+/**
+ * A release's steps with the current one marked, the same steps as the
+ * release page's stepper: a release to a platform without a store skips the
+ * store step unless it sits in it. A cancelled release has every step ahead
+ * (`cancelled: true`).
+ */
+export function releaseFlow(status: string, platform?: string | null): { steps: ReleaseFlowEntry[]; cancelled: boolean } {
+  const steps = stepStates("release", status, platform).flatMap((entry) => {
+    const step = RELEASE_FLOW_STEP_BY_STATUS[entry.status as Exclude<ReleaseStatus, "cancelled">];
+    return step ? [{ step, status: entry.status, state: entry.state }] : [];
+  });
+  return { steps, cancelled: status === "cancelled" };
 }
 
 /**

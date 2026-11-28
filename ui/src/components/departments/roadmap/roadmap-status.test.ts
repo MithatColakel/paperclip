@@ -9,9 +9,12 @@ import {
 import enRoadmap from "../../../i18n/fork/en/roadmap.json";
 import trRoadmap from "../../../i18n/fork/tr/roadmap.json";
 import {
+  RELEASE_FLOW_STEPS,
+  RELEASE_FLOW_STEP_BY_STATUS,
   STATUS_TONES,
   TONE_SURFACE,
   canCancel,
+  releaseFlow,
   checklistOwnerRole,
   checklistProgress,
   checklistStepId,
@@ -261,5 +264,56 @@ describe("small helpers", () => {
     expect(formatMetricValue(12.5, "%", "tr-TR")).toBe("%12,5");
     expect(formatMetricValue(8950, null, "tr-TR")).toBe("8.950");
     expect(formatMetricValue(3.456, "sn", "en-US")).toBe("3.46 sn");
+  });
+});
+
+describe("a release's flow in the owner's words (roadmap B4)", () => {
+  it("maps every release status but cancel to one of the six steps, in order", () => {
+    expect(RELEASE_FLOW_STEPS).toEqual(["planned", "building", "testing", "review", "store", "live"]);
+    const mapped = RELEASE_STATUSES.flatMap((status) => (status === "cancelled" ? [] : [RELEASE_FLOW_STEP_BY_STATUS[status]]));
+    expect(mapped).toEqual(RELEASE_FLOW_STEPS);
+  });
+
+  it("marks the steps behind, the current one and the ones ahead", () => {
+    const { steps, cancelled } = releaseFlow("ready", "ios");
+    expect(cancelled).toBe(false);
+    expect(steps.map((entry) => `${entry.step}:${entry.state}`)).toEqual([
+      "planned:done",
+      "building:done",
+      "testing:done",
+      "review:current",
+      "store:upcoming",
+      "live:upcoming",
+    ]);
+    expect(steps.find((entry) => entry.step === "store")?.status).toBe("in_review");
+    expect(releaseFlow("released", "ios").steps.every((entry) => entry.state !== "upcoming")).toBe(true);
+  });
+
+  it("skips the store for a release that never goes through one, unless it sits there", () => {
+    expect(releaseFlow("testing", "panel").steps.map((entry) => entry.step)).toEqual([
+      "planned",
+      "building",
+      "testing",
+      "review",
+      "live",
+    ]);
+    expect(releaseFlow("in_review", "server").steps.map((entry) => entry.step)).toContain("store");
+    // An unknown platform may still be a store app.
+    expect(releaseFlow("planned", null).steps).toHaveLength(6);
+  });
+
+  it("has every step ahead for a cancelled release", () => {
+    const { steps, cancelled } = releaseFlow("cancelled", "ios");
+    expect(cancelled).toBe(true);
+    expect(steps.every((entry) => entry.state === "upcoming")).toBe(true);
+  });
+
+  it("names every step in both languages", () => {
+    for (const step of RELEASE_FLOW_STEPS) {
+      expect(trRoadmap.roadmap.flow.steps[step]).toBeTruthy();
+      expect(enRoadmap.roadmap.flow.steps[step]).toBeTruthy();
+    }
+    expect(trRoadmap.roadmap.flow.steps.review).toBe("İnceleme");
+    expect(trRoadmap.roadmap.flow.steps.store).toBe("Mağaza");
   });
 });

@@ -10,6 +10,8 @@ import { shouldHideInteractionCard } from "@/lib/issue-thread-interactions";
 import { TaskChatCompactInteractionCard } from "./TaskChatCompactInteractionCard";
 import { TaskChatPlanPreviewCard } from "./TaskChatPlanPreviewCard";
 import type { TaskChatInteractionItem } from "./task-chat-model";
+// Fork (UI tour B6): a routed pending card is answered in the Karar merkezi.
+import { useRoutedDecisionNotice } from "@/components/departments/decisions/links/useRoutedDecisionNotice";
 
 type InteractionCardProps = Omit<
   ComponentProps<typeof IssueThreadInteractionCard>,
@@ -47,6 +49,9 @@ export function TaskChatInteractionCard({
   ...cardProps
 }: TaskChatInteractionCardProps) {
   const interaction = item.interaction;
+  // Fork (UI tour B6): with rooms, a routed pending card shows "Karar merkezinde cevapla" (lib/fork-decisions.ts).
+  const forkCenterNotice = useRoutedDecisionNotice(interaction, { anchorId: `interaction-${interaction.id}`, compact: presentation === "timeline", planDocument: showPlanPreview ? planDocument : null });
+  if (forkCenterNotice) return forkCenterNotice;
   if (presentation === "timeline" && showUnansweredQuestion && !shouldHideInteractionCard(interaction) && interaction.kind === "ask_user_questions" && interaction.status === "pending") {
     const prompt = interaction.payload.questionSet?.questions[0]?.prompt ?? interaction.payload.questions[0]?.prompt ?? interaction.title ?? "Question";
     return (

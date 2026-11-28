@@ -2705,6 +2705,17 @@ span.paperclip-mention-chip[data-mention-kind="external-object"] {
   color: color-mix(in srgb, var(--sc) 70%, white);
   border-color: color-mix(in srgb, var(--sc) 48%, transparent);
 }
+/* Fork (departments, Decision Center): a status chip whose small label stays
+   readable on the light hues too. With 82% of a grey, amber or green hue the
+   light-mode label sits near 3:1 on the chip's own fill; half the hue keeps it
+   above WCAG AA (at least 6.3:1 for every --status-task-* hue). Dark mode keeps
+   `.status-chip`'s values, which already pass. */
+.status-chip.status-chip-strong {
+  color: color-mix(in srgb, var(--sc) 50%, black);
+}
+.dark .status-chip.status-chip-strong {
+  color: color-mix(in srgb, var(--sc) 70%, white);
+}
 .status-fill {
   background-color: var(--sc);
 }

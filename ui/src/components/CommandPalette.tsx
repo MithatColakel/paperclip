@@ -36,6 +36,8 @@ import {
   Search,
 } from "lucide-react";
 import { Identity } from "./Identity";
+// Fork (UI tour A6): the fork's pages and the old dashboard's name inside the fork shell.
+import { ForkCommandPages, useForkDashboardLabel } from "./departments/nav/ForkCommandPages";
 import { agentUrl, projectUrl } from "../lib/utils";
 import {
   SEARCH_OPERATOR_QUICK_FILTERS,
@@ -106,6 +108,8 @@ export function CommandPalette() {
   });
   const { enabled: combinedInboxTasksEnabled } = useCombinedInboxTasksEnabled();
   const fileViewerEnabled = experimentalSettings?.enableExperimentalFileViewer === true;
+  // Fork (UI tour A6): "Eski pano" inside the fork shell, null elsewhere.
+  const forkDashboardLabel = useForkDashboardLabel();
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -355,10 +359,13 @@ export function CommandPalette() {
 
         <CommandSeparator />
 
+        {/* Fork (UI tour A6): Bina, Karar merkezi, Yol haritası, the rooms and Ajanların işleri. */}
+        <ForkCommandPages open={open} onGo={go} />
+
         <CommandGroup heading="Pages">
           <CommandItem onSelect={() => go("/dashboard")}>
             <LayoutDashboard className="mr-2 h-4 w-4" />
-            Dashboard
+            {forkDashboardLabel ?? "Dashboard"}
           </CommandItem>
           <CommandItem onSelect={() => go(combinedInboxTasksEnabled ? "/issues?view=mine" : "/inbox")}>
             <Inbox className="mr-2 h-4 w-4" />

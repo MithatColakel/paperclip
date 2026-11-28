@@ -89,7 +89,7 @@ describe("room waits", () => {
         NOW,
         tr,
       ),
-    ).toBe("Bekleme süresi: 1 gün · Sürüm: Panel 2.0 · Durum: Birikmiş");
+    ).toBe("Bekleme süresi: 1 gün · Sürüm: Panel 2.0 · Durum: Başlatılmadı");
     expect(
       waitTaskDetails(task({ roadmapItem: { id: "c", kind: "campaign", title: "Black Friday" } }), NOW, en),
     ).toBe("Wait time: 4 d · Campaign: Black Friday");

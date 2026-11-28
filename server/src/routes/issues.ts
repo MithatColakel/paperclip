@@ -1,5 +1,5 @@
 import { taskInterruptionPresentation, taskInterruptionPresentations } from "../services/task-interruption-presentation.js";
-import { assertAttachmentNotInDesignHistory, assertIssueNotInDesignHistory, decisionRoutingService, recordDecisionOutcomeOnAnswer } from "../services/departments/index.js";
+import { assertAttachmentNotInDesignHistory, assertIssueNotInDesignHistory, decisionRoutingService, recordDecisionOutcomeOnAnswer, routedQuestionCloseDenial } from "../services/departments/index.js";
 // Fork (release-work): release tasks are done, not blocked; a blocked task says what it waits for.
 import { afterIssueUpdateReleaseWork, blockedNeedsWaitErrorFor, issueWaitService, releaseWorkIssueUpdateFields, takeIssueWaitReason } from "../services/departments/issue-waits.js";
 import { parseObject } from "../adapters/utils.js";
@@ -18016,6 +18016,9 @@ export function issueRoutes(
         ))
       )
         return;
+      // Fork: a person withdraws a routed question they did not ask only as its decider or an owner (departments/decision-close-guard.ts).
+      const forkCloseDenial = await routedQuestionCloseDenial(db, req.actor, issue, interactionId, current.createdByUserId ?? null);
+      if (forkCloseDenial) { denyIssueThreadInteractionResolution(res, forkCloseDenial); return; }
       await assertPendingReviewInteractionVerdictAllowed(req, issue, current);
 
       const actor = getActorInfo(req);
@@ -18140,6 +18143,9 @@ export function issueRoutes(
         return;
       }
       assertBoard(req);
+      // Fork: a routed question is skipped only by its deciders or a company owner (departments/decision-close-guard.ts).
+      const forkCloseDenial = await routedQuestionCloseDenial(db, req.actor, issue, interactionId);
+      if (forkCloseDenial) { denyIssueThreadInteractionResolution(res, forkCloseDenial); return; }
 
       const actor = getActorInfo(req);
       const interaction = await issueThreadInteractionService(
@@ -18200,6 +18206,9 @@ export function issueRoutes(
       assertBoard(req);
 
       const actor = getActorInfo(req);
+      // Fork: a routed question is cancelled only by its deciders or a company owner (departments/decision-close-guard.ts).
+      const forkCloseDenial = await routedQuestionCloseDenial(db, req.actor, issue, interactionId);
+      if (forkCloseDenial) { denyIssueThreadInteractionResolution(res, forkCloseDenial); return; }
       let nativeRunId: string | null = null;
       const interaction = await issueThreadInteractionService(
         db,

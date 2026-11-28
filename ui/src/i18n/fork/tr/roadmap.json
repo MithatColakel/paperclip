@@ -7,7 +7,6 @@
     "newRelease": "Yeni sürüm",
     "newCampaign": "Yeni kampanya",
     "loadError": "Yol haritası yüklenemedi.",
-    "notEnabledText": "Yol haritası, şirketin odaları kurulunca açılır.",
     "viewLabel": "Görünüm",
     "views": {
       "timeline": "Zaman çizelgesi",
@@ -48,7 +47,7 @@
     "emptyRoomTitle": "Bu odada plan yok",
     "emptyRoomText": "Tümü seçeneğiyle bütün planları görebilirsin.",
     "undatedTitle": "Tarihsiz",
-    "undatedText": "Tarihi olmayan planlar çizelgede görünmez. Tarih vermek için planı aç.",
+    "undatedText": "Bu planlar çizelgede yok, çünkü tarihleri yok. Tarih vermek için planı aç.",
     "columns": {
       "plan": "Plan",
       "kind": "Tür",
@@ -62,10 +61,40 @@
     "unassigned": {
       "title": "Sürüme bağlanmamış işler",
       "text": "Açık olup henüz bir sürüme girmemiş işler, ürüne göre. Henüz sürümü olmayan ürünler de sayılır.",
+      "textPick": "Açık olup henüz bir sürüme girmemiş işler, ürüne göre. Bir işi tek tıkla bir sürüme koyabilirsin; yanlışsa bildirimden geri alırsın.",
       "none": "Ürünlerin açık işlerinin hepsi bir sürümde.",
       "noProduct": "Ürünsüz işler",
       "count_one": "{{count}} iş",
-      "count_other": "{{count}} iş"
+      "count_other": "{{count}} iş",
+      "target": "Konulacak sürüm",
+      "put": "Sürüme koy",
+      "putLabel": "Sürüme koy: {{task}} → {{release}}",
+      "putting": "Konuluyor…",
+      "putDone": "İş sürüme kondu",
+      "putDoneBody": "{{task}} → {{release}}",
+      "putError": "İş sürüme konamadı: {{message}}",
+      "refusedWaiting": "Bu sürümde bu işi bekleyen iş var: {{tasks}}. Bekleyen iş ile beklediği iş aynı sürüme girmez.",
+      "refusedBlockers": "Bu iş bekliyor ve beklediği iş bu sürümde: {{tasks}}. Bekleyen iş ile beklediği iş aynı sürüme girmez.",
+      "noRelease": "Bu ürünün açık sürümü yok.",
+      "newRelease": "Yeni sürüm aç",
+      "showLess": "Daha az göster",
+      "productTasks": "Ürünün işleri",
+      "noRoom": "Odası yok",
+      "empty": "Bu odanın ürünlerinde sürüme bağlanmamış açık iş yok.",
+      "undo": "Geri al",
+      "undone": "İş sürümden geri alındı",
+      "undoError": "Geri alınamadı: {{message}}",
+      "targetEnd": "bitiş {{date}}",
+      "targetPick": "Sürüm seç",
+      "earlyGroup": "Planlanan ya da yapılan sürümler",
+      "lateGroup": "Testte ya da yayına yakın sürümler",
+      "lateOnly": "Açık sürümlerin hepsi testte ya da yayına yakın. Bir işi yine de koymak için sürümü seç ya da yeni sürüm aç.",
+      "showMore": "Daha fazla göster",
+      "shown": "{{shown}} / {{total}} iş görünüyor",
+      "loadingMore": "Yükleniyor…",
+      "loadMoreError": "Daha fazla iş yüklenemedi: {{message}}",
+      "createdStay": "Sürüm açıldı. İşleri bu listeden ona koyabilirsin.",
+      "undoMoved": "İş artık o sürümde değil; geri alınacak bir şey yok."
     },
     "rowRule": {
       "title": "Satır kuralı",
@@ -274,7 +303,7 @@
           "action": "Yeniden aç",
           "actionLabel": "Yeniden aç: {{title}}",
           "title": "İş yeniden açılsın mı?",
-          "text": "{{task}} yeniden “Sırada” olur. Atanan, neyi düzeltmesi gerektiğini notundan okur.",
+          "text": "{{task}} yeniden “Yapılacak” olur. Atanan, neyi düzeltmesi gerektiğini notundan okur.",
           "note": "Neden yeniden açılıyor?",
           "noteHint": "Örneğin: Cihaz testinde düğme kesik göründü.",
           "noteRequired": "Kısa bir not yaz.",
@@ -335,15 +364,6 @@
           "error": "Eklenemedi: {{message}}"
         },
         "actionsHelpCampaign": "Biten bir iş beğenilmezse işi yeniden aç ya da düzeltme görevi aç."
-      },
-      "taskStatus": {
-        "backlog": "Birikmiş",
-        "todo": "Sırada",
-        "in_progress": "Yapılıyor",
-        "in_review": "İncelemede",
-        "done": "Bitti",
-        "blocked": "Bekliyor",
-        "cancelled": "İptal"
       },
       "priority": {
         "critical": "Kritik",
@@ -547,6 +567,74 @@
       "target": "Hedef: {{date}}",
       "noTarget": "Hedef tarih yok",
       "tasksDone": "{{done}}/{{total}} iş bitti"
+    },
+    "estimate": {
+      "legend": "Tahmini tarih",
+      "mark": "tahmini",
+      "startNote": "başlangıç tahmini",
+      "targetNote": "bitiş tahmini",
+      "bothNote": "tarihler tahmini",
+      "dated": "{{date}} (tahmini)",
+      "how": {
+        "first_task_started": "Başlangıç: ilk işin başladığı gün.",
+        "first_task_linked": "Başlangıç: ilk işin sürüme girdiği gün. Henüz başlayan iş yok.",
+        "released": "Bitiş: sürümün yayınlandığı gün.",
+        "no_open_tasks": "Açık iş kalmadı; bitiş bugün sayılır.",
+        "pace_release_one": "Bitiş tahmini: son {{days}} günde bu sürümde günde ortalama {{pace}} iş bitti. {{count}} açık iş kaldı.",
+        "pace_release_other": "Bitiş tahmini: son {{days}} günde bu sürümde günde ortalama {{pace}} iş bitti. {{count}} açık iş kaldı.",
+        "pace_product_one": "Bitiş tahmini: bu sürümde son günlerde iş bitmedi, ürünün hızı kullanıldı. Son {{days}} günde günde ortalama {{pace}} iş bitti. {{count}} açık iş kaldı.",
+        "pace_product_other": "Bitiş tahmini: bu sürümde son günlerde iş bitmedi, ürünün hızı kullanıldı. Son {{days}} günde günde ortalama {{pace}} iş bitti. {{count}} açık iş kaldı.",
+        "noEnd": "Bitiş tahmini yok: son {{days}} günde bu üründe biten iş yok.",
+        "wait_until": "Bekleyen bir iş {{date}} tarihini bekliyor; sürüm bu tarihten önce bitmez.",
+        "queued_one": "Aynı ürünün önceki sürümlerinde {{count}} açık iş var; bu sürüm onlardan sonra sayıldı.",
+        "queued_other": "Aynı ürünün önceki sürümlerinde {{count}} açık iş var; bu sürüm onlardan sonra sayıldı."
+      }
+    },
+    "flow": {
+      "label": "Sürümün akışı",
+      "labelNow": "Sürümün akışı, şu an: {{step}}",
+      "steps": {
+        "planned": "Planlandı",
+        "building": "Yapılıyor",
+        "testing": "Test",
+        "review": "İnceleme",
+        "store": "Mağaza",
+        "live": "Yayında"
+      },
+      "now": "şu an",
+      "stepTitle": "{{step}} · durum: {{status}}",
+      "cancelled": "İptal edildi",
+      "nowStatus": "şu an ({{status}})",
+      "stepStatus": "durum: {{status}}"
+    },
+    "work": {
+      "title": "Sürümler",
+      "text": "Her sürümün akışı, işleri ve neyin beklediği.",
+      "tasks": "İşler",
+      "dates": "Tarih",
+      "noTasks": "Henüz iş yok",
+      "done_one": "{{count}} bitti",
+      "done_other": "{{count}} bitti",
+      "open_one": "{{count}} açık",
+      "open_other": "{{count}} açık",
+      "waiting_one": "{{count}} bekliyor",
+      "waiting_other": "{{count}} bekliyor",
+      "waitingTitle": "Bekleyen işler",
+      "moreWaiting_one": "{{count}} iş daha bekliyor, sürüm sayfasında görünür.",
+      "moreWaiting_other": "{{count}} iş daha bekliyor, sürüm sayfasında görünür.",
+      "roomFromProduct": "Oda, sürümün ürününden geliyor.",
+      "noRoom": "Odası yok",
+      "unassignedAgent": "Atanmadı",
+      "openRelease": "Sürümü aç",
+      "roomFromProductShort": "ürününden",
+      "taskList": "İşler ({{count}})",
+      "taskListLabel": "Sürümün işleri",
+      "moreTasks_one": "{{count}} iş daha var, sürüm sayfasında görünür.",
+      "moreTasks_other": "{{count}} iş daha var, sürüm sayfasında görünür."
+    },
+    "undatedReason": {
+      "noTasks": "İşi yok, tarih tahmin edilemez",
+      "cancelled": "İptal edildi, tarih tahmin edilmez"
     }
   }
 }

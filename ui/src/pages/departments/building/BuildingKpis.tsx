@@ -5,6 +5,7 @@ import type {
   RoadmapItemSummary,
 } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
+import { cn } from "../../../lib/utils";
 import { useForkTranslation } from "../../../i18n";
 import { formatDeadline } from "../../../components/departments/DecisionCenterCard";
 import { StatTile } from "../../../components/departments/rooms/RoomVisuals";
@@ -36,6 +37,11 @@ interface BuildingKpisProps {
   /** The roadmap could not be loaded and nothing is cached. */
   releasesFailed: boolean;
   now: Date;
+  /**
+   * Fork (UI tour A1): the company has no rooms yet. The "done in 24 hours" tile is left out: the server
+   * sends those counts (`totals`) only once rooms exist, and a missing count must not read as a failure.
+   */
+  roomless?: boolean;
 }
 
 /** The four numbers under the summary, all read from the API. A failed read shows "—", never a zero. */
@@ -50,6 +56,7 @@ export function BuildingKpis({
   readyReleases,
   releasesFailed,
   now,
+  roomless = false,
 }: BuildingKpisProps) {
   const { t, i18n } = useForkTranslation();
   const failedNote = t("building.sectionError");
@@ -104,7 +111,10 @@ export function BuildingKpis({
   }
 
   return (
-    <section aria-label={t("building.kpi.label")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <section
+      aria-label={t("building.kpi.label")}
+      className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2", roomless ? "xl:grid-cols-3" : "xl:grid-cols-4")}
+    >
       <StatTile
         label={t("building.kpi.myDecisions")}
         value={decisionValue}
@@ -112,19 +122,21 @@ export function BuildingKpis({
         note={decisionNote}
       />
       <StatTile label={t("building.kpi.running")} value={runningValue} note={runningNote} />
-      <StatTile
-        label={t("building.kpi.done")}
-        value={done}
-        note={
-          !totals
-            ? failedNote
-            : totals.doneLast24h === 0
-              ? t("building.kpi.noneDone")
-              : doneRooms.length > 0
-                ? t("building.kpi.byRoom", { rooms: doneRooms.map((room) => `${room.name} ${room.count}`).join(" · ") })
-                : undefined
-        }
-      />
+      {roomless ? null : (
+        <StatTile
+          label={t("building.kpi.done")}
+          value={done}
+          note={
+            !totals
+              ? failedNote
+              : totals.doneLast24h === 0
+                ? t("building.kpi.noneDone")
+                : doneRooms.length > 0
+                  ? t("building.kpi.byRoom", { rooms: doneRooms.map((room) => `${room.name} ${room.count}`).join(" · ") })
+                  : undefined
+          }
+        />
+      )}
       <StatTile
         label={t("building.kpi.ready")}
         value={readyReleases ? readyReleases.length : UNKNOWN}

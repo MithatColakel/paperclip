@@ -47,6 +47,9 @@ import { DecisionQueueRail } from "../components/DecisionQueueRail";
 import { DecisionDateChips, type AttentionCustomRange } from "../components/DecisionDateChips";
 import { DecisionResolver } from "../components/DecisionResolver";
 import { IssueGroupHeader } from "../components/IssueGroupHeader";
+// Fork (UI tour B6): with rooms this page is "Sistem uyarıları"; approvals and questions are in the Karar merkezi.
+import { SystemAlertsIntro, SystemAlertsQueueRail, useSystemAlertsTitle } from "../components/departments/decisions/links/SystemAlerts";
+import { systemAlertItems } from "../components/departments/decisions/links/decision-link-model";
 
 /** Curtain rows never expand; module-level so memoized rows see one identity. */
 const noopToggleExpand = () => {};
@@ -87,6 +90,8 @@ function findScrollContainer(element: HTMLElement | null): HTMLElement | null {
 export function WhatNeedsMe() {
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  // Fork (UI tour B6): "Sistem uyarıları" while the company has rooms (lib/fork-decisions.ts); null otherwise.
+  const forkSystemAlertsTitle = useSystemAlertsTitle(selectedCompanyId);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selectedAttentionId, setSelectedAttentionId] = useState<string | null>(null);
   // How the current selection was made. The selection ring is the keyboard
@@ -137,8 +142,8 @@ export function WhatNeedsMe() {
   );
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "Decisions" }]);
-  }, [setBreadcrumbs]);
+    setBreadcrumbs([{ label: forkSystemAlertsTitle ?? "Decisions" }]);
+  }, [setBreadcrumbs, forkSystemAlertsTitle]);
 
   // Re-hydrate per-company preferences when the company changes.
   useEffect(() => {
@@ -206,7 +211,10 @@ export function WhatNeedsMe() {
     setPendingRestore(new Set());
   }, [feed?.generatedAt]);
 
-  const allItems = useMemo(() => feed?.items ?? [], [feed]);
+  const allItems = useMemo(
+    () => systemAlertItems(feed?.items ?? [], forkSystemAlertsTitle !== null), // Fork (UI tour B6)
+    [feed, forkSystemAlertsTitle],
+  );
 
   const isServerHidden = (item: AttentionItem) => item.dismissal != null && item.dismissal.isActive;
 
@@ -521,7 +529,8 @@ export function WhatNeedsMe() {
   return (
     <div ref={rootRef} className="max-w-3xl space-y-4">
       <div className="space-y-4">
-        <h1 className="text-xl font-bold">Decisions</h1>
+        <h1 className="text-xl font-bold">{forkSystemAlertsTitle ?? "Decisions"}</h1>
+        {forkSystemAlertsTitle ? <SystemAlertsIntro /> : null}
         <DecisionsToolbar
           query={searchQuery}
           onQueryChange={setSearchQuery}
@@ -539,7 +548,9 @@ export function WhatNeedsMe() {
       {/* Queue quicklinks + date-range chips (§4.1–§4.2). The rail self-hides
           when the company has no queues; the chips filter the desk server-side. */}
       <div className="space-y-2">
+        {forkSystemAlertsTitle ? <SystemAlertsQueueRail companyId={selectedCompanyId} activeQueueKey={null} /> : ( // Fork (UI tour B6): system-alert counts
         <DecisionQueueRail companyId={selectedCompanyId} activeQueueKey={null} />
+        )}
         <DecisionDateChips
           value={dateRange}
           custom={customRange}

@@ -13,6 +13,13 @@ document, so native `search_api` finds it and `call_api` can reach it under the
 route's own checks. Follow the [map contract](../README.md) for format,
 permission checks, evidence and maintenance.
 
+Routes of `server/src/routes/departments.ts` that belong to other features are mapped in their
+own companions: releases and campaigns in [roadmap](roadmap.md) (the `PUT /api/issues/{id}/roadmap-item`
+boundary is under `roadmap/task-links`; route-level evidence: the
+[link access suite](../../server/src/__tests__/departments-roadmap-item-access.test.ts)), creative
+pieces in [creative](creative.md). The B6 "only in the Decision Center" rule changes only which page
+shows answer buttons; it changes no API access.
+
 ## `rooms`
 
 Capability ID: `departments/rooms`.
@@ -116,27 +123,65 @@ Review: `baseline`.
 
 API: `present` — representative operation IDs:
 
-- `GET /api/companies/{companyId}/decision-center`.
+- `GET /api/companies/{companyId}/decision-center` (`view=mine|all`, with `issueId` for one task's questions; `view=history&days=` for the decisions the viewer gave).
+- `GET /api/companies/{companyId}/decision-center/items/{subjectKind}/{subjectId}` (one decision with its context).
 - `POST /api/issues/{id}/interactions/{interactionId}/accept`, `/reject` (with `decisionChangesRequested`), `/respond`.
+- `POST /api/issues/{id}/interactions/{interactionId}/cancel`, `/skip` and `/withdraw` (closing a routed question without an answer).
 - `GET /api/issues/{id}/decision-outcomes`.
 
 Agent access: `restricted` — the Decision Center and answering a routed decision are for people:
-the list is board-only and an agent answering a routed question gets 403
-`decision_requires_person`. Agents read how their task's decisions ended through
-`GET /api/issues/{id}/decision-outcomes` (REST or native `call_api`).
+the list and its history view are board-only (a signed-in user; agents get 403) and an agent
+answering a routed question gets 403 `decision_requires_person`. Agents read how their task's decisions ended through
+`GET /api/issues/{id}/decision-outcomes` (REST or native `call_api`). The detail of one decision is
+read-only and open to agents with company-wide read access, as a release's detail is: it names the
+task, its release, the room's rules and its people's comments; its `delegationHint` is never set for
+an agent (no signed-in person), and the suggested rule is written only by a person through
+`POST /api/departments/{id}/standing-rules`.
 
 Policy: a routed decision is answered by its deciders or a company owner (403
-`decision_department_mismatch` for other members); the outcome (`approved`, `rejected`,
-`changes_requested`, `answered`, `expired`, `cancelled`) is recorded on the route. Decision
-outcomes require read access to the task.
+`decision_department_mismatch` for other members). The same rule closes one without an
+answer (UI tour B6): `cancel`, `skip` and a person's `withdraw` of a question routed to a room
+answer 403 `decision_department_mismatch` to a member who does not decide it; its deciders and
+active owners may; the person who asked may still withdraw it; the local board skips the check;
+only a route of the same task and company is read. Agents keep Paperclip's rules (refused by
+`cancel` and `skip`, the creator or current assignee may `withdraw`). The outcome (`approved`, `rejected`,
+`changes_requested`, `answered`, `expired`, `cancelled`) is recorded on the route. The list
+leaves out questions on tasks the caller may not read (`issueReadSqlCondition`) and approvals
+they may not read (`approvalReadSqlCondition`, as the approval routes judge them), and counts only
+what it lists; each item's `viewerCanAnswer` follows the answer routes from the request's actor
+(a release's detail does the same). The history view (`days` 1–90, default 30, else 400
+`invalid_query`) is read-only and lists only the caller's own answers (questions they resolved,
+approvals they decided, and their decisions on approvals resubmitted or decided again since,
+read from the approval routes' own activity entries by approval id) under the same two
+predicates. No payload or run output is in it; card questions, notes and wait notes are returned
+as written (not run-secret redacted, unlike the detail page), with task titles, statuses and
+names. Decision
+outcomes require read access to the task. The detail keeps the company-wide read boundary of
+[the read boundary](../../server/src/routes/departments-read-boundary.ts): a key scoped to one task
+or test gets 403 `scoped_key_denied` and a low-trust agent 403 `task_list_access_denied`; a question
+on a task the caller may not read (`issueReadSqlCondition`), an approval the caller may not read, a
+subject of another company or a malformed path answers 404 `not_found`. The task's run secrets are redacted from the whole detail. Its parent task and similar
+decisions follow the same predicates; comments are human comments only, redacted like the task's
+comment list, and payloads stay out except in the open item as the Decision Center returns it.
 
 Evidence: `source-only` — [routes](../../server/src/routes/departments.ts), the
-[outcome service](../../server/src/services/departments/decision-outcome.ts) and the
-[outcome suite](../../server/src/__tests__/departments-decision-outcome.test.ts).
+[outcome service](../../server/src/services/departments/decision-outcome.ts), the
+[outcome suite](../../server/src/__tests__/departments-decision-outcome.test.ts), the
+[detail service](../../server/src/services/departments/decision-detail.ts) and the
+[detail suite](../../server/src/__tests__/departments-decision-detail.test.ts) (route-level: standard
+agent 200 without a suggestion, low-trust agent and scoped keys 403, private task 404), the
+[answer suite](../../server/src/__tests__/departments-decision-center-answer.test.ts) (approvals linked
+to a private task left out), the [history suite](../../server/src/__tests__/departments-decision-history.test.ts)
+(agent 403, another company's member 403, private tasks and approvals left out, a request for
+changes still listed after the agent's resubmit) and the
+[cancel, skip and withdraw suite](../../server/src/__tests__/departments-decision-cancel.test.ts)
+(a member who does not decide 403, deciders, owners and the local board allowed, the person or
+agent who asked may withdraw, another task's route not read), with the
+[close guard](../../server/src/services/departments/decision-close-guard.ts).
 
 Verification: `not-run` — answer a routed card with "change it" as its decider, then as the
 agent read `changes_requested` from the outcomes route; assert the agent's own answer attempt is
-refused.
+refused, and that `GET /api/companies/{companyId}/decision-center?view=history` answers 403 to the agent.
 
 Gaps: none for the people-only boundary, which is intended.
 

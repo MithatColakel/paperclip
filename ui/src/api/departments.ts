@@ -1,4 +1,8 @@
 import type { DecisionCenterResponse, DepartmentsResponse, IssueThreadInteraction } from "@paperclipai/shared";
+// Fork (decision detail, UI tour B4).
+import type { DecisionDetail, DecisionSubjectKind } from "@paperclipai/shared";
+// Fork (UI tour B5): the decisions a person gave and what happened since.
+import type { DecisionHistoryResponse } from "@paperclipai/shared";
 import { api } from "./client";
 
 export type DecisionCenterView = "mine" | "all";
@@ -10,9 +14,24 @@ export type DecisionCenterView = "mine" | "all";
 export const departmentsApi = {
   list: (companyId: string) =>
     api.get<DepartmentsResponse>(`/companies/${encodeURIComponent(companyId)}/departments`),
-  decisionCenter: (companyId: string, view: DecisionCenterView) =>
+  // Fork (final review): `issueId` reads one task's open questions only (the task page's notice).
+  decisionCenter: (companyId: string, view: DecisionCenterView, options: { issueId?: string } = {}) =>
     api.get<DecisionCenterResponse>(
-      `/companies/${encodeURIComponent(companyId)}/decision-center?view=${view}`,
+      `/companies/${encodeURIComponent(companyId)}/decision-center?view=${view}${
+        options.issueId ? `&issueId=${encodeURIComponent(options.issueId)}` : ""
+      }`,
+    ),
+  // Fork (UI tour B5): the decisions the signed-in person gave in the last `days` days (1–90) and what happened since.
+  // Query keys: `decisionHistoryKeys` in components/departments/decisions/decision-history-model.ts.
+  decisionHistory: (companyId: string, days: number) =>
+    api.get<DecisionHistoryResponse>(
+      `/companies/${encodeURIComponent(companyId)}/decision-center?view=history&days=${encodeURIComponent(String(days))}`,
+    ),
+  // Fork (decision detail, UI tour B4): one decision, open or answered, with its context.
+  // Query keys: `decisionDetailKeys` in components/departments/decisions/detail/decision-detail-model.ts.
+  decisionDetail: (companyId: string, subjectKind: DecisionSubjectKind, subjectId: string) =>
+    api.get<DecisionDetail>(
+      `/companies/${encodeURIComponent(companyId)}/decision-center/items/${encodeURIComponent(subjectKind)}/${encodeURIComponent(subjectId)}`,
     ),
   /**
    * Says no to a board question. `changesRequested` is "no, change it and ask

@@ -59,12 +59,11 @@
     "title": "Decision center",
     "subtitle": "Decisions that come to you. Every card asks one question; details stay folded at the bottom.",
     "tabs": {
+      "label": "View",
       "mine": "For me",
-      "all": "All rooms"
+      "all": "All rooms",
+      "history": "Decisions I made"
     },
-    "notEnabledTitle": "Rooms are not set up",
-    "notEnabledText": "Decisions are routed to rooms once the company's rooms are set up. Until then decisions stay in the classic Decisions page.",
-    "openClassic": "Open Decisions",
     "allDoneTitle": "All done",
     "allDoneText": "Your decisions went to the agents. New decisions will show up here.",
     "emptyAllTitle": "No open decisions",
@@ -72,7 +71,7 @@
     "loadError": "Decisions could not be loaded.",
     "actionError": "The decision could not be saved: {{message}}",
     "labels": {
-      "what": "What",
+      "what": "What we propose",
       "why": "Why",
       "ifYes": "If you approve",
       "ifNo": "If you reject"
@@ -91,12 +90,214 @@
     "decidedRejected": "Rejected",
     "decidedChangesRequested": "Changes requested",
     "answeredNote": "Your answer is saved and goes to the agent that prepared the work.",
+    "decidedCancelled": "Cancelled",
+    "cancelledNote": "The question was cancelled; the agent that prepared the work sees this.",
     "waitingInRooms": "Waiting in rooms",
     "unrouted": "Not routed to a room",
     "whyMe": "Why did this come to me?",
-    "whyMeText": "The decision's type decides who gets it. Technical decisions go to the Technology room, design, video, marketing and pricing to Marketing and Creative, money, privacy and access to Management.",
+    "whyMeIntro": "The decision's type decides who gets it. Each room decides its own types:",
+    "whyMeListLabel": "Rooms and their decision types",
+    "whyMeElse": "If no room takes the type, the decision goes to the asking agent's room, or else to the product's room. If that room has no deciders, it comes to the company owners.",
     "timeRules": "Time rules",
-    "timeRulesText": "A normal decision is due in 24 hours and moves to the owner after 48 hours. An urgent one is due in 2 hours and moves after 4 hours."
+    "timeRulesText": "A normal decision is due in 24 hours and moves to the owner after 48 hours. An urgent one is due in 2 hours and moves after 4 hours.",
+    "decidedAnswered": "Answered",
+    "seeAllRooms": "See all rooms",
+    "listLabel": "Decision list",
+    "card": {
+      "asOwner": "You are answering as the owner",
+      "notMineNoTask": "Not your decision; its deciders answer it.",
+      "hireAgent": "Agent: {{name}}",
+      "seeAll": "See all",
+      "confirmationDetails": "What the agent wrote",
+      "confirmationTarget": "About:",
+      "buttonMeaning": {
+        "plain": "“{{accept}}”: yes · “{{reject}}”: no — your answer goes to the agent, and the work continues from there.",
+        "fromCard": "“{{accept}}”: {{ifYes}} · “{{reject}}”: {{ifNo}}"
+      },
+      "answeredWith": "{{outcome}} · “{{label}}”",
+      "revise": "Revise",
+      "detail": "Details",
+      "openApproval": "Open the approval page",
+      "openApprovalHint": "This approval needs more input, so it is answered on the approval page.",
+      "openApprovalHints": {
+        "hire_agent": "You need to choose where the agent runs, so it is answered on the approval page.",
+        "approve_ceo_strategy": "Read the strategy text first; the text and the answer are on the approval page.",
+        "budget_override_required": "A budget limit is lifted on the Costs page; the approval page shows the way."
+      },
+      "confirmAnswer": "Send the answer “{{label}}”? An answer cannot be undone.",
+      "confirmHint": "Enter or {{key}} sends it, Esc cancels.",
+      "confirmYes": "Yes, send",
+      "suggestTasksTitle": "Open the suggested tasks?",
+      "untitled": "Untitled decision",
+      "approvalTitles": {
+        "hire_agent": "Request to hire a new agent",
+        "approve_ceo_strategy": "Strategy approval requested",
+        "budget_override_required": "Budget limit reached"
+      }
+    },
+    "media": {
+      "label": "Pictures and videos",
+      "item": "Picture {{number}}",
+      "enlarge": "Enlarge: {{name}}",
+      "videoFallback": "This browser cannot play the video.",
+      "openFile": "Open the file"
+    },
+    "filters": {
+      "label": "Filters",
+      "title": "Filters and order",
+      "open": "Filters",
+      "openWithCount": "Filters ({{count}})",
+      "sheetText": "Your choice applies right away.",
+      "room": "Room",
+      "type": "Type",
+      "urgency": "Urgency",
+      "sort": "Order",
+      "all": "All",
+      "noType": "No type",
+      "clear": "Clear filters",
+      "done": "Done",
+      "emptyTitle": "No decisions match these filters",
+      "emptyText": "Change or clear the filters.",
+      "urgencies": {
+        "urgent": "Urgent",
+        "normal": "Normal",
+        "overdue": "Overdue"
+      },
+      "sorts": {
+        "urgent": "Urgent first",
+        "oldest": "Oldest first"
+      }
+    },
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "intro": "First pick a card with J or K; the shortcuts act on that card.",
+      "button": "Shortcuts",
+      "note": "Shortcuts are off while you type in a box. Approve and Reject ask first, because an answer cannot be undone.",
+      "next": "Next card",
+      "previous": "Previous card",
+      "approve": "Approve (asks first)",
+      "reject": "Reject (asks first)",
+      "change": "Open the change note",
+      "open": "Open the decision's page",
+      "cancel": "Cancel",
+      "help": "Show this list"
+    },
+    "today": {
+      "title": "Today",
+      "waiting": "waiting",
+      "urgent": "urgent",
+      "overdue": "overdue",
+      "show": {
+        "waiting": "Show decisions for you: {{count}}",
+        "urgent": "Show urgent decisions: {{count}}",
+        "overdue": "Show overdue decisions: {{count}}"
+      }
+    },
+    "rail": {
+      "label": "Summary"
+    },
+    "roomPowers": {
+      "title": "What {{room}} decides",
+      "categories": "These types go to this room:",
+      "noCategories": "No type is routed to this room.",
+      "rules": "Active rules: {{count}}",
+      "openRules": "See the room's rules"
+    },
+    "history": {
+      "intro": "The decisions you made in the last {{days}} days, and what happened next.",
+      "daysLabel": "Period",
+      "daysOption_one": "Last {{count}} day",
+      "daysOption_other": "Last {{count}} days",
+      "listLabel": "Decisions I made",
+      "emptyTitle": "No decisions in this period",
+      "emptyText": "When you answer a card it shows up here, and you can follow what happened next.",
+      "loadError": "Your decisions could not be loaded.",
+      "truncated": "The list is very long. The oldest decisions are not shown here.",
+      "when": {
+        "today": "Today {{time}}",
+        "yesterday": "Yesterday {{time}}"
+      },
+      "afterwards": "What happened next:",
+      "note": "Your note: {{note}}",
+      "task": "Task: {{task}}",
+      "assignee": "Assignee: {{name}}",
+      "roomLead": "Room lead: {{name}}",
+      "nextDecision": "New question: {{question}}",
+      "openDecision": "Open decision: {{question}}",
+      "openTask": "Open task",
+      "askLead": "Ask the room lead",
+      "hours": "{{hours}} h",
+      "followUp": {
+        "done": "Done",
+        "cancelled": "Task cancelled",
+        "asked_again": "A new decision is waiting",
+        "waiting_decision": "Waiting for a decision",
+        "waiting": "Waiting: {{reason}}",
+        "waitingNoReason": "Waiting",
+        "idle": "No movement",
+        "started": "Work started",
+        "not_started": "Not started yet",
+        "no_task": "No task"
+      }
+    },
+    "followUp": {
+      "title": "Following up",
+      "intro": "Work you approved in the last {{days}} days that is not finished yet. The one idle the longest is on top.",
+      "summary": "Open: {{open}} · Idle for 24 hours: {{idle}}",
+      "empty": "No open work you approved.",
+      "loadError": "The work you follow could not be loaded.",
+      "showAll": "Show all ({{count}})",
+      "showLess": "Show less",
+      "chip_one": "Following up: {{count}} task you approved has not moved for 24 hours",
+      "chip_other": "Following up: {{count}} tasks you approved have not moved for 24 hours"
+    },
+    "interaction": {
+      "loading": "Loading the decision…",
+      "unavailable": "This decision is no longer here. It may have been answered somewhere else.",
+      "questionNumber": "Question {{number}}",
+      "pickOne": "Pick one",
+      "pickMany": "Pick any",
+      "required": "Required",
+      "optional": "Optional",
+      "other": "Another answer",
+      "typeAnswer": "Type your answer",
+      "submitHint": "Send once when you are done.",
+      "cancelQuestion": "Cancel question",
+      "cancelling": "Cancelling…",
+      "submitAnswers": "Send answers",
+      "submitting": "Sending…",
+      "approve": "Approve",
+      "reject": "Reject",
+      "revise": "Change…",
+      "approving": "Approving…",
+      "rejecting": "Rejecting…",
+      "cancel": "Cancel",
+      "sendRevision": "Send the note",
+      "sending": "Sending…",
+      "revisionNoteRequired": "Write briefly what should change.",
+      "reasonPlaceholder": "Optional: say what should change.",
+      "selectAll": "Select all",
+      "clearSelection": "Clear selection",
+      "verdict_approve": "Approve",
+      "verdict_reject": "Reject",
+      "verdict_defer": "Later",
+      "verdictReason": "Reason",
+      "verdictReasonPlaceholder": "Give the agent a short reason for this item.",
+      "verdictHint": "Mark each item, then apply them all at once.",
+      "verdictsReady_one": "{{count}} verdict ready to apply",
+      "verdictsReady_other": "{{count}} verdicts ready to apply",
+      "applyVerdicts_one": "Apply {{count}} decision",
+      "applyVerdicts_other": "Apply {{count}} decisions",
+      "applying": "Applying…",
+      "approveAll": "Approve all",
+      "accepting": "Accepting…",
+      "acceptDrafts": "Accept the tasks",
+      "acceptSelectedDrafts": "Accept the selected tasks",
+      "resetSelection": "Reset selection",
+      "rejectReasonPlaceholder": "Add a short reason for turning this suggestion down",
+      "saving": "Saving…",
+      "saveRejection": "Save the rejection"
+    }
   },
   "categories": {
     "technical": "Technical",
@@ -108,6 +309,16 @@
     "legal_privacy": "Legal and privacy",
     "access_security": "Access and security",
     "strategy": "Strategy"
+  },
+  "taskStatus": {
+    "backlog": "Not started",
+    "todo": "To do",
+    "in_progress": "In progress",
+    "in_review": "In review",
+    "blocked": "Blocked",
+    "done": "Done",
+    "cancelled": "Cancelled",
+    "other": "Other status"
   },
   "account": {
     "settings": "Settings",

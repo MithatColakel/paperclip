@@ -16,6 +16,9 @@ import { useInboxBadge } from "../hooks/useInboxBadge";
 import { useAgentChatEnabled } from "@/hooks/useAgentChatEnabled";
 import { useCombinedInboxTasksEnabled } from "@/hooks/useCombinedInboxTasksEnabled";
 import { Badge } from "@/components/ui/badge";
+// Fork (UI tour A5): inside the fork shell the fork's phone menu replaces the bar below.
+import { useForkShellActive } from "@/lib/fork-home";
+import { ForkMobileBottomNav } from "./departments/nav/ForkMobileBottomNav";
 
 interface MobileBottomNavProps {
   visible: boolean;
@@ -45,6 +48,8 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
   const inboxBadge = useInboxBadge(selectedCompanyId);
   const { enabled: agentChatEnabled } = useAgentChatEnabled();
   const { enabled: combinedInboxTasksEnabled } = useCombinedInboxTasksEnabled();
+  // Fork (UI tour A5): true inside Layout's ForkShellProvider.
+  const forkShellActive = useForkShellActive();
 
   // PAP-670: with both flags off the bar is the original Home · Tasks · + ·
   // Agents · Inbox. Agent Chat adds Chat in the second slot (Home · Chat · + ·
@@ -84,6 +89,11 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
     ],
     [openNewIssue, inboxBadge.inbox, agentChatEnabled, combinedInboxTasksEnabled],
   );
+
+  // Fork (UI tour A5): Ana sayfa (Bina) · Kararlar · + · Sohbet or Gelen · Menü.
+  if (forkShellActive) {
+    return <ForkMobileBottomNav visible={visible} inboxCount={inboxBadge.inbox} agentChatEnabled={agentChatEnabled} />;
+  }
 
   return (
     <nav

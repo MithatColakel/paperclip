@@ -17,6 +17,8 @@ import { Fragment, useMemo, type ReactNode } from "react";
 import { PluginSlotOutlet, usePluginSlots } from "@/plugins/slots";
 import { PluginLauncherOutlet, usePluginLaunchers } from "@/plugins/launchers";
 import { cn } from "../lib/utils";
+// Fork (UI tour A1): a crumb to Paperclip's dashboard opens Bina inside the fork shell (lib/fork-home.ts).
+import { resolveForkHomePath, useForkShellActive } from "../lib/fork-home";
 
 type GlobalToolbarContext = { companyId: string | null; companyPrefix: string | null };
 
@@ -62,6 +64,7 @@ export function BreadcrumbBar({ taskDetailLayout = false }: { taskDetailLayout?:
   const { toggleSidebar, isMobile } = useSidebar();
   const { panelVisible, togglePanelVisible } = usePanel();
   const { selectedCompanyId, selectedCompany } = useCompany();
+  const forkShellActive = useForkShellActive(); // Fork (UI tour A1): see the import.
   const taskPanelOpen = breadcrumbPanelControl?.open ?? panelVisible;
   const toggleTaskPanel = breadcrumbPanelControl?.onToggle ?? togglePanelVisible;
 
@@ -152,7 +155,7 @@ export function BreadcrumbBar({ taskDetailLayout = false }: { taskDetailLayout?:
                     <BreadcrumbLink asChild>
                       {crumb.leading || crumb.identifier ? (
                         <Link
-                          to={crumb.href} onClick={crumb.onClick}
+                          to={resolveForkHomePath(forkShellActive, crumb.href)} onClick={crumb.onClick}
                           className={cn(
                             "flex min-w-0 items-baseline gap-1.5",
                             i === 0 && "font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground",
@@ -167,7 +170,7 @@ export function BreadcrumbBar({ taskDetailLayout = false }: { taskDetailLayout?:
                         </Link>
                       ) : (
                         <Link
-                          to={crumb.href} onClick={crumb.onClick}
+                          to={resolveForkHomePath(forkShellActive, crumb.href)} onClick={crumb.onClick}
                           className={cn(
                             "min-w-0 truncate",
                             i === 0 && "font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground",

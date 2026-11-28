@@ -59,12 +59,11 @@
     "title": "Karar merkezi",
     "subtitle": "Sana gelen kararlar. Her kartta tek soru var; ayrıntı en altta kapalı durur.",
     "tabs": {
+      "label": "Görünüm",
       "mine": "Bana gelenler",
-      "all": "Tüm odalar"
+      "all": "Tüm odalar",
+      "history": "Verdiğim kararlar"
     },
-    "notEnabledTitle": "Odalar kurulmamış",
-    "notEnabledText": "Kararlar, şirketin odaları kurulunca odalara yönlendirilir. O zamana kadar kararlar eski Kararlar sayfasında kalır.",
-    "openClassic": "Kararlar sayfasını aç",
     "allDoneTitle": "Hepsi tamam",
     "allDoneText": "Kararların ajanlara gitti. Yeni karar gelince burada görünür.",
     "emptyAllTitle": "Açık karar yok",
@@ -72,7 +71,7 @@
     "loadError": "Kararlar yüklenemedi.",
     "actionError": "Karar kaydedilemedi: {{message}}",
     "labels": {
-      "what": "Ne",
+      "what": "Ne öneriyoruz",
       "why": "Neden",
       "ifYes": "Onaylarsan",
       "ifNo": "Reddedersen"
@@ -91,12 +90,214 @@
     "decidedRejected": "Reddedildi",
     "decidedChangesRequested": "Düzeltme istendi",
     "answeredNote": "Cevabın kaydedildi; işi hazırlayan ajana gidiyor.",
+    "decidedCancelled": "İptal edildi",
+    "cancelledNote": "Soru iptal edildi; işi hazırlayan ajan bunu görür.",
     "waitingInRooms": "Odalarda bekleyenler",
     "unrouted": "Odaya yönlenmemiş",
     "whyMe": "Neden bana geldi?",
-    "whyMeText": "Kararın kime gideceğini türü belirler. Teknik kararlar Teknoloji odasına; tasarım, video, pazarlama ve fiyat Pazarlama ve Kreatif'e; para, gizlilik ve erişim Yönetim'e gider.",
+    "whyMeIntro": "Kararın kime gideceğini türü belirler. Her oda kendi türlerindeki kararları verir:",
+    "whyMeListLabel": "Odalar ve karar türleri",
+    "whyMeElse": "Türü bir odaya bağlı değilse karar, soran ajanın odasına gider; o da yoksa ürünün odasına. Odada karar veren yoksa şirket sahibine gelir.",
     "timeRules": "Süre kuralları",
-    "timeRulesText": "Normal kararın süresi 24 saat; 48 saatte cevapsız kalırsa sahibe gider. Acil kararın süresi 2 saat; 4 saatte sahibe gider."
+    "timeRulesText": "Normal kararın süresi 24 saat; 48 saatte cevapsız kalırsa sahibe gider. Acil kararın süresi 2 saat; 4 saatte sahibe gider.",
+    "decidedAnswered": "Cevaplandı",
+    "seeAllRooms": "Tüm odalara bak",
+    "listLabel": "Karar listesi",
+    "card": {
+      "asOwner": "Sahip olarak cevaplıyorsun",
+      "notMineNoTask": "Senin kararın değil; karar verenler cevaplar.",
+      "hireAgent": "Ajan: {{name}}",
+      "seeAll": "Tamamını gör",
+      "confirmationDetails": "Ajanın yazdığı ayrıntılar",
+      "confirmationTarget": "Neyle ilgili:",
+      "buttonMeaning": {
+        "plain": "“{{accept}}”: evet · “{{reject}}”: hayır — cevabın ajana gider ve iş buna göre devam eder.",
+        "fromCard": "“{{accept}}”: {{ifYes}} · “{{reject}}”: {{ifNo}}"
+      },
+      "answeredWith": "{{outcome}} · “{{label}}”",
+      "revise": "Düzelt",
+      "detail": "Ayrıntı",
+      "openApproval": "Onay sayfasında aç",
+      "openApprovalHint": "Bu onay ek bilgi istiyor; onay sayfasında cevaplanır.",
+      "openApprovalHints": {
+        "hire_agent": "Ajanın nerede çalışacağını seçmen gerekiyor; bu yüzden onay sayfasında cevaplanır.",
+        "approve_ceo_strategy": "Önce strateji metnini okuman gerekiyor; metin ve cevap onay sayfasında.",
+        "budget_override_required": "Bütçe sınırı Maliyetler sayfasından açılır; onay sayfası yolu gösterir."
+      },
+      "confirmAnswer": "“{{label}}” cevabı gönderilsin mi? Gönderilen cevap geri alınamaz.",
+      "confirmHint": "Göndermek için Enter ya da {{key}}, vazgeçmek için Esc.",
+      "confirmYes": "Evet, gönder",
+      "suggestTasksTitle": "Önerilen görevler açılsın mı?",
+      "untitled": "Başlıksız karar",
+      "approvalTitles": {
+        "hire_agent": "Yeni ajan işe alma isteği",
+        "approve_ceo_strategy": "Strateji onayı isteniyor",
+        "budget_override_required": "Bütçe sınırı aşıldı"
+      }
+    },
+    "media": {
+      "label": "Görseller ve videolar",
+      "item": "Görsel {{number}}",
+      "enlarge": "Büyüt: {{name}}",
+      "videoFallback": "Bu tarayıcı videoyu oynatamıyor.",
+      "openFile": "Dosyayı aç"
+    },
+    "filters": {
+      "label": "Süzgeçler",
+      "title": "Süzgeçler ve sıra",
+      "open": "Süzgeçler",
+      "openWithCount": "Süzgeçler ({{count}})",
+      "sheetText": "Seçtiğin süzgeç hemen uygulanır.",
+      "room": "Oda",
+      "type": "Tür",
+      "urgency": "Aciliyet",
+      "sort": "Sırala",
+      "all": "Tümü",
+      "noType": "Türü yok",
+      "clear": "Süzgeçleri temizle",
+      "done": "Tamam",
+      "emptyTitle": "Bu süzgeçlerle karar yok",
+      "emptyText": "Süzgeçleri değiştir ya da temizle.",
+      "urgencies": {
+        "urgent": "Acil",
+        "normal": "Normal",
+        "overdue": "Süresi geçen"
+      },
+      "sorts": {
+        "urgent": "Önce acil",
+        "oldest": "Önce eski"
+      }
+    },
+    "shortcuts": {
+      "title": "Klavye kısayolları",
+      "intro": "Önce J ya da K ile bir kart seç; kısayollar o kartta çalışır.",
+      "button": "Kısayollar",
+      "note": "Bir yazı kutusundayken kısayollar çalışmaz. Onayla ve Reddet önce sorar, çünkü cevap geri alınamaz.",
+      "next": "Sonraki kart",
+      "previous": "Önceki kart",
+      "approve": "Onayla (önce sorar)",
+      "reject": "Reddet (önce sorar)",
+      "change": "Değiştir notunu aç",
+      "open": "Kararın sayfasını aç",
+      "cancel": "Vazgeç",
+      "help": "Bu listeyi aç"
+    },
+    "today": {
+      "title": "Bugün",
+      "waiting": "bekliyor",
+      "urgent": "acil",
+      "overdue": "süresi geçen",
+      "show": {
+        "waiting": "Sana gelen kararları göster: {{count}}",
+        "urgent": "Acil kararları göster: {{count}}",
+        "overdue": "Süresi geçen kararları göster: {{count}}"
+      }
+    },
+    "rail": {
+      "label": "Özet"
+    },
+    "roomPowers": {
+      "title": "{{room}} yetkileri",
+      "categories": "Bu türler bu odaya gelir:",
+      "noCategories": "Bu odaya yönlenen bir tür yok.",
+      "rules": "Açık kural sayısı: {{count}}",
+      "openRules": "Odanın kurallarını gör"
+    },
+    "history": {
+      "intro": "Son {{days}} günde verdiğin kararlar ve sonra ne olduğu.",
+      "daysLabel": "Dönem",
+      "daysOption_one": "Son {{count}} gün",
+      "daysOption_other": "Son {{count}} gün",
+      "listLabel": "Verdiğim kararlar",
+      "emptyTitle": "Bu dönemde verdiğin karar yok",
+      "emptyText": "Bir kartı cevapladığında burada görünür. Sonra ne olduğunu da burada izlersin.",
+      "loadError": "Verdiğin kararlar yüklenemedi.",
+      "truncated": "Liste çok uzun. En eski kararlar burada görünmüyor.",
+      "when": {
+        "today": "Bugün {{time}}",
+        "yesterday": "Dün {{time}}"
+      },
+      "afterwards": "Sonra ne oldu:",
+      "note": "Notun: {{note}}",
+      "task": "Görev: {{task}}",
+      "assignee": "Yapan: {{name}}",
+      "roomLead": "Oda yöneticisi: {{name}}",
+      "nextDecision": "Yeni soru: {{question}}",
+      "openDecision": "Bekleyen karar: {{question}}",
+      "openTask": "Görevi aç",
+      "askLead": "Oda yöneticisine sor",
+      "hours": "{{hours}} sa",
+      "followUp": {
+        "done": "Bitti",
+        "cancelled": "Görev iptal edildi",
+        "asked_again": "Yeni karar bekliyor",
+        "waiting_decision": "Karar bekliyor",
+        "waiting": "Bekliyor: {{reason}}",
+        "waitingNoReason": "Bekliyor",
+        "idle": "Hareket yok",
+        "started": "İş başladı",
+        "not_started": "Henüz başlamadı",
+        "no_task": "Görevi yok"
+      }
+    },
+    "followUp": {
+      "title": "Takipte",
+      "intro": "Son {{days}} günde onayladığın ama henüz bitmeyen işler. En uzun süredir hareketsiz olan en üstte.",
+      "summary": "Açık iş: {{open}} · 24 saattir hareketsiz: {{idle}}",
+      "empty": "Onayladığın açık iş yok.",
+      "loadError": "Takipteki işler yüklenemedi.",
+      "showAll": "Hepsini göster ({{count}})",
+      "showLess": "Daha az göster",
+      "chip_one": "Takipte: {{count}} onayladığın iş 24 saattir hareketsiz",
+      "chip_other": "Takipte: {{count}} onayladığın iş 24 saattir hareketsiz"
+    },
+    "interaction": {
+      "loading": "Karar yükleniyor…",
+      "unavailable": "Bu karar artık burada değil. Başka bir yerde cevaplanmış olabilir.",
+      "questionNumber": "Soru {{number}}",
+      "pickOne": "Bir tane seç",
+      "pickMany": "Birden çok seçebilirsin",
+      "required": "Zorunlu",
+      "optional": "İsteğe bağlı",
+      "other": "Başka bir cevap",
+      "typeAnswer": "Cevabını yaz",
+      "submitHint": "Bitirince bir kez gönder.",
+      "cancelQuestion": "Soruyu iptal et",
+      "cancelling": "İptal ediliyor…",
+      "submitAnswers": "Cevapları gönder",
+      "submitting": "Gönderiliyor…",
+      "approve": "Onayla",
+      "reject": "Reddet",
+      "revise": "Değiştir…",
+      "approving": "Onaylanıyor…",
+      "rejecting": "Reddediliyor…",
+      "cancel": "Vazgeç",
+      "sendRevision": "Notu gönder",
+      "sending": "Gönderiliyor…",
+      "revisionNoteRequired": "Neyin değişmesini istediğini kısaca yaz.",
+      "reasonPlaceholder": "İstersen neyin değişmesini istediğini yaz.",
+      "selectAll": "Hepsini seç",
+      "clearSelection": "Seçimi temizle",
+      "verdict_approve": "Onayla",
+      "verdict_reject": "Reddet",
+      "verdict_defer": "Sonraya bırak",
+      "verdictReason": "Neden",
+      "verdictReasonPlaceholder": "Ajana bu madde için kısa bir neden yaz.",
+      "verdictHint": "Her maddeyi işaretle, sonra hepsini birden uygula.",
+      "verdictsReady_one": "Uygulanmaya hazır: {{count}}",
+      "verdictsReady_other": "Uygulanmaya hazır: {{count}}",
+      "applyVerdicts_one": "Kararları uygula ({{count}})",
+      "applyVerdicts_other": "Kararları uygula ({{count}})",
+      "applying": "Uygulanıyor…",
+      "approveAll": "Hepsini onayla",
+      "accepting": "Görevler açılıyor…",
+      "acceptDrafts": "Önerilen görevleri aç",
+      "acceptSelectedDrafts": "Seçilen görevleri aç",
+      "resetSelection": "Seçimi geri al",
+      "rejectReasonPlaceholder": "Bu öneriyi neden istemediğini kısaca yaz.",
+      "saving": "Kaydediliyor…",
+      "saveRejection": "Reddi kaydet"
+    }
   },
   "categories": {
     "technical": "Teknik",
@@ -108,6 +309,16 @@
     "legal_privacy": "Hukuk ve gizlilik",
     "access_security": "Erişim ve güvenlik",
     "strategy": "Strateji"
+  },
+  "taskStatus": {
+    "backlog": "Başlatılmadı",
+    "todo": "Yapılacak",
+    "in_progress": "Yapılıyor",
+    "in_review": "İncelemede",
+    "blocked": "Bekliyor",
+    "done": "Bitti",
+    "cancelled": "İptal",
+    "other": "Başka durum"
   },
   "account": {
     "settings": "Ayarlar",

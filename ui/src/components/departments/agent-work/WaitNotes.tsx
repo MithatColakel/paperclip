@@ -3,11 +3,12 @@ import type { AgentWorkLimitWait, AgentWorkWaitingItem } from "@paperclipai/shar
 import { Link } from "@/lib/router";
 import { cn } from "../../../lib/utils";
 import { issueHref } from "../../../pages/departments/agent-work/model";
-import { elapsedSince, formatDayTime, formatDuration } from "../../../pages/departments/agent-work/time";
+import { elapsedSince, formatDuration } from "../../../pages/departments/agent-work/time";
+import { limitOpensText } from "../../../pages/departments/agent-work/wording";
 import { toneStyle } from "./tone";
 import { useAgentWorkText } from "./useAgentWorkText";
 
-/** "Karar bekliyor · Mithat · 4 sa" and the question, linking to the task. */
+/** "Karar bekliyor · Ayşe · 4 sa" and the question, linking to the task. */
 export function WaitingChip({ item, now, className }: { item: AgentWorkWaitingItem; now: number; className?: string }) {
   const { t } = useAgentWorkText();
   const names = item.deciders.map((person) => person.name).filter((name): name is string => Boolean(name));
@@ -35,13 +36,11 @@ export function WaitingChip({ item, now, className }: { item: AgentWorkWaitingIt
   );
 }
 
-/** "Limit bekliyor · Açılış: 27 Kas 09:00". */
+/** "Limit bekliyor · Açılış: 27 Kas 09:00" (or that the opening time has passed and a retry is awaited). */
 export function LimitNote({ wait, now, className }: { wait: AgentWorkLimitWait; now: number; className?: string }) {
   const { t, language } = useAgentWorkText();
   const label = wait.reason === "credit_balance" ? t("agentWork.limit.credit") : t("agentWork.limit.label");
-  const when = wait.resumeAt
-    ? t("agentWork.limit.resumes", { time: formatDayTime(wait.resumeAt, language, now) })
-    : t("agentWork.limit.unknown");
+  const when = limitOpensText(wait.resumeAt, t, language, now);
   return (
     <span
       className={cn("status-chip inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium", className)}

@@ -11,7 +11,6 @@
       "afternoonNoName": "İyi günler",
       "eveningNoName": "İyi akşamlar"
     },
-    "notEnabledText": "Bina, şirketin odaları kurulunca açılır. O zamana kadar ana panoyu kullanabilirsin.",
     "openDashboard": "Panoyu aç",
     "loadError": "Bina yüklenemedi.",
     "sectionError": "Bu bölüm yüklenemedi.",
@@ -276,12 +275,12 @@
       "waiting": "Bekleme süresi: {{age}}",
       "release": "Sürüm: {{title}}",
       "campaign": "Kampanya: {{title}}",
-      "backlog": "Durum: Birikmiş",
+      "backlog": "Durum: Başlatılmadı",
       "more_one": "ve {{count}} iş daha",
       "more_other": "ve {{count}} iş daha",
       "showAll": "Hepsini göster ({{count}})",
       "loadingAll": "Tüm işler yükleniyor…",
-      "ageHint": "Odanın ürünlerindeki ya da açık sürüm ve kampanyalarına bağlı, henüz başlamamış (Birikmiş ya da Sırada) işler sayılır; koordinatör listesinde koordinatörün açık bir sürüme ya da kampanyaya bağlı işleri sayılır. Süre, işin açıldığı ya da son kez el değiştirdiği andan sayılır (koordinatördeki işte durum değişikliği de sayılır); yorumlar süreyi değiştirmez.",
+      "ageHint": "Odanın ürünlerindeki ya da açık sürüm ve kampanyalarına bağlı, henüz başlamamış (Başlatılmadı ya da Yapılacak) işler sayılır; koordinatör listesinde koordinatörün açık bir sürüme ya da kampanyaya bağlı işleri sayılır. Süre, işin açıldığı ya da son kez el değiştirdiği andan sayılır (koordinatördeki işte durum değişikliği de sayılır); yorumlar süreyi değiştirmez.",
       "loadError": "Bekleyen işler yüklenemedi."
     }
   }

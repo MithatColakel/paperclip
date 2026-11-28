@@ -23,7 +23,8 @@ Review: `baseline`.
 
 API: `present` — representative operation IDs:
 
-- `GET /api/companies/{companyId}/roadmap`.
+- `GET /api/companies/{companyId}/roadmap` (`include=tasks` names tasks; `tz` sets the day for estimates).
+- `GET /api/companies/{companyId}/roadmap/unassigned` (a product's open tasks in no release, 25 at a time).
 - `POST /api/companies/{companyId}/roadmap-items`.
 - `GET /api/roadmap-items/{id}`.
 - `PATCH /api/roadmap-items/{id}`.
@@ -37,14 +38,24 @@ the caller as actor; `metadata` is merged, so `platform` stays. An item's detail
 release's tasks, so it needs company-wide read access, as its release notes do (a scoped key gets
 403 `scoped_key_denied`, a low-trust agent 403 `task_list_access_denied`); it lists only the tasks
 the caller may read, and only their open decisions; private tasks are counted in
-`hiddenIssueCount` and hidden tasks are left out for everyone.
+`hiddenIssueCount` and hidden tasks are left out for everyone. The list counts and estimates only
+tasks the caller may read. With `include=tasks` it names tasks (each release's tasks and blocked
+tasks, and per product the open tasks in no release) only for callers with company-wide read
+access; a low-trust agent or a scoped key gets the counts alone, without an error. The page of a
+product's open tasks in no release (`/roadmap/unassigned?projectId=&offset=`) keeps that boundary
+as a refusal (403 `scoped_key_denied` / `task_list_access_denied`), lists only readable, non-hidden
+tasks, answers 400 `invalid_query` / `invalid_id` for a missing or bad `projectId` or `offset`, and
+404 for a project that is not one of the company's products.
 
 Evidence: `source-only` — [routes](../../server/src/routes/departments.ts),
 [roadmap service](../../server/src/services/departments/roadmap.ts), the
 [release work suite](../../server/src/__tests__/release-work.test.ts), the
-[rooms and creative suite](../../server/src/__tests__/departments-rooms-creative.test.ts) and the
+[rooms and creative suite](../../server/src/__tests__/departments-rooms-creative.test.ts), the
 [waits suite](../../server/src/__tests__/departments-flow-waits.test.ts) (the low-trust and
-scoped-key refusals).
+scoped-key refusals) and the
+[real releases suite](../../server/src/__tests__/departments-roadmap-real-releases.test.ts) (named
+lists and the page route: private and hidden tasks never named, counts only for low-trust agents
+and scoped keys).
 
 Verification: `not-run` — as an agent, create a release, change its status, and read it back;
 assert 404 for another company's item, that a private task of the release is left out of its
@@ -76,11 +87,15 @@ across the company, so they need company-wide read access (a scoped key gets 403
 caller may read (at most 200 ids).
 
 Evidence: `source-only` — [release work routes](../../server/src/routes/release-work.ts),
-[release labels](../../server/src/services/departments/release-labels.ts) and the
-[release work suite](../../server/src/__tests__/release-work.test.ts).
+[departments routes](../../server/src/routes/departments.ts) (`PUT /api/issues/{id}/roadmap-item`),
+[release labels](../../server/src/services/departments/release-labels.ts), the
+[release work suite](../../server/src/__tests__/release-work.test.ts) and the
+[link access suite](../../server/src/__tests__/departments-roadmap-item-access.test.ts).
 
 Verification: `not-run` — as the assignee agent, link its task to a release and read the tag;
-as another agent during the assignee's run, assert 403 `issue_write_assignee_run_lock`.
+as another agent during the assignee's run, assert 403 `issue_write_assignee_run_lock`; link a
+private task the caller may not read and assert 404; as a viewer, or as a low-trust agent that
+reads the task only through a mention, assert 403 `issue_write_denied`.
 
 Gaps: none recorded for the baseline operations.
 

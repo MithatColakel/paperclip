@@ -29,6 +29,8 @@ import { dayNumber } from "../../components/departments/roadmap/roadmap-model";
 import { checklistProgress, planPlatform } from "../../components/departments/roadmap/roadmap-status";
 import { useRoadmapDates } from "../../components/departments/roadmap/roadmap-format";
 import { KindBadge, RoadmapStatusPill } from "../../components/departments/roadmap/RoadmapStatusPill";
+// Fork (UI tour A3): a release opens without rooms too, with a one-line band.
+import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
 
 const TABS = ["tasks", "checklist", "decisions", "release-notes", "notes"] as const;
 type PlanTab = (typeof TABS)[number];
@@ -71,7 +73,7 @@ export function RoadmapItemPage() {
   const itemQuery = useQuery({
     queryKey: roadmapKeys.item(itemId),
     queryFn: () => roadmapApi.get(itemId),
-    enabled: validId && enabled,
+    enabled: validId,
     // A 4xx answer (not found, no access) will not change on a second try.
     retry: (failureCount, error) =>
       !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 2,
@@ -114,7 +116,7 @@ export function RoadmapItemPage() {
     }
   }, [requestedTab, item?.id]);
 
-  if (!selectedCompanyId || departmentsQuery.isLoading || (enabled && validId && itemQuery.isLoading)) {
+  if (!selectedCompanyId || departmentsQuery.isLoading || (validId && itemQuery.isLoading)) {
     return <PageSkeleton variant="detail" />;
   }
 
@@ -128,12 +130,6 @@ export function RoadmapItemPage() {
         onAction={() => void departmentsQuery.refetch()}
         hideActionIcon
       />
-    );
-  }
-
-  if (!enabled) {
-    return (
-      <EmptyState icon={Inbox} title={t("decisionCenter.notEnabledTitle")} message={t("roadmap.notEnabledText")} />
     );
   }
 
@@ -191,6 +187,7 @@ export function RoadmapItemPage() {
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
+      {!enabled ? <RoomlessBand companyId={item.companyId} /> : null}
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <KindBadge kind={item.kind} />
@@ -279,6 +276,7 @@ export function RoadmapItemPage() {
                 decisions={decisions.decisions}
                 isLoading={decisions.isLoading}
                 isError={decisions.isError}
+                roomless={!enabled}
               />
             </TabsContent>
             {item.kind === "release" ? (

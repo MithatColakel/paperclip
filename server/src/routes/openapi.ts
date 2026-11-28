@@ -10,6 +10,8 @@ import { Router } from "express";
 import { subscriptionPriceSchema, mergeSubscriptionsSchema } from "@paperclipai/shared";
 // Fork: request schemas of the rooms, roadmap, release, creative, agent permission and password reset routes.
 import {
+  AGENT_WORK_BLOCKED_LIST_LIMIT,
+  AGENT_WORK_PLAN_LIMIT,
   CREATIVE_ITEM_KINDS,
   CREATIVE_STAGES,
   DEPARTMENT_FLOW_WAIT_MAX_LIMIT,
@@ -18,6 +20,8 @@ import {
   RELEASE_NOTE_GOOGLE_PLAY_BODY_MAX,
   RELEASE_NOTE_STORE_BODY_MAX,
   ROADMAP_ITEM_KINDS,
+  ROADMAP_UNASSIGNED_OFFSET_MAX,
+  ROADMAP_UNASSIGNED_TASKS_PER_PRODUCT,
   applyOrganizationPresetSchema,
   approveReleaseNoteSchema,
   archiveDepartmentSchema,
@@ -14284,16 +14288,89 @@ registerForkRoute({
     "Board users only; agents get 403. The company's pending questions and board approvals, each with its room, " +
     "category, short decision card, urgency, answer-by time, escalation and deciders. `view=mine` (the default) lists " +
     "the ones the viewer decides and `view=all` every open one; `counts` gives mine, all, per room (keyed by room " +
-    "key) and unrouted. Answers go through the existing interaction and approval routes, where a routed decision is " +
-    "answered only by its deciders or a company owner (403 `decision_department_mismatch`, and " +
-    "`decision_requires_person` for agents). Decisions nobody answered in time (48 hours, urgent 4) are escalated " +
-    "to the company owners.",
-  query: z.object({ view: z.enum(["mine", "all"]).optional() }),
+    "key) and unrouted. Questions on tasks the viewer may not read (`issueReadSqlCondition`) and approvals they may " +
+    "not read (`approvalReadSqlCondition`, as the approval routes judge it) are left out and not counted. Each item " +
+    "says whether the viewer may answer it where it is shown (`viewerCanAnswer`, the answer routes' rule), whether " +
+    "they would answer only as the company owner (`answeringAsOwner`), carries its card's pictures and videos " +
+    "(`media`, attachments of its own task, served type as the content route serves it) and a hire's agent name " +
+    "(`hireAgentName`; the rest of a hire payload stays out). Answers go through the existing interaction and " +
+    "approval routes, where a routed decision is answered only by its deciders or a company owner (403 " +
+    "`decision_department_mismatch`, and `decision_requires_person` for agents). Decisions nobody answered in time " +
+    "(48 hours, urgent 4) are escalated to the company owners. Fork (UI tour B5): `view=history` (with `days`, 1–90, " +
+    "default 30; anything else 400 `invalid_query`) returns a `DecisionHistoryResponse` instead: the decisions the " +
+    "viewer gave in the window (questions they resolved and approvals they decided, routed or not; replaced or " +
+    "expired cards and questions in a direct chat stay out; a decision on an approval that was resubmitted or " +
+    "decided again since is read from the approval routes' activity entries and has no note), newest answer first, " +
+    "each with its outcome (`approved`, `rejected`, `changes_requested`, `answered`, `cancelled`), note, room, type " +
+    "and task (number, title, status, assignee), the lead agent of the room that does the work (`roomLead`), and what " +
+    "happened since: `lastActivityAt` (the task's last update, newest comment or newest run start since the window " +
+    "began), `idleHours`, `idle` (open, no open card waiting on it, no date wait still to come, and unmoved for more " +
+    "than 24 hours), `waitReason` of a blocked task, `nextDecision` (the open card the work waits on: the newest asked " +
+    "after the answer, else an older one; a resubmitted approval is its own) and `followUp` (`done`, `cancelled`, " +
+    "`asked_again`, `waiting_decision`, `waiting`, `idle`, `started`, `not_started`, `no_task`). `summary` counts the " +
+    "viewer's approved tasks that are not finished (each task once) and how many of them are idle. Read-only; the " +
+    "same task and approval privacy applies; at most 300 rows of each source are read and, when one is cut, only the " +
+    "answers after the latest cut-off are listed (`truncated`: the oldest were left out). No payload is returned; " +
+    "questions and notes are returned as written (no run-secret redaction). Fork (final review): `issueId` (with " +
+    "`view=mine|all`) lists only that task's open questions, under the same rules, and no approvals; `counts` then " +
+    "cover that task. The task page reads it to tell whether a question was routed.",
+  query: z.object({
+    view: z.enum(["mine", "all", "history"]).optional(),
+    days: z.string().optional(),
+    issueId: z.string().uuid().optional(),
+  }),
   responses: {
-    200: sharedBody("DecisionCenterResponse"),
+    200: sharedBody("DecisionCenterResponse, or DecisionHistoryResponse for view=history"),
+    400: codedError(
+      "Bad request. `invalid_query`: `days` is not a whole number from 1 to 90 (view=history). `invalid_id`: " +
+        "`issueId` is not a UUID.",
+      ["invalid_query"],
+      ["invalid_id"],
+    ),
     401: r.unauthorized,
     403: because(r.forbidden, "agents, and board actors without a signed-in user"),
     404: forkCompanyNotFound,
+  },
+});
+
+// Fork (decision detail, UI tour B4 and B7): one decision with its context (services/departments/decision-detail.ts).
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/decision-center/items/{subjectKind}/{subjectId}",
+  tags: ["departments"],
+  summary: "Get one decision with where it came from and how it got here",
+  description:
+    "Board users of the company, and agents with company-wide read access (as for a release's detail). " +
+    "`subjectKind` is `interaction` (a question on a task) or `approval`. Read-only; open and answered decisions " +
+    "alike. `item` is the Decision Center item while the decision is open (null once answered; an open " +
+    "approval's item is built for that one approval); `card` is its routed card; `addressee` is the person or " +
+    "agent an unrouted question is addressed to. `outcome` (null while open) is how it ended (`approved`, " +
+    "`rejected`, `changes_requested`, `answered`, `expired` or `cancelled`; the last two closed without an " +
+    "answer), who answered or closed it, when, the note and `answer` (the chosen options of a question card or " +
+    "each item's verdict). `origin` names the task (number, title, status, product), its parent, its release " +
+    "and campaign (with the version label), the creative piece or design screen it is with the version the " +
+    "card asks about (`decidedVersion`), the agent that asked and that agent's room lead (ids and titles " +
+    "only). `timeline`: the task created and assigned, earlier decisions on the same task with their outcomes " +
+    "and notes, the card opened, the time to answer running out (`deadline_passed`), the escalation and the " +
+    "answer (`answered`) or the card closing without one (`closed`), oldest first. `similar`: up to 3 answered " +
+    "decisions of the same room and type from the last 60 days. `standingRules`: the room's active rules (text " +
+    "only). `comments`: the task's 5 newest human comments, never an agent's message or run output. The task's " +
+    "run secrets are redacted from the whole response. `delegationHint`: set when the signed-in viewer's 5 " +
+    "newest answers of this room and type (last 90 days; answers that could never go to a room are left out) " +
+    "were all approvals, they may write the room's standing rules (`POST /api/departments/{id}/standing-rules`) " +
+    "and wrote none since; `streakStartsAt`/`streakEndsAt` give that run's oldest and newest answer. Never for " +
+    "budget, pricing, legal and privacy or access and security decisions, or a question, task or card about a " +
+    "store submission, a release, a deploy to production or a device test. Payloads are not returned, except " +
+    "through `item` as the Decision Center returns them.",
+  responses: {
+    200: sharedBody("DecisionDetail"),
+    401: r.unauthorized,
+    403: taskListForbidden,
+    404: forkNotFound(
+      "a malformed company or subject id, a subject kind other than `interaction` or `approval`, an unknown " +
+        "question or approval, one of another company, a question on a task the caller may not read, or an " +
+        "approval the caller may not read.",
+    ),
   },
 });
 
@@ -14336,18 +14413,63 @@ registerForkRoute({
     "Board users and agents of the company. Releases and campaigns with their product, room, task counts, open " +
     "decisions and, for campaigns, the latest numbers against their targets; `archived=true` also lists archived " +
     "ones. `unassignedOpenTasks` counts, per product, the open tasks in no release, for the products of a release " +
-    "or of a room; hidden tasks and personal or archived products are left out. Checklist owners read as role keys.",
+    "or of a room; hidden tasks and personal or archived products are left out. Checklist owners read as role keys. " +
+    // Fork (roadmap B2–B5): the room fallback, estimated dates and the named task lists.
+    "A release without a room of its own shows its product's room (`departmentSource`: `own` or `product`), and " +
+    "every item has a `schedule`: its own dates, else dates estimated from its tasks (flagged as estimates). Only " +
+    "tasks the caller may read count. `include=tasks` (the roadmap page) also names, for callers with company-wide " +
+    "read access, each release's tasks (`taskList`), its blocked tasks with what they wait for (`waiting`) and, " +
+    "per product, the open tasks in no release (`unassignedTasks`, the first " +
+    `${ROADMAP_UNASSIGNED_TASKS_PER_PRODUCT} each); other callers (a low-trust agent, a key scoped to one task) ` +
+    "get the counts only, without an error. `tz` (an IANA zone name) counts today and the estimated days in that " +
+    "zone; without it, in UTC.",
   query: z.object({
     kind: z.enum(ROADMAP_ITEM_KINDS).optional(),
     projectId: z.string().uuid().optional(),
     archived: z.enum(["true"]).optional(),
+    include: z.enum(["tasks"]).optional(),
+    tz: z.string().optional(),
   }),
   responses: {
     200: sharedBody("RoadmapResponse"),
-    400: forkInvalidIdFilter,
+    400: codedError(
+      "Bad request. `invalid_id`: a malformed id filter. `invalid_query`: `tz` is not an IANA time zone name.",
+      ["invalid_id"],
+      ["invalid_query"],
+    ),
     401: r.unauthorized,
     403: r.forbidden,
     404: forkCompanyNotFound,
+  },
+});
+
+// Fork (roadmap B5): "Daha fazla göster" under a product's open tasks with no release.
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/roadmap/unassigned",
+  tags: ["roadmap"],
+  summary: "Page through a product's open tasks in no release",
+  description:
+    "Read-only. Callers with company-wide read access (board users of the company, and agents with " +
+    "`company_scope:read`). The next open tasks of one product that are in no release, " +
+    `${ROADMAP_UNASSIGNED_TASKS_PER_PRODUCT} at a time from \`offset\` (0–${ROADMAP_UNASSIGNED_OFFSET_MAX}), in the ` +
+    "order of the roadmap list's `unassignedTasks` (highest priority first, then the oldest). Only tasks the " +
+    "caller may read; hidden tasks never show. `total` counts them all.",
+  query: z.object({
+    projectId: z.string().uuid(),
+    offset: z.number().int().min(0).max(ROADMAP_UNASSIGNED_OFFSET_MAX).optional(),
+  }),
+  responses: {
+    200: sharedBody("RoadmapUnassignedPage"),
+    400: codedError(
+      "Bad request. `invalid_query`: `projectId` is missing, or `offset` is not a whole number from 0 to " +
+        `${ROADMAP_UNASSIGNED_OFFSET_MAX}. \`invalid_id\`: \`projectId\` is not a UUID.`,
+      ["invalid_query"],
+      ["invalid_id"],
+    ),
+    401: r.unauthorized,
+    403: taskListForbidden,
+    404: forkNotFound("a malformed or unknown company id, or a project that is not one of the company's products."),
   },
 });
 
@@ -14447,7 +14569,10 @@ registerForkRoute({
   tags: ["roadmap"],
   summary: "Put a task into a release or campaign, move it, or take it out",
   description:
-    "Board users and agents who may change the task, the same decisions as `PATCH /api/issues/{id}`. " +
+    "Board users and agents who may change the task, the same decisions as `PATCH /api/issues/{id}`: a task the " +
+    "caller may not read answers 404 like a missing one (a private task, a task outside a low-trust agent's " +
+    "boundary, a task a scoped key was not given), and one they may read but not change 403 `issue_write_denied` " +
+    "(such as a low-trust agent that reads it only through a mention); a viewer is refused as read-only (403). " +
     "`roadmapItemId: null` takes the task out of its item of that `kind`; `summary` says in one or two sentences " +
     "what the task does in the item. For a release, the task's release label is added, swapped or removed, and a " +
     "move writes `issue.release_changed` (\"5.0.8 → 5.0.9\"). A blocked task never joins the release of a task it " +
@@ -15275,7 +15400,30 @@ registerForkRoute({
     "waiting for a decision to done today. Task titles follow the viewer's task read access; a run on a task the " +
     "viewer may not read shows only its timing. `dayStart` is the viewer's local midnight for \"done today\"; " +
     "without it (or when it is not within the last day) the last 24 hours count. `flowWaits` (fork, flow-waits) is " +
-    "`GET /api/companies/{companyId}/flow-waits` for the viewer: unassigned and coordinator-held tasks of the rooms.",
+    "`GET /api/companies/{companyId}/flow-waits` for the viewer: unassigned and coordinator-held tasks of the rooms. " +
+    // Fork (agent work UX §C–D): states, wake reasons, places in line, blocked waits, backlog counts and the plan.
+    "Every agent comes, in the owner's room order with each room's lead first, with a one-line `state` " +
+    "(`running`, `queued`, `waiting`, `idle`) and the `stateReason` it rests on (`running`, `limit`, `agent_status`, " +
+    "`queued_runs`, `queued_tasks`, `decision`, `blocked`, `idle`). Each active run says why the agent woke " +
+    "(`wake.code`, read from the run's stored wake reason: a finished blocker, an assignment, a comment, a chat " +
+    "message, a mention, an answered decision, a retry or continuation, a limit reset, a timer and others; " +
+    "`blockers_resolved` names the finished task when the viewer may read it, and never who finished it; on a task " +
+    "the viewer may not read only the code is kept) and a queued run its `queuePosition` (1 starts next) in the " +
+    "order queue dispatch starts runs: chat-lane runs first, then an in-progress task whose blockers are finished, " +
+    "other ready tasks, runs without a task and tasks that still wait for an unfinished task; within each by the " +
+    "task's priority, then the oldest run. `blocked` counts the agent's blocked tasks (also those the viewer may not " +
+    "read, never named), lists the readable ones (the longest blocked first, at most " +
+    `${AGENT_WORK_BLOCKED_LIST_LIMIT}) and says what each waits for (\`kind\`): its stated wait (\`task\`, ` +
+    "`person`, `device`, `date`, `other`), else its unfinished blockers (`task`, or `release` when every readable " +
+    "blocker is in one open release), else a pending `decision`, an account `limit` or an unblock owner (`person`), " +
+    "else `unblocked` (every blocker finished; it waits for the agent's turn, with `resolvedBlockers`), else " +
+    "`missing` (no reason written); with its blockers (holder, release), the counts of blockers the viewer may not " +
+    "read and the place of its queued run. `notStarted.count` counts all of the agent's backlog tasks not started " +
+    "yet, also those the viewer may not read (never named). `estimate` is one run's expected length (the agent's average " +
+    "over the last 24 hours without runs under a minute or over 6 hours, else the company's, else 30 minutes; " +
+    "always an estimate), and `plan` the agent's next work: every queued run in queue order, then up to " +
+    `${AGENT_WORK_PLAN_LIMIT} of its open tasks without a run that the viewer may read, by priority; ` +
+    "`planTotal` counts all of it.",
   query: z.object({ dayStart: z.string().datetime().optional() }),
   responses: { 200: sharedBody("AgentWorkResponse"), 401: r.unauthorized, 403: r.forbidden },
 });

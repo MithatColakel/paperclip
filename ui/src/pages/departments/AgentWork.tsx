@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Bot, Inbox, Users } from "lucide-react";
-import { Link, useNavigate } from "@/lib/router";
+import { compareAgentWorkRooms } from "@paperclipai/shared";
+import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/select";
 import { agentWorkApi, agentWorkKeys } from "../../api/agentWork";
@@ -17,6 +18,11 @@ import { FlowRail } from "../../components/departments/agent-work/FlowRail";
 import { FlowView } from "../../components/departments/agent-work/FlowView";
 import { TimelineView } from "../../components/departments/agent-work/TimelineView";
 import { useAgentWorkText } from "../../components/departments/agent-work/useAgentWorkText";
+// Fork (UI tour A3): the page works without rooms (no room filter), with a one-line band.
+import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
+// Fork (UX list A4): the old Decisions page's stuck-work alerts, for owners and admins.
+import { SystemAlertsSection } from "../../components/departments/nav/SystemAlertsSection";
+import { useViewerIsOwnerOrAdmin } from "../../components/departments/setup/useCanSetUpRooms";
 import {
   AGENT_WORK_VIEWS,
   ALL_ROOMS,
@@ -39,7 +45,6 @@ function errorText(error: unknown): string {
 /** Ajanların işleri: what each agent is doing now, and where work waits in the flow. */
 export function AgentWork() {
   const { t, language } = useAgentWorkText();
-  const navigate = useNavigate();
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
   const [view, setView] = useState<AgentWorkView>("agents");
@@ -60,18 +65,24 @@ export function AgentWork() {
   const workQuery = useQuery({
     queryKey: agentWorkKeys.overview(companyId, localDayKey(now)),
     queryFn: () => agentWorkApi.overview(companyId, { dayStart: localDayStart(now) }),
-    enabled: Boolean(selectedCompanyId) && enabled,
+    enabled: Boolean(selectedCompanyId),
     refetchInterval: REFRESH_MS,
   });
 
   const data = workQuery.data;
-  const rooms = departmentsQuery.data?.departments ?? [];
+  // The filter lists the rooms in the owner's order, like the groups and the timeline below it.
+  const rooms = useMemo(
+    () => [...(departmentsQuery.data?.departments ?? [])].sort(compareAgentWorkRooms),
+    [departmentsQuery.data],
+  );
   // A room picked in another company, or archived since, falls back to all rooms.
   const roomFilter =
     roomKey === ALL_ROOMS || roomKey === NO_ROOM || rooms.some((room) => room.key === roomKey) ? roomKey : ALL_ROOMS;
   const agents = useMemo(() => (data ? filterByRoom(data.agents, roomFilter) : []), [data, roomFilter]);
   const summary = useMemo(() => (data ? summaryLine(headerCounts(data), t) : null), [data, t]);
   const hasRoomlessAgents = data?.agents.some((agent) => !agent.room) ?? false;
+  // Fork (UX list A4): the alerts stand on their own, also while the overview loads or fails.
+  const showsAlerts = useViewerIsOwnerOrAdmin(selectedCompanyId) === true;
 
   if (!selectedCompanyId || departmentsQuery.isLoading) {
     return <PageSkeleton />;
@@ -81,24 +92,12 @@ export function AgentWork() {
     return <EmptyState icon={Inbox} title={t("agentWork.loadError")} message={errorText(departmentsQuery.error)} />;
   }
 
-  if (!enabled) {
-    return (
-      <EmptyState
-        icon={Bot}
-        title={t("decisionCenter.notEnabledTitle")}
-        message={t("agentWork.notEnabledText")}
-        action={t("agentWork.openAgents")}
-        hideActionIcon
-        onAction={() => navigate("/agents")}
-      />
-    );
-  }
-
   const roomSelectId = "agent-work-room";
   const viewLabelId = "agent-work-view-label";
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
+      {!enabled ? <RoomlessBand companyId={companyId} /> : null}
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex min-w-0 flex-col gap-1.5">
           <h1 className="text-2xl font-semibold text-foreground">{t("agentWork.title")}</h1>
@@ -126,7 +125,7 @@ export function AgentWork() {
       </header>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {view === "flow" ? (
+        {view === "flow" || !enabled ? (
           <span />
         ) : (
           <div className="flex items-center gap-2 text-sm">
@@ -194,16 +193,17 @@ export function AgentWork() {
             ) : agents.length === 0 ? (
               <EmptyState icon={Bot} title={t("agentWork.agents.emptyTitle")} message={t("agentWork.agents.emptyText")} />
             ) : view === "timeline" ? (
-              <TimelineView agents={agents} windowStart={data.window.start} now={now} />
+              <TimelineView agents={agents} windowStart={data.window.start} now={now} roomless={!enabled} />
             ) : (
-              <AgentsView agents={agents} now={now} />
+              <AgentsView agents={agents} now={now} roomless={!enabled} />
             )
           ) : null}
         </div>
 
-        {data ? (
+        {data || showsAlerts ? (
           <aside className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
-            <FlowRail data={data} now={now} />
+            <SystemAlertsSection companyId={companyId} />
+            {data ? <FlowRail data={data} now={now} /> : null}
           </aside>
         ) : null}
       </div>

@@ -17,6 +17,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle2, ChevronRight, Sparkles } from "lucide-react";
 import type { ApprovalComment } from "@paperclipai/shared";
 import { MarkdownBody } from "../components/MarkdownBody";
+// Fork (UI tour B6): a board approval is answered in the Karar merkezi when the company has rooms.
+import { useApprovalAnsweredInCenter } from "../components/departments/decisions/links/useApprovalAnsweredInCenter";
+import { CenterApprovalBanner } from "../components/departments/decisions/links/CenterApprovalBanner";
 
 export function ApprovalDetail() {
   const { approvalId } = useParams<{ approvalId: string }>();
@@ -149,6 +152,8 @@ export function ApprovalDetail() {
     },
     onError: (err) => setError(err instanceof Error ? err.message : "Delete failed"),
   });
+  // Fork (UI tour B6): with rooms, a pending board approval shows the Karar merkezi banner, not its buttons.
+  const forkAnsweredInCenter = useApprovalAnsweredInCenter(approval);
 
   if (isLoading) return <PageSkeleton variant="detail" />;
   if (!approval) return <p className="text-sm text-muted-foreground">Approval not found.</p>;
@@ -181,6 +186,7 @@ export function ApprovalDetail() {
 
   return (
     <div className="space-y-6 max-w-3xl">
+      {forkAnsweredInCenter ? <CenterApprovalBanner approvalId={approval.id} /> : null}
       {showApprovedBanner && (
         <div className="border border-green-300 dark:border-green-700/40 bg-green-50 dark:bg-green-900/20 rounded-lg px-4 py-3 animate-in fade-in zoom-in-95 duration-300">
           <div className="flex items-start justify-between gap-3">
@@ -285,7 +291,7 @@ export function ApprovalDetail() {
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          {isActionable && !isBudgetApproval && (
+          {isActionable && !isBudgetApproval && !forkAnsweredInCenter && (
             <>
               <Button
                 size="sm"
@@ -310,7 +316,7 @@ export function ApprovalDetail() {
               Resolve this budget stop from the budget controls on <Link to="/costs" className="underline underline-offset-2">/costs</Link>.
             </p>
           )}
-          {approval.status === "pending" && (
+          {approval.status === "pending" && !forkAnsweredInCenter && (
             <Button
               size="sm"
               variant="outline"

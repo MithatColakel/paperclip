@@ -40,6 +40,8 @@ import {
   screenStatusKey,
   webLink,
 } from "../../components/departments/designs/design-model";
+// Fork (UI tour A3): a product's screens open without rooms too, with a one-line band.
+import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
 
 /** A missing or foreign product will not appear on a retry; other failures get two more tries. */
 function retryUnlessMissing(failureCount: number, error: unknown) {
@@ -96,7 +98,7 @@ export function ProductDesigns() {
   const listQuery = useQuery({
     queryKey: designScreenKeys.list(projectId),
     queryFn: () => designScreensApi.list(projectId),
-    enabled: validId && enabled,
+    enabled: validId,
     retry: retryUnlessMissing,
   });
   const accessQuery = useQuery({
@@ -128,18 +130,6 @@ export function ProductDesigns() {
 
   if (!selectedCompanyId || departmentsQuery.isLoading) return <PageSkeleton variant="detail" />;
   if (departmentsQuery.isError) return <EmptyState icon={Inbox} title={t("designs.loadError")} message="" />;
-  if (!enabled) {
-    return (
-      <EmptyState
-        icon={Inbox}
-        title={t("decisionCenter.notEnabledTitle")}
-        message={t("decisionCenter.notEnabledText")}
-        action={t("decisionCenter.openClassic")}
-        hideActionIcon
-        onAction={() => navigate("/decisions")}
-      />
-    );
-  }
   if (validId && listQuery.isLoading) return <PageSkeleton variant="detail" />;
   if (!validId || listQuery.isError || !data) {
     const missing = !validId || (listQuery.error instanceof ApiError && listQuery.error.status === 404);
@@ -157,6 +147,7 @@ export function ProductDesigns() {
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
+      {!enabled ? <RoomlessBand companyId={companyId} /> : null}
       <ProductHeader data={data} canManage={canManage} onOpenRoles={() => setRolesOpen(true)} />
 
       {screens.length === 0 ? (

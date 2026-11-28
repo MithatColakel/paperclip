@@ -1,0 +1,35 @@
+{
+  "decisionLinks": {
+    "openInCenter": "Karar merkezinde aç",
+    "answerInCenter": "Karar merkezinde cevapla",
+    "openRoomInCenter": "Karar merkezinde aç (bu oda)",
+    "row": {
+      "listLabel": "Bekleyen kararlar",
+      "timeLeft": "Kalan süre: {{time}}",
+      "deciders": "Karar veren: {{names}}",
+      "ownerDecides": "Karar veren: şirket sahibi"
+    },
+    "notice": {
+      "label": "Bu karar Karar merkezinde",
+      "text": "Cevabı Karar merkezinden verirsin. Nedeni ve geçmişi de orada.",
+      "textNotMine": "Bu kararı Karar merkezinde karar verenler cevaplar. Nedeni ve geçmişi de orada.",
+      "loading": "Karar bilgisi yükleniyor…",
+      "openPlan": "Planı gör"
+    },
+    "approval": {
+      "bannerTitle": "Bu onay Karar merkezinde cevaplanır",
+      "bannerText": "Nedeni, görselleri ve geçmişi orada. Burada yorum yazabilirsin."
+    },
+    "creative": {
+      "text": "Bu sürümün kararı Karar merkezinde verilir."
+    },
+    "systemAlerts": {
+      "title": "Sistem uyarıları",
+      "intro": "Onaylar ve sorular artık Karar merkezinde. Burada sistemin uyarıları kalır; örneğin hata veren çalışmalar, engellenen işler, incelemeler ve bütçe uyarıları.",
+      "openCenter": "Karar merkezine git",
+      "queuesLabel": "Uyarı kuyrukları",
+      "allQueues": "Tümü",
+      "recent": "Son 24 saatte hareket var"
+    }
+  }
+}

@@ -47,6 +47,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AppLogo } from "@/pages/apps/AppLogo";
 import { ConnectionIntentInteractionBody } from "@/features/connections/ConnectionIntentInteractionBody";
 import { QuestionForm } from "./task-chat/QuestionForm";
+// Fork (decision center, UI tour B): `forkView` and `forkLabel(key, english)` — without a fork view every word stays upstream's.
+import {
+  ForkInteractionViewContext,
+  useForkInteractionLabel,
+  type ForkInteractionView,
+} from "./departments/decisions/interaction-fork-view";
+// Fork (UI tour B6): outside the Karar merkezi, a routed pending card is answered there.
+import { useRoutedDecisionNotice } from "./departments/decisions/links/useRoutedDecisionNotice";
 
 const OTHER_ANSWER_ID = "__paperclip_other__";
 
@@ -128,6 +136,8 @@ interface IssueThreadInteractionCardProps {
   ) => Promise<void> | void;
   onUploadImage?: (file: File) => Promise<string>;
   externalReferences?: MarkdownExternalReferenceMap;
+  /** Fork (decision center): compact view, the controls' words and a cancel callback; see interaction-fork-view.ts. */
+  forkView?: ForkInteractionView;
 }
 
 function resolveActorLabel(args: {
@@ -735,6 +745,9 @@ function SuggestTasksCard({
     reason?: string,
   ) => Promise<void> | void;
 }) {
+  // Fork (decision center): every forkLabel(key, english) call in this component returns the
+  // English text it carries unless a fork view gives a word (interaction-fork-view.ts).
+  const forkLabel = useForkInteractionLabel();
   const [rejecting, setRejecting] = useState(false);
   const [working, setWorking] = useState<"accept" | "reject" | null>(null);
   const [rejectReason, setRejectReason] = useState(
@@ -916,10 +929,10 @@ function SuggestTasksCard({
                 {working === "accept" ? (
                   <>
                     <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                    Accepting...
+                    {forkLabel("accepting", "Accepting...")}
                   </>
                 ) : (
-                  selectedCount === totalTasks ? "Accept drafts" : "Accept selected drafts"
+                  selectedCount === totalTasks ? forkLabel("acceptDrafts", "Accept drafts") : forkLabel("acceptSelectedDrafts", "Accept selected drafts")
                 )}
               </Button>
               <Button
@@ -928,7 +941,7 @@ function SuggestTasksCard({
                 disabled={!onRejectInteraction || working !== null}
                 onClick={() => setRejecting((current) => !current)}
               >
-                Reject
+                {forkLabel("reject", "Reject")}
               </Button>
               {selectedCount < totalTasks ? (
                 <Button
@@ -937,7 +950,7 @@ function SuggestTasksCard({
                   disabled={working !== null}
                   onClick={() => setSelectedClientKeys(new Set(interaction.payload.tasks.map((task) => task.clientKey)))}
                 >
-                  Reset selection
+                  {forkLabel("resetSelection", "Reset selection")}
                 </Button>
               ) : null}
             </div>
@@ -948,7 +961,7 @@ function SuggestTasksCard({
               <Textarea
                 value={rejectReason}
                 onChange={(event) => setRejectReason(event.target.value)}
-                placeholder="Add a short reason for rejecting this suggestion"
+                placeholder={forkLabel("rejectReasonPlaceholder", "Add a short reason for rejecting this suggestion")}
                 className="min-h-24 bg-background text-sm"
               />
               <div className="flex justify-end">
@@ -961,10 +974,10 @@ function SuggestTasksCard({
                   {working === "reject" ? (
                     <>
                       <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                      Saving...
+                      {forkLabel("saving", "Saving...")}
                     </>
                   ) : (
-                    "Save rejection"
+                    forkLabel("saveRejection", "Save rejection")
                   )}
                 </Button>
               </div>
@@ -1047,6 +1060,11 @@ function AskUserQuestionsCard({
   ) => Promise<void> | void;
   externalReferences?: MarkdownExternalReferenceMap;
 }) {
+  // Fork (decision center): every forkLabel(key, english) call in this component returns the
+  // English text it carries unless a fork view gives a word (interaction-fork-view.ts).
+  const forkLabel = useForkInteractionLabel();
+  // Fork (decision center): the compact view leaves out the kind badge below.
+  const forkCompact = useContext(ForkInteractionViewContext)?.compact === true;
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(
       (interaction.result?.answers ?? []).map((answer) => [
@@ -1185,6 +1203,8 @@ function AskUserQuestionsCard({
 
   return (
     <div className="space-y-4">
+      {/* Fork (decision center): the compact view leaves out this kind badge as well. */}
+      {forkCompact ? null : (
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Badge variant="outline" className="border-border/70 bg-background/70 px-2.5 py-1 uppercase tracking-(--tracking-eyebrow) text-foreground/70">
           <MessageSquareQuote className="h-3 w-3" />
@@ -1196,6 +1216,7 @@ function AskUserQuestionsCard({
             : `${questions.length} questions`}
         </span>
       </div>
+      )}
 
       {interaction.status === "pending" && interaction.payload.questionSet ? (
         <QuestionForm
@@ -1250,7 +1271,7 @@ function AskUserQuestionsCard({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-(length:--text-micro) font-semibold uppercase tracking-(--tracking-eyebrow) text-muted-foreground">
-                    Question {index + 1}
+                    {forkLabel("questionNumber", `Question ${index + 1}`, { number: index + 1 })}
                   </div>
                   <div
                     id={`${interaction.id}-${question.id}-prompt`}
@@ -1265,8 +1286,8 @@ function AskUserQuestionsCard({
                   ) : null}
                 </div>
                 <TaskField
-                  label={question.selectionMode === "single" ? "Pick" : "Pick many"}
-                  value={question.required ? "Required" : "Optional"}
+                  label={question.selectionMode === "single" ? forkLabel("pickOne", "Pick") : forkLabel("pickMany", "Pick many")}
+                  value={question.required ? forkLabel("required", "Required") : forkLabel("optional", "Optional")}
                   tone="subtle"
                 />
               </div>
@@ -1302,7 +1323,7 @@ function AskUserQuestionsCard({
                                 ...current,
                                 [question.id]: event.target.value,
                               }))}
-                            placeholder="Type your answer"
+                            placeholder={forkLabel("typeAnswer", "Type your answer")}
                             className="min-h-24 bg-background text-sm"
                             autoFocus
                           />
@@ -1332,7 +1353,7 @@ function AskUserQuestionsCard({
                       onClick={() =>
                         toggleOption(question.id, OTHER_ANSWER_ID, question.selectionMode)}
                     >
-                      Other
+                      {forkLabel("other", "Other")}
                     </button>
                     {otherActiveQuestions[question.id] ? (
                       <Textarea
@@ -1343,7 +1364,7 @@ function AskUserQuestionsCard({
                             ...current,
                             [question.id]: event.target.value,
                           }))}
-                        placeholder="Type your answer"
+                        placeholder={forkLabel("typeAnswer", "Type your answer")}
                         className="min-h-24 bg-background text-sm"
                       />
                     ) : null}
@@ -1356,7 +1377,7 @@ function AskUserQuestionsCard({
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/75 p-4">
             <div className="text-sm text-muted-foreground">
-              Submit once after you finish the full form.
+              {forkLabel("submitHint", "Submit once after you finish the full form.")}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {onCancelInteraction ? (
@@ -1369,10 +1390,10 @@ function AskUserQuestionsCard({
                   {cancelling ? (
                     <>
                       <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                      Cancelling...
+                      {forkLabel("cancelling", "Cancelling...")}
                     </>
                   ) : (
-                    "Cancel question"
+                    forkLabel("cancelQuestion", "Cancel question")
                   )}
                   </Button>
                 ) : null}
@@ -1384,10 +1405,10 @@ function AskUserQuestionsCard({
                 {working ? (
                   <>
                     <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                    Submitting...
+                    {forkLabel("submitting", "Submitting...")}
                   </>
                 ) : (
-                  interaction.payload.submitLabel ?? "Submit answers"
+                  interaction.payload.submitLabel ?? forkLabel("submitAnswers", "Submit answers")
                 )}
               </Button>
             </div>
@@ -2171,6 +2192,9 @@ function ConfirmationActionRow({
    * hierarchy instead of relying on opportunistic flex wrapping. */
   stackActionsOnMobile?: boolean;
 }) {
+  // Fork (decision center): every forkLabel(key, english) call in this component returns the
+  // English text it carries unless a fork view gives a word (interaction-fork-view.ts).
+  const forkLabel = useForkInteractionLabel();
   const [revising, setRevising] = useState(false);
   const [reason, setReason] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -2213,7 +2237,7 @@ function ConfirmationActionRow({
           {working === "accept" ? (
             <>
               <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-              Approving…
+              {forkLabel("approving", "Approving…")}
             </>
           ) : (
             approveLabel
@@ -2244,7 +2268,7 @@ function ConfirmationActionRow({
             {working === "reject" && !revising ? (
               <>
                 <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                Rejecting…
+                {forkLabel("rejecting", "Rejecting…")}
               </>
             ) : (
               rejectLabel
@@ -2266,7 +2290,7 @@ function ConfirmationActionRow({
             )}
           />
           {attempted && reasonMissing ? (
-            <p className="text-xs text-destructive">Add a note describing the changes you want.</p>
+            <p className="text-xs text-destructive">{forkLabel("revisionNoteRequired", "Add a note describing the changes you want.")}</p>
           ) : null}
           {revisePanelChildren}
           <div className="flex flex-wrap justify-end gap-2">
@@ -2279,7 +2303,7 @@ function ConfirmationActionRow({
                 setAttempted(false);
               }}
             >
-              Cancel
+              {forkLabel("cancel", "Cancel")}
             </Button>
             <Button
               size="sm"
@@ -2290,10 +2314,10 @@ function ConfirmationActionRow({
               {working === "reject" ? (
                 <>
                   <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                  Sending…
+                  {forkLabel("sending", "Sending…")}
                 </>
               ) : (
-                "Send revision"
+                forkLabel("sendRevision", "Send revision")
               )}
             </Button>
           </div>
@@ -2913,6 +2937,9 @@ function RequestCheckboxConfirmationCard({
   ) => Promise<void> | void;
   externalReferences?: MarkdownExternalReferenceMap;
 }) {
+  // Fork (decision center): every forkLabel(key, english) call in this component returns the
+  // English text it carries unless a fork view gives a word (interaction-fork-view.ts).
+  const forkLabel = useForkInteractionLabel();
   const options = interaction.payload.options;
   const optionIds = useMemo(() => options.map((option) => option.id), [options]);
   const validOptionIds = useMemo(() => new Set(optionIds), [optionIds]);
@@ -2947,7 +2974,7 @@ function RequestCheckboxConfirmationCard({
   const rejectRequiresReason = interaction.payload.rejectRequiresReason === true;
   const allowRevise = interaction.payload.allowDeclineReason !== false;
   const reasonPlaceholder =
-    interaction.payload.declineReasonPlaceholder ?? "Optional: tell the agent what you'd change.";
+    interaction.payload.declineReasonPlaceholder ?? forkLabel("reasonPlaceholder", "Optional: tell the agent what you'd change.");
 
   const selectedCount = selectedOptionIds.size;
   const totalOptions = options.length;
@@ -3063,7 +3090,7 @@ function RequestCheckboxConfirmationCard({
               disabled={working !== null || selectedCount === totalOptions || (maxSelected != null && selectedCount >= maxSelected)}
               onClick={handleSelectAll}
             >
-              Select all
+              {forkLabel("selectAll", "Select all")}
             </Button>
             <Button
               size="sm"
@@ -3071,7 +3098,7 @@ function RequestCheckboxConfirmationCard({
               disabled={working !== null || selectedCount === 0}
               onClick={handleClearSelection}
             >
-              Clear selection
+              {forkLabel("clearSelection", "Clear selection")}
             </Button>
           </div>
         </div>
@@ -3103,8 +3130,9 @@ function RequestCheckboxConfirmationCard({
 
         <ConfirmationActionRow
           resetKey={`${interaction.id}:${interaction.status}`}
-          approveLabel={interaction.payload.acceptLabel ?? CONFIRMATION_APPROVE_LABEL}
-          rejectLabel={interaction.payload.rejectLabel ?? CONFIRMATION_REJECT_LABEL}
+          approveLabel={interaction.payload.acceptLabel ?? forkLabel("approve", CONFIRMATION_APPROVE_LABEL)}
+          reviseLabel={forkLabel("revise", CONFIRMATION_REVISE_LABEL)}
+          rejectLabel={interaction.payload.rejectLabel ?? forkLabel("reject", CONFIRMATION_REJECT_LABEL)}
           primaryActionOnRight={primaryActionOnRight}
           allowRevise={allowRevise}
           rejectRequiresReason={rejectRequiresReason}
@@ -3202,6 +3230,9 @@ function ItemVerdictSegmentedControl({
   disabled: boolean;
   onSelect: (verdict: RequestItemVerdictValue) => void;
 }) {
+  // Fork (decision center): every forkLabel(key, english) call in this component returns the
+  // English text it carries unless a fork view gives a word (interaction-fork-view.ts).
+  const forkLabel = useForkInteractionLabel();
   return (
     <div
       role="group"
@@ -3232,7 +3263,7 @@ function ItemVerdictSegmentedControl({
             data-active={active}
           >
             <Icon className="h-4 w-4" aria-hidden />
-            {VERDICT_LABEL[verdict]}
+            {forkLabel(`verdict_${verdict}`, VERDICT_LABEL[verdict])}
           </Button>
         );
       })}
@@ -3257,6 +3288,9 @@ function RequestItemVerdictsCard({
   ) => Promise<void> | void;
   externalReferences?: MarkdownExternalReferenceMap;
 }) {
+  // Fork (decision center): every forkLabel(key, english) call in this component returns the
+  // English text it carries unless a fork view gives a word (interaction-fork-view.ts).
+  const forkLabel = useForkInteractionLabel();
   const payload = interaction.payload;
   const items = payload.items;
   const enabledVerdicts = useMemo<RequestItemVerdictValue[]>(
@@ -3268,7 +3302,7 @@ function RequestItemVerdictsCard({
     [payload.requireReasonOn],
   );
   const allowBulkApprove = payload.allowBulkApprove !== false && enabledVerdicts.includes("approve");
-  const reasonLabel = payload.reasonLabel ?? "Reason";
+  const reasonLabel = payload.reasonLabel ?? forkLabel("verdictReason", "Reason");
 
   const resolvedById = useMemo(
     () => new Map<string, RequestItemVerdictsResultItem>((interaction.result?.items ?? []).map((item) => [item.id, item])),
@@ -3376,9 +3410,9 @@ function RequestItemVerdictsCard({
     }
   }
 
-  const applyLabel = draftCount === 0
+  const applyLabel = forkLabel("applyVerdicts", draftCount === 0
     ? "Apply 0 decisions"
-    : `Apply ${draftCount} decision${draftCount === 1 ? "" : "s"}`;
+    : `Apply ${draftCount} decision${draftCount === 1 ? "" : "s"}`, { count: draftCount });
 
   return (
     <div className="space-y-4">
@@ -3494,7 +3528,7 @@ function RequestItemVerdictsCard({
                     id={`${interaction.id}-${item.id}-reason`}
                     value={draft.reason}
                     onChange={(event) => setDraftReason(item.id, event.target.value)}
-                    placeholder="Give the agent a reason so it can act on this item."
+                    placeholder={forkLabel("verdictReasonPlaceholder", "Give the agent a reason so it can act on this item.")}
                     aria-invalid={attempted && invalidDraftIds.has(item.id)}
                     className={cn(
                       "min-h-16 bg-background text-sm",
@@ -3527,8 +3561,8 @@ function RequestItemVerdictsCard({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
           <div className="text-xs text-muted-foreground">
             {draftCount > 0
-              ? `${draftCount} draft verdict${draftCount === 1 ? "" : "s"} ready to apply`
-              : "Mark verdicts, then apply them in one pass."}
+              ? forkLabel("verdictsReady", `${draftCount} draft verdict${draftCount === 1 ? "" : "s"} ready to apply`, { count: draftCount })
+              : forkLabel("verdictHint", "Mark verdicts, then apply them in one pass.")}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {allowBulkApprove ? (
@@ -3540,7 +3574,7 @@ function RequestItemVerdictsCard({
                 onClick={handleApproveAll}
               >
                 <ThumbsUp className="h-4 w-4" aria-hidden />
-                Approve all
+                {forkLabel("approveAll", "Approve all")}
               </Button>
             ) : null}
             <Button
@@ -3554,7 +3588,7 @@ function RequestItemVerdictsCard({
               {working ? (
                 <>
                   <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
-                  Applying…
+                  {forkLabel("applying", "Applying…")}
                 </>
               ) : (
                 applyLabel
@@ -3621,7 +3655,12 @@ export function IssueThreadInteractionCard({
   onSubmitInteractionVerdicts,
   onUploadImage,
   externalReferences,
+  forkView,
 }: IssueThreadInteractionCardProps) {
+  // Fork (UI tour B6): rendered outside the Karar merkezi (no fork view: Skill Studio, review queues, any other
+  // caller), a routed pending card shows "Karar merkezinde aç / cevapla" instead of its controls (lib/fork-decisions.ts).
+  const forkCenterNotice = useRoutedDecisionNotice(forkView || shouldHideInteractionCard(interaction) ? null : interaction);
+  if (forkCenterNotice) return forkCenterNotice;
   // Single enforcement point (PAP-424, plan from PAP-420; extended by PAP-437):
   // a card that should never be drawn — a degenerate `ask_user_questions`
   // (placeholder junk like the onboarding `Test / A` card, no genuine question)
@@ -3771,7 +3810,12 @@ export function IssueThreadInteractionCard({
     // Every nested subcard resolves the same interaction, so they all explain a
     // denial with the same audience the header states (PAP-17287).
     <InteractionAudienceContext.Provider value={audience}>
-      <div className={cn("rounded-lg border p-5 shadow-none", styles.shell)}>
+      {/* Fork (decision center): the fork view's words reach every control below. */}
+      <ForkInteractionViewContext.Provider value={forkView ?? null}>
+      {/* Fork (decision center): a compact view has no frame of its own; the decision card frames it. */}
+      <div className={forkView?.compact ? undefined : cn("rounded-lg border p-5 shadow-none", styles.shell)}>
+        {/* Fork (decision center): a compact view leaves out the header; the decision card shows the question. */}
+        {forkView?.compact ? null : (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-64">
             <div className="flex flex-wrap items-center gap-2">
@@ -3872,8 +3916,9 @@ export function IssueThreadInteractionCard({
             </TooltipContent>
           </Tooltip>
         </div>
+        )}
 
-        <div className="mt-5">
+        <div className={forkView?.compact ? undefined : "mt-5"}>
           {interaction.kind === "suggest_tasks" ? (
             <SuggestTasksCard
               interaction={interaction}
@@ -3984,6 +4029,7 @@ export function IssueThreadInteractionCard({
           </div>
         ) : null}
       </div>
+      </ForkInteractionViewContext.Provider>
     </InteractionAudienceContext.Provider>
   );
 }

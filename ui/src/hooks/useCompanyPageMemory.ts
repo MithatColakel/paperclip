@@ -7,13 +7,18 @@ import {
   isRememberableCompanyPath,
   sanitizeRememberedPathForCompany,
 } from "../lib/company-page-memory";
+// Fork (UI tour A1): the app's home is Bina, and a remembered old dashboard becomes Bina once.
+import { forkHomeOr, migrateRememberedHomePaths } from "../lib/fork-home";
 
 const STORAGE_KEY = "paperclip.companyPaths";
 
 function getCompanyPaths(): Record<string, string> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    // Fork (UI tour A1): one fork call around upstream's read (lib/fork-home.ts).
+    return migrateRememberedHomePaths(raw ? JSON.parse(raw) : {}, (paths) => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(paths));
+    });
   } catch {
     /* ignore */
   }
@@ -70,6 +75,8 @@ export function useCompanyPageMemory() {
         const targetPath = sanitizeRememberedPathForCompany({
           path: paths[selectedCompanyId],
           companyPrefix: selectedCompany.issuePrefix,
+          // Fork (UI tour A1): with nothing remembered the company opens on Bina.
+          fallbackPath: forkHomeOr("/dashboard"),
         });
         navigate(`/${selectedCompany.issuePrefix}${targetPath}`, { replace: true });
       }

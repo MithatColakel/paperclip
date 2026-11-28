@@ -67,6 +67,8 @@ import {
 } from "./TaskChatComposerTakeoverContext";
 import { TaskChatPlanPreviewCard } from "./TaskChatPlanPreviewCard";
 import { TaskChatRichInput } from "./TaskChatRichInput";
+// Fork (UI tour B6): a routed pending card is answered in the Karar merkezi.
+import { useRoutedDecisionNotice } from "@/components/departments/decisions/links/useRoutedDecisionNotice";
 
 const TAKEOVER_TEXTAREA_CLASS =
   "min-h-16 resize-y border-0 bg-muted/35 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0";
@@ -1894,6 +1896,9 @@ export function TaskChatCompactInteractionCard({
   draftKey,
   mentions,
 }: TaskChatCompactInteractionCardProps) {
+  // Fork (UI tour B6): with rooms, a routed pending card shows "Karar merkezinde cevapla" (lib/fork-decisions.ts).
+  const forkCenterNotice = useRoutedDecisionNotice(interaction, { compact: presentation === "timeline" });
+  if (forkCenterNotice) return forkCenterNotice;
   const creatorLabel = interaction.createdByAgentId
     ? agentMap?.get(interaction.createdByAgentId)?.name
     : interaction.createdByUserId

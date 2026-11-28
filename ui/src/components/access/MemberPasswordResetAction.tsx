@@ -45,7 +45,7 @@ export function MemberPasswordResetAction({
     mutationFn: () => passwordResetApi.createLink(companyId, member.id),
     onSuccess: async (link) => {
       setCreated(link);
-      setCopied(await copy(link.resetUrl));
+      await copy(link.resetUrl);
     },
     onError: (error) => {
       pushToast({
@@ -56,12 +56,13 @@ export function MemberPasswordResetAction({
     },
   });
 
+  /** Copies the link; the "Copied" mark shows only when the copy worked. */
   async function copy(url: string) {
     try {
       await copyTextToClipboard(url);
-      return true;
+      setCopied(true);
     } catch {
-      return false;
+      setCopied(false);
     }
   }
 
@@ -121,7 +122,7 @@ export function MemberPasswordResetAction({
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={async () => setCopied(await copy(created.resetUrl))}
+                  onClick={() => void copy(created.resetUrl)}
                 >
                   <Copy className="h-4 w-4" />
                   Copy link

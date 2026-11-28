@@ -189,6 +189,8 @@ import {
 } from "../lib/utils";
 import { liveBlueBadge } from "../lib/status-colors";
 import { ApprovalCard } from "../components/ApprovalCard";
+// Fork (UI tour B6): with rooms, a linked pending approval is answered in the Karar merkezi or on its approval page.
+import { LinkedApprovalGate } from "../components/departments/decisions/links/LinkedApprovalGate";
 import { ProjectTile } from "../components/ProjectTile";
 import { InlineEditor } from "../components/InlineEditor";
 import { useDesignSandbox } from "../context/DesignSandboxContext";
@@ -3063,6 +3065,8 @@ function IssueDetailActivityTab({
       {linkedApprovals && linkedApprovals.length > 0 && (
         <div className="mb-3 space-y-3">
           {linkedApprovals.map((approval) => (
+            // Fork (UI tour B6): with rooms, the card without Approve / Reject and where it is answered (lib/fork-decisions.ts).
+            <LinkedApprovalGate key={approval.id} approval={approval}>
             <ApprovalCard
               key={approval.id}
               approval={approval}
@@ -3081,6 +3085,7 @@ function IssueDetailActivityTab({
                   : null
               }
             />
+            </LinkedApprovalGate>
           ))}
         </div>
       )}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, DoorClosed, Inbox } from "lucide-react";
+import { CheckCircle2, DoorClosed } from "lucide-react";
 import type { DepartmentSummary } from "@paperclipai/shared";
 import { Link, useNavigate, useParams, useSearchParams } from "@/lib/router";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,15 @@ import { RoomFlowWaits } from "../../components/departments/rooms/RoomFlowWaits"
 import { StandingRules } from "../../components/departments/rooms/StandingRules";
 // Fork (chat lane, plan §7.13): talk to the room's lead straight from its page.
 import { ChatWithAgentButton } from "../../components/departments/chat/ChatWithAgentButton";
+// Fork (UI tour B6): the room's decisions are short rows that open the Karar merkezi.
+import { useDecisionsOnlyInCenter } from "../../lib/fork-decisions";
+import { DecisionLinkList } from "../../components/departments/decisions/links/DecisionLinkRow";
+import { CenterDecisionLink } from "../../components/departments/decisions/links/CenterDecisionLink";
+import { roomCenterPath } from "../../components/departments/decisions/links/decision-link-model";
+// Fork (UI tour A3): a room's address in a company without rooms shows the setup guide.
+import { RoomsSetupGuide } from "../../components/departments/setup/RoomsSetupGuide";
+// Fork (UX list A5): the Kreatif room carries the creative pipeline as a tab.
+import { CreativePipeline } from "./CreativePipeline";
 import {
   agentDisplayStatus,
   agentHref,
@@ -43,6 +52,10 @@ import {
 } from "../../components/departments/rooms/room-helpers";
 
 const OVERVIEW_DECISIONS = 3;
+
+/** UX list A5: the room that decides creative work also shows the pipeline (`?tab=creative`). */
+type RoomPageTab = RoomTab | "creative";
+const CREATIVE_TAB = "creative";
 
 function RoomHeader({
   room,
@@ -116,6 +129,8 @@ export function RoomPage() {
     enabled: hasCompany,
   });
   const enabled = departmentsQuery.data?.enabled ?? false;
+  // Fork (UI tour B6): decisions are answered in the Karar merkezi; this page lists them as rows.
+  const onlyInCenter = useDecisionsOnlyInCenter(selectedCompanyId);
   // An answer changes the "decisions waiting" count on the room's releases and campaigns.
   const refreshRoadmap = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["roadmap", companyId] });
@@ -154,7 +169,7 @@ export function RoomPage() {
   }, [setBreadcrumbs, t, room?.name, roomKey]);
 
   const setTab = useCallback(
-    (next: RoomTab) => {
+    (next: RoomPageTab) => {
       setSearchParams(
         (current) => {
           const params = new URLSearchParams(current);
@@ -206,14 +221,9 @@ export function RoomPage() {
 
   if (!enabled) {
     return (
-      <EmptyState
-        icon={Inbox}
-        title={t("decisionCenter.notEnabledTitle")}
-        message={t("building.notEnabledText")}
-        action={t("building.openDashboard")}
-        hideActionIcon
-        onAction={() => navigate("/dashboard")}
-      />
+      <div className="flex flex-col gap-6 p-6 md:p-8">
+        <RoomsSetupGuide companyId={companyId} headingLevel="h1" className="max-w-3xl" />
+      </div>
     );
   }
 
@@ -231,9 +241,13 @@ export function RoomPage() {
   }
 
   const canManage = canManageRoomRules(accessQuery.data, companyId, room);
+  const creativeRoom = room.categories.includes("creative");
+  const pageTab: RoomPageTab = creativeRoom && searchParams.get("tab") === CREATIVE_TAB ? CREATIVE_TAB : tab;
+  const pageTabs: RoomPageTab[] = creativeRoom ? [ROOM_TABS[0], CREATIVE_TAB, ...ROOM_TABS.slice(1)] : [...ROOM_TABS];
   const decisionCount = decisionsQuery.data ? roomDecisions.length : room.stats.pendingDecisions;
-  const tabCounts: Record<RoomTab, number | null> = {
+  const tabCounts: Record<RoomPageTab, number | null> = {
     overview: null,
+    creative: null,
     decisions: decisionCount,
     agents: roomAgentsWithLead(room).length,
     rules: room.standingRules.length,
@@ -252,8 +266,8 @@ export function RoomPage() {
       <RoomHeader room={room} urlKeyOf={urlKeyOf} />
 
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("rooms.tabsLabel")}>
-        {ROOM_TABS.map((key) => {
-          const active = key === tab;
+        {pageTabs.map((key) => {
+          const active = key === pageTab;
           const count = tabCounts[key];
           return (
             <button
@@ -268,14 +282,16 @@ export function RoomPage() {
                   : "border-border bg-background text-foreground hover:bg-accent",
               )}
             >
-              {t(`rooms.tabs.${key}`)}
+              {key === CREATIVE_TAB ? t("nav2.creative.tab") : t(`rooms.tabs.${key}`)}
               {count !== null ? <span className="font-semibold">{count}</span> : null}
             </button>
           );
         })}
       </div>
 
-      {tab === "overview" ? (
+      {pageTab === CREATIVE_TAB ? <CreativePipeline embedded /> : null}
+
+      {pageTab === "overview" ? (
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           <div className="flex min-w-0 flex-1 flex-col gap-8">
             <section aria-label={t("rooms.overview.statsLabel")} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -311,13 +327,27 @@ export function RoomPage() {
                   {t("rooms.overview.decisionsEmpty")}
                 </p>
               ) : null}
-              {roomDecisions.slice(0, OVERVIEW_DECISIONS).map((item) => (
-                <DecisionCenterCard
-                  key={`${item.subjectKind}:${item.subjectId}`}
-                  item={item}
-                  onAnswered={refreshRoadmap}
-                />
-              ))}
+              {onlyInCenter ? (
+                roomDecisions.length > 0 ? (
+                  <>
+                    <DecisionLinkList items={roomDecisions.slice(0, OVERVIEW_DECISIONS)} />
+                    <CenterDecisionLink
+                      to={roomCenterPath(room.key)}
+                      label={t("decisionLinks.openRoomInCenter")}
+                      variant="outline"
+                      className="self-start"
+                    />
+                  </>
+                ) : null
+              ) : (
+                roomDecisions.slice(0, OVERVIEW_DECISIONS).map((item) => (
+                  <DecisionCenterCard
+                    key={`${item.subjectKind}:${item.subjectId}`}
+                    item={item}
+                    onAnswered={refreshRoadmap}
+                  />
+                ))
+              )}
             </section>
 
             <RoomProjects companyId={companyId} projects={room.projects} />
@@ -360,7 +390,7 @@ export function RoomPage() {
         </div>
       ) : null}
 
-      {tab === "decisions" ? (
+      {pageTab === "decisions" ? (
         <section aria-labelledby="room-all-decisions-title" className="flex max-w-4xl flex-col gap-4">
           <h2 id="room-all-decisions-title" className="sr-only">
             {t("rooms.tabs.decisions")}
@@ -374,13 +404,26 @@ export function RoomPage() {
               message={t("building.summary.noneText")}
             />
           ) : null}
-          {roomDecisions.map((item) => (
-            <DecisionCenterCard key={`${item.subjectKind}:${item.subjectId}`} item={item} onAnswered={refreshRoadmap} />
-          ))}
+          {onlyInCenter ? (
+            roomDecisions.length > 0 ? (
+              <>
+                <DecisionLinkList items={roomDecisions} />
+                <CenterDecisionLink
+                  to={roomCenterPath(room.key)}
+                  label={t("decisionLinks.openRoomInCenter")}
+                  className="self-start"
+                />
+              </>
+            ) : null
+          ) : (
+            roomDecisions.map((item) => (
+              <DecisionCenterCard key={`${item.subjectKind}:${item.subjectId}`} item={item} onAnswered={refreshRoadmap} />
+            ))
+          )}
         </section>
       ) : null}
 
-      {tab === "agents" ? (
+      {pageTab === "agents" ? (
         <section aria-labelledby="room-agents-title" className="flex flex-col gap-3">
           <h2 id="room-agents-title" className="text-base font-semibold text-foreground">
             {t("rooms.agents.title")}
@@ -396,7 +439,7 @@ export function RoomPage() {
         </section>
       ) : null}
 
-      {tab === "rules" ? (
+      {pageTab === "rules" ? (
         <div className="max-w-3xl">
           <StandingRules key={room.id} room={room} canManage={canManage} />
         </div>

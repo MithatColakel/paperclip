@@ -72,6 +72,12 @@ vi.mock("@/lib/router", async () => ({
   ...(await import("react-router-dom")),
   useActiveCompanyPrefix: () => "TES",
 }));
+// Fork (UI tour A3): the one-line band without rooms asks who the viewer is (owners and admins get "Set up").
+const forkAccessApi = vi.hoisted(() => ({ getCurrentBoardAccess: vi.fn() }));
+vi.mock("@/api/access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/access")>()),
+  accessApi: forkAccessApi,
+}));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -478,8 +484,37 @@ describe("RoadmapItemPage", () => {
     await dispatch(buttonByText("Decisions1"), "mousedown");
     await waitFor(() => expect(container.textContent).toContain("Did the device test pass?"));
     expect(departmentsApi.decisionCenter).not.toHaveBeenCalled();
+    // Fork (UI tour B6): with rooms each decision is a short row that opens it in the Karar merkezi.
+    await waitFor(() =>
+      expect(container.querySelector('a[href="/decision-center/interaction/interaction-1"]')?.textContent).toContain(
+        "Did the device test pass?",
+      ),
+    );
+    expect([...container.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Approve")).toBe(false);
     expect(container.textContent).toContain("1 decision waiting");
     expect(container.textContent).toContain("Winter sale");
+  });
+
+  // Fork (UI tour A3): a release opens without rooms too, under the one-line band.
+  it("opens a release in a company without rooms, under the one-line band", async () => {
+    departmentsApi.list.mockResolvedValue({ companyId: "company-1", enabled: false, departments: [], categoryRoutes: {} });
+    forkAccessApi.getCurrentBoardAccess.mockResolvedValue({
+      user: null,
+      userId: "owner-1",
+      isInstanceAdmin: false,
+      companyIds: ["company-1"],
+      memberships: [{ companyId: "company-1", membershipRole: "owner", status: "active" }],
+      source: "session",
+      keyId: null,
+    });
+    await renderPage();
+    await waitFor(() => expect(container.querySelector("h1")?.textContent).toBe("Alpha app 2.0"));
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="roomless-band"]')?.textContent).toBe(
+        "Once rooms are set up, decisions go to the right person for their type · Set up",
+      ),
+    );
+    expect(roadmapApi.get).toHaveBeenCalledWith(ITEM_ID);
   });
 
   it("says when a plan does not exist", async () => {

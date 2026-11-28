@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, Network } from "lucide-react";
-import { Link, useNavigate } from "@/lib/router";
+import { Link } from "@/lib/router";
 import { agentsApi } from "../../api/agents";
 import { authApi } from "../../api/auth";
 import { departmentsApi } from "../../api/departments";
@@ -18,6 +18,11 @@ import { AgentStatusDot } from "../../components/departments/rooms/RoomVisuals";
 import { SectionError } from "../../components/departments/rooms/SectionError";
 // Fork (chat lane, plan §7.13): ask the coordinator straight from the Building.
 import { AskCoordinatorCard } from "../../components/departments/chat/AskCoordinatorCard";
+// Fork (UI tour B5): "Takipte" — approved work that has not moved for a day.
+import { FollowUpChip } from "../../components/departments/decisions/FollowUpChip";
+// Fork (UI tour A1, A3): Bina also opens without rooms (the setup guide stands in their place) and without agents.
+import { RoomsSetupGuide } from "../../components/departments/setup/RoomsSetupGuide";
+import { FirstAgentCard } from "../../components/departments/setup/FirstAgentCard";
 import {
   agentDisplayStatus,
   computeRoomHighlight,
@@ -66,7 +71,6 @@ function useStackedLayout(): boolean {
 /** Bina: the signed-in person's decisions, every room, this week's dates and who is working now. */
 export function Building() {
   const { t, i18n } = useForkTranslation();
-  const navigate = useNavigate();
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
   const now = useNow();
@@ -87,7 +91,8 @@ export function Building() {
     enabled: hasCompany,
   });
   const enabled = departmentsQuery.data?.enabled ?? false;
-  const ready = hasCompany && enabled;
+  // UI tour A1: decisions, agents, running work and this week's dates read the same with or without rooms.
+  const ready = hasCompany;
 
   const sessionQuery = useQuery({
     queryKey: queryKeys.auth.session,
@@ -169,18 +174,8 @@ export function Building() {
     );
   }
 
-  if (!enabled) {
-    return (
-      <EmptyState
-        icon={Building2}
-        title={t("decisionCenter.notEnabledTitle")}
-        message={t("building.notEnabledText")}
-        action={t("building.openDashboard")}
-        hideActionIcon
-        onAction={() => navigate("/dashboard")}
-      />
-    );
-  }
+  // UI tour A1: a company with no agents (shut-down ones do not count) is offered the first one.
+  const noAgents = agentsQuery.data !== undefined && agentsQuery.data.every((agent) => agent.status === "terminated");
 
   const firstName = firstNameOf(sessionQuery.data?.user?.name);
   const period = greetingPeriod(now);
@@ -209,7 +204,11 @@ export function Building() {
         </p>
       </header>
 
+      {noAgents ? <FirstAgentCard companyId={companyId} /> : null}
+
       {stacked ? <AskCoordinatorCard draft={askDraft} onDraftChange={setAskDraft} /> : null}
+
+      <FollowUpChip companyId={companyId} />
 
       <DecisionSummary
         data={mineQuery.data}
@@ -217,6 +216,7 @@ export function Building() {
         error={mineQuery.error}
         onRetry={() => void mineQuery.refetch()}
         now={now}
+        roomless={!enabled}
       />
 
       <BuildingKpis
@@ -230,10 +230,13 @@ export function Building() {
         readyReleases={roadmapQuery.data ? releasesReady(roadmapItems) : null}
         releasesFailed={roadmapFailed}
         now={now}
+        roomless={!enabled}
       />
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-8">
+          {/* UI tour A3: without rooms the setup guide stands where the rooms go. */}
+          {!enabled ? <RoomsSetupGuide companyId={companyId} /> : (
           <section aria-labelledby="building-rooms-title" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -287,6 +290,7 @@ export function Building() {
               ))}
             </div>
           </section>
+          )}
 
           <RunningNow
             runs={liveRunsQuery.data}

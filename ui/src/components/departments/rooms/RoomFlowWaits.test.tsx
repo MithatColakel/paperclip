@@ -139,7 +139,7 @@ describe("RoomFlowWaits", () => {
     expect(text).toContain("Koordinatör: Uygulama Yöneticisi");
     // The footnote says what counts (release and campaign tasks too, only not-started ones) and how age is measured.
     expect(text).toContain(
-      "Odanın ürünlerindeki ya da açık sürüm ve kampanyalarına bağlı, henüz başlamamış (Birikmiş ya da Sırada) işler sayılır;",
+      "Odanın ürünlerindeki ya da açık sürüm ve kampanyalarına bağlı, henüz başlamamış (Başlatılmadı ya da Yapılacak) işler sayılır;",
     );
     expect(text).toContain("koordinatör listesinde koordinatörün açık bir sürüme ya da kampanyaya bağlı işleri sayılır.");
     expect(text).toContain("Süre, işin açıldığı ya da son kez el değiştirdiği andan sayılır");
@@ -151,7 +151,7 @@ describe("RoomFlowWaits", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["/TES/issues/TES-12", "/TES/issues/issue-13"]);
     expect(links[0]!.textContent).toContain("Panel F3 sayfası");
     expect(links[0]!.textContent).toContain("Bekleme süresi: 4 gün");
-    expect(links[1]!.textContent).toContain("Bekleme süresi: 1 gün · Sürüm: Panel 2.0 · Durum: Birikmiş");
+    expect(links[1]!.textContent).toContain("Bekleme süresi: 1 gün · Sürüm: Panel 2.0 · Durum: Başlatılmadı");
     const coordinator = card()!.querySelector('ul[aria-labelledby="room-waits-coordinator"]')!;
     expect(coordinator.querySelector('a[href="/TES/issues/TES-20"]')?.textContent).toContain("Sürüm: Panel 2.0");
   });
@@ -239,6 +239,6 @@ describe("RoomFlowWaits", () => {
     expect(text).toContain("Coordinator: Uygulama Yöneticisi");
     expect(text).toContain("Show all (3)");
     expect(text).toContain("Wait time: 4 d");
-    expect(text).toContain("Counts tasks not started yet (Backlog or To do) in the room's products or linked to its open releases and campaigns;");
+    expect(text).toContain("Counts tasks not started yet (Not started or To do) in the room's products or linked to its open releases and campaigns;");
   });
 });

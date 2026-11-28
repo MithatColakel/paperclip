@@ -1,0 +1,149 @@
+{
+  "decisionDetail": {
+    "title": "Karar ayrıntısı",
+    "back": "Karar merkezi",
+    "untitled": "Başlıksız karar",
+    "hireTitle": "Yeni ajan işe alma isteği",
+    "approvalTitles": {
+      "approve_ceo_strategy": "Strateji onayı",
+      "budget_override_required": "Bütçe aşımı onayı",
+      "request_board_approval": "Onay isteği"
+    },
+    "anAgent": "Bir ajan",
+    "aPerson": "Bir kişi",
+    "loadError": "Karar yüklenemedi.",
+    "notFoundTitle": "Karar bulunamadı",
+    "notFoundText": "Bu karar yok ya da onu görme iznin yok.",
+    "backToCenter": "Karar merkezine dön",
+    "pending": "Bekliyor",
+    "outcomes": {
+      "approved": "Onaylandı",
+      "rejected": "Reddedildi",
+      "changes_requested": "Düzeltme istendi",
+      "answered": "Cevaplandı",
+      "expired": "Süresi doldu",
+      "cancelled": "Kapandı"
+    },
+    "summary": {
+      "answeredBy": "Cevaplayan: {{name}}",
+      "closedBy": "Kapatan: {{name}}",
+      "answeredAt": "Zaman: {{time}}",
+      "note": "Not",
+      "waiting": "Bu karar cevap bekliyor. Kartı görevde görebilirsin.",
+      "waitingFor": "Bu soru şu kişiyi bekliyor: {{name}}",
+      "waitingForAgent": "Bu soruyu bir ajan cevaplar: {{name}}",
+      "waitingApproval": "Bu onay cevap bekliyor. Onay sayfasında cevaplayabilirsin.",
+      "openApproval": "Onay sayfasında aç",
+      "openTask": "Görevi aç"
+    },
+    "answer": {
+      "chosen": "Seçilen: {{labels}}",
+      "typed": "Yazılan: {{text}}",
+      "verdict": "{{label}}: {{verdict}}",
+      "reason": "Neden: {{reason}}",
+      "verdicts": {
+        "approve": "Onaylandı",
+        "reject": "Reddedildi",
+        "defer": "Sonraya kaldı"
+      }
+    },
+    "origin": {
+      "title": "Bu karar nereden geldi",
+      "task": "Görev",
+      "product": "Ürün",
+      "parent": "Üst iş",
+      "release": "Sürüm",
+      "campaign": "Kampanya",
+      "creative": "Kreatif iş",
+      "design": "Tasarım önerisi",
+      "screen": "Ekran: {{name}}",
+      "preparedBy": "Hazırlayan",
+      "roomLead": "Oda yöneticisi",
+      "noTask": "Bu karar bir göreve bağlı değil.",
+      "nobody": "Yok"
+    },
+    "timeline": {
+      "title": "Nasıl buraya geldi",
+      "empty": "Bu karar için kayıt yok.",
+      "task_created": "Görev açıldı",
+      "task_assigned": "Görev verildi: {{name}}",
+      "task_unassigned": "Görev artık kimsede değil",
+      "card_opened": "Karar kartı açıldı",
+      "earlier_decision": "Aynı görevde önceki karar",
+      "deadline_passed": "Cevap süresi geçti",
+      "escalated": "Cevap gelmedi; karar şirket sahibine de gitti",
+      "answered": "Karar cevaplandı",
+      "closed": "Karar kapandı",
+      "by": "Yapan: {{name}}",
+      "closedBy": "Kapatan: {{name}}",
+      "waiting": "Bekliyor",
+      "note": "Not: {{note}}"
+    },
+    "similar": {
+      "title": "Benzer kararlar",
+      "subtitle": "Aynı oda ve türden, son {{days}} gün",
+      "empty": "Son günlerde benzer karar yok.",
+      "by": "Cevaplayan: {{name}}",
+      "note": "Not: {{note}}"
+    },
+    "rules": {
+      "title": "Odanın kalıcı kuralları",
+      "subtitle": "Oda ve ajanları bu kurallara uyar.",
+      "empty": "Bu odanın kalıcı kuralı yok.",
+      "noRoom": "Bu karar bir odaya bağlı değil.",
+      "openRoom": "Odayı aç"
+    },
+    "visuals": {
+      "titleDesign": "Tasarımın revizyonları",
+      "titleCreative": "Kreatif işin sürümleri",
+      "openChat": "Tasarım sohbetini aç",
+      "openPiece": "Kreatif işi aç",
+      "decided": "{{label}} · Bu kararın sürümü",
+      "loadError": "Görseller yüklenemedi.",
+      "empty": "Henüz görsel yok."
+    },
+    "comments": {
+      "title": "Yorumlar",
+      "subtitle": "Görevde kişilerin yazdığı son 5 yorum",
+      "empty": "Henüz yorum yok.",
+      "label": "Yorum yaz",
+      "placeholder": "Yorumun göreve yazılır. İşi yapan ajan da görür.",
+      "supersedes": "Yorum yazarsan bu soru kapanır. Ajan yorumuna göre yeniden sorar.",
+      "clear": "Vazgeç",
+      "send": "Yorumu gönder",
+      "sent": "Yorumun göreve yazıldı",
+      "error": "Yorum gönderilemedi: {{message}}",
+      "noTask": "Bu karar bir göreve bağlı değil, bu yüzden yorum alamaz.",
+      "allInTask": "Tüm yorumlar görevde"
+    },
+    "technical": {
+      "title": "Teknik ayrıntı",
+      "routeId": "Yönlendirme",
+      "subject": "Kayıt",
+      "type": "Tür",
+      "status": "Durum",
+      "urgency": "Aciliyet",
+      "urgent": "Acil",
+      "normal": "Normal",
+      "createdAt": "Açıldı",
+      "deadline": "Son cevap",
+      "escalated": "Yükseltildi",
+      "deciders": "Karar verenler",
+      "cardDetails": "Kartın teknik notu",
+      "none": "—"
+    },
+    "delegation": {
+      "title": "Bu tür kararları {{room}} odasına bırakabilirsin",
+      "text": "Bu odadaki {{category}} kararların son {{count}} tanesini onayladın. İstersen bir kural yaz; oda bu kararları sana sormadan versin.",
+      "open": "Kural taslağını aç",
+      "dismiss": "Şimdi değil",
+      "label": "Kural metni",
+      "help": "Metni istediğin gibi değiştir. Kaydedince kural odanın kurallarına eklenir.",
+      "draft": "Bu oda {{category}} türündeki kararları kendisi verir; karar kartı açmaz. Para, gizlilik, erişim, mağazaya gönderim, yayın ve cihaz testi kararları yine sorulur.",
+      "cancel": "Vazgeç",
+      "save": "Kuralı kaydet",
+      "saved": "Kural kaydedildi",
+      "error": "Kural kaydedilemedi: {{message}}"
+    }
+  }
+}

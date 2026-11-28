@@ -13,6 +13,10 @@ import { ShieldCheck } from "lucide-react";
 import { ApprovalCard } from "../components/ApprovalCard";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
+// Fork (UI tour B6): with rooms, a pending approval is answered in the Karar merkezi or on its approval page.
+import { useDecisionsOnlyInCenter } from "../lib/fork-decisions";
+import { approvalAnswerPlace } from "../components/departments/decisions/links/decision-link-model";
+import { CenterApprovalCard } from "../components/departments/decisions/links/CenterApprovalBanner";
 
 type StatusFilter = "pending" | "all";
 
@@ -25,6 +29,8 @@ export function Approvals() {
   const pathSegment = location.pathname.split("/").pop() ?? "pending";
   const statusFilter: StatusFilter = pathSegment === "all" ? "all" : "pending";
   const [actionError, setActionError] = useState<string | null>(null);
+  // Fork (UI tour B6): with rooms, a pending approval links to where it is answered (lib/fork-decisions.ts).
+  const forkOnlyInCenter = useDecisionsOnlyInCenter(selectedCompanyId);
 
   useEffect(() => {
     setBreadcrumbs([{ label: "Approvals" }]);
@@ -115,7 +121,15 @@ export function Approvals() {
 
       {filtered.length > 0 && (
         <div className="grid gap-3">
-          {filtered.map((approval) => (
+          {filtered.map((approval) =>
+            // Fork (UI tour B6): a pending approval shows its card and where it is answered, no buttons.
+            forkOnlyInCenter && approvalAnswerPlace(approval) ? (
+            <CenterApprovalCard
+              key={approval.id}
+              approval={approval}
+              requesterAgent={approval.requestedByAgentId ? (agents ?? []).find((a) => a.id === approval.requestedByAgentId) ?? null : null}
+            />
+          ) : (
             <ApprovalCard
               key={approval.id}
               approval={approval}

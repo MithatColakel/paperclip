@@ -13,6 +13,11 @@ import { useForkTranslation } from "../../../i18n";
 import { DECISION_OUTCOME_LABEL_KEYS, formatDeadline, outcomeOfAction } from "../DecisionCenterCard";
 import { ToneChip } from "./CreativeChips";
 import { VERDICT_TONE, isPastDeadline, pendingDecisionMode, verdictLabelKey } from "./creative-model";
+import { payloadButtonWord } from "../decisions/decision-card-model";
+// Fork (UI tour B6): with rooms the version's decision is answered in the Karar merkezi.
+import { useDecisionsOnlyInCenter } from "../../../lib/fork-decisions";
+import { CenterDecisionLink } from "../decisions/links/CenterDecisionLink";
+import { centerAnswersKind, questionCenterPath } from "../decisions/links/decision-link-model";
 
 /**
  * `reject` is the card's own no (its label may be "İptal et"); `change` is
@@ -70,11 +75,18 @@ export function CreativeDecisionPanel({
   const deciderNames = deciders.map((person) => person.name ?? "—").join(", ") || t("decisionCenter.noDeciders");
   const card = decision?.card ?? null;
   const question = decision?.question ?? t("creative.item.decision.defaultQuestion", { version: versionLabel });
-  const approveLabel = decision?.acceptLabel ?? t("common.approve");
-  const rejectLabel = decision?.rejectLabel ?? t("common.reject");
+  // The version card's stored words ("Onayla" / "Düzelt") read in the viewer's language.
+  const approveLabel = payloadButtonWord(decision, "acceptLabel", t) ?? t("common.approve");
+  const rejectLabel = payloadButtonWord(decision, "rejectLabel", t) ?? t("common.reject");
   const rejectNeedsNote = decision?.rejectRequiresReason === true;
   const mode = pendingDecisionMode(decision);
   const overdue = isPastDeadline(decision?.deadlineAt, now);
+  // UI tour B6: the panel shows the status and the link; the chat and the versions stay on the page.
+  const onlyInCenter = useDecisionsOnlyInCenter(item.companyId);
+  const centerPath =
+    onlyInCenter && decision && version?.decisionInteractionId && centerAnswersKind("interaction", decision.kind)
+      ? questionCenterPath(version.decisionInteractionId)
+      : null;
 
   const answer = useMutation({
     mutationFn: async (action: DecisionAction) => {
@@ -175,119 +187,136 @@ export function CreativeDecisionPanel({
             ) : null}
           </div>
           <h3 className="text-base font-semibold leading-snug text-foreground">{question}</h3>
-          {card ? (
-            <dl className="flex flex-col gap-1.5 text-sm leading-relaxed">
-              {(
-                [
-                  ["what", card.what],
-                  ["why", card.why],
-                  ["ifYes", card.ifYes],
-                  ["ifNo", card.ifNo],
-                ] as const
-              ).map(([key, value]) => (
-                <div key={key} className="flex flex-col gap-0.5">
-                  <dt className="text-xs text-muted-foreground">{t(`decisionCenter.labels.${key}`)}</dt>
-                  <dd className="break-words text-foreground">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-
-          {mode === "in_task" ? (
-            decision && !canDecide ? (
-              <p className="text-xs text-muted-foreground">
-                {t("creative.item.decision.notDecider", { names: deciderNames })}
+          {centerPath ? (
+            <div className="flex flex-col gap-2" data-testid="creative-decision-center-link">
+              <p className="text-sm text-muted-foreground">
+                {canDecide || loadFailed
+                  ? t("decisionLinks.creative.text")
+                  : t("creative.item.decision.notDecider", { names: deciderNames })}
               </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <p className="text-sm text-muted-foreground">
-                  {decision ? t("creative.item.decision.optionsInTask") : t("creative.item.decision.notHere")}
-                </p>
-                <Button asChild className="min-h-11">
-                  <Link to={issueHref}>{decision ? t("decisionCenter.openInTask") : t("common.openTask")}</Link>
-                </Button>
-              </div>
-            )
+              <CenterDecisionLink
+                to={centerPath}
+                label={canDecide ? t("decisionLinks.answerInCenter") : t("decisionLinks.openInCenter")}
+                className="self-start"
+              />
+            </div>
           ) : (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  className="min-h-11 flex-1"
-                  disabled={!canDecide || answer.isPending}
-                  onClick={() => answer.mutate({ type: "approve" })}
-                >
-                  {approveLabel}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 flex-1"
-                  aria-expanded={rejectNeedsNote ? noteMode === "reject" : undefined}
-                  disabled={!canDecide || answer.isPending}
-                  onClick={() =>
-                    rejectNeedsNote
-                      ? setNoteMode((current) => (current === "reject" ? null : "reject"))
-                      : answer.mutate({ type: "reject" })
-                  }
-                >
-                  {rejectLabel}
-                </Button>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11"
-                aria-expanded={noteMode === "change"}
-                disabled={!canDecide || answer.isPending}
-                onClick={() => setNoteMode((current) => (current === "change" ? null : "change"))}
-              >
-                {t("creative.item.decision.requestChanges")}
-              </Button>
-              {noteMode ? (
+            <>
+              {card ? (
+                <dl className="flex flex-col gap-1.5 text-sm leading-relaxed">
+                  {(
+                    [
+                      ["what", card.what],
+                      ["why", card.why],
+                      ["ifYes", card.ifYes],
+                      ["ifNo", card.ifNo],
+                    ] as const
+                  ).map(([key, value]) => (
+                    <div key={key} className="flex flex-col gap-0.5">
+                      <dt className="text-xs text-muted-foreground">{t(`decisionCenter.labels.${key}`)}</dt>
+                      <dd className="break-words text-foreground">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+
+              {mode === "in_task" ? (
+                decision && !canDecide ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("creative.item.decision.notDecider", { names: deciderNames })}
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-sm text-muted-foreground">
+                      {decision ? t("creative.item.decision.optionsInTask") : t("creative.item.decision.notHere")}
+                    </p>
+                    <Button asChild className="min-h-11">
+                      <Link to={issueHref}>{decision ? t("decisionCenter.openInTask") : t("common.openTask")}</Link>
+                    </Button>
+                  </div>
+                )
+              ) : (
                 <div className="flex flex-col gap-2">
-                  <label className="text-xs text-muted-foreground" htmlFor="creative-decision-note">
-                    {noteMode === "reject"
-                      ? t("creative.item.decision.rejectNoteLabel", { label: rejectLabel })
-                      : t("creative.item.decision.changeNoteLabel")}
-                  </label>
-                  <Textarea
-                    id="creative-decision-note"
-                    ref={noteRef}
-                    rows={3}
-                    maxLength={4000}
-                    value={note}
-                    onChange={(event) => setNote(event.target.value)}
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    <Button type="button" variant="ghost" className="min-h-11" onClick={() => setNoteMode(null)}>
-                      {t("common.cancel")}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      className="min-h-11 flex-1"
+                      disabled={!canDecide || answer.isPending}
+                      onClick={() => answer.mutate({ type: "approve" })}
+                    >
+                      {approveLabel}
                     </Button>
                     <Button
                       type="button"
-                      className="min-h-11"
-                      disabled={answer.isPending || note.trim().length === 0}
-                      onClick={sendNote}
+                      variant="outline"
+                      className="min-h-11 flex-1"
+                      aria-expanded={rejectNeedsNote ? noteMode === "reject" : undefined}
+                      disabled={!canDecide || answer.isPending}
+                      onClick={() =>
+                        rejectNeedsNote
+                          ? setNoteMode((current) => (current === "reject" ? null : "reject"))
+                          : answer.mutate({ type: "reject" })
+                      }
                     >
-                      {noteMode === "reject" ? rejectLabel : t("common.sendNote")}
+                      {rejectLabel}
                     </Button>
                   </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11"
+                    aria-expanded={noteMode === "change"}
+                    disabled={!canDecide || answer.isPending}
+                    onClick={() => setNoteMode((current) => (current === "change" ? null : "change"))}
+                  >
+                    {t("creative.item.decision.requestChanges")}
+                  </Button>
+                  {noteMode ? (
+                    <div className="flex flex-col gap-2">
+                      <label className="text-xs text-muted-foreground" htmlFor="creative-decision-note">
+                        {noteMode === "reject"
+                          ? t("creative.item.decision.rejectNoteLabel", { label: rejectLabel })
+                          : t("creative.item.decision.changeNoteLabel")}
+                      </label>
+                      <Textarea
+                        id="creative-decision-note"
+                        ref={noteRef}
+                        rows={3}
+                        maxLength={4000}
+                        value={note}
+                        onChange={(event) => setNote(event.target.value)}
+                      />
+                      <div className="flex items-center justify-between gap-2">
+                        <Button type="button" variant="ghost" className="min-h-11" onClick={() => setNoteMode(null)}>
+                          {t("common.cancel")}
+                        </Button>
+                        <Button
+                          type="button"
+                          className="min-h-11"
+                          disabled={answer.isPending || note.trim().length === 0}
+                          onClick={sendNote}
+                        >
+                          {noteMode === "reject" ? rejectLabel : t("common.sendNote")}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {!canDecide ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("creative.item.decision.notDecider", { names: deciderNames })}
+                    </p>
+                  ) : null}
                 </div>
-              ) : null}
-              {!canDecide ? (
-                <p className="text-xs text-muted-foreground">
-                  {t("creative.item.decision.notDecider", { names: deciderNames })}
-                </p>
-              ) : null}
-            </div>
-          )}
+              )}
 
-          {card?.technicalDetails ? (
-            <details className="text-xs text-muted-foreground">
-              <summary className="cursor-pointer py-1.5">{t("common.details")}</summary>
-              <p className="mt-1 whitespace-pre-line break-words leading-relaxed">{card.technicalDetails}</p>
-            </details>
-          ) : null}
+              {card?.technicalDetails ? (
+                <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer py-1.5">{t("common.details")}</summary>
+                  <p className="mt-1 whitespace-pre-line break-words leading-relaxed">{card.technicalDetails}</p>
+                </details>
+              ) : null}
+            </>
+          )}
         </div>
       )}
 

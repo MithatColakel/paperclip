@@ -59,6 +59,8 @@ import {
   type ContextualSidebarSurface,
 } from "../lib/shell-navigation";
 import { cn } from "../lib/utils";
+// Fork (UI tour A1, A2): the fork shell (Bina home, fork menus) for everything this layout renders.
+import { ForkShellProvider, forkHomeOr } from "../lib/fork-home";
 import { NotFoundPage } from "../pages/NotFound";
 import { PluginSlotMount, resolveRouteSidebarSlot, usePluginSlots } from "../plugins/slots";
 
@@ -315,7 +317,8 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
         dedupeKey: `archived-company-bounce:${matchedCompany.id}`,
       });
       setSelectedCompanyId(bounce.id, { source: "route_sync" });
-      navigate(`/${bounce.issuePrefix}/dashboard`, { replace: true });
+      // Fork (UI tour A1): the company's home is Bina.
+      navigate(`/${bounce.issuePrefix}${forkHomeOr("/dashboard")}`, { replace: true });
       return;
     }
 
@@ -572,6 +575,8 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
   }, [location.key, location.pathname, location.state, navigationType]);
 
   return (
+    // Fork (UI tour A1, A2): ForkShellProvider turns the fork shell on for everything below (lib/fork-home.ts).
+    <ForkShellProvider>
     <ChatSetupSidebarProvider>
       <div
       className={cn(
@@ -752,5 +757,6 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
       <PluginAppShellOverlays localTrusted={health?.deploymentMode === "local_trusted"} />
       </div>
     </ChatSetupSidebarProvider>
+    </ForkShellProvider>
   );
 }

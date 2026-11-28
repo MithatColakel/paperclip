@@ -279,10 +279,13 @@ describe("VersionHistory", () => {
     expect(container.querySelector('a[href="/TES/roadmap"]')?.textContent).toBe("Back to the roadmap");
   });
 
-  it("shows the not-set-up state when the company has no rooms", async () => {
+  // Fork (UI tour A3): a product's versions open without rooms too, under a one-line band.
+  it("opens without rooms under the one-line band", async () => {
     departmentsApi.list.mockResolvedValue({ companyId: "company-1", enabled: false, departments: [], categoryRoutes: {} });
     await renderPage();
-    await waitFor(() => expect(container.textContent).toContain("The roadmap opens once the company's rooms are set up."));
-    expect(releasesApi.versionHistory).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(container.textContent).toContain("Once rooms are set up, decisions go to the right person for their type"),
+    );
+    expect(releasesApi.versionHistory).toHaveBeenCalled();
   });
 });

@@ -42,6 +42,17 @@ const pushToast = vi.hoisted(() => vi.fn());
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => companyState }));
 vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBreadcrumbs }) }));
 vi.mock("@/context/ToastContext", () => ({ useToastActions: () => ({ pushToast }) }));
+// Fork (UI tour B6): these tests answer in the panel with the one switch off (lib/fork-decisions.ts);
+// the Karar merkezi link is tested with it on.
+const centerSwitch = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/fork-decisions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/fork-decisions")>();
+  return {
+    ...actual,
+    useDecisionsOnlyInCenter: (companyId: string | null | undefined) =>
+      actual.useDecisionsOnlyInCenter(companyId) && centerSwitch.on,
+  };
+});
 vi.mock("@/api/creative", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/creative")>()),
   creativeApi,
@@ -126,7 +137,7 @@ function comment(overrides: Partial<CreativeComment>): CreativeComment {
   return {
     id: "comment-1",
     versionId: "version-1",
-    author: { kind: "user", id: "user-2", name: "Kero" },
+    author: { kind: "user", id: "user-2", name: "Karar Veren B" },
     body: "Logo daha erken görünsün.",
     mediaTimeSec: null,
     pinX: null,
@@ -189,7 +200,7 @@ function videoItem(overrides: Partial<CreativeItemDetail> = {}): CreativeItemDet
         verdict: "changes_requested",
         decisionInteractionId: "interaction-1",
         decision: decision({ interactionId: "interaction-1", question: "Kış videosu (v1) yayınlansın mı?", card: null }),
-        decidedByName: "Kero",
+        decidedByName: "Karar Veren B",
         decisionNote: "Logo erken görünsün.",
       }),
     ],
@@ -199,7 +210,7 @@ function videoItem(overrides: Partial<CreativeItemDetail> = {}): CreativeItemDet
     ],
     agentMessageCount: 14,
     performance: null,
-    deciders: [{ userId: "user-1", name: "Berfu" }],
+    deciders: [{ userId: "user-1", name: "Karar Veren A" }],
     designScreens: [],
     activity: [],
     ...overrides,
@@ -225,7 +236,7 @@ function decision(overrides: Partial<CreativeVersionDecision> = {}): CreativeVer
     urgency: "normal",
     deadlineAt: null,
     escalated: false,
-    deciders: [{ userId: "user-1", name: "Berfu" }],
+    deciders: [{ userId: "user-1", name: "Karar Veren A" }],
     isMine: true,
     ...overrides,
   };
@@ -368,11 +379,56 @@ describe("CreativeItemPage", () => {
     setBreadcrumbs.mockClear();
     setSelectedCompanyId.mockReset();
     companyState.selectedCompanyId = "company-1";
+    centerSwitch.on = false;
   });
 
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+  });
+
+  // Fork (UI tour A3): a creative piece opens without rooms too, under the one-line band.
+  it("opens a piece in a company without rooms, under the one-line band", async () => {
+    departmentsApi.list.mockResolvedValue({ ...DEPARTMENTS, enabled: false });
+    await renderPage();
+    await waitFor(() => expect(container.querySelector("h1")?.textContent).toBe("Kış dikey videosu"));
+    expect(container.querySelector('[data-testid="roomless-band"]')?.textContent).toBe(
+      "Odalar kurulunca kararlar türüne göre doğru kişiye gider",
+    );
+    expect(creativeApi.get).toHaveBeenCalledWith(ITEM_ID);
+    expect(container.textContent).not.toContain("Odalar kurulmamış");
+  });
+
+  // Fork (UI tour B6): with rooms the panel shows the status and the link; versions and the chat stay.
+  it("sends the waiting version's decision to the Karar merkezi when the company has rooms", async () => {
+    centerSwitch.on = true;
+    await renderPage();
+    await waitFor(() => expect(decisionPanel().querySelector("[data-testid='creative-decision-center-link']")).toBeTruthy());
+    const panel = decisionPanel();
+    expect(panel.textContent).toContain("Karar bekliyor");
+    expect(panel.textContent).toContain("Kış videosu (v2) yayınlansın mı?");
+    expect(panel.textContent).toContain("Bu sürümün kararı Karar merkezinde verilir.");
+    const link = panel.querySelector("a[href='/TES/decision-center/interaction/interaction-2']");
+    expect(link?.textContent).toContain("Karar merkezinde cevapla");
+    expect(panelButtons()).toEqual([]);
+    expect(panel.textContent).not.toContain("15 sn dikey video.");
+    // The versions and the conversation stay on the page.
+    expect(versionButton("v2").getAttribute("aria-pressed")).toBe("true");
+    expect(container.textContent).toContain("Mesajın göreve de yazılır ve işi yapan ajan doğrudan uyanır.");
+    expect(issuesApi.acceptInteraction).not.toHaveBeenCalled();
+  });
+
+  it("tells someone who does not decide who does, and only opens the Karar merkezi", async () => {
+    centerSwitch.on = true;
+    creativeApi.get.mockResolvedValue(itemWithCard({ isMine: false, deciders: [{ userId: "user-7", name: "Karar Veren B" }] }));
+    await renderPage();
+    await waitFor(() => expect(decisionPanel().querySelector("[data-testid='creative-decision-center-link']")).toBeTruthy());
+    const panel = decisionPanel();
+    expect(panel.textContent).toContain("Bu kararı verenler: Karar Veren B. Sen yorum yazabilirsin.");
+    const link = panel.querySelector("a[href='/TES/decision-center/interaction/interaction-2']");
+    expect(link?.textContent).toContain("Karar merkezinde aç");
+    expect(link?.textContent).not.toContain("cevapla");
+    expect(panelButtons()).toEqual([]);
   });
 
   it("shows the newest version, its decision card and the piece's context", async () => {
@@ -514,12 +570,12 @@ describe("CreativeItemPage", () => {
   });
 
   it("follows the card's own route: its deciders, not the current routing of the kind", async () => {
-    creativeApi.get.mockResolvedValue(itemWithCard({ isMine: false, deciders: [{ userId: "user-7", name: "Kero" }] }));
+    creativeApi.get.mockResolvedValue(itemWithCard({ isMine: false, deciders: [{ userId: "user-7", name: "Karar Veren B" }] }));
     await renderPage();
-    await waitFor(() => expect(decisionPanel().textContent).toContain("Bu kararı verenler: Kero"));
+    await waitFor(() => expect(decisionPanel().textContent).toContain("Bu kararı verenler: Karar Veren B"));
     expect(button("Yayınla").disabled).toBe(true);
-    expect(decisionPanel().textContent).toContain("Karar verenler: Kero");
-    expect(decisionPanel().textContent).not.toContain("Berfu");
+    expect(decisionPanel().textContent).toContain("Karar verenler: Karar Veren B");
+    expect(decisionPanel().textContent).not.toContain("Karar Veren A");
   });
 
   it("shows an escalated, overdue card with its technical details folded", async () => {
@@ -559,7 +615,7 @@ describe("CreativeItemPage", () => {
     expect(decisionPanel().textContent).toContain("Kış videosu (v1) yayınlansın mı?");
     expect(decisionPanel().textContent).toContain("Hazırlayan ajan notlarla yeni sürüm getirir.");
     expect(versionButton("v1").textContent).toContain("Düzeltme istendi");
-    expect(decisionPanel().textContent).toContain("Karar veren: Kero");
+    expect(decisionPanel().textContent).toContain("Karar veren: Karar Veren B");
     expect(decisionPanel().textContent).toContain("Not: Logo erken görünsün.");
     expect([...decisionPanel().querySelectorAll("button")]).toHaveLength(0);
   });
@@ -612,7 +668,7 @@ describe("CreativeItemPage", () => {
     accessApi.getCurrentBoardAccess.mockResolvedValue(viewer("user-9"));
     creativeApi.get.mockResolvedValue(itemWithCard({ isMine: false }));
     await renderPage();
-    await waitFor(() => expect(decisionPanel().textContent).toContain("Bu kararı verenler: Berfu"));
+    await waitFor(() => expect(decisionPanel().textContent).toContain("Bu kararı verenler: Karar Veren A"));
     expect(button("Yayınla").disabled).toBe(true);
     expect(button("İptal").disabled).toBe(true);
   });
@@ -635,7 +691,7 @@ describe("CreativeItemPage", () => {
             attachment: { id: "att-img", contentType: "image/png", url: "/api/attachments/att-img/content" },
             verdict: "approved",
             decisionInteractionId: "interaction-1",
-            decidedByName: "Berfu",
+            decidedByName: "Karar Veren A",
           }),
         ],
         comments: [comment({ id: "pin-1", body: "Düğme rengi farklı.", pinX: 0.5, pinY: 0.86 })],
@@ -654,7 +710,7 @@ describe("CreativeItemPage", () => {
     expect(pin.style.left).toBe("50%");
     expect(pin.style.top).toBe("86%");
     expect(container.textContent).toContain("v1 · İğne 1");
-    expect(decisionPanel().textContent).toContain("Karar veren: Berfu");
+    expect(decisionPanel().textContent).toContain("Karar veren: Karar Veren A");
 
     // Enter or Space on the image (a click with no pointer) puts the pin in the middle; arrows move it.
     const imageButton = container.querySelector<HTMLButtonElement>("figure button")!;
@@ -784,7 +840,7 @@ describe("CreativeItemPage", () => {
         stage: "final",
         designScreenId: "screen-1",
         projectId: "project-1",
-        buildIssue: { id: "issue-9", identifier: "TES-9", title: "Yapım", status: "todo", assigneeAgentName: "SecurezoneiOS" },
+        buildIssue: { id: "issue-9", identifier: "TES-9", title: "Yapım", status: "todo", assigneeAgentName: "UygulamaiOS" },
       }),
     );
     await renderPage();
@@ -793,7 +849,7 @@ describe("CreativeItemPage", () => {
     expect(screenLink?.getAttribute("href")).toBe("/TES/designs/project-1?screen=screen-1");
     const buildLink = [...container.querySelectorAll("a")].find((anchor) => anchor.textContent === "Yapım görevi: TES-9");
     expect(buildLink?.getAttribute("href")).toBe("/TES/issues/TES-9");
-    expect(container.textContent).toContain("Şu an: SecurezoneiOS");
+    expect(container.textContent).toContain("Şu an: UygulamaiOS");
   });
 
   it("offers a decider to open the missing build task of an approved design", async () => {
@@ -821,7 +877,7 @@ describe("CreativeItemPage", () => {
           {
             id: "a-4",
             kind: "decision_answered",
-            actor: { kind: "user", name: "Kero" },
+            actor: { kind: "user", name: "Karar Veren B" },
             stage: null,
             previousStage: null,
             versionNumber: 1,
@@ -870,7 +926,7 @@ describe("CreativeItemPage", () => {
     const activity = container.querySelector("#creative-activity-title")!.closest("section")!;
     const lines = [...activity.querySelectorAll("li")].map((line) => line.textContent ?? "");
     expect(lines).toHaveLength(4);
-    expect(lines[0]).toContain("Kero");
+    expect(lines[0]).toContain("Karar Veren B");
     expect(lines[0]).toContain("Karar verdi (v1): Düzeltme istendi");
     expect(lines[1]).toContain("Video Prodüktörü");
     expect(lines[1]).toContain("Aşamayı değiştirdi: Taslak → Düzeltme");

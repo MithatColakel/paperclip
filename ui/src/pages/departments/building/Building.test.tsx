@@ -71,15 +71,15 @@ function departmentsResponse(overrides: Partial<DepartmentsResponse> = {}): Depa
         key: "teknoloji",
         name: "Teknoloji",
         members: [
-          { userId: "local-board", name: "Mithat Çolakel", role: "decider" },
-          { userId: "u-salih", name: "Salih", role: "member" },
+          { userId: "local-board", name: "Deniz Örnek", role: "decider" },
+          { userId: "u-member", name: "Örnek Üye", role: "member" },
         ],
         leadAgent: { id: "agent-be", name: "BackendEngineer", title: null, status: "running" },
         agents: [
           { id: "agent-be", name: "BackendEngineer", title: null, status: "running" },
           { id: "agent-qa", name: "QA", title: null, status: "idle" },
         ],
-        projects: [{ id: "project-ios", name: "Securezone iOS" }],
+        projects: [{ id: "project-ios", name: "Örnek iOS" }],
         stats: { runningAgents: 1, pendingDecisions: 2, doneToday: 8, openTasks: 13 },
       }),
       makeRoom({
@@ -154,7 +154,7 @@ function seedApis() {
     items: [
       makeItem({
         id: "release-ready",
-        title: "Securezone 5.0.8",
+        title: "Örnek 5.0.8",
         status: "ready",
         projectId: "project-ios",
         departmentId: "room-tech",
@@ -171,12 +171,12 @@ function seedApis() {
         department: { id: "room-mkt", key: "pazarlama", name: "Pazarlama ve büyüme", color: null },
         departmentId: "room-mkt",
       }),
-      makeItem({ id: "next-month", title: "SecureField 7.7", targetDate: "2026-12-20", departmentId: "room-tech" }),
+      makeItem({ id: "next-month", title: "Deneme 7.7", targetDate: "2026-12-20", departmentId: "room-tech" }),
     ],
   });
   mocks.auth.getSession.mockResolvedValue({
     session: { id: "s", userId: "local-board" },
-    user: { id: "local-board", name: "Mithat Çolakel", email: null, image: null },
+    user: { id: "local-board", name: "Deniz Örnek", email: null, image: null },
     sentryDsn: null,
   });
   // Fork (chat lane): Agent Chat stays off unless a test turns it on.
@@ -237,7 +237,7 @@ describe("Building page", () => {
   it("greets the signed-in person and sums up their decisions from the decision center", async () => {
     await render();
     const text = container.textContent ?? "";
-    expect(container.querySelector("h1")?.textContent).toBe("Good morning, Mithat");
+    expect(container.querySelector("h1")?.textContent).toBe("Good morning, Deniz");
     expect(text).toContain("Thursday, November 26");
     expect(text).toContain("2 decisions came to you today");
     // When the page last read its data (Intl may put a narrow no-break space before "AM").
@@ -247,6 +247,12 @@ describe("Building page", () => {
     expect(text).toContain("Prepared by BackendEngineer");
     expect(link("/TES/decision-center")).not.toBeNull();
     expect(mocks.departments.decisionCenter).toHaveBeenCalledWith("company-1", "mine");
+    // Each decision row opens that decision's own page; "Go to my decisions" opens the list.
+    const summary = container.querySelector('section[aria-label="Today\'s summary"]');
+    expect(summary?.querySelector('a[href="/TES/decision-center/interaction/d-urgent"]')?.textContent).toContain(
+      "Cihaz testi geçti mi?",
+    );
+    expect(summary?.textContent).toContain("By room");
   });
 
   it("shows the four numbers from real data", async () => {
@@ -263,7 +269,7 @@ describe("Building page", () => {
     // The split counts that task once too, so the parts add up to the total.
     expect(tiles[2]).toContain("By room: Teknoloji 7 · Pazarlama ve büyüme 1");
     expect(tiles[3]).toContain("Releases ready to ship1");
-    expect(link("/TES/roadmap/release-ready")?.textContent).toBe("Securezone 5.0.8");
+    expect(link("/TES/roadmap/release-ready")?.textContent).toBe("Örnek 5.0.8");
   });
 
   it("draws one card per room with its people, agents, numbers and roadmap line", async () => {
@@ -272,12 +278,12 @@ describe("Building page", () => {
     expect(cards).toHaveLength(2);
     const tech = cards[0]!;
     expect(tech.querySelector('a[href="/TES/rooms/teknoloji"]')?.textContent).toBe("Teknoloji");
-    expect(tech.textContent).toContain("Mithat Çolakel");
-    expect(tech.textContent).toContain("TeamSSalih");
+    expect(tech.textContent).toContain("Deniz Örnek");
+    expect(tech.textContent).toContain("TeamÖÖrnek Üye");
     expect(tech.querySelector('a[href="/TES/agents/backendengineer"]')).not.toBeNull();
     expect(tech.textContent).toContain("BackendEngineer, Working");
     expect(tech.textContent).toContain("QA, Idle");
-    expect(tech.textContent).toContain("Securezone 5.0.8 · Ready to ship · Target: Nov 28");
+    expect(tech.textContent).toContain("Örnek 5.0.8 · Ready to ship · Target: Nov 28");
     expect(tech.querySelector('a[href="/TES/roadmap/release-ready"]')).not.toBeNull();
 
     const marketing = cards[1]!;
@@ -296,8 +302,8 @@ describe("Building page", () => {
     const week = container.querySelector('section[aria-labelledby="building-week-title"]');
     expect(week?.textContent).toContain("Today · Thu, Nov 26");
     expect(week?.textContent).toContain("Black FridayStarts · Campaign · Pazarlama ve büyüme");
-    expect(week?.textContent).toContain("Securezone 5.0.8Target day · Release · Teknoloji");
-    expect(week?.textContent).not.toContain("SecureField 7.7");
+    expect(week?.textContent).toContain("Örnek 5.0.8Target day · Release · Teknoloji");
+    expect(week?.textContent).not.toContain("Deneme 7.7");
 
     const running = container.querySelector('section[aria-labelledby="building-running-title"]');
     expect(running?.textContent).toContain("Runs: 1 · Queued: 0");
@@ -312,16 +318,17 @@ describe("Building page", () => {
     await i18n.changeLanguage("tr");
     await render();
     const text = container.textContent ?? "";
-    expect(container.querySelector("h1")?.textContent).toBe("Günaydın, Mithat");
+    expect(container.querySelector("h1")?.textContent).toBe("Günaydın, Deniz");
     expect(text).toContain("26 Kasım Perşembe");
     expect(text).toContain("Bugün sana 2 karar düştü");
     expect(text).toContain("Odalara göre: Teknoloji 7 · Pazarlama ve büyüme 1");
     expect(text).toContain("Acil: 1");
-    expect(text).toContain("Securezone 5.0.8 · Yayına hazır · Hedef: 28 Kas");
+    expect(text).toContain("Örnek 5.0.8 · Yayına hazır · Hedef: 28 Kas");
     expect(text).toContain("Şu an çalışanlar");
   });
 
-  it("shows the not-set-up state when the company has no rooms", async () => {
+  // Fork (UI tour A1, A3): Bina opens without rooms too; the setup guide stands where the rooms go.
+  it("opens without rooms, with the setup guide in place of the rooms", async () => {
     mocks.departments.list.mockResolvedValue(departmentsResponse({ enabled: false, departments: [] }));
     await act(async () => {
       root.render(
@@ -333,11 +340,27 @@ describe("Building page", () => {
       );
     });
     await act(async () => {
-      await vi.waitFor(() => expect(container.textContent).toContain("Rooms are not set up"));
+      await vi.waitFor(() => expect(container.textContent).toContain("This company has no rooms yet"));
     });
-    expect(container.textContent).toContain("Open the dashboard");
-    expect(mocks.departments.decisionCenter).not.toHaveBeenCalled();
-    expect(mocks.rooms.roadmap).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-testid="rooms-setup-guide"]')).not.toBeNull();
+    expect(container.querySelector('section[aria-labelledby="building-rooms-title"]')).toBeNull();
+    // Decisions, the numbers, the running work and this week's dates are read as with rooms.
+    expect(mocks.departments.decisionCenter).toHaveBeenCalled();
+    expect(mocks.rooms.roadmap).toHaveBeenCalled();
+    expect(container.textContent).not.toContain("Open the dashboard");
+    // The "done in 24 hours" tile needs the rooms' counts, so it is left out rather than shown as failed.
+    expect(container.textContent).not.toContain("Tasks done in the last 24 hours");
+    // Every decision goes to the owners: the summary names no room.
+    await act(async () => {
+      await vi.waitFor(() => expect(container.textContent).toContain("Cihaz testi geçti mi?"));
+    });
+    const summary = container.querySelector('section[aria-label="Today\'s summary"]');
+    expect(summary?.textContent).not.toContain("By room");
+    expect(summary?.textContent).not.toContain("Not routed to a room");
+    expect(summary?.querySelector('a[href$="/decision-center/interaction/d-urgent"]')).not.toBeNull();
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelectorAll('section[aria-label="Key numbers"] > div')).toHaveLength(3));
+    });
   });
 
   const kpiTiles = () =>

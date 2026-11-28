@@ -1,70 +1,50 @@
-import { Link } from "@/lib/router";
 import { useForkTranslation } from "../../../i18n";
-import { useRoadmapHref } from "./roadmap-links";
-import { itemSpan, type LaneLayout } from "./roadmap-model";
-import { RoadmapStatusPill } from "./RoadmapStatusPill";
-import { planName, useSpanText } from "./roadmap-format";
+import { planSpan, type LaneLayout } from "./roadmap-model";
+import { RoadmapPlanRow } from "./RoadmapPlanRow";
 import { LaneTitle } from "./RoadmapTimeline";
 
-/** Every plan as a table row, grouped by lane, with the row it takes in the timeline. */
-export function RoadmapListView({ layouts }: { layouts: LaneLayout[] }) {
+/**
+ * Every plan as a row, grouped by lane: its status, room (All view), dates
+ * with estimates marked, the timeline row it takes, its tasks, and for a
+ * release its flow and what waits (roadmap B2–B4).
+ */
+export function RoadmapListView({ layouts, showRoom }: { layouts: LaneLayout[]; showRoom: boolean }) {
   const { t } = useForkTranslation();
-  const spanText = useSpanText();
-  const roadmapHref = useRoadmapHref();
   return (
-    <section aria-label={t("roadmap.views.list")} className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full min-w-2xl text-left text-sm">
-        <thead className="bg-muted/40 text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-4 py-2.5 font-medium">{t("roadmap.columns.plan")}</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">{t("roadmap.columns.kind")}</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">{t("roadmap.columns.status")}</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">{t("roadmap.columns.dates")}</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">{t("roadmap.columns.row")}</th>
-          </tr>
-        </thead>
-        {layouts.map((layout) => {
-          const rowById = new Map(layout.placed.map((placed) => [placed.item.id, placed.row]));
-          const rows = layout.lane.items
-            .map((item) => ({ item, span: itemSpan(item.startDate, item.targetDate) }))
-            .sort((a, b) => {
-              if (!a.span || !b.span) return a.span ? -1 : b.span ? 1 : 0;
-              return a.span.start - b.span.start || a.span.end - b.span.end;
-            });
-          return (
-            <tbody key={layout.lane.key} className="border-t border-border">
-              <tr className="bg-muted/20">
-                <th scope="rowgroup" colSpan={5} className="px-4 py-2 font-normal">
-                  <LaneTitle layout={layout} />
-                </th>
-              </tr>
-              {rows.map(({ item, span }) => {
+    <section aria-label={t("roadmap.views.list")} className="flex flex-col gap-4">
+      {layouts.map((layout) => {
+        const rowById = new Map(layout.placed.map((placed) => [placed.item.id, placed.row]));
+        const rows = layout.lane.items
+          .map((item) => ({ item, span: planSpan(item) }))
+          .sort((a, b) => {
+            if (!a.span || !b.span) return a.span ? -1 : b.span ? 1 : 0;
+            return a.span.start - b.span.start || a.span.end - b.span.end;
+          });
+        return (
+          <section
+            key={layout.lane.key}
+            aria-label={layout.lane.name ?? undefined}
+            className="flex flex-col gap-1 rounded-xl border border-border bg-card px-4 pt-3 pb-1"
+            data-testid="roadmap-list-lane"
+          >
+            <LaneTitle layout={layout} />
+            <ul className="flex flex-col">
+              {rows.map(({ item }) => {
                 const row = rowById.get(item.id);
                 return (
-                  <tr key={item.id} className="border-t border-border">
-                    <td className="px-4 py-2.5">
-                      <Link
-                        to={roadmapHref(item.id)}
-                        className="font-medium text-foreground underline-offset-4 hover:underline"
-                      >
-                        {planName(item)}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{t(`roadmap.kinds.${item.kind}`)}</td>
-                    <td className="px-4 py-2.5">
-                      <RoadmapStatusPill status={item.status} />
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">{spanText(span)}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
-                      {row === undefined ? "—" : t("roadmap.rowNumber", { row: row + 1 })}
-                    </td>
-                  </tr>
+                  <RoadmapPlanRow
+                    key={item.id}
+                    item={item}
+                    showRoom={showRoom}
+                    shortName={layout.lane.kind === "product"}
+                    rowLabel={row === undefined ? null : t("roadmap.rowNumber", { row: row + 1 })}
+                  />
                 );
               })}
-            </tbody>
-          );
-        })}
-      </table>
+            </ul>
+          </section>
+        );
+      })}
     </section>
   );
 }

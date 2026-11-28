@@ -21,6 +21,8 @@ import { useRoadmapHref, versionHistoryPath } from "../../components/departments
 import { dayNumber } from "../../components/departments/roadmap/roadmap-model";
 import { ReleasedVersionCard } from "./versions/ReleasedVersionCard";
 import { isProjectId, isStorePlatform, moreUpcoming } from "./versions/version-history-model";
+// Fork (UI tour A3): a product's versions open without rooms too, with a one-line band.
+import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? "");
@@ -52,7 +54,7 @@ export function VersionHistory() {
   const historyQuery = useQuery({
     queryKey: releaseKeys.versions(projectId),
     queryFn: () => releasesApi.versionHistory(projectId),
-    enabled: validId && enabled,
+    enabled: validId,
     // A 4xx answer (not found, no access) will not change on a second try.
     retry: (failureCount, error) =>
       !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 2,
@@ -83,7 +85,7 @@ export function VersionHistory() {
     setSelectedCompanyId(history.companyId, { source: "route_sync" });
   }, [history, historyCompany, routePrefix, selectedCompanyId, setSelectedCompanyId, navigate]);
 
-  if (!selectedCompanyId || departmentsQuery.isLoading || (enabled && validId && historyQuery.isLoading)) {
+  if (!selectedCompanyId || departmentsQuery.isLoading || (validId && historyQuery.isLoading)) {
     return <PageSkeleton variant="detail" />;
   }
 
@@ -98,10 +100,6 @@ export function VersionHistory() {
         hideActionIcon
       />
     );
-  }
-
-  if (!enabled) {
-    return <EmptyState icon={Inbox} title={t("decisionCenter.notEnabledTitle")} message={t("roadmap.notEnabledText")} />;
   }
 
   if (foreignCompany && historyCompany) return <PageSkeleton variant="detail" />;
@@ -136,6 +134,7 @@ export function VersionHistory() {
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
+      {!enabled ? <RoomlessBand companyId={history.companyId} /> : null}
       <header className="flex flex-col gap-2">
         {history.project.department ? (
           <div className="flex flex-wrap items-center gap-2">

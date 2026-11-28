@@ -99,8 +99,10 @@ test.describe("Contextual sidebar companion", () => {
     await page.goto(`/${prefix}/company/settings`);
     await page.getByRole("link", { name: "Back to app" }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/${prefix}/dashboard$`));
+    // Fork: "Back to app" opens the fork shell's home, Bina (/building); see doc/departments.md "The fork shell".
+    await expect(page).toHaveURL(new RegExp(`/${prefix}/(dashboard|building)$`));
     await expect(page.locator("[data-contextual-sidebar]")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible();
+    // Fork: the fork menu's home row is "Building" (the old dashboard waits under "More").
+    await expect(page.getByRole("link", { name: /^(Dashboard|Building)$/ })).toBeVisible();
   });
 });

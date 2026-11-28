@@ -20,7 +20,6 @@
       "agents": "Agents",
       "decisionCenter": "Decision center"
     },
-    "notEnabledText": "Agent work shows here once the company's rooms are set up. Until then, see the agents on the Agents page.",
     "openAgents": "Open the Agents page",
     "loadError": "Could not load agent work.",
     "loadErrorDetail": "Error: {{message}}",
@@ -108,6 +107,7 @@
       "label": "Waiting for a limit",
       "credit": "Waiting for credit",
       "resumes": "Resets: {{time}}",
+      "resumesPassed": "Was due to reset at {{time}}, waiting for a retry",
       "unknown": "Reset time unknown",
       "rule": "When the limit is reached, the work waits for the same account to reset."
     },
@@ -194,6 +194,155 @@
       "badgeTitle": "A person is waiting for this run's answer; it went ahead in the queue.",
       "meter": "Chat {{used}}/{{total}}",
       "meterTitle": "Chat slots: places kept for people's chats and design comments. When they are full, a normal slot is used."
+    },
+    "state": {
+      "label": {
+        "running": "Working",
+        "queued": "In line",
+        "waiting": "Waiting",
+        "idle": "Idle"
+      },
+      "line": {
+        "running_one": "{{count}} run going",
+        "running_other": "{{count}} runs going",
+        "queuedRuns_one": "{{count}} run in line",
+        "queuedRuns_other": "{{count}} runs in line",
+        "queuedTasks_one": "{{count}} task in line",
+        "queuedTasks_other": "{{count}} tasks in line",
+        "decision_one": "{{count}} task waiting for a decision",
+        "decision_other": "{{count}} tasks waiting for a decision",
+        "blocked_one": "{{count}} task blocked",
+        "blocked_other": "{{count}} tasks blocked",
+        "paused_one": "Paused · {{count}} task waiting",
+        "paused_other": "Paused · {{count}} tasks waiting",
+        "error_one": "Stopped with an error · {{count}} task waiting",
+        "error_other": "Stopped with an error · {{count}} tasks waiting",
+        "pendingApproval_one": "Waiting for approval · {{count}} task waiting",
+        "pendingApproval_other": "Waiting for approval · {{count}} tasks waiting",
+        "limit": "Limit reached · Opens: {{time}}",
+        "limitPassed": "Limit reached · Was due to open at {{time}}, waiting for a retry",
+        "limitUnknown": "Limit reached · opening time unknown",
+        "credit": "Out of credit · Opens: {{time}}",
+        "creditPassed": "Out of credit · Was due to open at {{time}}, waiting for a retry",
+        "creditUnknown": "Out of credit · opening time unknown"
+      }
+    },
+    "rooms": {
+      "none": "Without a room",
+      "allAgents": "All agents",
+      "agents_one": "{{count}} agent",
+      "agents_other": "{{count}} agents",
+      "lead": "Lead",
+      "leadTitle": "The room's lead",
+      "stateCount": "{{label}}: {{count}}"
+    },
+    "queueRuns": {
+      "title": "Runs in line",
+      "count_one": "{{count}} run",
+      "count_other": "{{count}} runs",
+      "full": "All slots in use ({{used}}/{{max}})",
+      "position": "#{{position}} in line",
+      "waited": "waiting {{duration}}",
+      "listLabel": "Runs in line and why the agent woke"
+    },
+    "wake": {
+      "blockersResolved": "{{task}} is done, picking up again",
+      "blockersCancelled": "{{task}} was cancelled, picking up again",
+      "blockersResolvedHidden": "A task it waited for is done, picking up again",
+      "assigned": "New task assigned",
+      "commented": "{{name}} wrote a comment",
+      "commentedSomeone": "New comment",
+      "chatMessage": "{{name}} wrote in the chat",
+      "chatMessageSomeone": "New chat message",
+      "mentioned": "{{name}} called the agent in a comment",
+      "mentionedSomeone": "The agent was called in a comment",
+      "decisionAnswered": "{{name}} answered the question",
+      "decisionAnsweredSomeone": "The question was answered",
+      "childrenCompleted": "Subtasks finished",
+      "reviewRequested": "Review requested",
+      "approvalRequested": "Approval requested",
+      "changesRequested": "Changes requested",
+      "approvalApproved": "Approved",
+      "reopened": "{{name}} reopened the task",
+      "reopenedSomeone": "The task was reopened",
+      "statusChanged": "The task's status changed",
+      "unblockRequested": "Asked to unblock",
+      "retry": "Trying an unfinished run again",
+      "continuation": "Continuing unfinished work",
+      "limitReset": "Limit reset, picking up again",
+      "monitor": "A follow-up came due",
+      "recovery": "The system restarted the work",
+      "timer": "Scheduled check",
+      "manual": "Started by hand",
+      "other": "New run request"
+    },
+    "blocked": {
+      "title": "Blocked tasks",
+      "count_one": "{{count}} task",
+      "count_other": "{{count}} tasks",
+      "hidden_one": "{{count}} more blocked task you are not allowed to see.",
+      "hidden_other": "{{count}} more blocked tasks you are not allowed to see.",
+      "listLabel": "Blocked tasks and what they wait for",
+      "since": "Blocked for {{age}}",
+      "kind": {
+        "task": "Waiting for a task: {{count}}",
+        "unblocked": "Blocker done: {{count}}",
+        "release": "Waiting for a release: {{count}}",
+        "decision": "Waiting for a decision: {{count}}",
+        "person": "Waiting for a person: {{count}}",
+        "device": "Waiting for a device: {{count}}",
+        "date": "Waiting for a date: {{count}}",
+        "limit": "Waiting for a limit: {{count}}",
+        "other": "Other reason: {{count}}",
+        "missing": "No reason written: {{count}}"
+      },
+      "reason": {
+        "task": "Waiting for another task",
+        "unblocked": "Its blocker is done; waiting for its turn",
+        "release": "Waiting for a release: {{release}}",
+        "decision": "Waiting for a decision",
+        "person": "Waiting for a person: {{name}}",
+        "personUnknown": "Waiting for a person",
+        "device": "Waiting for a device",
+        "date": "Waiting for a date: {{date}}",
+        "limit": "Waiting for the account limit · Opens: {{time}}",
+        "limitPassed": "Waiting for the account limit · Was due to open at {{time}}, waiting for a retry",
+        "limitUnknown": "Waiting for the account limit",
+        "other": "Waiting for something else",
+        "missing": "No reason written"
+      },
+      "blocker": "{{task}} · {{holder}} · {{status}}",
+      "blockerNoHolder": "{{task}} · nobody holds it · {{status}}",
+      "blockerRelease": "Release: {{release}}",
+      "hiddenBlockers_one": "{{count}} more task you are not allowed to see",
+      "hiddenBlockers_other": "{{count}} more tasks you are not allowed to see",
+      "missingHint": "This task is blocked, but nothing says what it waits for.",
+      "unblockedHint": "The tasks this one waited for are done. The agent picks it up again when its turn comes."
+    },
+    "notStarted": {
+      "count_one": "{{count}} task waiting, not started yet",
+      "count_other": "{{count}} tasks waiting, not started yet",
+      "hint": "These tasks wait to be started; the agent does not pick them up on its own."
+    },
+    "list": {
+      "showAll": "Show all ({{count}})",
+      "showLess": "Show less"
+    },
+    "plan": {
+      "legend": "Next work (estimated)",
+      "barLabel": "Next: {{task}} · estimated {{from}}–{{to}} · {{duration}}",
+      "queuedTask": "Task in line",
+      "laneEstimate": "run: {{duration}} (estimated)",
+      "basis": {
+        "agent": "The length is estimated from the agent's average run in the last 24 hours. Runs under 1 minute or over 6 hours are left out.",
+        "company": "This agent has no counted run in the last 24 hours; the length is estimated from the company's average. Runs under 1 minute or over 6 hours are left out.",
+        "default": "No counted run in the last 24 hours; a default length is used."
+      },
+      "note": "The dashed bars right of the now line are the next work: first the runs in line, then the tasks to do by priority. Lengths are estimates.",
+      "later_one": "+{{count}} more task (estimated)",
+      "later_other": "+{{count}} more tasks (estimated)",
+      "paused": "The agent cannot run; no plan",
+      "limitUnknown": "Starts when the limit opens (no estimated time)"
     }
   }
 }

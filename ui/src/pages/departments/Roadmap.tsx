@@ -15,21 +15,29 @@ import { EmptyState } from "../../components/EmptyState";
 import { PageSkeleton } from "../../components/PageSkeleton";
 import { NewPlanDialog } from "../../components/departments/roadmap/NewPlanDialog";
 import { RoadmapListView } from "../../components/departments/roadmap/RoadmapListView";
+import { RoadmapPlanRow } from "../../components/departments/roadmap/RoadmapPlanRow";
 import { RoadmapStatusPill, StatusSwatch } from "../../components/departments/roadmap/RoadmapStatusPill";
 import { RoadmapTimeline, RoomDot } from "../../components/departments/roadmap/RoadmapTimeline";
+import { RoadmapUnassigned } from "../../components/departments/roadmap/RoadmapUnassigned";
 import { planName, roadmapLocale, useLaneName, useRoadmapDates } from "../../components/departments/roadmap/roadmap-format";
 import {
+  barGeometry,
   buildLanes,
   dayToIso,
   dependencyPairs,
   filterByRoom,
+  isPlanOver,
   layoutLane,
   localDayNumber,
+  planSpan,
   planTimelineRange,
   upcomingEvents,
 } from "../../components/departments/roadmap/roadmap-model";
 import { useRoadmapHref } from "../../components/departments/roadmap/roadmap-links";
 import { STATUS_TONES } from "../../components/departments/roadmap/roadmap-status";
+import { countByRoom, orderReleaseRows, unassignedGroups } from "../../components/departments/roadmap/roadmap-work";
+// Fork (UI tour A3): the roadmap works without rooms (product rows only), with a one-line band.
+import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
 
 type RoadmapView = "timeline" | "list";
 
@@ -63,6 +71,8 @@ export function Roadmap() {
   const { setBreadcrumbs } = useBreadcrumbs();
   const [searchParams, setSearchParams] = useSearchParams();
   const [dialogKind, setDialogKind] = useState<RoadmapItemKind | null>(null);
+  // Fork (roadmap B5): "Yeni sürüm aç" under a product's tasks opens the dialog with that product chosen.
+  const [dialogProjectId, setDialogProjectId] = useState<string | null>(null);
   const view: RoadmapView = searchParams.get("view") === "list" ? "list" : "timeline";
   const roomKey = searchParams.get("room") ?? "all";
 
@@ -77,10 +87,19 @@ export function Roadmap() {
     enabled: Boolean(selectedCompanyId),
   });
   const enabled = departmentsQuery.data?.enabled ?? false;
+  // Roadmap B3: estimated days are counted in the viewer's time zone, like the timeline's "today".
+  const timeZone = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    } catch {
+      return null;
+    }
+  }, []);
   const roadmapQuery = useQuery({
-    queryKey: roadmapKeys.list(companyId),
-    queryFn: () => roadmapApi.list(companyId),
-    enabled: Boolean(selectedCompanyId) && enabled,
+    // Roadmap B4–B5: the page names each release's tasks and waiting tasks, and the tasks with no release.
+    queryKey: roadmapKeys.listWithTasks(companyId),
+    queryFn: () => roadmapApi.list(companyId, { includeTasks: true, timeZone }),
+    enabled: Boolean(selectedCompanyId),
   });
 
   const departments = useMemo(
@@ -95,6 +114,7 @@ export function Roadmap() {
     const collator = new Intl.Collator(roadmapLocale(i18n.language));
     // Every room shares one range, so switching rooms never moves the weeks.
     const range = planTimelineRange(items, today);
+    // Roadmap B2: a release with no room of its own is filtered and counted under its product's room.
     const visible = filterByRoom(items, selectedRoom?.id ?? "all");
     const layouts = buildLanes(visible, departments, collator).map((lane) => layoutLane(lane, range));
     return {
@@ -104,16 +124,35 @@ export function Roadmap() {
       undated: layouts.flatMap((layout) => layout.undated.map((item) => ({ item, lane: layout.lane }))),
       upcoming: upcomingEvents(visible, today),
       dependencies: dependencyPairs(items).filter(
-        (pair) => !selectedRoom || pair.before.departmentId === selectedRoom.id || pair.after.departmentId === selectedRoom.id,
+        (pair) =>
+          !selectedRoom || pair.before.department?.id === selectedRoom.id || pair.after.department?.id === selectedRoom.id,
       ),
+      // Roadmap B4: the releases of the view as rows with their flow, tasks and waits: every running
+      // release, and a released or cancelled one while it is on the timeline (the list view has them all).
+      releases: orderReleaseRows(
+        visible.filter((item) => {
+          if (!isPlanOver(item)) return true;
+          const span = planSpan(item);
+          return span !== null && barGeometry(span, range) !== null;
+        }),
+      ),
+      // Roadmap B5: products with open tasks outside a release, for the room filter, in room order.
+      unassignedProducts: roadmapQuery.data?.unassignedTasks
+        ? unassignedGroups(roadmapQuery.data.unassignedTasks, departments, selectedRoom?.id ?? "all", collator)
+        : null,
     };
-  }, [items, departments, selectedRoom, today, i18n.language]);
+  }, [items, departments, selectedRoom, today, i18n.language, roadmapQuery.data]);
 
   const setParam = (key: "view" | "room", value: string | null) => {
     const next = new URLSearchParams(searchParams);
     if (value === null) next.delete(key);
     else next.set(key, value);
     setSearchParams(next, { replace: true });
+  };
+
+  const openDialog = (kind: RoadmapItemKind, projectId: string | null = null) => {
+    setDialogProjectId(projectId);
+    setDialogKind(kind);
   };
 
   if (!selectedCompanyId || departmentsQuery.isLoading) {
@@ -133,12 +172,6 @@ export function Roadmap() {
     );
   }
 
-  if (!enabled) {
-    return (
-      <EmptyState icon={Inbox} title={t("decisionCenter.notEnabledTitle")} message={t("roadmap.notEnabledText")} />
-    );
-  }
-
   // The range can reach into another year; then both ends name their year.
   const crossesYear = dayToIso(model.range.start).slice(0, 4) !== dayToIso(model.range.end - 1).slice(0, 4);
   const rangeDay = crossesYear ? dates.shortWithYear : dates.short;
@@ -146,12 +179,13 @@ export function Roadmap() {
     from: rangeDay(model.range.start),
     to: rangeDay(model.range.end - 1),
   });
-  const countByRoom = (roomId: string | null) =>
-    roomId === null ? items.length : items.filter((item) => item.departmentId === roomId).length;
   const unassigned = roadmapQuery.data?.unassignedOpenTasks ?? [];
+  // Roadmap B2: the All view names each plan's room (UI tour A3: no room column without rooms).
+  const showRoom = enabled && selectedRoom === null;
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
+      {!enabled ? <RoomlessBand companyId={companyId} /> : null}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-2xl font-semibold text-foreground">{t("roadmap.title")}</h1>
@@ -160,16 +194,20 @@ export function Roadmap() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setDialogKind("campaign")}>
-            {t("roadmap.newCampaign")}
-          </Button>
-          <Button type="button" className="h-11 sm:h-10" onClick={() => setDialogKind("release")}>
+          {/* A campaign belongs to a room, so it waits for the rooms (UI tour A3). */}
+          {enabled ? (
+            <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => openDialog("campaign")}>
+              {t("roadmap.newCampaign")}
+            </Button>
+          ) : null}
+          <Button type="button" className="h-11 sm:h-10" onClick={() => openDialog("release")}>
             {t("roadmap.newRelease")}
           </Button>
         </div>
       </header>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        {enabled ? (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("roadmap.roomFilter")}>
           <span className="text-xs font-medium text-muted-foreground">{t("roadmap.roomFilter")}</span>
           <button
@@ -179,7 +217,7 @@ export function Roadmap() {
             onClick={() => setParam("room", null)}
           >
             {t("roadmap.allRooms")}
-            <span className="font-semibold">{countByRoom(null)}</span>
+            <span className="font-semibold">{countByRoom(items, null)}</span>
           </button>
           {departments.map((department) => {
             const active = selectedRoom?.id === department.id;
@@ -193,11 +231,14 @@ export function Roadmap() {
               >
                 <RoomDot color={department.color} />
                 {department.name}
-                <span className="font-semibold">{countByRoom(department.id)}</span>
+                <span className="font-semibold">{countByRoom(items, department.id)}</span>
               </button>
             );
           })}
         </div>
+        ) : (
+          <span />
+        )}
         <div className="flex gap-1 self-start rounded-lg bg-muted p-1" role="group" aria-label={t("roadmap.viewLabel")}>
           {(
             [
@@ -230,6 +271,15 @@ export function Roadmap() {
             {t(`roadmap.legend.${tone}`)}
           </span>
         ))}
+        {/* Roadmap B3: dates taken from tasks or estimated have a dashed edge. */}
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="inline-block h-3 w-5 shrink-0 rounded-sm border border-dashed border-foreground"
+            data-estimate-swatch=""
+          />
+          {t("roadmap.estimate.legend")}
+        </span>
       </div>
 
       {roadmapQuery.isLoading ? <PageSkeleton /> : null}
@@ -244,7 +294,11 @@ export function Roadmap() {
       ) : null}
 
       {roadmapQuery.isSuccess && items.length === 0 ? (
-        <EmptyState icon={MapIcon} title={t("roadmap.emptyTitle")} message={t("roadmap.emptyText")} />
+        <EmptyState
+          icon={MapIcon}
+          title={t("roadmap.emptyTitle")}
+          message={enabled ? t("roadmap.emptyText") : t("nav2.roadmapEmpty")}
+        />
       ) : null}
       {roadmapQuery.isSuccess && items.length > 0 && model.visible.length === 0 ? (
         <EmptyState icon={MapIcon} title={t("roadmap.emptyRoomTitle")} message={t("roadmap.emptyRoomText")} />
@@ -254,7 +308,7 @@ export function Roadmap() {
         view === "timeline" ? (
           <RoadmapTimeline layouts={model.layouts} range={model.range} />
         ) : (
-          <RoadmapListView layouts={model.layouts} />
+          <RoadmapListView layouts={model.layouts} showRoom={showRoom} />
         )
       ) : null}
 
@@ -265,12 +319,40 @@ export function Roadmap() {
           </h2>
           <p className="text-xs text-muted-foreground">{t("roadmap.undatedText")}</p>
           <ul className="flex flex-col">
-            {model.undated.map(({ item, lane }) => (
-              <li key={item.id} className="flex flex-wrap items-center gap-2 border-t border-border py-2 text-sm first:border-t-0">
-                <PlanLink item={item} />
-                <RoadmapStatusPill status={item.status} />
-                <span className="text-xs text-muted-foreground">{laneName(lane)}</span>
-              </li>
+            {model.undated.map(({ item, lane }) => {
+              // Why a release has no dates on the timeline: cancelled ones are never estimated; others have no task.
+              const reason =
+                item.kind !== "release"
+                  ? null
+                  : item.status === "cancelled"
+                    ? t("roadmap.undatedReason.cancelled")
+                    : item.issueCounts.total === 0
+                      ? t("roadmap.undatedReason.noTasks")
+                      : null;
+              return (
+                <li key={item.id} className="flex flex-wrap items-center gap-2 border-t border-border py-2 text-sm first:border-t-0">
+                  <PlanLink item={item} />
+                  <RoadmapStatusPill status={item.status} />
+                  <span className="text-xs text-muted-foreground">{[laneName(lane), reason].filter(Boolean).join(" · ")}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {roadmapQuery.isSuccess && view === "timeline" && model.releases.length > 0 ? (
+        <section
+          aria-labelledby="roadmap-releases"
+          className="flex flex-col gap-1 rounded-xl border border-border bg-card px-4 pt-4 pb-1"
+        >
+          <h2 id="roadmap-releases" className="text-sm font-semibold text-foreground">
+            {t("roadmap.work.title")}
+          </h2>
+          <p className="text-xs text-muted-foreground">{t("roadmap.work.text")}</p>
+          <ul className="flex flex-col">
+            {model.releases.map((item) => (
+              <RoadmapPlanRow key={item.id} item={item} showRoom={showRoom} />
             ))}
           </ul>
         </section>
@@ -340,7 +422,19 @@ export function Roadmap() {
         </div>
       ) : null}
 
-      {roadmapQuery.isSuccess ? (
+      {roadmapQuery.isSuccess && model.unassignedProducts ? (
+        <RoadmapUnassigned
+          companyId={companyId}
+          products={model.unassignedProducts}
+          plans={items}
+          showRoom={showRoom}
+          roomless={!enabled}
+          onNewRelease={(projectId) => openDialog("release", projectId)}
+        />
+      ) : null}
+
+      {/* Without company-wide task access the list gives counts only: the products as chips, as before. */}
+      {roadmapQuery.isSuccess && !model.unassignedProducts ? (
         <section aria-labelledby="roadmap-unassigned" className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
           <h2 id="roadmap-unassigned" className="text-sm font-semibold text-foreground">
             {t("roadmap.unassigned.title")}
@@ -379,11 +473,17 @@ export function Roadmap() {
 
       <NewPlanDialog
         kind={dialogKind}
-        onClose={() => setDialogKind(null)}
+        onClose={() => {
+          setDialogKind(null);
+          setDialogProjectId(null);
+        }}
         companyId={companyId}
         departments={departments}
         categoryRoutes={departmentsQuery.data?.categoryRoutes ?? {}}
         plans={items}
+        initialProjectId={dialogProjectId}
+        // Roadmap B5: a release opened for a product's tasks keeps the viewer here, to put the tasks into it.
+        stayOnCreate={dialogProjectId !== null}
       />
     </div>
   );

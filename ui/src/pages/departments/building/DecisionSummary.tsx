@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useForkTranslation } from "../../../i18n";
 import { formatDeadline } from "../../../components/departments/DecisionCenterCard";
 import { RoomChip } from "../../../components/departments/RoomChip";
+import { decisionDetailPath } from "../../../components/departments/decisions/decision-list-model";
 import { SectionError } from "../../../components/departments/rooms/SectionError";
 import {
   decisionsArrivedToday,
@@ -21,13 +22,16 @@ interface DecisionSummaryProps {
   error: unknown;
   onRetry: () => void;
   now: Date;
+  /** The company has no rooms (UI tour A3): no "by room" line, since every decision goes to the owners. */
+  roomless?: boolean;
 }
 
 /**
  * "Bugün sana N karar düştü": the decisions that came to me today, and every
- * one still waiting for me, the urgent ones first.
+ * one still waiting for me, the urgent ones first. Each row opens its own
+ * decision page; "Kararlarıma git" opens the whole list.
  */
-export function DecisionSummary({ data, isLoading, error, onRetry, now }: DecisionSummaryProps) {
+export function DecisionSummary({ data, isLoading, error, onRetry, now, roomless = false }: DecisionSummaryProps) {
   const { t, i18n } = useForkTranslation();
   // Nothing loaded and the request failed: the count is unknown, so say nothing about it.
   const failed = Boolean(error) && !data;
@@ -43,7 +47,7 @@ export function DecisionSummary({ data, isLoading, error, onRetry, now }: Decisi
   const urgent = urgentDecisionCount(items);
   const shown = sortDecisionsByUrgency(items).slice(0, SHOWN_DECISIONS);
   const hidden = Math.max(0, count - shown.length);
-  const rooms = decisionsByRoom(items);
+  const rooms = roomless ? [] : decisionsByRoom(items);
 
   return (
     <section
@@ -105,7 +109,7 @@ export function DecisionSummary({ data, isLoading, error, onRetry, now }: Decisi
             return (
               <li key={`${item.subjectKind}:${item.subjectId}`} className="border-t border-border first:border-t-0">
                 <Link
-                  to="/decision-center"
+                  to={decisionDetailPath(item)}
                   className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm text-foreground hover:underline"
                 >
                   {item.urgency === "urgent" ? (

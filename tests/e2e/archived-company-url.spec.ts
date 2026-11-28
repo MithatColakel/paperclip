@@ -52,7 +52,8 @@ test("archived company URLs bounce cold arrivals and honor deliberate visits", a
   // bounce may pick any active one; the contract is only "not the archived
   // company's routes anymore".
   const awayFromArchived = (url: URL) =>
-    url.pathname.endsWith("/dashboard") && !url.pathname.startsWith(`/${archived.prefix}/`);
+    // Fork: the fork shell's home is Bina (/building); see doc/departments.md "The fork shell".
+    /\/(dashboard|building)$/.test(url.pathname) && !url.pathname.startsWith(`/${archived.prefix}/`);
 
   // Cold arrival #1: a fresh load straight onto the archived company's
   // remembered URL (previously the first-open blank-screen crash) bounces

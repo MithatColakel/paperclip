@@ -17,13 +17,12 @@ import { FixTaskDialog, MoveTaskDialog, ReopenTaskDialog } from "./TaskActionDia
 import { canMoveTask, canReworkTask } from "./task-actions";
 import { hueStyle } from "./roadmap-format";
 import { useIssuePlanLink } from "./use-plan-mutations";
+import { taskStatusLabel } from "../task-status";
 
 const SUMMARY_MAX = 400;
-const KNOWN_TASK_STATUSES = ["backlog", "todo", "in_progress", "in_review", "done", "blocked", "cancelled"];
 
 function TaskStatusChip({ status }: { status: string }) {
   const { t } = useForkTranslation();
-  const known = KNOWN_TASK_STATUSES.includes(status);
   return (
     <span
       className={cn(
@@ -33,7 +32,7 @@ function TaskStatusChip({ status }: { status: string }) {
       style={hueStyle(taskStatusVar[status] ?? taskStatusVarDefault)}
     >
       <StatusGlyph status={status} size="sm" />
-      {known ? t(`roadmap.item.taskStatus.${status}`) : status.replace(/_/g, " ")}
+      {taskStatusLabel(status, t)}
     </span>
   );
 }

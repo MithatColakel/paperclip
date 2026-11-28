@@ -2,13 +2,15 @@
  * Fork: releases and campaigns (the roadmap) and the tasks inside each one.
  * Plan: doc/plans/2026-11-26-departmanlar-ve-karar-merkezi.md.
  */
-import { and, asc, desc, eq, inArray, isNull, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import {
   agents,
+  authUsers,
   departmentProjects,
   departments,
   issueThreadInteractions,
+  issueWaitReasons,
   issues,
   labels,
   projects,
@@ -20,7 +22,12 @@ import {
   RELEASE_CHECKLIST_TEMPLATES,
   RELEASE_PLATFORMS,
   ROADMAP_DEFAULT_STATUS,
+  ROADMAP_ESTIMATE_MAX_DAYS,
+  ROADMAP_PACE_WINDOW_DAYS,
+  ROADMAP_RELEASE_TASKS_PER_ITEM,
   ROADMAP_TERMINAL_STATUSES,
+  ROADMAP_UNASSIGNED_TASKS_PER_PRODUCT,
+  ROADMAP_WAITING_TASKS_PER_ITEM,
   formatReleaseLabel,
   isRoadmapStatusForKind,
   normalizeChecklistOwner,
@@ -33,7 +40,15 @@ import {
   type RoadmapItemKind,
   type RoadmapItemStatus,
   type RoadmapItemSummary,
+  type RoadmapReleaseTasks,
   type RoadmapResponse,
+  type RoadmapSchedule,
+  type RoadmapStartBasis,
+  type RoadmapTaskHolder,
+  type RoadmapUnassignedPage,
+  type RoadmapUnassignedProduct,
+  type RoadmapUnassignedTask,
+  type RoadmapWaitingTasks,
   type UpdateRoadmapItem,
 } from "@paperclipai/shared";
 import { notFound, unprocessable } from "../../errors.js";
@@ -159,6 +174,325 @@ export function toRoadmapItem(row: RoadmapRow): RoadmapItem {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Fork (roadmap B3): the dates a release is drawn with when it lacks its own
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 86_400_000;
+
+/** Day formats per time zone (only names the runtime knows are stored). */
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
+function dayFormat(timeZone: string): Intl.DateTimeFormat {
+  let format = dayFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    dayFormats.set(timeZone, format);
+  }
+  return format;
+}
+
+/**
+ * The canonical name of an IANA time zone the server knows ("Europe/Istanbul"),
+ * else null. The roadmap counts its days in the viewer's time zone (`?tz=`).
+ */
+export function knownTimeZone(value: unknown): string | null {
+  if (typeof value !== "string" || value.length === 0 || value.length > 64) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
+
+/** The calendar day (YYYY-MM-DD) of a time in `timeZone` (a name from `knownTimeZone`); UTC without one. */
+export function calendarDay(value: Date | string, timeZone?: string | null): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!timeZone) return date.toISOString().slice(0, 10);
+  const parts = dayFormat(timeZone).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Whole days from `from` to `to` (both YYYY-MM-DD). */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / DAY_MS);
+}
+
+/** What `estimateReleaseSchedules` reads of one release: its own fields and its tasks' numbers. */
+export interface ReleaseScheduleInput {
+  /** Its product: the releases of one product share the product's pace. */
+  projectId?: string | null;
+  /** Its version ("9.9"): a product's releases share its pace in version order. */
+  version?: string;
+  status: string;
+  /** The release's own dates (YYYY-MM-DD). */
+  startDate: string | null;
+  targetDate: string | null;
+  /** When it was released or cancelled (ISO). */
+  completedAt: string | null;
+  /** When the release was opened (ISO). */
+  createdAt: string;
+  /**
+   * The first day work shows on its tasks that are not cancelled (ISO): the
+   * earliest start, or finish when that is earlier (a task finished without
+   * being started, or started again later, has a later start than its work).
+   */
+  firstStartedAt: string | null;
+  /** When its first task that is not cancelled joined it (ISO). */
+  firstLinkedAt: string | null;
+  /** The earliest finish among `doneRecently` (ISO). */
+  firstDoneRecentlyAt: string | null;
+  /** Its tasks that are not cancelled. */
+  taskCount: number;
+  openTasks: number;
+  /** Its tasks finished in the last `ROADMAP_PACE_WINDOW_DAYS` days. */
+  doneRecently: number;
+  /** Its product's tasks (in any release or none) finished in the last `ROADMAP_PACE_WINDOW_DAYS` days. */
+  productDoneRecently: number;
+  /** The latest date one of its blocked tasks waits until (ISO), from the tasks' stated waits. */
+  waitUntil?: string | null;
+  /** Today (YYYY-MM-DD) in `timeZone`. */
+  today: string;
+  /** The viewer's time zone the days are counted in (`knownTimeZone`); UTC when left out. */
+  timeZone?: string | null;
+}
+
+/** The day an estimate counts from: today, or the release's own start while that is still ahead. */
+function estimateFrom(schedule: RoadmapSchedule, today: string): string {
+  return schedule.startBasis === "stored" && schedule.startDate && schedule.startDate > today ? schedule.startDate : today;
+}
+
+/** Sets an estimated target from a pace: open tasks ÷ (done ÷ window), rounded up, from `from`. Returns the target. */
+function setPaceTarget(
+  schedule: RoadmapSchedule,
+  input: ReleaseScheduleInput,
+  pace: { done: number; windowDays: number; source: "release" | "product"; from: string; queuedOpenTasks: number },
+): string {
+  // In whole numbers, so no rounding error adds a day.
+  const days = Math.min(ROADMAP_ESTIMATE_MAX_DAYS, Math.max(1, Math.ceil((input.openTasks * pace.windowDays) / pace.done)));
+  const limit = addDays(input.today, ROADMAP_ESTIMATE_MAX_DAYS);
+  const target = addDays(pace.from, days);
+  schedule.targetDate = target > limit ? limit : target;
+  schedule.targetBasis = pace.source === "release" ? "pace_release" : "pace_product";
+  schedule.targetEstimated = true;
+  schedule.pace = {
+    tasksPerDay: Math.round((pace.done / pace.windowDays) * 100) / 100,
+    windowDays: pace.windowDays,
+    openTasks: input.openTasks,
+    source: pace.source,
+    queuedOpenTasks: pace.queuedOpenTasks,
+  };
+  return schedule.targetDate;
+}
+
+/** "9.9" before "9.10"; then the older release first. */
+function versionOrder(a: ReleaseScheduleInput, b: ReleaseScheduleInput): number {
+  return (a.version ?? "").localeCompare(b.version ?? "", "en", { numeric: true }) || a.createdAt.localeCompare(b.createdAt);
+}
+
+/**
+ * B3: the dates the roadmap draws releases with. A release's own dates always
+ * win. Days are calendar days in the viewer's time zone (`timeZone`).
+ *
+ * - Start, when it has none: the day its first task started, else the day its
+ *   first task joined the release (never before the release was opened).
+ *   Cancelled tasks never count.
+ * - Target, when it has none: a released release ends on the day it was
+ *   released. An open release with no open task left ends today. Otherwise
+ *   the target is estimated from the pace of finished tasks: open tasks ÷
+ *   tasks finished per day, rounded up, counted from today, or from the
+ *   release's own start while that is still ahead (at most
+ *   `ROADMAP_ESTIMATE_MAX_DAYS` after today).
+ *   - The release's own pace: its tasks finished in the last
+ *     `ROADMAP_PACE_WINDOW_DAYS` days, divided by the days since its work
+ *     began inside that window. Its work began on the earliest of: the day its
+ *     first task joined it, its first task started, its first counted task was
+ *     finished. So every finished task counted lies inside the window.
+ *   - When it finished none, its product's pace: the product's tasks finished
+ *     in the last `ROADMAP_PACE_WINDOW_DAYS` days ÷ that many days. The
+ *     product's releases that use it share it one after another, in version
+ *     order ("9.9" before "9.10"): each one is counted from the estimated end
+ *     of the one before.
+ *   - With no pace at all there is no estimate.
+ *   - A blocked task that waits until a later day (its stated wait) holds the
+ *     estimate until that day.
+ *
+ * A date taken from tasks or estimated for an open release is marked
+ * estimated; a released release's dates are what happened. A cancelled
+ * release keeps only its own dates.
+ */
+export function estimateReleaseSchedules(inputs: readonly ReleaseScheduleInput[]): RoadmapSchedule[] {
+  const window = ROADMAP_PACE_WINDOW_DAYS;
+  const passes = inputs.map((input) => {
+    const schedule: RoadmapSchedule = {
+      startDate: input.startDate,
+      startBasis: input.startDate ? "stored" : null,
+      startEstimated: false,
+      targetDate: input.targetDate,
+      targetBasis: input.targetDate ? "stored" : null,
+      targetEstimated: false,
+      pace: null,
+    };
+    let usesProductPace = false;
+    if (input.status === "cancelled") return { schedule, usesProductPace };
+    const released = input.status === "released";
+    const day = (iso: string) => calendarDay(iso, input.timeZone);
+    // The day its first task joined it, never before the release itself was opened.
+    const linkedAt = input.firstLinkedAt
+      ? Date.parse(input.firstLinkedAt) < Date.parse(input.createdAt)
+        ? input.createdAt
+        : input.firstLinkedAt
+      : null;
+
+    if (!schedule.startDate) {
+      const derived: { at: string; basis: RoadmapStartBasis } | null = input.firstStartedAt
+        ? { at: input.firstStartedAt, basis: "first_task_started" }
+        : linkedAt
+          ? { at: linkedAt, basis: "first_task_linked" }
+          : null;
+      if (derived) {
+        schedule.startDate = day(derived.at);
+        schedule.startBasis = derived.basis;
+        schedule.startEstimated = !released;
+      }
+    }
+
+    if (!schedule.targetDate) {
+      if (released) {
+        if (input.completedAt) {
+          schedule.targetDate = day(input.completedAt);
+          schedule.targetBasis = "released";
+        }
+      } else if (input.taskCount > 0) {
+        if (input.openTasks <= 0) {
+          schedule.targetDate = input.today;
+          schedule.targetBasis = "no_open_tasks";
+          schedule.targetEstimated = true;
+        } else if (input.doneRecently > 0) {
+          const began = [linkedAt, input.firstStartedAt, input.firstDoneRecentlyAt]
+            .filter((value): value is string => Boolean(value))
+            .map(day)
+            .sort()[0];
+          const windowStart = addDays(input.today, -(window - 1));
+          const from = began && began > windowStart ? began : windowStart;
+          setPaceTarget(schedule, input, {
+            done: input.doneRecently,
+            windowDays: Math.min(window, Math.max(1, daysBetween(from, input.today) + 1)),
+            source: "release",
+            from: estimateFrom(schedule, input.today),
+            queuedOpenTasks: 0,
+          });
+        } else if (input.productDoneRecently > 0) {
+          usesProductPace = true;
+        }
+      }
+    }
+    return { schedule, usesProductPace };
+  });
+
+  // The product's pace is shared: its releases that use it finish one after another, in version order.
+  const chains = new Map<string, number[]>();
+  passes.forEach((pass, index) => {
+    if (!pass.usesProductPace) return;
+    const key = inputs[index]!.projectId ?? `release:${index}`;
+    chains.set(key, [...(chains.get(key) ?? []), index]);
+  });
+  for (const indexes of chains.values()) {
+    indexes.sort((a, b) => versionOrder(inputs[a]!, inputs[b]!));
+    let chainEnd: string | null = null;
+    let queuedOpenTasks = 0;
+    for (const index of indexes) {
+      const input = inputs[index]!;
+      const schedule = passes[index]!.schedule;
+      const own = estimateFrom(schedule, input.today);
+      chainEnd = setPaceTarget(schedule, input, {
+        done: input.productDoneRecently,
+        windowDays: window,
+        source: "product",
+        from: chainEnd && chainEnd > own ? chainEnd : own,
+        queuedOpenTasks,
+      });
+      queuedOpenTasks += input.openTasks;
+    }
+  }
+
+  return passes.map(({ schedule }, index) => {
+    const input = inputs[index]!;
+    // A blocked task that waits until a later day holds the release at least until then.
+    if (
+      input.waitUntil &&
+      input.openTasks > 0 &&
+      input.status !== "cancelled" &&
+      input.status !== "released" &&
+      schedule.targetBasis !== "stored"
+    ) {
+      const waitDay = calendarDay(input.waitUntil, input.timeZone);
+      const limit = addDays(input.today, ROADMAP_ESTIMATE_MAX_DAYS);
+      if (waitDay > input.today && waitDay <= limit && (!schedule.targetDate || waitDay > schedule.targetDate)) {
+        schedule.targetDate = waitDay;
+        schedule.targetBasis = "wait_until";
+        schedule.targetEstimated = true;
+      }
+    }
+    // A derived date never turns the span around: it moves to meet the plan's own date.
+    if (schedule.startDate && schedule.targetDate && schedule.startDate > schedule.targetDate) {
+      if (schedule.startBasis !== "stored") schedule.startDate = schedule.targetDate;
+      else if (schedule.targetBasis !== "stored") schedule.targetDate = schedule.startDate;
+    }
+    return schedule;
+  });
+}
+
+/** `estimateReleaseSchedules` for one release (no other release of its product shares its pace). */
+export function estimateReleaseSchedule(input: ReleaseScheduleInput): RoadmapSchedule {
+  return estimateReleaseSchedules([input])[0]!;
+}
+
+/** A plan's own dates as a schedule (campaigns, and releases that have both dates). */
+function storedSchedule(row: Pick<RoadmapRow, "startDate" | "targetDate">): RoadmapSchedule {
+  const startDate = toDateString(row.startDate);
+  const targetDate = toDateString(row.targetDate);
+  return {
+    startDate,
+    startBasis: startDate ? "stored" : null,
+    startEstimated: false,
+    targetDate,
+    targetBasis: targetDate ? "stored" : null,
+    targetEstimated: false,
+    pace: null,
+  };
+}
+
+/** Highest priority first (the roadmap's task order). */
+const PRIORITY_ORDER_SQL = sql`case ${issues.priority} when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 4 end`;
+
+/** Options of `roadmapService.list` beyond its filter. */
+export interface RoadmapListOptions {
+  /**
+   * The caller's task privacy filter (`issueReadSqlCondition`): every task the
+   * new reads count or name (estimates, waits, tasks with no release) passes it.
+   */
+  readCondition?: SQL<boolean>;
+  /**
+   * B4–B5: name tasks (a release's tasks and blocked tasks, open tasks with no
+   * release). Only for callers who may read company-wide task lists; needs
+   * `readCondition`.
+   */
+  nameTasks?: boolean;
+  /** "Now" for estimates (tests). */
+  now?: Date;
+  /** B3: the viewer's time zone the estimates count their days in (`knownTimeZone`); UTC when left out. */
+  timeZone?: string | null;
+}
+
+/** What the estimates and counts of a summary read: the caller's task privacy filter, "now" and the time zone. */
+type EstimateOptions = Pick<RoadmapListOptions, "readCondition" | "now" | "timeZone">;
+
 /** Pending board questions per task. */
 export async function pendingQuestionsByIssue(db: Db, companyId: string, issueIds: string[]): Promise<Map<string, number>> {
   if (issueIds.length === 0) return new Map();
@@ -220,7 +554,182 @@ export function roadmapService(db: Db) {
     }
   }
 
-  async function summarize(companyId: string, rows: RoadmapRow[]): Promise<RoadmapItemSummary[]> {
+  /** Fork (roadmap B2): the live room that owns each product (a product is in at most one room). */
+  async function productRooms(companyId: string, projectIds: string[]) {
+    const ids = Array.from(new Set(projectIds));
+    if (ids.length === 0) return new Map<string, { id: string; key: string; name: string; color: string | null }>();
+    const rows = await db
+      .select({
+        projectId: departmentProjects.projectId,
+        id: departments.id,
+        key: departments.key,
+        name: departments.name,
+        color: departments.color,
+      })
+      .from(departmentProjects)
+      .innerJoin(departments, eq(departments.id, departmentProjects.departmentId))
+      .where(
+        and(
+          eq(departmentProjects.companyId, companyId),
+          eq(departments.companyId, companyId),
+          inArray(departmentProjects.projectId, ids),
+          isNull(departments.archivedAt),
+        ),
+      );
+    return new Map(
+      rows.map((row) => [row.projectId, { id: row.id, key: row.key, name: row.name, color: row.color ?? null }]),
+    );
+  }
+
+  /**
+   * Fork (roadmap B3): the dates each release is drawn with (see
+   * `estimateReleaseSchedules`). Only releases that lack a date read their
+   * tasks, and only the tasks `readCondition` lets the caller read (hidden
+   * tasks never count). A product's other open releases with no target of
+   * their own are read too, so a release gets the same shared product pace on
+   * the roadmap and on its own page.
+   */
+  async function releaseSchedules(
+    companyId: string,
+    rows: RoadmapRow[],
+    options: EstimateOptions,
+  ): Promise<Map<string, RoadmapSchedule>> {
+    const schedules = new Map<string, RoadmapSchedule>();
+    const lacking = rows.filter(
+      (row) => row.kind === "release" && row.status !== "cancelled" && (!row.startDate || !row.targetDate),
+    );
+    if (lacking.length === 0) return schedules;
+    const now = options.now ?? new Date();
+    const since = new Date(now.getTime() - ROADMAP_PACE_WINDOW_DAYS * DAY_MS).toISOString();
+    const lackingProjectIds = Array.from(
+      new Set(lacking.map((row) => row.projectId).filter((id): id is string => Boolean(id))),
+    );
+    const lackingIds = new Set(lacking.map((row) => row.id));
+    const siblings = lackingProjectIds.length
+      ? await db
+        .select()
+        .from(roadmapItems)
+        .where(
+          and(
+            eq(roadmapItems.companyId, companyId),
+            eq(roadmapItems.kind, "release"),
+            inArray(roadmapItems.projectId, lackingProjectIds),
+            isNull(roadmapItems.archivedAt),
+            isNull(roadmapItems.targetDate),
+            notInArray(roadmapItems.status, ["released", "cancelled"]),
+          ),
+        )
+      : [];
+    const all = [...lacking, ...siblings.filter((row) => !lackingIds.has(row.id))];
+    const allIds = all.map((row) => row.id);
+    const notCancelled = sql`${issues.status} <> 'cancelled'`;
+    const doneLately = sql`${issues.status} = 'done' and ${issues.completedAt} >= ${since}::timestamptz`;
+    const [taskStats, productStats, waitRows] = await Promise.all([
+      db
+        .select({
+          itemId: roadmapItemIssues.roadmapItemId,
+          taskCount: sql<number>`count(*) filter (where ${notCancelled})::int`,
+          openTasks: sql<number>`count(*) filter (where ${issues.status} not in ('done', 'cancelled'))::int`,
+          doneRecently: sql<number>`count(*) filter (where ${doneLately})::int`,
+          firstDoneRecentlyAt: sql<string | Date | null>`min(${issues.completedAt}) filter (where ${doneLately})`,
+          // A task finished without being started, or started again later, shows its work by its finish.
+          firstStartedAt: sql<string | Date | null>`min(least(${issues.startedAt}, ${issues.completedAt})) filter (where ${notCancelled})`,
+          firstLinkedAt: sql<string | Date | null>`min(${roadmapItemIssues.createdAt}) filter (where ${notCancelled})`,
+        })
+        .from(roadmapItemIssues)
+        .innerJoin(issues, eq(issues.id, roadmapItemIssues.issueId))
+        .where(
+          and(
+            inArray(roadmapItemIssues.roadmapItemId, allIds),
+            eq(roadmapItemIssues.kind, "release"),
+            eq(issues.companyId, companyId),
+            isNull(issues.hiddenAt),
+            options.readCondition,
+          ),
+        )
+        .groupBy(roadmapItemIssues.roadmapItemId),
+      lackingProjectIds.length
+        ? db
+          .select({ projectId: issues.projectId, done: sql<number>`count(*)::int` })
+          .from(issues)
+          .where(
+            and(
+              eq(issues.companyId, companyId),
+              inArray(issues.projectId, lackingProjectIds),
+              eq(issues.status, "done"),
+              sql`${issues.completedAt} >= ${since}::timestamptz`,
+              isNull(issues.hiddenAt),
+              options.readCondition,
+            ),
+          )
+          .groupBy(issues.projectId)
+        : Promise.resolve([] as Array<{ projectId: string | null; done: number }>),
+      // The latest day a blocked task waits until; a stated wait from an earlier blocked spell does not count.
+      db
+        .select({
+          itemId: roadmapItemIssues.roadmapItemId,
+          untilAt: sql<string | Date | null>`max(${issueWaitReasons.untilAt})`,
+        })
+        .from(roadmapItemIssues)
+        .innerJoin(issues, eq(issues.id, roadmapItemIssues.issueId))
+        .innerJoin(
+          issueWaitReasons,
+          and(eq(issueWaitReasons.issueId, issues.id), eq(issueWaitReasons.companyId, companyId)),
+        )
+        .where(
+          and(
+            inArray(roadmapItemIssues.roadmapItemId, allIds),
+            eq(roadmapItemIssues.kind, "release"),
+            eq(issues.companyId, companyId),
+            eq(issues.status, "blocked"),
+            isNull(issues.hiddenAt),
+            isNotNull(issueWaitReasons.untilAt),
+            sql`(${issues.blockedTransitionAt} is null or ${issueWaitReasons.updatedAt} >= ${issues.blockedTransitionAt})`,
+            options.readCondition,
+          ),
+        )
+        .groupBy(roadmapItemIssues.roadmapItemId),
+    ]);
+    const statsByItem = new Map(taskStats.map((row) => [row.itemId, row]));
+    const doneByProject = new Map(productStats.map((row) => [row.projectId, Number(row.done)]));
+    const waitByItem = new Map(waitRows.map((row) => [row.itemId, toIso(row.untilAt)]));
+    const today = calendarDay(now, options.timeZone);
+    const results = estimateReleaseSchedules(
+      all.map((row): ReleaseScheduleInput => {
+        const stats = statsByItem.get(row.id);
+        return {
+          projectId: row.projectId ?? null,
+          version: row.label?.trim() || row.title,
+          status: row.status,
+          startDate: toDateString(row.startDate),
+          targetDate: toDateString(row.targetDate),
+          completedAt: toIso(row.completedAt),
+          createdAt: toIso(row.createdAt)!,
+          firstStartedAt: toIso(stats?.firstStartedAt ?? null),
+          firstLinkedAt: toIso(stats?.firstLinkedAt ?? null),
+          firstDoneRecentlyAt: toIso(stats?.firstDoneRecentlyAt ?? null),
+          taskCount: Number(stats?.taskCount ?? 0),
+          openTasks: Number(stats?.openTasks ?? 0),
+          doneRecently: Number(stats?.doneRecently ?? 0),
+          productDoneRecently: row.projectId ? doneByProject.get(row.projectId) ?? 0 : 0,
+          waitUntil: waitByItem.get(row.id) ?? null,
+          today,
+          timeZone: options.timeZone ?? null,
+        };
+      }),
+    );
+    all.forEach((row, index) => {
+      if (lackingIds.has(row.id)) schedules.set(row.id, results[index]!);
+    });
+    return schedules;
+  }
+
+  async function summarize(
+    companyId: string,
+    rows: RoadmapRow[],
+    // Fork (roadmap B3–B4): the caller's task privacy filter, the viewer's time zone and "now" for the estimates.
+    options: EstimateOptions = {},
+  ): Promise<RoadmapItemSummary[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((row) => row.id);
     const projectIds = Array.from(new Set(rows.map((row) => row.projectId).filter((id): id is string => Boolean(id))));
@@ -235,11 +744,13 @@ export function roadmapService(db: Db) {
           .from(departments)
           .where(inArray(departments.id, departmentIds))
         : Promise.resolve([] as Array<{ id: string; key: string; name: string; color: string | null }>),
+      // Fork (roadmap B4): a row's numbers count the tasks its viewer may read, never hidden ones, so
+      // "N bitti · N açık", "N bekliyor", the estimate and the release page agree.
       db
         .select({ itemId: roadmapItemIssues.roadmapItemId, issueId: issues.id, status: issues.status })
         .from(roadmapItemIssues)
         .innerJoin(issues, eq(issues.id, roadmapItemIssues.issueId))
-        .where(inArray(roadmapItemIssues.roadmapItemId, ids)),
+        .where(and(inArray(roadmapItemIssues.roadmapItemId, ids), isNull(issues.hiddenAt), options.readCondition)),
     ]);
     const projectMap = new Map(projectRows.map((row) => [row.id, row]));
     const departmentMap = new Map(departmentRows.map((row) => [row.id, row]));
@@ -247,12 +758,26 @@ export function roadmapService(db: Db) {
     const pending = await pendingQuestionsByIssue(db, companyId, linkRows.map((row) => row.issueId));
     const campaignIds = rows.filter((row) => row.kind === "campaign").map((row) => row.id);
     const performanceByItem = await performance.summaries("roadmap_item", campaignIds);
-    return rows.map((row) => {
+    // Fork (roadmap B2–B3): the room of a release with none of its own, and the dates the timeline draws.
+    const [roomOfProduct, schedules] = await Promise.all([
+      productRooms(
+        companyId,
+        rows
+          .filter((row) => row.kind === "release" && !row.departmentId && row.projectId)
+          .map((row) => row.projectId as string),
+      ),
+      releaseSchedules(companyId, rows, options),
+    ]);
+    return rows.map((row): RoadmapItemSummary => {
       const links = linkRows.filter((link) => link.itemId === row.id);
       const done = links.filter((link) => link.status === "done").length;
       const open = links.filter((link) => !CLOSED_ISSUE_STATUSES.includes(link.status)).length;
       const project = row.projectId ? projectMap.get(row.projectId) : undefined;
-      const department = row.departmentId ? departmentMap.get(row.departmentId) : undefined;
+      const ownDepartment = row.departmentId ? departmentMap.get(row.departmentId) : undefined;
+      // Fork (roadmap B2): a release with no room of its own belongs to its product's room.
+      const productRoom =
+        !row.departmentId && row.kind === "release" && row.projectId ? roomOfProduct.get(row.projectId) : undefined;
+      const department = ownDepartment ?? productRoom;
       return {
         ...toRoadmapItem(row),
         displayLabel: roadmapDisplayLabel(row, project?.name ?? null, row.issueLabelId ? labelNames.get(row.issueLabelId) ?? null : null),
@@ -260,11 +785,282 @@ export function roadmapService(db: Db) {
         department: department
           ? { id: department.id, key: department.key, name: department.name, color: department.color ?? null }
           : null,
+        departmentSource: ownDepartment ? "own" : productRoom ? "product" : null,
         issueCounts: { total: links.length, done, open },
         pendingDecisions: links.reduce((sum, link) => sum + (pending.get(link.issueId) ?? 0), 0),
         performance: row.kind === "campaign" ? performanceByItem.get(row.id) ?? null : null,
+        schedule: schedules.get(row.id) ?? storedSchedule(row),
       };
     });
+  }
+
+  /**
+   * Fork (roadmap B4): each release's blocked tasks the caller may read, the
+   * longest waiting first, and what each waits for (the release-work wait:
+   * its stated reason, the tasks that block it, a pending decision).
+   */
+  async function waitingTasks(
+    companyId: string,
+    rows: RoadmapRow[],
+    readCondition: SQL<boolean>,
+  ): Promise<Map<string, RoadmapWaitingTasks>> {
+    const releaseIds = rows.filter((row) => row.kind === "release").map((row) => row.id);
+    const result = new Map<string, RoadmapWaitingTasks>();
+    if (releaseIds.length === 0) return result;
+    const blocked = await db
+      .select({
+        itemId: roadmapItemIssues.roadmapItemId,
+        id: issues.id,
+        identifier: issues.identifier,
+        title: issues.title,
+        assigneeAgentName: agents.name,
+      })
+      .from(roadmapItemIssues)
+      .innerJoin(issues, eq(issues.id, roadmapItemIssues.issueId))
+      .leftJoin(agents, and(eq(agents.id, issues.assigneeAgentId), eq(agents.companyId, companyId)))
+      .where(
+        and(
+          inArray(roadmapItemIssues.roadmapItemId, releaseIds),
+          eq(roadmapItemIssues.kind, "release"),
+          eq(issues.companyId, companyId),
+          eq(issues.status, "blocked"),
+          isNull(issues.hiddenAt),
+          readCondition,
+        ),
+      )
+      .orderBy(sql`${issues.blockedTransitionAt} asc nulls last`, asc(issues.createdAt), asc(issues.id));
+    const byItem = new Map<string, typeof blocked>();
+    for (const row of blocked) {
+      const list = byItem.get(row.itemId) ?? [];
+      list.push(row);
+      byItem.set(row.itemId, list);
+    }
+    const named = Array.from(byItem.values()).flatMap((list) => list.slice(0, ROADMAP_WAITING_TASKS_PER_ITEM));
+    const tags = named.length ? await issueWaitService(db).tags(companyId, named.map((row) => row.id), readCondition) : [];
+    const waitById = new Map(tags.map((tag) => [tag.issueId, tag.wait]));
+    // Who holds each task a waiting task waits for (the blockers the viewer may read), as "Ajanların işleri" names them.
+    const holders = await taskHolders(
+      companyId,
+      tags.flatMap((tag) => tag.wait?.blockers.map((blocker) => blocker.id) ?? []),
+      readCondition,
+    );
+    for (const [itemId, list] of byItem) {
+      result.set(itemId, {
+        total: list.length,
+        tasks: list.slice(0, ROADMAP_WAITING_TASKS_PER_ITEM).map((row) => {
+          const wait = waitById.get(row.id) ?? null;
+          const blockerHolders: Record<string, RoadmapTaskHolder> = {};
+          for (const blocker of wait?.blockers ?? []) {
+            const holder = holders.get(blocker.id);
+            if (holder) blockerHolders[blocker.id] = holder;
+          }
+          return {
+            id: row.id,
+            identifier: row.identifier ?? null,
+            title: row.title,
+            assigneeAgentName: row.assigneeAgentName ?? null,
+            wait,
+            blockerHolders,
+          };
+        }),
+      });
+    }
+    return result;
+  }
+
+  /** Fork (roadmap B4): the assignee of each task the viewer may read: an agent of the company, else a person. */
+  async function taskHolders(
+    companyId: string,
+    issueIds: string[],
+    readCondition: SQL<boolean>,
+  ): Promise<Map<string, RoadmapTaskHolder>> {
+    const ids = Array.from(new Set(issueIds));
+    if (ids.length === 0) return new Map();
+    const rows = await db
+      .select({
+        id: issues.id,
+        agentId: agents.id,
+        agentName: agents.name,
+        userId: issues.assigneeUserId,
+        userName: authUsers.name,
+      })
+      .from(issues)
+      .leftJoin(agents, and(eq(agents.id, issues.assigneeAgentId), eq(agents.companyId, companyId)))
+      .leftJoin(authUsers, eq(authUsers.id, issues.assigneeUserId))
+      .where(and(eq(issues.companyId, companyId), inArray(issues.id, ids), readCondition));
+    const result = new Map<string, RoadmapTaskHolder>();
+    for (const row of rows) {
+      if (row.agentId) result.set(row.id, { kind: "agent", id: row.agentId, name: row.agentName ?? null });
+      else if (row.userId) result.set(row.id, { kind: "user", id: row.userId, name: row.userName ?? null });
+    }
+    return result;
+  }
+
+  /**
+   * Fork (roadmap B4): the tasks of each release the caller may read (not
+   * hidden, not cancelled), the first `ROADMAP_RELEASE_TASKS_PER_ITEM` named:
+   * open ones first (highest priority, then the oldest), then done ones.
+   */
+  async function releaseTaskLists(
+    companyId: string,
+    rows: RoadmapRow[],
+    readCondition: SQL<boolean>,
+  ): Promise<Map<string, RoadmapReleaseTasks>> {
+    const releaseIds = rows.filter((row) => row.kind === "release").map((row) => row.id);
+    const result = new Map<string, RoadmapReleaseTasks>();
+    if (releaseIds.length === 0) return result;
+    const ranked = db
+      .select({
+        itemId: roadmapItemIssues.roadmapItemId,
+        id: issues.id,
+        identifier: issues.identifier,
+        title: issues.title,
+        status: issues.status,
+        priority: issues.priority,
+        assigneeAgentName: sql<string | null>`${agents.name}`.as("assignee_agent_name"),
+        position: sql<number>`row_number() over (partition by ${roadmapItemIssues.roadmapItemId} order by case when ${issues.status} = 'done' then 1 else 0 end, ${PRIORITY_ORDER_SQL}, ${issues.createdAt} asc, ${issues.id} asc)`.as("position"),
+        total: sql<number>`count(*) over (partition by ${roadmapItemIssues.roadmapItemId})`.as("total"),
+      })
+      .from(roadmapItemIssues)
+      .innerJoin(issues, eq(issues.id, roadmapItemIssues.issueId))
+      .leftJoin(agents, and(eq(agents.id, issues.assigneeAgentId), eq(agents.companyId, companyId)))
+      .where(
+        and(
+          inArray(roadmapItemIssues.roadmapItemId, releaseIds),
+          eq(roadmapItemIssues.kind, "release"),
+          eq(issues.companyId, companyId),
+          isNull(issues.hiddenAt),
+          ne(issues.status, "cancelled"),
+          readCondition,
+        ),
+      )
+      .as("ranked");
+    const listed = await db
+      .select()
+      .from(ranked)
+      .where(lte(ranked.position, ROADMAP_RELEASE_TASKS_PER_ITEM))
+      .orderBy(asc(ranked.itemId), asc(ranked.position));
+    for (const row of listed) {
+      const entry = result.get(row.itemId) ?? { total: Number(row.total), tasks: [] };
+      entry.tasks.push({
+        id: row.id,
+        identifier: row.identifier ?? null,
+        title: row.title,
+        status: row.status,
+        priority: row.priority ?? null,
+        assigneeAgentName: row.assigneeAgentName ?? null,
+      });
+      result.set(row.itemId, entry);
+    }
+    return result;
+  }
+
+  /**
+   * Fork (roadmap B5): open tasks of each product with no release that the
+   * caller may read, highest priority first, then the oldest. Hidden tasks
+   * never show; a task in any release, also an archived one, is not listed
+   * (as the counts in `unassignedOpenTasks`).
+   */
+  /** Fork (roadmap B5): open tasks with no release that the caller may read (hidden ones never). */
+  function openWithoutRelease(companyId: string, readCondition: SQL<boolean>) {
+    return and(
+      eq(issues.companyId, companyId),
+      notInArray(issues.status, CLOSED_ISSUE_STATUSES),
+      isNull(issues.hiddenAt),
+      isNull(roadmapItemIssues.id),
+      readCondition,
+    );
+  }
+  const releaseLink = and(eq(roadmapItemIssues.issueId, issues.id), eq(roadmapItemIssues.kind, "release"));
+
+  /** Fork (roadmap B5): open tasks with no release, per product, that the caller may read. */
+  async function unassignedTotals(companyId: string, productIds: string[], readCondition: SQL<boolean>) {
+    if (productIds.length === 0) return new Map<string, number>();
+    const totals = await db
+      .select({ projectId: issues.projectId, count: sql<number>`count(*)::int` })
+      .from(issues)
+      .leftJoin(roadmapItemIssues, releaseLink)
+      .where(and(openWithoutRelease(companyId, readCondition), inArray(issues.projectId, productIds)))
+      .groupBy(issues.projectId);
+    return new Map(
+      totals
+        .filter((row): row is { projectId: string; count: number } => Boolean(row.projectId) && Number(row.count) > 0)
+        .map((row) => [row.projectId, Number(row.count)]),
+    );
+  }
+
+  /**
+   * Fork (roadmap B5): one page of a product's open tasks with no release that
+   * the caller may read: the highest priority first, then the oldest (a stable
+   * order, so the pages follow each other).
+   */
+  async function unassignedTaskPage(
+    companyId: string,
+    projectId: string,
+    readCondition: SQL<boolean>,
+    offset = 0,
+  ): Promise<RoadmapUnassignedTask[]> {
+    const rows = await db
+      .select({
+        id: issues.id,
+        identifier: issues.identifier,
+        title: issues.title,
+        status: issues.status,
+        priority: issues.priority,
+        assigneeAgentName: agents.name,
+        createdAt: issues.createdAt,
+      })
+      .from(issues)
+      .leftJoin(roadmapItemIssues, releaseLink)
+      .leftJoin(agents, and(eq(agents.id, issues.assigneeAgentId), eq(agents.companyId, companyId)))
+      .where(and(openWithoutRelease(companyId, readCondition), eq(issues.projectId, projectId)))
+      .orderBy(PRIORITY_ORDER_SQL, asc(issues.createdAt), asc(issues.id))
+      .limit(ROADMAP_UNASSIGNED_TASKS_PER_PRODUCT)
+      .offset(offset);
+    return rows.map((task) => ({
+      id: task.id,
+      identifier: task.identifier ?? null,
+      title: task.title,
+      status: task.status,
+      priority: task.priority ?? null,
+      assigneeAgentName: task.assigneeAgentName ?? null,
+      createdAt: toIso(task.createdAt)!,
+    }));
+  }
+
+  /**
+   * Fork (roadmap B5): open tasks of each product with no release that the
+   * caller may read, highest priority first, then the oldest: the first page
+   * of each product (`unassignedPage` gives the next ones). Hidden tasks never
+   * show; a task in any release, also an archived one, is not listed (as the
+   * counts in `unassignedOpenTasks`).
+   */
+  async function unassignedTasks(
+    companyId: string,
+    productIds: string[],
+    readCondition: SQL<boolean>,
+  ): Promise<RoadmapUnassignedProduct[]> {
+    const totals = await unassignedTotals(companyId, productIds, readCondition);
+    if (totals.size === 0) return [];
+    const ids = Array.from(totals.keys());
+    const [names, rooms, taskLists] = await Promise.all([
+      db
+        .select({ id: projects.id, name: projects.name })
+        .from(projects)
+        .where(and(eq(projects.companyId, companyId), inArray(projects.id, ids))),
+      productRooms(companyId, ids),
+      Promise.all(ids.map((projectId) => unassignedTaskPage(companyId, projectId, readCondition))),
+    ]);
+    const nameOf = new Map(names.map((row) => [row.id, row.name]));
+    return ids
+      .map((projectId, index) => ({
+        projectId,
+        projectName: nameOf.get(projectId) ?? "",
+        department: rooms.get(projectId) ?? null,
+        total: totals.get(projectId) ?? 0,
+        tasks: taskLists[index] ?? [],
+      }))
+      .sort((a, b) => a.projectName.localeCompare(b.projectName, "tr"));
   }
 
   /**
@@ -302,6 +1098,8 @@ export function roadmapService(db: Db) {
     async list(
       companyId: string,
       filter: { kind?: RoadmapItemKind; projectId?: string; includeArchived?: boolean } = {},
+      // Fork (roadmap B3–B5): task privacy for every task read, and whether tasks are named.
+      options: RoadmapListOptions = {},
     ): Promise<RoadmapResponse> {
       const conditions = [eq(roadmapItems.companyId, companyId)];
       if (filter.kind) conditions.push(eq(roadmapItems.kind, filter.kind));
@@ -312,7 +1110,11 @@ export function roadmapService(db: Db) {
         .from(roadmapItems)
         .where(and(...conditions))
         .orderBy(asc(roadmapItems.targetDate), asc(roadmapItems.sortOrder), asc(roadmapItems.createdAt));
-      const items = await summarize(companyId, rows);
+      const items = await summarize(companyId, rows, {
+        readCondition: options.readCondition,
+        now: options.now,
+        timeZone: options.timeZone,
+      });
 
       // Fork (release-notes): open tasks with no release, per product. Products
       // are the projects that ship releases and the projects the company's
@@ -345,7 +1147,55 @@ export function roadmapService(db: Db) {
           count: Number(row.count),
         }));
       }
-      return { companyId, items, unassignedOpenTasks };
+      const response: RoadmapResponse = { companyId, items, unassignedOpenTasks };
+      // Fork (roadmap B4–B5): named tasks only for readers of company-wide task lists, and only
+      // the tasks their privacy filter lets them read.
+      if (options.nameTasks && options.readCondition) {
+        const [waiting, unassigned, taskLists] = await Promise.all([
+          waitingTasks(companyId, rows, options.readCondition),
+          unassignedTasks(companyId, productIds, options.readCondition),
+          releaseTaskLists(companyId, rows, options.readCondition),
+        ]);
+        for (const item of items) {
+          if (item.kind !== "release") continue;
+          item.waiting = waiting.get(item.id) ?? { total: 0, tasks: [] };
+          item.taskList = taskLists.get(item.id) ?? { total: 0, tasks: [] };
+        }
+        response.unassignedTasks = unassigned;
+      }
+      return response;
+    },
+
+    /**
+     * Fork (roadmap B5): the next open tasks of one product with no release
+     * that the caller may read, from `offset` on (the list names the first
+     * page). Null when the project is not one of the company's products (a
+     * live, shared project that ships releases or that a live room owns).
+     */
+    async unassignedPage(
+      companyId: string,
+      projectId: string,
+      options: { offset: number; readCondition: SQL<boolean> },
+    ): Promise<RoadmapUnassignedPage | null> {
+      const shipsReleases = await db
+        .select({ id: roadmapItems.id })
+        .from(roadmapItems)
+        .where(
+          and(
+            eq(roadmapItems.companyId, companyId),
+            eq(roadmapItems.projectId, projectId),
+            eq(roadmapItems.kind, "release"),
+            isNull(roadmapItems.archivedAt),
+          ),
+        )
+        .limit(1);
+      const products = await productProjectIds(companyId, shipsReleases.length > 0 ? [projectId] : [], projectId);
+      if (!products.includes(projectId)) return null;
+      const [totals, tasks] = await Promise.all([
+        unassignedTotals(companyId, [projectId], options.readCondition),
+        unassignedTaskPage(companyId, projectId, options.readCondition, options.offset),
+      ]);
+      return { companyId, projectId, total: totals.get(projectId) ?? 0, offset: options.offset, tasks };
     },
 
     /**
@@ -360,7 +1210,8 @@ export function roadmapService(db: Db) {
     ): Promise<Omit<RoadmapItemDetail, "decisions"> | null> {
       const row = await getRow(id);
       if (!row) return null;
-      const [summary] = await summarize(row.companyId, [row]);
+      // Fork (roadmap B3): the estimates read only the tasks the caller may read, as the task list below.
+      const [summary] = await summarize(row.companyId, [row], { readCondition: options.readCondition });
       const linkedVisible = and(eq(roadmapItemIssues.roadmapItemId, id), isNull(issues.hiddenAt));
       const issueRows = await db
         .select({

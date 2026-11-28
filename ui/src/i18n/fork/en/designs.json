@@ -114,15 +114,6 @@
       "title": "Build",
       "task": "Build task: {{task}}",
       "holder": "Now with: {{name}}",
-      "status": {
-        "backlog": "On hold",
-        "todo": "To do",
-        "in_progress": "In progress",
-        "in_review": "Being checked",
-        "blocked": "Waiting",
-        "done": "Done",
-        "cancelled": "Cancelled"
-      },
       "banner": "The design is approved but its build task did not open.",
       "open": "Open the build task",
       "opening": "Opening…",

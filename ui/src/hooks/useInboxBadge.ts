@@ -14,6 +14,9 @@ import {
   useLocalInboxArchiveIssueIds,
 } from "../lib/inboxArchiveCache";
 import { usePublishSharedQueryData, useSharedPollingQuery } from "./useSharedPolling";
+// Fork (UI tour A7): inside the fork shell approvals count in the Karar merkezi badge only.
+import { useForkShellActive } from "../lib/fork-home";
+import { inboxBadgeApprovals } from "../components/departments/nav/fork-nav-model";
 import {
   buildInboxDismissedAtByKey,
   computeInboxBadgeData,
@@ -257,11 +260,14 @@ export function useInboxBadge(companyId: string | null | undefined) {
     refetchOnWindowFocus: false,
     staleTime: INBOX_BADGE_HOT_PATH_STALE_MS,
   });
+  // Fork (UI tour A7): no approvals in this badge inside the fork shell (they show in the Karar merkezi badge).
+  const forkShellActive = useForkShellActive();
+  const badgeApprovals = inboxBadgeApprovals(approvals, forkShellActive);
 
   return useMemo(
     () =>
       computeInboxBadgeData({
-        approvals,
+        approvals: badgeApprovals,
         joinRequests,
         dashboard,
         heartbeatRuns,
@@ -270,6 +276,6 @@ export function useInboxBadge(companyId: string | null | undefined) {
         dismissedAtByKey,
         currentUserId,
       }),
-    [approvals, joinRequests, dashboard, heartbeatRuns, mineIssues, dismissedAlerts, dismissedAtByKey, currentUserId],
+    [badgeApprovals, joinRequests, dashboard, heartbeatRuns, mineIssues, dismissedAlerts, dismissedAtByKey, currentUserId],
   );
 }

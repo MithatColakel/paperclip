@@ -4,6 +4,8 @@
  * Plan: doc/plans/2026-11-26-departmanlar-ve-karar-merkezi.md.
  */
 import { z } from "zod";
+// Fork (roadmap B4): what a release's blocked task waits for (type only; release-work imports types from here too).
+import type { IssueWaitSummary } from "./release-work.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -549,6 +551,15 @@ export interface DecisionCenterPerson {
   name: string | null;
 }
 
+// Fork (UI tour B1-B3, cards-and-list): one picture or video of a decision card.
+export interface DecisionCenterMedia {
+  attachmentId: string;
+  /** `/api/attachments/:id/content`: the browser reads it with the viewer's own access. */
+  url: string;
+  contentType: string | null;
+  caption: string | null;
+}
+
 export interface DecisionCenterItem {
   routeId: string | null;
   subjectKind: DecisionSubjectKind;
@@ -571,6 +582,20 @@ export interface DecisionCenterItem {
   createdAt: string;
   /** The interaction or approval payload, as the existing answer controls need it. */
   payload: Record<string, unknown>;
+  // Fork (UI tour B1-B3, cards-and-list). Optional, so older responses and fixtures still type.
+  /**
+   * The viewer may answer the card where it is shown, by the rule the answer
+   * routes apply: a routed card by its deciders or a company owner; an
+   * unrouted one by any member who may write, unless it is addressed to
+   * someone else or keeps its creator out. Missing: read `isMine`.
+   */
+  viewerCanAnswer?: boolean;
+  /** True when the viewer may answer only because they own the company (they are not one of its deciders). */
+  answeringAsOwner?: boolean;
+  /** The card's pictures and videos (`card.media` of its own task, at most 6, in the card's order). */
+  media?: DecisionCenterMedia[];
+  /** A hire approval's agent name; the rest of the hire payload stays out. */
+  hireAgentName?: string | null;
 }
 
 /**
@@ -661,6 +686,15 @@ export interface RoadmapItemSummary extends RoadmapItem {
   pendingDecisions: number;
   /** Campaigns: the latest performance numbers against their targets. */
   performance: PerformanceSummary | null;
+  // Fork (roadmap B2–B4): optional, so older payloads and fixtures still type. Types below `RoadmapResponse`.
+  /** B2: where `department` comes from: the plan's own room, or (a release with none) its product's room. */
+  departmentSource?: RoadmapRoomSource | null;
+  /** B3: the dates the timeline draws; a date the release lacks comes from its tasks or is estimated. */
+  schedule?: RoadmapSchedule;
+  /** B4: a release's blocked tasks and what they wait for (roadmap list, readers of company-wide task lists only). */
+  waiting?: RoadmapWaitingTasks;
+  /** B4: the tasks that ship with a release, the first of them named (roadmap list, as `waiting`). */
+  taskList?: RoadmapReleaseTasks;
 }
 
 export interface RoadmapItemIssue {
@@ -716,6 +750,158 @@ export interface RoadmapResponse {
   items: RoadmapItemSummary[];
   /** Open tasks with no release, per project. */
   unassignedOpenTasks: Array<{ projectId: string | null; projectName: string | null; count: number }>;
+  /**
+   * Fork (roadmap B5): the same tasks named, per product, so each can be put
+   * into a release. Only for readers of company-wide task lists, and only the
+   * tasks the viewer may read; missing otherwise.
+   */
+  unassignedTasks?: RoadmapUnassignedProduct[];
+}
+
+// ---------------------------------------------------------------------------
+// Fork (roadmap B2–B5, the owner's UX list of 2026-11-27): the roadmap shows
+// the real releases. B2: a release with no room of its own shows its product's
+// room. B3: a release that lacks a date gets one from its tasks; a guess is
+// marked as an estimate. B4: each release names its blocked tasks and what
+// they wait for. B5: open tasks with no release are named per product. All
+// reads; the roadmap list applies task privacy to every task it reads.
+// ---------------------------------------------------------------------------
+
+/** B3: days of finished tasks an estimated target reads its pace from (fewer for a release that started later). */
+export const ROADMAP_PACE_WINDOW_DAYS = 14;
+/** B3: an estimated target is at most this many days after today. */
+export const ROADMAP_ESTIMATE_MAX_DAYS = 365;
+/** B4: at most this many blocked tasks are named per release. */
+export const ROADMAP_WAITING_TASKS_PER_ITEM = 10;
+/** B4: at most this many tasks of a release are named on its roadmap row. */
+export const ROADMAP_RELEASE_TASKS_PER_ITEM = 10;
+/**
+ * B5: open tasks with no release are named this many at a time per product:
+ * the first page in the roadmap list, the next ones from
+ * `GET /companies/:companyId/roadmap/unassigned?projectId=&offset=`.
+ */
+export const ROADMAP_UNASSIGNED_TASKS_PER_PRODUCT = 25;
+/** B5: the largest `offset` the page of open tasks with no release takes. */
+export const ROADMAP_UNASSIGNED_OFFSET_MAX = 9999;
+
+/** B2: `own` when the plan has a room, `product` when a release shows its product's room. */
+export type RoadmapRoomSource = "own" | "product";
+
+/**
+ * B3: the plan's own start, else the day its first task started, else the day
+ * its first task joined the release (never before the release was opened).
+ * Cancelled tasks never count.
+ */
+export type RoadmapStartBasis = "stored" | "first_task_started" | "first_task_linked";
+
+/**
+ * B3: the plan's own target, else the day it was released, else an estimate:
+ * from how fast this release's tasks were finished (`pace_release`), else its
+ * product's tasks (`pace_product`; the product's releases share that pace one
+ * after another, in version order), or today when no open task is left
+ * (`no_open_tasks`). A blocked task that waits for a later date holds the
+ * estimate until that day (`wait_until`).
+ */
+export type RoadmapTargetBasis = "stored" | "released" | "pace_release" | "pace_product" | "no_open_tasks" | "wait_until";
+
+export interface RoadmapSchedulePace {
+  /** Tasks finished per day over `windowDays`, two decimals. */
+  tasksPerDay: number;
+  windowDays: number;
+  /** Open tasks the estimate covers. */
+  openTasks: number;
+  /** Whose pace it is: the release's own, or its product's. Older payloads lack it. */
+  source?: "release" | "product";
+  /** Product pace: open tasks of the product's earlier releases, counted before this one. */
+  queuedOpenTasks?: number;
+}
+
+export interface RoadmapSchedule {
+  /** YYYY-MM-DD; null when there is none. */
+  startDate: string | null;
+  startBasis: RoadmapStartBasis | null;
+  /** A guess, shown as "tahmini" (estimated). */
+  startEstimated: boolean;
+  targetDate: string | null;
+  targetBasis: RoadmapTargetBasis | null;
+  targetEstimated: boolean;
+  /** The pace behind an estimated target; null otherwise. */
+  pace: RoadmapSchedulePace | null;
+}
+
+/** B4: who holds a task: its assignee. */
+export interface RoadmapTaskHolder {
+  kind: "agent" | "user";
+  id: string;
+  name: string | null;
+}
+
+/** B4: a blocked task of a release and what it waits for. */
+export interface RoadmapWaitingTask {
+  id: string;
+  identifier: string | null;
+  title: string;
+  assigneeAgentName: string | null;
+  wait: IssueWaitSummary | null;
+  /** Who holds each task in `wait.blockers`, by its id; a blocker nobody holds is left out. */
+  blockerHolders?: Record<string, RoadmapTaskHolder>;
+}
+
+/** B4: a task of a release, as its roadmap row names it. */
+export interface RoadmapReleaseTask {
+  id: string;
+  identifier: string | null;
+  title: string;
+  status: string;
+  priority: string | null;
+  assigneeAgentName: string | null;
+}
+
+export interface RoadmapReleaseTasks {
+  /** Tasks of the release the viewer may read, cancelled ones left out. */
+  total: number;
+  /** The first `ROADMAP_RELEASE_TASKS_PER_ITEM`: open tasks first (highest priority, then the oldest), then done ones. */
+  tasks: RoadmapReleaseTask[];
+}
+
+export interface RoadmapWaitingTasks {
+  /** Blocked tasks of the release that the viewer may read. */
+  total: number;
+  /** The first `ROADMAP_WAITING_TASKS_PER_ITEM` of them, the longest waiting first. */
+  tasks: RoadmapWaitingTask[];
+}
+
+/** B5: an open task with no release. */
+export interface RoadmapUnassignedTask {
+  id: string;
+  identifier: string | null;
+  title: string;
+  status: string;
+  priority: string | null;
+  assigneeAgentName: string | null;
+  createdAt: string;
+}
+
+export interface RoadmapUnassignedProduct {
+  projectId: string;
+  projectName: string;
+  /** The room that owns the product; null when no room does. */
+  department: { id: string; key: string; name: string; color: string | null } | null;
+  /** Open tasks of the product with no release that the viewer may read. */
+  total: number;
+  /** The first `ROADMAP_UNASSIGNED_TASKS_PER_PRODUCT` of them: the highest priority first, then the oldest. */
+  tasks: RoadmapUnassignedTask[];
+}
+
+/** B5: `GET /companies/:companyId/roadmap/unassigned?projectId=&offset=`: the next open tasks of one product with no release. */
+export interface RoadmapUnassignedPage {
+  companyId: string;
+  projectId: string;
+  /** Open tasks of the product with no release that the viewer may read. */
+  total: number;
+  offset: number;
+  /** At most `ROADMAP_UNASSIGNED_TASKS_PER_PRODUCT`, in the list's order. */
+  tasks: RoadmapUnassignedTask[];
 }
 
 export interface CreativeBrief {
@@ -1753,4 +1939,466 @@ export function lintDecisionCard(input: DecisionCardLintInput): string[] {
 
 export function isRoadmapStatusForKind(kind: RoadmapItemKind, status: string): status is RoadmapItemStatus {
   return ROADMAP_STATUSES_BY_KIND[kind].includes(status);
+}
+
+// ---------------------------------------------------------------------------
+// Fork (decision detail, UI tour B4 and B7): one decision with where it came
+// from, how it got here, similar decisions and the room's standing rules
+// (GET /companies/:companyId/decision-center/items/:subjectKind/:subjectId).
+// ---------------------------------------------------------------------------
+
+/** Similar decisions: the same room and type, asked in this many days. */
+export const DECISION_DETAIL_SIMILAR_DAYS = 60;
+/** At most this many similar decisions. */
+export const DECISION_DETAIL_SIMILAR_LIMIT = 3;
+/** The newest human comments of the task the detail shows. */
+export const DECISION_DETAIL_COMMENT_LIMIT = 5;
+/** B7: this many approvals in a row (the viewer's newest answers of a room and type) suggest leaving the type to the room. */
+export const DECISION_DELEGATION_STREAK = 5;
+
+/**
+ * B7: decision types never offered to a room, whatever the viewer answered
+ * before: money (budget, pricing), privacy and access stay with the people
+ * who decide them.
+ */
+export const DECISION_DELEGATION_EXCLUDED_CATEGORIES: readonly DecisionCategory[] = [
+  "budget",
+  "pricing",
+  "legal_privacy",
+  "access_security",
+];
+
+/**
+ * B7: words (lower case, Turkish and English) that mark a question or task
+ * about a store submission, a release or a device test; those decisions stay
+ * with the owner too. A word too many only hides a suggestion, never shows one.
+ */
+export const DECISION_DELEGATION_EXCLUDED_TOPIC_WORDS: readonly string[] = [
+  // Store submission
+  "mağaza",
+  "app store",
+  "app review",
+  "play store",
+  "google play",
+  "testflight",
+  "store submission",
+  "submit for review",
+  // Release
+  "yayın",
+  "sürüm",
+  "canlıya",
+  "release",
+  "publish",
+  "go live",
+  "go-live",
+  // Deploys to production count as a release.
+  "deploy",
+  "production",
+  "prod'a",
+  "prod’a",
+  // Device tests
+  "cihaz",
+  "device test",
+  "on device",
+  "on-device",
+  "real device",
+];
+
+/**
+ * B7: the texts a decision's topic is read from: its question, its task's
+ * title and its card's proposal and both outcomes. A vague question whose card
+ * says "App Store'a gönderilir" is still a store submission.
+ */
+export function decisionDelegationTexts(input: {
+  question?: string | null;
+  taskTitle?: string | null;
+  card?: Pick<DecisionCard, "question" | "what" | "ifYes" | "ifNo"> | null;
+}): Array<string | null> {
+  return [
+    input.question ?? null,
+    input.card?.question ?? null,
+    input.taskTitle ?? null,
+    input.card?.what ?? null,
+    input.card?.ifYes ?? null,
+    input.card?.ifNo ?? null,
+  ];
+}
+
+/** Endings with no answer from anyone: the card was withdrawn, replaced or ran out of time. */
+export function decisionClosedWithoutAnswer(outcome: DecisionRouteOutcome | null | undefined): boolean {
+  return outcome === "cancelled" || outcome === "expired";
+}
+
+/** B7: true when a decision of this type, or with this question or task, is never offered to a room. */
+export function decisionDelegationExcluded(input: {
+  category: string | null | undefined;
+  texts: ReadonlyArray<string | null | undefined>;
+}): boolean {
+  if (!input.category || (DECISION_DELEGATION_EXCLUDED_CATEGORIES as readonly string[]).includes(input.category)) {
+    return true;
+  }
+  return input.texts.some((text) => {
+    if (!text) return false;
+    // Both case foldings: Turkish ("İ" → "i") and English ("I" → "i").
+    const folded = [text.toLocaleLowerCase("tr-TR"), text.toLowerCase()];
+    return DECISION_DELEGATION_EXCLUDED_TOPIC_WORDS.some((word) => folded.some((value) => value.includes(word)));
+  });
+}
+
+/** B7: the viewer's newest answers of a room and type (newest first) are all approvals, and there are enough of them. */
+export function isDecisionDelegationStreak(outcomes: ReadonlyArray<DecisionRouteOutcome | null>): boolean {
+  return (
+    outcomes.length >= DECISION_DELEGATION_STREAK
+    && outcomes.slice(0, DECISION_DELEGATION_STREAK).every((outcome) => outcome === "approved")
+  );
+}
+
+/** A person or an agent named on the detail. */
+export interface DecisionDetailPerson {
+  kind: "user" | "agent";
+  id: string;
+  name: string | null;
+}
+
+export interface DecisionDetailTaskRef {
+  id: string;
+  identifier: string | null;
+  title: string;
+  status: string;
+}
+
+export interface DecisionDetailRoom {
+  id: string;
+  key: string;
+  name: string;
+  color: string | null;
+}
+
+/**
+ * What was chosen on a card whose answer is more than yes or no. Labels are
+ * the card's own text; the UI words the rest in the viewer's language.
+ */
+export interface DecisionDetailAnswer {
+  /** `ask_user_questions`: per question, the chosen options' labels and any typed answer. */
+  choices?: Array<{ question: string | null; labels: string[]; otherText: string | null }>;
+  /** `request_item_verdicts`: per item, its label, the verdict and the reason given. */
+  verdicts?: Array<{ label: string; verdict: "approve" | "reject" | "defer"; reason: string | null }>;
+}
+
+/** How an answered (or closed) decision ended. */
+export interface DecisionDetailOutcome {
+  /** `decision_routes.outcome`, read from the question or approval when the row has none. */
+  outcome: DecisionRouteOutcome;
+  /** Who answered; for `cancelled` and `expired` (decisionClosedWithoutAnswer), who closed it, if anyone. */
+  answeredBy: DecisionDetailPerson | null;
+  answeredAt: string | null;
+  /** The note given with the answer (a reason, a request for changes, why it closed). */
+  note: string | null;
+  /** What was chosen, for question and item-list cards. */
+  answer: DecisionDetailAnswer | null;
+}
+
+/** "Bu karar nereden geldi": ids and titles only. */
+export interface DecisionDetailOrigin {
+  task: (DecisionDetailTaskRef & { project: { id: string; name: string } | null }) | null;
+  /** The task's parent, when the viewer may read it. */
+  parentTask: DecisionDetailTaskRef | null;
+  /** The release and the campaign the task is in (at most one of each). */
+  roadmapItems: Array<{ id: string; kind: RoadmapItemKind; title: string; label: string | null; status: string }>;
+  /** The creative piece or design proposal the task is, with its product screen. */
+  creative: {
+    id: string;
+    kind: CreativeItemKind;
+    stage: CreativeStage;
+    designScreen: { id: string; name: string; projectId: string } | null;
+    /** The version this decision asks or asked about (its card), so the page shows that one. */
+    decidedVersion: { id: string; versionNumber: number } | null;
+  } | null;
+  /** The agent that asked. */
+  preparedBy: { id: string; name: string } | null;
+  /** That agent's room and the room's lead agent. */
+  preparedByRoom: DecisionDetailRoom | null;
+  roomLead: { id: string; name: string } | null;
+}
+
+export const DECISION_TIMELINE_KINDS = [
+  "task_created",
+  "task_assigned",
+  "card_opened",
+  "earlier_decision",
+  /** The time to answer (`decision_routes.deadlineAt`) ran out before an answer came. */
+  "deadline_passed",
+  "escalated",
+  "answered",
+  /** The card closed without an answer (withdrawn, replaced or expired). */
+  "closed",
+] as const;
+export type DecisionTimelineKind = (typeof DECISION_TIMELINE_KINDS)[number];
+
+/** "Nasıl buraya geldi": one step, oldest first. */
+export interface DecisionTimelineEntry {
+  kind: DecisionTimelineKind;
+  at: string;
+  /** Who did it: the task's creator, who assigned it, the agent that asked, who answered. */
+  actor: DecisionDetailPerson | null;
+  /** `task_assigned`: the new assignee (null: nobody). */
+  assignee?: DecisionDetailPerson | null;
+  /** `earlier_decision`: an earlier decision on the same task and how it ended (null while open). */
+  decision?: {
+    subjectKind: DecisionSubjectKind;
+    subjectId: string;
+    question: string | null;
+    outcome: DecisionRouteOutcome | null;
+    note: string | null;
+    answer: DecisionDetailAnswer | null;
+  };
+  /** `answered` and `closed`: how this decision ended. */
+  outcome?: DecisionRouteOutcome;
+}
+
+/** "Benzer kararlar": an answered decision of the same room and type. */
+export interface DecisionDetailSimilar {
+  subjectKind: DecisionSubjectKind;
+  subjectId: string;
+  question: string | null;
+  outcome: DecisionRouteOutcome;
+  answeredByName: string | null;
+  answeredAt: string | null;
+  note: string | null;
+  answer: DecisionDetailAnswer | null;
+  createdAt: string;
+  issue: { id: string; identifier: string | null; title: string } | null;
+}
+
+/** A person's comment on the task (agent messages and run output are never listed). */
+export interface DecisionDetailComment {
+  id: string;
+  authorName: string | null;
+  createdAt: string;
+  body: string;
+}
+
+export interface DecisionDetailTechnical {
+  routeId: string | null;
+  subjectKind: DecisionSubjectKind;
+  subjectId: string;
+  /** Interaction kind, or the approval type. */
+  type: string;
+  status: string;
+  urgency: DecisionUrgency;
+  createdAt: string;
+  deadlineAt: string | null;
+  escalationLevel: number;
+  escalatedAt: string | null;
+  deciders: DecisionCenterPerson[];
+  /** The card's technical part, as the agent wrote it. */
+  cardDetails: string | null;
+}
+
+/**
+ * B7: the viewer approved their newest DECISION_DELEGATION_STREAK decisions
+ * of this room and type (asked in the last 90 days, leaving out those that
+ * could never be left to a room), may write the room's standing rules, and
+ * wrote none since; never for DECISION_DELEGATION_EXCLUDED_CATEGORIES or a
+ * question, task or card about a store submission, a release or a device test.
+ */
+export interface DecisionDelegationHint {
+  room: DecisionDetailRoom;
+  category: DecisionCategory;
+  approvedInARow: number;
+  /** When the oldest and the newest of those approvals were given: "Şimdi değil" holds until a new run starts after `streakEndsAt`. */
+  streakStartsAt: string;
+  streakEndsAt: string;
+}
+
+export interface DecisionDetail {
+  companyId: string;
+  subject: { kind: DecisionSubjectKind; id: string; type: string; status: string };
+  /** The card's question, else the question's title or the approval's title. */
+  question: string | null;
+  /** The question's or approval's own summary, for decisions without a card. */
+  summary: string | null;
+  category: DecisionCategory | null;
+  room: DecisionDetailRoom | null;
+  urgency: DecisionUrgency;
+  /** The person or agent an unrouted question is addressed to (routed ones wait for `technicalDetails.deciders`). */
+  addressee: DecisionDetailPerson | null;
+  /** The Decision Center item while the decision is open (null once answered). */
+  item: DecisionCenterItem | null;
+  /** The routed card, also for answered decisions. */
+  card: DecisionCard | null;
+  /** Null while open. */
+  outcome: DecisionDetailOutcome | null;
+  origin: DecisionDetailOrigin;
+  timeline: DecisionTimelineEntry[];
+  similar: DecisionDetailSimilar[];
+  /** The room's active standing rules (text only), oldest first. */
+  standingRules: Array<{ id: string; body: string }>;
+  /** The task's newest human comments, newest first. */
+  comments: DecisionDetailComment[];
+  technicalDetails: DecisionDetailTechnical;
+  delegationHint: DecisionDelegationHint | null;
+}
+
+// ---------------------------------------------------------------------------
+// Fork (UI tour B5, history-and-integration): "Verdiğim kararlar" (the
+// decisions a person gave) and "Takipte" (what happened to the work since),
+// GET /companies/:companyId/decision-center?view=history&days=30.
+// ---------------------------------------------------------------------------
+
+/** The window the history reads when none is asked for, and the longest one (days). */
+export const DECISION_HISTORY_DEFAULT_DAYS = 30;
+export const DECISION_HISTORY_MAX_DAYS = 90;
+/** An open task that has not moved for more than this many hours since the decision is idle ("Hareket yok"). */
+export const DECISION_FOLLOW_UP_IDLE_HOURS = 24;
+/**
+ * At most this many rows of each source are read, newest first: the questions
+ * the person resolved, the approvals they decided, and the approvals open
+ * again or decided again since their decision.
+ */
+export const DECISION_HISTORY_LIMIT = 300;
+
+/**
+ * How a decision the person gave ended. A question they cancelled ("Cancel
+ * question") is `cancelled`; answers a card closed without anyone's choice
+ * (replaced, expired) are not the person's decisions and are not listed.
+ */
+export const DECISION_HISTORY_OUTCOMES = ["approved", "rejected", "changes_requested", "answered", "cancelled"] as const;
+export type DecisionHistoryOutcome = (typeof DECISION_HISTORY_OUTCOMES)[number];
+
+/**
+ * "Sonra ne oldu": what happened to the decision's task since, judged in this
+ * order: `done` and `cancelled` (the task closed); `asked_again` (a card asked
+ * after the answer waits on the same task, or the approval itself is open
+ * again after a request for changes); `waiting_decision` (an older open card,
+ * or one asked in parallel, waits on the task: the next move is a person's);
+ * `waiting` (the task is blocked; `waitReason` says on what); `idle` (open, no
+ * movement for more than DECISION_FOLLOW_UP_IDLE_HOURS); `started` (in
+ * progress or in review, or a run started after the answer); `not_started`
+ * (open, moved lately, not started); `no_task` (no task the viewer may read).
+ */
+export const DECISION_FOLLOW_UP_STATES = [
+  "done",
+  "cancelled",
+  "asked_again",
+  "waiting_decision",
+  "waiting",
+  "idle",
+  "started",
+  "not_started",
+  "no_task",
+] as const;
+export type DecisionFollowUpState = (typeof DECISION_FOLLOW_UP_STATES)[number];
+
+/** The decision's task as the history names it. */
+export interface DecisionHistoryTask {
+  id: string;
+  identifier: string | null;
+  title: string;
+  status: string;
+  assignee: { kind: "agent" | "user"; id: string; name: string | null } | null;
+}
+
+/** A decision the person gave in the window, with what happened to its work since. */
+export interface DecisionHistoryItem {
+  subjectKind: DecisionSubjectKind;
+  subjectId: string;
+  /** Interaction kind, or the approval type (a card without a question is titled by it). */
+  kind: string;
+  /** The card's question, else the question's title, else a board approval's title. */
+  question: string | null;
+  outcome: DecisionHistoryOutcome;
+  answeredAt: string;
+  /**
+   * The note given with the answer (a reason, a request for changes); null when
+   * the approval was resubmitted or decided again since (the note went with it).
+   */
+  note: string | null;
+  /** The room the decision was routed to; null when it was not routed. */
+  room: DecisionDetailRoom | null;
+  category: DecisionCategory | null;
+  task: DecisionHistoryTask | null;
+  /**
+   * "Oda yöneticisine sor": the lead agent of the room that does the work (the
+   * room the task's assignee works in), else of the decision's room.
+   */
+  roomLead: { id: string; name: string; roomName: string } | null;
+  /**
+   * The newest of the task's last update, its newest comment and its newest run
+   * start (comments and runs since the window began; older movement never moves
+   * the clock, which starts at the answer).
+   */
+  lastActivityAt: string | null;
+  /** Whole hours since the task last moved, counted from the answer when it has not moved since; null without a task. */
+  idleHours: number | null;
+  /**
+   * The task is open, no open card waits on it, it does not wait for a date still
+   * to come, and it has not moved for more than DECISION_FOLLOW_UP_IDLE_HOURS.
+   */
+  idle: boolean;
+  /** What a blocked task waits for, in its own plain sentence. */
+  waitReason: { kind: string; note: string } | null;
+  /**
+   * The open card the work waits on: the newest on the same task asked after this
+   * answer (`asked_again`), else the newest older one (`waiting_decision`); for an
+   * approval open again after a request for changes, the approval itself.
+   */
+  nextDecision: { subjectKind: DecisionSubjectKind; subjectId: string; question: string | null } | null;
+  followUp: DecisionFollowUpState;
+}
+
+export interface DecisionHistoryResponse {
+  companyId: string;
+  view: "history";
+  days: number;
+  /** The window's start. */
+  since: string;
+  /** Newest answer first. */
+  items: DecisionHistoryItem[];
+  summary: {
+    /**
+     * Tasks of the person's approvals in the window that are not finished yet, each task once,
+     * while their newest decision on the task is the approval (`decisionFollowUps`).
+     */
+    openApproved: number;
+    /** Those of them that are idle (no movement for more than DECISION_FOLLOW_UP_IDLE_HOURS). */
+    idleOver24h: number;
+  };
+  /**
+   * A source held more than DECISION_HISTORY_LIMIT rows: the list keeps only the
+   * answers after the latest cut-off, so it is whole from there on and the oldest
+   * were left out.
+   */
+  truncated: boolean;
+}
+
+/** The terminal task statuses: the work is finished or dropped. */
+const DECISION_FOLLOW_UP_CLOSED_STATUSES: readonly string[] = ["done", "cancelled"];
+
+/**
+ * "Takipte": the person's approvals whose task is not finished yet, each task
+ * once: the idle ones first, then by hours without movement, the longest first
+ * (work waiting on an open card is not idle). A task counts only when the
+ * person's newest decision on it is an approval: after a later "no" or "change
+ * it" on the same task (a new version rejected), the older approval is not
+ * work to follow. `items` are newest answer first, as the history sends them.
+ */
+export function decisionFollowUps<
+  T extends Pick<DecisionHistoryItem, "outcome" | "task" | "idle" | "idleHours" | "answeredAt">,
+>(items: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const open: T[] = [];
+  for (const item of items) {
+    if (!item.task || seen.has(item.task.id)) continue;
+    // The newest decision on the task decides, whatever its outcome.
+    seen.add(item.task.id);
+    if (item.outcome !== "approved" || DECISION_FOLLOW_UP_CLOSED_STATUSES.includes(item.task.status)) continue;
+    open.push(item);
+  }
+  return open.sort(
+    (a, b) =>
+      Number(b.idle) - Number(a.idle)
+      || (b.idleHours ?? -1) - (a.idleHours ?? -1)
+      || Date.parse(a.answeredAt) - Date.parse(b.answeredAt),
+  );
 }

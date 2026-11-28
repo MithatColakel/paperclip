@@ -17,6 +17,8 @@ import {
   type SuggestTasksInteraction,
 } from "../lib/issue-thread-interactions";
 import { IssueThreadInteractionCard } from "./IssueThreadInteractionCard";
+// Fork (decision center, UI tour B): the one optional prop below; without it the resolver is upstream's.
+import type { ForkInteractionView } from "./departments/decisions/interaction-fork-view";
 
 interface AttentionInteractionResolverProps {
   companyId: string;
@@ -27,6 +29,11 @@ interface AttentionInteractionResolverProps {
   userLabelMap?: ReadonlyMap<string, string> | null;
   /** Called after a resolution so the parent can refresh the feed. */
   onResolved?: () => void;
+  /**
+   * Fork (decision center): a compact card with the controls in the viewer's language, and
+   * `onCancelled` instead of `onResolved` for a cancelled question; see interaction-fork-view.ts.
+   */
+  forkView?: ForkInteractionView;
 }
 
 export function replaceResolvedInteraction(
@@ -55,6 +62,7 @@ export function AttentionInteractionResolver({
   currentUserId,
   userLabelMap,
   onResolved,
+  forkView, // Fork (decision center): the optional prop above.
 }: AttentionInteractionResolverProps) {
   const queryClient = useQueryClient();
 
@@ -83,7 +91,9 @@ export function AttentionInteractionResolver({
     }
     queryClient.invalidateQueries({ queryKey: queryKeys.issues.interactions(issueId) });
     queryClient.invalidateQueries({ queryKey: queryKeys.attention(companyId) });
-    onResolved?.();
+    // Fork (decision center): a cancelled question is not an answer.
+    if (forkView?.onCancelled && resolvedInteraction?.status === "cancelled") forkView.onCancelled();
+    else onResolved?.();
   };
 
   const acceptMutation = useMutation({
@@ -130,7 +140,8 @@ export function AttentionInteractionResolver({
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading decision…
+        {/* Fork (decision center): the fork view's word, else upstream's. */}
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> {forkView?.label?.("loading") ?? "Loading decision…"}
       </div>
     );
   }
@@ -138,7 +149,8 @@ export function AttentionInteractionResolver({
   if (error || !interaction) {
     return (
       <p className="py-3 text-xs text-muted-foreground">
-        This decision is no longer available — it may have been resolved elsewhere.
+        {/* Fork (decision center): the fork view's words, else upstream's. */}
+        {forkView?.label?.("unavailable") ?? "This decision is no longer available — it may have been resolved elsewhere."}
       </p>
     );
   }
@@ -149,6 +161,8 @@ export function AttentionInteractionResolver({
       agentMap={agentMap}
       currentUserId={currentUserId}
       userLabelMap={userLabelMap}
+      // Fork (decision center): passed on; without it the card is upstream's.
+      forkView={forkView}
       onAcceptInteraction={(target, selectedClientKeys, selectedOptionIds, rememberAction) =>
         acceptMutation.mutateAsync({ interaction: target, selectedClientKeys, selectedOptionIds, rememberAction }).then(() => undefined)
       }

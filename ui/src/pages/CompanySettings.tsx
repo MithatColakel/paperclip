@@ -32,6 +32,8 @@ import {
 import { InstanceGeneralSettings } from "./InstanceGeneralSettings";
 import { EnvironmentSelect } from "../components/EnvironmentSelect";
 import { useEnvironmentChoices } from "../hooks/useEnvironmentChoices";
+// Fork (UI tour A1): after archiving, the next company opens on Bina inside the fork shell (lib/fork-home.ts).
+import { useForkHomePath } from "../lib/fork-home";
 import {
   hasRemoteEnvironmentChoice,
   inheritedEnvironmentLabel,
@@ -101,6 +103,7 @@ export function CompanySettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const forkHomePath = useForkHomePath(); // Fork (UI tour A1): see the import.
   const toastActions = useOptionalToastActions();
   const cloud = useCloudInstance();
   // Managed instances derive the task ID prefix from the company name, so a
@@ -232,7 +235,7 @@ export function CompanySettings() {
           dedupeKey: `company-archive-departure:${companyId}`,
         });
         setSelectedCompanyId(departure.company.id);
-        navigate(`/${departure.company.issuePrefix}/dashboard`, { replace: true });
+        navigate(`/${departure.company.issuePrefix}${forkHomePath}`, { replace: true });
       } else {
         toastActions?.pushToast({
           title: `${archivedName} is archived`,

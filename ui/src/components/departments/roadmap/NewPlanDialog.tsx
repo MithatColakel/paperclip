@@ -109,10 +109,27 @@ interface NewPlanDialogProps {
   categoryRoutes: DepartmentsResponse["categoryRoutes"];
   /** The company's plans; the open ones can be chosen as the plan this one waits for. */
   plans?: RoadmapItemSummary[];
+  /** Fork (roadmap B5): a new release opened from a product's tasks starts with that product chosen. */
+  initialProjectId?: string | null;
+  /**
+   * Fork (roadmap B5, review fixes): stay on the page after creating (the
+   * product's tasks can go into the new release right away); the notice links
+   * to the new plan instead.
+   */
+  stayOnCreate?: boolean;
 }
 
 /** "Yeni sürüm" / "Yeni kampanya": creates a release or a campaign, then opens it. */
-export function NewPlanDialog({ kind, onClose, companyId, departments, categoryRoutes, plans = [] }: NewPlanDialogProps) {
+export function NewPlanDialog({
+  kind,
+  onClose,
+  companyId,
+  departments,
+  categoryRoutes,
+  plans = [],
+  initialProjectId = null,
+  stayOnCreate = false,
+}: NewPlanDialogProps) {
   const { t } = useForkTranslation();
   const navigate = useNavigate();
   const roadmapHref = useRoadmapHref();
@@ -127,10 +144,11 @@ export function NewPlanDialog({ kind, onClose, companyId, departments, categoryR
 
   useEffect(() => {
     if (!kind) return;
-    setForm(emptyForm(kind, kind === "campaign" ? defaultRoom : ""));
+    const blank = emptyForm(kind, kind === "campaign" ? defaultRoom : "");
+    setForm(kind === "release" && initialProjectId ? { ...blank, projectId: initialProjectId } : blank);
     setPlatformTouched(false);
     setShowErrors(false);
-  }, [kind, defaultRoom]);
+  }, [kind, defaultRoom, initialProjectId]);
 
   const projectsQuery = useQuery({
     queryKey: queryKeys.projects.list(companyId),
@@ -149,6 +167,12 @@ export function NewPlanDialog({ kind, onClose, companyId, departments, categoryR
     [projectsQuery.data],
   );
   const selectedProject = projects.find((project) => project.id === form.projectId) ?? null;
+  // Fork (roadmap B5): a product chosen before the product list loaded gets its platform guessed once it is known.
+  useEffect(() => {
+    if (form.kind !== "release" || platformTouched || !selectedProject || form.platform !== "other") return;
+    const guessed = guessReleasePlatform(selectedProject.name);
+    if (guessed !== "other") setForm((current) => ({ ...current, platform: guessed }));
+  }, [form.kind, form.platform, platformTouched, selectedProject]);
   // Fork (release-notes): a new plan may wait for an open plan ("Bağımlılık").
   const dependencyOptions = useMemo(
     () =>
@@ -179,9 +203,19 @@ export function NewPlanDialog({ kind, onClose, companyId, departments, categoryR
   const create = useMutation({
     mutationFn: () => roadmapApi.create(companyId, buildCreatePayload(form, selectedProject?.name ?? null)),
     onSuccess: async (created) => {
-      pushToast({ title: t("roadmap.dialog.created"), body: created.title, tone: "success" });
-      onClose();
-      navigate(roadmapHref(created.id));
+      if (stayOnCreate) {
+        pushToast({
+          title: t("roadmap.dialog.created"),
+          body: `${created.title} · ${t("roadmap.unassigned.createdStay")}`,
+          tone: "success",
+          action: { label: t("roadmap.work.openRelease"), href: roadmapHref(created.id) },
+        });
+        onClose();
+      } else {
+        pushToast({ title: t("roadmap.dialog.created"), body: created.title, tone: "success" });
+        onClose();
+        navigate(roadmapHref(created.id));
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: roadmapKeys.all }),
         queryClient.invalidateQueries({ queryKey: ["departments"] }),

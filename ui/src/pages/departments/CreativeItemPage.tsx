@@ -37,6 +37,8 @@ import {
   sortVersions,
   sourceKindKey,
 } from "../../components/departments/creative/creative-model";
+// Fork (UI tour A3): a creative piece opens without rooms too, with a one-line band.
+import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
 
 /** A missing or foreign item will not appear on a retry; other failures get two more tries. */
 function retryUnlessMissing(failureCount: number, error: unknown) {
@@ -72,7 +74,7 @@ export function CreativeItemPage() {
   const detailQuery = useQuery({
     queryKey: creativeKeys.detail(itemId),
     queryFn: () => creativeApi.get(itemId),
-    enabled: validId && enabled,
+    enabled: validId,
     retry: retryUnlessMissing,
   });
   const item = detailQuery.data ?? null;
@@ -81,7 +83,7 @@ export function CreativeItemPage() {
   const roadmapQuery = useQuery({
     queryKey: creativeKeys.roadmapOptions(companyId),
     queryFn: () => creativeApi.roadmap(companyId),
-    enabled: Boolean(selectedCompanyId) && enabled && sameCompany,
+    enabled: Boolean(selectedCompanyId) && sameCompany,
   });
   const accessQuery = useQuery({
     queryKey: queryKeys.access.currentBoardAccess,
@@ -157,19 +159,6 @@ export function CreativeItemPage() {
     return <EmptyState icon={Inbox} title={t("creative.loadError")} message="" />;
   }
 
-  if (!enabled) {
-    return (
-      <EmptyState
-        icon={Inbox}
-        title={t("creative.notEnabledTitle")}
-        message={t("creative.notEnabledText")}
-        action={t("creative.openTasks")}
-        hideActionIcon
-        onAction={() => navigate("/issues")}
-      />
-    );
-  }
-
   if (validId && detailQuery.isLoading) return <PageSkeleton variant="detail" />;
 
   if (!validId || detailQuery.isError || !item) {
@@ -218,6 +207,7 @@ export function CreativeItemPage() {
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
+      {!enabled ? <RoomlessBand companyId={item.companyId} /> : null}
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="break-words text-2xl font-semibold leading-tight text-foreground">{item.issue.title}</h1>

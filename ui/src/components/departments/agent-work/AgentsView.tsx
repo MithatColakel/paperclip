@@ -1,33 +1,37 @@
-import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import type { AgentWorkAgent } from "@paperclipai/shared";
+import { CircleDashed } from "lucide-react";
+import type { AgentWorkAgent, AgentWorkState } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
-import { RoomChip } from "../RoomChip";
-import { groupAgents, issueHref, runCounts } from "../../../pages/departments/agent-work/model";
-import { laneSlotUse, runningCount, slotMeter } from "../../../pages/departments/agent-work/slots";
-import { formatDayTime } from "../../../pages/departments/agent-work/time";
+import { cn } from "../../../lib/utils";
+import { groupByRoom, issueHref, stateCounts } from "../../../pages/departments/agent-work/model";
+import { laneSlotUse, slotMeter } from "../../../pages/departments/agent-work/slots";
+import { stateLine } from "../../../pages/departments/agent-work/wording";
 import { AgentName } from "./AgentName";
+import { BlockedTasks } from "./BlockedTasks";
+import { QueuedRuns } from "./QueuedRuns";
 import { RunCard } from "./RunCard";
 import { ChatSlotMeterView, SlotMeterView } from "./SlotMeterView";
-import { agentStatusTone, toneStyle } from "./tone";
+import { toneStyle, type WorkTone } from "./tone";
 import { useAgentWorkText } from "./useAgentWorkText";
 import { LimitNote, WaitingChip } from "./WaitNotes";
 
-const IDLE_LIST_ID = "agent-work-idle-agents";
+/** "Sırada" takes its own hue, so it never reads like "Boş" (gray) or "Bekliyor" (amber). */
+const STATE_TONE: Record<AgentWorkState, WorkTone> = {
+  running: "running",
+  queued: "review",
+  waiting: "waiting",
+  idle: "idle",
+};
+
+/** Agent statuses shown next to the state word: the agent cannot start runs. */
+const NOTED_STATUSES = ["paused", "error", "pending_approval"];
 
 function QueueSummary({ agent }: { agent: AgentWorkAgent }) {
   const { t } = useAgentWorkText();
   const { count, items } = agent.queued;
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span
-        className={
-          count > 0
-            ? "self-start rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground"
-            : "self-start rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
-        }
-      >
-        {count > 0 ? t("agentWork.queue.count", { count }) : t("agentWork.queue.empty")}
+      <span className="self-start rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground">
+        {t("agentWork.queue.count", { count })}
       </span>
       {items.length > 0 ? (
         <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground" aria-label={t("agentWork.queue.listLabel")}>
@@ -61,179 +65,192 @@ function FreeSlot({ max, queued }: { max: number; queued: number }) {
   );
 }
 
-function WorkingAgentRow({ agent, now }: { agent: AgentWorkAgent; now: number }) {
-  const running = runningCount(agent.activeRuns);
+/** The state word on its color: Çalışıyor, Sırada, Bekliyor, Boş. */
+function StatePill({ state }: { state: AgentWorkState }) {
+  const { t } = useAgentWorkText();
+  return (
+    <span
+      className="status-chip inline-flex shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-semibold"
+      style={toneStyle(STATE_TONE[state])}
+      data-state={state}
+    >
+      <span className="status-fill size-1.5 rounded-full" aria-hidden="true" />
+      {t(`agentWork.state.label.${state}`)}
+    </span>
+  );
+}
+
+/**
+ * One agent: its name, its state in one line (§C1) and its places; then what
+ * it runs, its runs in line with why it woke and their place (§C2), its
+ * decisions and limit, its tasks in line, its blocked tasks with what each
+ * waits for (§C3) and the tasks not started yet (§C4).
+ */
+function AgentRow({ agent, now }: { agent: AgentWorkAgent; now: number }) {
+  const { t, language } = useAgentWorkText();
   // Fork (chat lane): chat turns in the chat slots stay off the normal meter.
   const lanes = laneSlotUse(agent);
   const meter = slotMeter(lanes.normalUsed, agent.maxConcurrentRuns);
-  const queuedRuns = agent.activeRuns.length - running;
-  return (
-    <li className="flex flex-col gap-4 p-4 @3xl:flex-row @3xl:items-start" aria-label={agent.name}>
-      <div className="flex min-w-0 flex-col gap-2 @3xl:w-48 @3xl:shrink-0">
-        <AgentName agent={agent} />
-        {agent.room ? <RoomChip name={agent.room.name} color={agent.room.color} className="self-start" /> : null}
-        <SlotMeterView used={lanes.normalUsed} max={agent.maxConcurrentRuns} />
-        {lanes.showChat ? <ChatSlotMeterView used={lanes.chatUsed} total={lanes.chatTotal} /> : null}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-wrap items-stretch gap-3">
-        {agent.activeRuns.map((run) => (
-          <RunCard key={run.id} agentId={agent.id} run={run} now={now} />
-        ))}
-        {meter.free > 0 && queuedRuns === 0 ? <FreeSlot max={meter.max} queued={agent.queued.count} /> : null}
-      </div>
-      <div className="flex min-w-0 flex-col gap-2 @3xl:w-52 @3xl:shrink-0">
-        <QueueSummary agent={agent} />
-        {agent.waiting.map((item) => (
-          <WaitingChip key={`${item.subjectKind}:${item.subjectId}`} item={item} now={now} />
-        ))}
-        {agent.limitWait ? <LimitNote wait={agent.limitWait} now={now} className="self-start" /> : null}
-      </div>
-    </li>
-  );
-}
+  const running = agent.activeRuns.filter((run) => run.status === "running");
+  const queuedRuns = agent.activeRuns.length - running.length;
+  const statusNote =
+    NOTED_STATUSES.includes(agent.status) && agent.stateReason !== "agent_status"
+      ? t(`agentWork.agents.status.${agent.status}`)
+      : null;
+  const hasDetails =
+    running.length > 0
+    || queuedRuns > 0
+    || agent.waiting.length > 0
+    || (agent.limitWait !== null && agent.stateReason !== "limit")
+    || agent.queued.count > 0
+    || agent.blocked.count > 0
+    || agent.notStarted.count > 0;
 
-function WaitingAgentRow({ agent, now }: { agent: AgentWorkAgent; now: number }) {
-  const { t } = useAgentWorkText();
-  const statusKey = ["paused", "error", "pending_approval"].includes(agent.status) ? agent.status : "idle";
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 @xl:flex-row @xl:items-start @xl:gap-4" aria-label={agent.name}>
-      <div className="flex min-w-0 flex-col gap-1 @xl:w-56 @xl:shrink-0">
-        <AgentName agent={agent} size={24} />
-        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          {agent.room ? <RoomChip name={agent.room.name} color={agent.room.color} /> : null}
-          <span className="inline-flex items-center gap-1">
-            <span className="status-fill size-2 rounded-full" style={toneStyle(agentStatusTone(statusKey))} aria-hidden="true" />
-            {t(`agentWork.agents.status.${statusKey}`)}
+    <li className="flex min-w-0 flex-col gap-3 p-4" aria-label={agent.name} data-state={agent.state}>
+      <div className="flex min-w-0 flex-col gap-2 @xl:flex-row @xl:items-start @xl:justify-between">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <AgentName agent={agent} size={24} />
+            {agent.roomLead ? (
+              <span
+                className="rounded-full border border-border px-1.5 text-xs font-medium text-muted-foreground"
+                title={t("agentWork.rooms.leadTitle")}
+              >
+                {t("agentWork.rooms.lead")}
+              </span>
+            ) : null}
           </span>
-        </span>
+          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground" data-testid="agent-state-line">
+            <StatePill state={agent.state} />
+            <span className="min-w-0 break-words">{stateLine(agent, t, language, now)}</span>
+            {statusNote ? <span>· {statusNote}</span> : null}
+          </p>
+        </div>
+        <div className="flex flex-col gap-1 @xl:shrink-0 @xl:items-end">
+          <SlotMeterView used={lanes.normalUsed} max={agent.maxConcurrentRuns} compact={running.length === 0} />
+          {lanes.showChat ? <ChatSlotMeterView used={lanes.chatUsed} total={lanes.chatTotal} /> : null}
+        </div>
       </div>
-      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
-        {agent.limitWait ? <LimitNote wait={agent.limitWait} now={now} /> : null}
-        {agent.waiting.map((item) => (
-          <WaitingChip key={`${item.subjectKind}:${item.subjectId}`} item={item} now={now} className="max-w-sm" />
-        ))}
-        {agent.queued.count > 0 ? <QueueSummary agent={agent} /> : null}
-      </div>
-      <div className="flex flex-col gap-1 @xl:shrink-0">
-        <SlotMeterView used={0} max={agent.maxConcurrentRuns} compact />
-        {agent.chatLaneSlots > 0 ? <ChatSlotMeterView used={0} total={agent.chatLaneSlots} /> : null}
-      </div>
+
+      {hasDetails ? (
+        <div className="flex min-w-0 flex-col gap-3 @3xl:pl-8">
+          {running.length > 0 ? (
+            <div className="flex min-w-0 flex-wrap items-stretch gap-3">
+              {running.map((run) => (
+                <RunCard key={run.id} agentId={agent.id} run={run} now={now} />
+              ))}
+              {meter.free > 0 && queuedRuns === 0 ? <FreeSlot max={meter.max} queued={agent.queued.count} /> : null}
+            </div>
+          ) : null}
+          <QueuedRuns agent={agent} now={now} />
+          {/* The state line already says "Limit dolu · Açılış: …" when the limit is what the agent waits for. */}
+          {(agent.limitWait && agent.stateReason !== "limit") || agent.waiting.length > 0 ? (
+            <div className="flex min-w-0 flex-wrap items-start gap-2">
+              {agent.limitWait && agent.stateReason !== "limit" ? <LimitNote wait={agent.limitWait} now={now} /> : null}
+              {agent.waiting.map((item) => (
+                <WaitingChip key={`${item.subjectKind}:${item.subjectId}`} item={item} now={now} className="max-w-sm" />
+              ))}
+            </div>
+          ) : null}
+          {agent.queued.count > 0 ? <QueueSummary agent={agent} /> : null}
+          <BlockedTasks agent={agent} now={now} />
+          {agent.notStarted.count > 0 ? (
+            <p
+              className="inline-flex items-center gap-1.5 self-start rounded-full border border-dashed border-border px-2 py-0.5 text-xs text-muted-foreground"
+              title={t("agentWork.notStarted.hint")}
+              data-testid="agent-not-started"
+            >
+              <CircleDashed className="size-3 shrink-0" aria-hidden="true" />
+              {t("agentWork.notStarted.count", { count: agent.notStarted.count })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   );
 }
 
-function IdleAgentCard({ agent, now }: { agent: AgentWorkAgent; now: number }) {
-  const { t, language } = useAgentWorkText();
-  const statusKey = ["paused", "error", "pending_approval"].includes(agent.status) ? agent.status : null;
+function StateCountsLine({ agents, className }: { agents: AgentWorkAgent[]; className?: string }) {
+  const { t } = useAgentWorkText();
   return (
-    <li className="flex min-h-12 min-w-0 flex-col gap-0.5 rounded-lg border border-border bg-card px-3 py-2">
-      <AgentName agent={agent} size={20} nameClassName="font-medium" />
-      <span className="truncate text-xs text-muted-foreground">
-        {[
-          agent.room?.name,
-          statusKey ? t(`agentWork.agents.status.${statusKey}`) : null,
-          agent.lastRunAt
-            ? t("agentWork.agents.lastRun", { time: formatDayTime(agent.lastRunAt, language, now) })
-            : t("agentWork.agents.neverRan"),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </span>
-    </li>
+    <span className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", className)}>
+      {stateCounts(agents).map(({ state, count }) => (
+        <span key={state} className="inline-flex items-center gap-1">
+          <span className="status-fill size-2 rounded-full" style={toneStyle(STATE_TONE[state])} aria-hidden="true" />
+          {t("agentWork.rooms.stateCount", { label: t(`agentWork.state.label.${state}`), count })}
+        </span>
+      ))}
+    </span>
   );
 }
 
 interface AgentsViewProps {
   agents: AgentWorkAgent[];
   now: number;
+  /** The company has no rooms (UI tour A3): one plain list, with no room heading. */
+  roomless?: boolean;
 }
 
-/** "Ajana göre": working agents with their runs, agents whose work waits, and idle agents behind a toggle. */
-export function AgentsView({ agents, now }: AgentsViewProps) {
+/**
+ * "Ajana göre" (fork, UX fixes of 2026-11-27 §C): every agent, always shown,
+ * grouped by room in the owner's order (agents without a room last), each
+ * with its state in one line.
+ */
+export function AgentsView({ agents, now, roomless = false }: AgentsViewProps) {
   const { t } = useAgentWorkText();
-  const [showIdle, setShowIdle] = useState(false);
-  const groups = groupAgents(agents);
-  // Counted like the page header: a queued run waits for a place and is not running yet.
-  const runs = runCounts(groups.working);
-
+  const groups = groupByRoom(agents);
+  if (roomless) {
+    // Without rooms every agent is in one list; the line above already counts its states.
+    return (
+      <div className="@container flex flex-col gap-6">
+        <StateCountsLine agents={agents} className="text-sm" />
+        <ul
+          aria-label={t("agentWork.rooms.allAgents")}
+          className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
+        >
+          {agents.map((agent) => (
+            <AgentRow key={agent.id} agent={agent} now={now} />
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <div className="@container flex flex-col gap-6">
-      <section aria-labelledby="agent-work-working" className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="agent-work-working" className="text-base font-semibold text-foreground">
-            {t("agentWork.agents.workingTitle")}{" "}
-            <span className="text-sm font-medium text-muted-foreground">
-              {runs.queued > 0
-                ? t("agentWork.agents.workingCountQueued", {
-                  agents: groups.working.length,
-                  runs: runs.running,
-                  queued: runs.queued,
-                })
-                : t("agentWork.agents.workingCount", { agents: groups.working.length, runs: runs.running })}
-            </span>
-          </h2>
-          <span className="text-xs text-muted-foreground">{t("agentWork.agents.workingHint")}</span>
-        </div>
-        {groups.working.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-            {t("agentWork.agents.noneWorking")}
-          </p>
-        ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-            {groups.working.map((agent) => (
-              <WorkingAgentRow key={agent.id} agent={agent} now={now} />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {groups.waiting.length > 0 ? (
-        <section aria-labelledby="agent-work-waiting" className="flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="agent-work-waiting" className="text-base font-semibold text-foreground">
-              {t("agentWork.agents.waitingTitle")}{" "}
-              <span className="text-sm font-medium text-muted-foreground">
-                {t("agentWork.agents.waitingCount", { count: groups.waiting.length })}
-              </span>
-            </h2>
-            <span className="text-xs text-muted-foreground">{t("agentWork.agents.waitingHint")}</span>
-          </div>
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-            {groups.waiting.map((agent) => (
-              <WaitingAgentRow key={agent.id} agent={agent} now={now} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {groups.idle.length > 0 ? (
-        <section className="flex flex-col gap-2.5">
-          <button
-            type="button"
-            aria-expanded={showIdle}
-            aria-controls={IDLE_LIST_ID}
-            onClick={() => setShowIdle((open) => !open)}
-            className="inline-flex min-h-9 items-center gap-2 self-start rounded-lg border border-border bg-background px-3 text-sm text-foreground hover:bg-accent"
-          >
-            {showIdle ? (
-              <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
-            ) : (
-              <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-            )}
-            <span className="status-fill size-2 rounded-full" style={toneStyle("idle")} aria-hidden="true" />
-            {showIdle
-              ? t("agentWork.agents.idleHide", { count: groups.idle.length })
-              : t("agentWork.agents.idleShow", { count: groups.idle.length })}
-          </button>
-          {showIdle ? (
-            <ul id={IDLE_LIST_ID} className="grid gap-2 @lg:grid-cols-2 @3xl:grid-cols-3">
-              {groups.idle.map((agent) => (
-                <IdleAgentCard key={agent.id} agent={agent} now={now} />
+      <StateCountsLine agents={agents} className="text-sm" />
+      {groups.map((group) => {
+        const headingId = `agent-work-room-${group.room?.id ?? "none"}`;
+        return (
+          <section key={group.room?.id ?? "none"} aria-labelledby={headingId} className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id={headingId} className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
+                {group.room ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full bg-muted-foreground"
+                      style={group.room.color ? { backgroundColor: group.room.color } : undefined}
+                    />
+                    {group.room.name}
+                  </span>
+                ) : (
+                  t("agentWork.rooms.none")
+                )}
+                <span className="text-sm font-medium text-muted-foreground">
+                  {t("agentWork.rooms.agents", { count: group.agents.length })}
+                </span>
+              </h2>
+              <StateCountsLine agents={group.agents} />
+            </div>
+            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+              {group.agents.map((agent) => (
+                <AgentRow key={agent.id} agent={agent} now={now} />
               ))}
             </ul>
-          ) : null}
-        </section>
-      ) : null}
+          </section>
+        );
+      })}
     </div>
   );
 }

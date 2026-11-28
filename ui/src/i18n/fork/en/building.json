@@ -11,7 +11,6 @@
       "afternoonNoName": "Good afternoon",
       "eveningNoName": "Good evening"
     },
-    "notEnabledText": "The building opens once the company's rooms are set up. Until then, use the dashboard.",
     "openDashboard": "Open the dashboard",
     "loadError": "The building could not be loaded.",
     "sectionError": "This section could not be loaded.",
@@ -276,12 +275,12 @@
       "waiting": "Wait time: {{age}}",
       "release": "Release: {{title}}",
       "campaign": "Campaign: {{title}}",
-      "backlog": "Status: Backlog",
+      "backlog": "Status: Not started",
       "more_one": "and {{count}} more task",
       "more_other": "and {{count}} more tasks",
       "showAll": "Show all ({{count}})",
       "loadingAll": "Loading all tasks…",
-      "ageHint": "Counts tasks not started yet (Backlog or To do) in the room's products or linked to its open releases and campaigns; the coordinator list counts the coordinator's tasks linked to an open release or campaign. Time counts from when the task was opened or last changed hands (for the coordinator's tasks, a status change counts too); comments do not change it.",
+      "ageHint": "Counts tasks not started yet (Not started or To do) in the room's products or linked to its open releases and campaigns; the coordinator list counts the coordinator's tasks linked to an open release or campaign. Time counts from when the task was opened or last changed hands (for the coordinator's tasks, a status change counts too); comments do not change it.",
       "loadError": "Waiting work could not be loaded."
     }
   }

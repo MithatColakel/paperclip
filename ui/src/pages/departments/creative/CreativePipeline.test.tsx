@@ -501,11 +501,15 @@ describe("CreativePipeline", () => {
     expect(buttonByText(container, "Pazarlamadan gelenler").textContent).toBe("Pazarlamadan gelenler0");
   });
 
-  it("shows the not-set-up state when the company has no rooms", async () => {
+  // Fork (UI tour A3): the pipeline works without rooms too, under a one-line band.
+  it("works without rooms under the one-line band", async () => {
     departmentsApi.list.mockResolvedValue(departments(false));
     await renderPage();
-    await waitFor(() => expect(container.textContent).toContain("Odalar kurulmamış"));
-    expect(creativeApi.list).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(container.textContent).toContain("Odalar kurulunca kararlar türüne göre doğru kişiye gider"),
+    );
+    expect(creativeApi.list).toHaveBeenCalled();
+    expect(container.textContent).not.toContain("Odalar kurulmamış");
   });
 
   it("shows a plain empty state when nothing is in production", async () => {

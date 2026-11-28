@@ -91,15 +91,25 @@ export interface TimelineAxis {
  * The axis from the full hour before the window start to the full hour after
  * now, with a tick every hour for short spans, else every 2 or 3 hours.
  * `hourStartOf` maps a time to the start of its local hour (injectable for tests).
+ * Fork (agent work UX §D): `until` stretches the axis to the full hour after
+ * a later time, for the planned next work right of the now line.
  */
 export function buildAxis(
   windowStart: number,
   now: number,
   hourStartOf: (time: number) => number = localHourStart,
+  until: number | null = null,
 ): TimelineAxis {
   const start = hourStartOf(windowStart);
-  const nowHour = hourStartOf(now);
-  const end = Math.max(nowHour === now ? now : nowHour + HOUR_MS, start + HOUR_MS);
+  const fullHourAfter = (time: number) => {
+    const hour = hourStartOf(time);
+    return hour === time ? time : hour + HOUR_MS;
+  };
+  const end = Math.max(
+    fullHourAfter(now),
+    until !== null && Number.isFinite(until) && until > now ? fullHourAfter(until) : now,
+    start + HOUR_MS,
+  );
   const spanHours = Math.round((end - start) / HOUR_MS);
   const step = spanHours <= 6 ? 1 : spanHours <= 14 ? 2 : 3;
   const ticks: TimelineTick[] = [];
@@ -136,10 +146,18 @@ export interface LabelPlacement {
  * tooltip. Each free space holds one label. The latest bars choose first, so
  * a run going now (at the right edge) keeps its label. `boxes` are the row's
  * drawn bars from left to right; they never overlap (`layoutLane`).
+ * Fork (agent work UX §D): `leftAllowed(index)` false keeps a bar's label off
+ * the space before it: a planned bar's label would land left of the now line
+ * and read like a past run.
  */
 export function labelPlacements(
   boxes: ReadonlyArray<BarBox>,
-  { insideMin = 12, outsideMin = 8, gap = 0.5 }: { insideMin?: number; outsideMin?: number; gap?: number } = {},
+  {
+    insideMin = 12,
+    outsideMin = 8,
+    gap = 0.5,
+    leftAllowed = () => true,
+  }: { insideMin?: number; outsideMin?: number; gap?: number; leftAllowed?: (index: number) => boolean } = {},
 ): LabelPlacement[] {
   // Space g lies between bar g - 1 and bar g: space 0 before the first bar, space n after the last.
   const spaces = Array.from({ length: boxes.length + 1 }, (_, g) => {
@@ -156,7 +174,7 @@ export function labelPlacements(
     } else if (!taken.has(index + 1) && spaces[index + 1]! >= outsideMin) {
       taken.add(index + 1);
       placements[index] = { side: "right", maxWidth: spaces[index + 1]! };
-    } else if (!taken.has(index) && spaces[index]! >= outsideMin) {
+    } else if (leftAllowed(index) && !taken.has(index) && spaces[index]! >= outsideMin) {
       taken.add(index);
       placements[index] = { side: "left", maxWidth: spaces[index]! };
     } else {
@@ -164,6 +182,31 @@ export function labelPlacements(
     }
   }
   return placements;
+}
+
+/**
+ * Fork (agent work UX §D): where to scroll a timeline that is wider than its
+ * box (a phone) so the now line, and the planned work right of it, are in
+ * view: the now line a third into the visible lane area (the sticky agent
+ * column covers the box's left edge). Null when nothing overflows. All
+ * values in pixels; `axisLeft` is the axis' left edge in the scrolled content.
+ */
+export function nowScrollLeft(input: {
+  boxWidth: number;
+  contentWidth: number;
+  stickyWidth: number;
+  axisLeft: number;
+  axisWidth: number;
+  /** The now line, percent of the axis. */
+  nowLeft: number;
+}): number | null {
+  const { boxWidth, contentWidth, stickyWidth, axisLeft, axisWidth, nowLeft } = input;
+  if (![boxWidth, contentWidth, stickyWidth, axisLeft, axisWidth, nowLeft].every(Number.isFinite)) return null;
+  if (boxWidth <= 0 || contentWidth <= boxWidth) return null;
+  const nowX = axisLeft + (nowLeft / 100) * axisWidth;
+  const visibleLane = Math.max(0, boxWidth - stickyWidth);
+  const target = nowX - stickyWidth - visibleLane / 3;
+  return Math.round(Math.min(contentWidth - boxWidth, Math.max(0, target)));
 }
 
 /** Left offset and width (percent) of a bar; very short runs keep a visible sliver. */

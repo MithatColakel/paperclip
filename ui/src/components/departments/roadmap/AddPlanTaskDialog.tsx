@@ -15,6 +15,7 @@ import { useForkTranslation } from "../../../i18n";
 import { PLAN_SUMMARY_MAX } from "./release-notes-model";
 import { OPEN_TASK_STATUSES, taskReference } from "./task-actions";
 import { useRoadmapRefresh } from "./use-plan-mutations";
+import { taskStatusLabel } from "../task-status";
 
 const SEARCH_LIMIT = 20;
 
@@ -176,7 +177,7 @@ export function AddPlanTaskDialog({
                           <span className="flex min-w-0 flex-col">
                             <span className="font-medium text-foreground">{issue.title}</span>
                             <span className="text-xs text-muted-foreground">
-                              {[issue.identifier, t(`roadmap.item.taskStatus.${issue.status}`)].filter(Boolean).join(" · ")}
+                              {[issue.identifier, taskStatusLabel(issue.status, t)].filter(Boolean).join(" · ")}
                             </span>
                           </span>
                         </label>

@@ -1,0 +1,35 @@
+{
+  "decisionLinks": {
+    "openInCenter": "Open in the Decision center",
+    "answerInCenter": "Answer in the Decision center",
+    "openRoomInCenter": "Open in the Decision center (this room)",
+    "row": {
+      "listLabel": "Waiting decisions",
+      "timeLeft": "Time left: {{time}}",
+      "deciders": "Decided by: {{names}}",
+      "ownerDecides": "Decided by: the company owner"
+    },
+    "notice": {
+      "label": "This decision is in the Decision center",
+      "text": "You answer it in the Decision center. Its reason and history are there too.",
+      "textNotMine": "The people who decide answer it in the Decision center. Its reason and history are there too.",
+      "loading": "Loading the decision…",
+      "openPlan": "See the plan"
+    },
+    "approval": {
+      "bannerTitle": "This approval is answered in the Decision center",
+      "bannerText": "Its reason, pictures and history are there. You can still comment here."
+    },
+    "creative": {
+      "text": "This version is decided in the Decision center."
+    },
+    "systemAlerts": {
+      "title": "System alerts",
+      "intro": "Approvals and questions are now in the Decision center. System alerts stay here, for example failed runs, blocked work, reviews and budget alerts.",
+      "openCenter": "Go to the Decision center",
+      "queuesLabel": "Alert queues",
+      "allQueues": "All",
+      "recent": "Activity in the last 24 hours"
+    }
+  }
+}

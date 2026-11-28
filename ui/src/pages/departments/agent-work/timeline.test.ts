@@ -6,6 +6,7 @@ import {
   buildAxis,
   labelPlacements,
   layoutLane,
+  nowScrollLeft,
   positionOn,
   runSpan,
   stackSpans,
@@ -79,6 +80,19 @@ describe("timeline axis", () => {
     // Thirteen hours: a tick every two hours.
     expect(axis.ticks.map((tick) => tick.time)).toEqual([2, 4, 6, 8, 10, 12, 14].map((hour) => at(hour)));
     expect(axis.ticks[0]!.left).toBe(0);
+  });
+
+  // Fork (agent work UX §D): the planned next work stretches the axis past now.
+  it("stretches to the full hour after the planned work, and never shrinks below now", () => {
+    const now = at(14, 24);
+    expect(buildAxis(now - 12 * HOUR_MS, now, utcHour, at(17, 10)).end).toBe(at(18));
+    expect(buildAxis(now - 12 * HOUR_MS, now, utcHour, at(17)).end).toBe(at(17));
+    // Planned work that ends before the next full hour, or no plan at all, keeps the usual end.
+    expect(buildAxis(now - 12 * HOUR_MS, now, utcHour, at(14, 40)).end).toBe(at(15));
+    expect(buildAxis(now - 12 * HOUR_MS, now, utcHour, null).end).toBe(at(15));
+    // Sixteen hours: a tick every three hours.
+    const long = buildAxis(now - 12 * HOUR_MS, now, utcHour, at(17, 10));
+    expect(long.ticks.map((tick) => tick.time)).toEqual([2, 5, 8, 11, 14, 17].map((hour) => at(hour)));
   });
 
   it("ticks every hour on a short span and ends at now when now is a full hour", () => {
@@ -217,5 +231,34 @@ describe("labelPlacements", () => {
     expect(sides([{ left: 40, width: 2 }, { left: 97, width: 3 }])).toEqual(["left", "left"]);
     expect(sides([{ left: 3, width: 2 }, { left: 97, width: 3 }])).toEqual(["none", "left"]);
     expect(sides([{ left: 0, width: 3 }, { left: 3.5, width: 3 }, { left: 7, width: 3 }])).toEqual(["none", "none", "right"]);
+  });
+
+  // Fork (agent work UX §D): a planned bar's label never lands left of it, in the past.
+  it("keeps a label off the space before its bar when the bar may not use it", () => {
+    const boxes = [{ left: 40, width: 2 }, { left: 97, width: 3 }];
+    expect(labelPlacements(boxes, { leftAllowed: (index) => index !== 1 }).map((placement) => placement.side)).toEqual([
+      "right",
+      "none",
+    ]);
+    // Space after the bar is still used.
+    expect(labelPlacements([{ left: 60, width: 2 }], { leftAllowed: () => false })[0]).toEqual({ side: "right", maxWidth: 100 - 62 - 1 });
+  });
+});
+
+describe("nowScrollLeft", () => {
+  const phone = { boxWidth: 343, contentWidth: 640, stickyWidth: 112, axisLeft: 128, axisWidth: 496 };
+
+  it("opens a wide timeline with the now line a third into the visible lanes", () => {
+    // Now at 60 % of the axis: 128 + 297.6 = 425.6 px into the content; the lanes show 231 px right of the column.
+    expect(nowScrollLeft({ ...phone, nowLeft: 60 })).toBe(Math.round(425.6 - 112 - 231 / 3));
+    // Near the start nothing needs scrolling; near the end it stops at the right edge.
+    expect(nowScrollLeft({ ...phone, nowLeft: 5 })).toBe(0);
+    expect(nowScrollLeft({ ...phone, nowLeft: 100 })).toBe(640 - 343);
+  });
+
+  it("leaves a timeline that fits its box alone", () => {
+    expect(nowScrollLeft({ ...phone, boxWidth: 1100, contentWidth: 1100, nowLeft: 60 })).toBeNull();
+    expect(nowScrollLeft({ ...phone, boxWidth: 0, contentWidth: 0, nowLeft: 60 })).toBeNull();
+    expect(nowScrollLeft({ ...phone, nowLeft: Number.NaN })).toBeNull();
   });
 });

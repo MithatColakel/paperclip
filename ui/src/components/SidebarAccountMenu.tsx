@@ -27,6 +27,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn, SIDEBAR_RAIL_HIDDEN_LABEL } from "../lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageMenuRow } from "./departments/LanguageMenuRow";
+// Fork (UI tour A2): "Menü: Sade / Tam" inside the fork shell (renders nothing elsewhere).
+import { ForkMenuModeRow } from "./departments/nav/ForkMenuModeRow";
 import { useForkTranslation } from "../i18n";
 import { SidebarServerInfo } from "./SidebarServerInfo";
 import { TruncatedText } from "./TruncatedText";
@@ -262,6 +264,7 @@ export function SidebarAccountMenu({
                 onClick={() => setOpen(false)}
               />
               <LanguageMenuRow />
+              <ForkMenuModeRow />
               <ThemeToggle variant="compact-menu-action" onAfterToggle={() => setOpen(false)} />
               {deploymentMode === "authenticated" ? (
                 <button

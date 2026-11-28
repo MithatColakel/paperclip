@@ -28,15 +28,27 @@
  *   PUT    /companies/:companyId/decision-category-routes    owner/admin
  *   POST   /departments/:id/standing-rules                   owner/admin or a decider of the room
  *   PATCH  /department-standing-rules/:id                    owner/admin or a decider of the room
- *   GET    /companies/:companyId/decision-center?view=mine|all   board user
- *   GET    /companies/:companyId/roadmap?kind=&projectId=    member or agent
+ *   GET    /companies/:companyId/decision-center?view=mine|all   board user (`issueId`: one task's questions only)
+ *   GET    /companies/:companyId/decision-center?view=history&days=30
+ *                                                            board user: the decisions they gave in the last 1–90 days
+ *                                                            and what happened to the work since (read-only)
+ *   GET    /companies/:companyId/roadmap?kind=&projectId=&include=tasks&tz=
+ *                                                            member or agent; with `include=tasks`, readers of
+ *                                                            company-wide task lists also get each release's tasks and
+ *                                                            blocked tasks and the open tasks with no release, named
+ *                                                            (only tasks they may read; roadmap B4–B5); `tz` (IANA
+ *                                                            name) counts the estimated days in the viewer's zone
+ *   GET    /companies/:companyId/roadmap/unassigned?projectId=&offset=
+ *                                                            readers of company-wide task lists: the next open tasks
+ *                                                            of one product with no release (roadmap B5, read-only)
  *   GET    /release-templates                                any signed-in actor
  *   POST   /companies/:companyId/roadmap-items               board or agent
  *   GET    /roadmap-items/:id                                member or agent with company-wide read access: tasks it may
  *                                                            read and their open decisions
  *   PATCH  /roadmap-items/:id                                board or agent
  *   GET    /issues/:id/roadmap-items                         member or agent who may read the task
- *   PUT    /issues/:id/roadmap-item                          board or agent (with the task's summary)
+ *   PUT    /issues/:id/roadmap-item                          board or agent that may read (else 404) and change (else 403)
+ *                                                            the task (with the task's summary)
  *   GET    /issues/:id/decision-outcomes                     member or agent who may read the task: how its routed decisions ended
  *   GET    /companies/:companyId/creative-items?kind=&stage=&sourceItemId=&projectId=&closedWithinDays=
  *                                                            member or agent with company-wide read access
@@ -103,6 +115,7 @@ import {
   PERFORMANCE_SUBJECT_KINDS,
   RELEASE_CHECKLIST_TEMPLATES,
   ROADMAP_ITEM_KINDS,
+  ROADMAP_UNASSIGNED_OFFSET_MAX, // Fork (roadmap B5)
   applyOrganizationPresetSchema,
   archiveDepartmentSchema,
   hasArchiveBlockers,
@@ -864,8 +877,77 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
     assertBoard(req);
     const userId = viewerUserId(req);
     if (!userId) throw forbidden("A signed-in board user is required");
+    // Fork (UI tour B5, history-and-integration): `view=history&days=` lists the decisions the viewer
+    // gave in the window (1–90 days, default 30) and what happened to their work since; read-only.
+    if (req.query.view === "history") {
+      const [{ decisionHistoryService, DECISION_HISTORY_DAYS }, { approvalReadSqlCondition }] = await Promise.all([
+        import("../services/departments/decision-history.js"),
+        import("../services/authorization.js"),
+      ]);
+      const days = queryWholeNumber(req, "days", 1, DECISION_HISTORY_DAYS.max) ?? DECISION_HISTORY_DAYS.default;
+      res.json(
+        await decisionHistoryService(db).history(companyId, userId, {
+          days,
+          readCondition: await issueReadSqlCondition(db, req.actor),
+          approvalReadCondition: await approvalReadSqlCondition(db, req.actor),
+        }),
+      );
+      return;
+    }
     const view = req.query.view === "all" ? "all" : "mine";
-    res.json(await routing.center(companyId, userId, view));
+    // Fork (final review): `issueId` reads one task's open questions only (the task page's notice),
+    // not the company's whole list; it lists no approvals then, and the counts cover that task.
+    const issueId = queryId(req, "issueId");
+    // Fork (UI tour B, cards-and-list): questions on tasks the viewer may not read stay out
+    // (and uncounted), and each card says whether the answer routes would let the viewer answer it.
+    // Fork (history-and-integration): approvals the viewer may not read stay out too (and uncounted),
+    // as the approval routes answer 404 for them.
+    const [{ decisionViewerAccess }, { approvalReadSqlCondition }] = await Promise.all([
+      import("../services/departments/decision-routing.js"),
+      import("../services/authorization.js"),
+    ]);
+    res.json(
+      await routing.center(companyId, userId, view, {
+        ...(issueId ? { issueIds: [issueId] } : {}),
+        readCondition: await issueReadSqlCondition(db, req.actor),
+        approvalReadCondition: await approvalReadSqlCondition(db, req.actor),
+        viewer: decisionViewerAccess(req.actor, companyId),
+      }),
+    );
+  });
+
+  // Fork (decision detail, UI tour B4 and B7):
+  //   GET /companies/:companyId/decision-center/items/:subjectKind/:subjectId   (interaction | approval)
+  // One decision, open or answered: its card or outcome, where it came from, how it got here, similar
+  // decisions, the room's standing rules and the task's newest human comments. Read-only. The same
+  // company-wide read boundary as a release's detail (low-trust agents and scoped keys get 403); a
+  // question on a task the caller may not read, an approval they may not read, or a subject of another
+  // company answers 404 like a missing one. services/departments/decision-detail.ts.
+  router.get("/companies/:companyId/decision-center/items/:subjectKind/:subjectId", async (req, res) => {
+    const companyId = companyParam(req);
+    const subjectKind = req.params.subjectKind;
+    const subjectId = req.params.subjectId;
+    if ((subjectKind !== "interaction" && subjectKind !== "approval") || !isUuid(subjectId)) {
+      throw notFound("Decision not found", { code: "not_found" });
+    }
+    await assertWideTaskReader(access, req, companyId);
+    const [{ decisionDetailService }, { approvalReadSqlCondition }, { decisionViewerAccess }] = await Promise.all([
+      import("../services/departments/decision-detail.js"),
+      import("../services/authorization.js"),
+      import("../services/departments/decision-routing.js"),
+    ]);
+    const userId = viewerUserId(req);
+    const detail = await decisionDetailService(db).detail(companyId, subjectKind, subjectId, {
+      userId,
+      readCondition: await issueReadSqlCondition(db, req.actor),
+      approvalReadCondition: await approvalReadSqlCondition(db, req.actor),
+      // B7: the room's rules are written by its deciders and the company's owners and admins.
+      canWriteRules: async (departmentId) =>
+        isCompanyAdmin(req, companyId) || Boolean(userId && (await depts.isDecider(departmentId, userId))),
+      answerAccess: decisionViewerAccess(req.actor, companyId),
+    });
+    if (!detail) throw notFound("Decision not found", { code: "not_found" });
+    res.json(detail);
   });
 
   // ---------------------------------------------------------------------------
@@ -877,16 +959,59 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
     res.json({ releases: RELEASE_CHECKLIST_TEMPLATES, campaign: CAMPAIGN_CHECKLIST_TEMPLATE });
   });
 
+  // Fork (roadmap B2–B5, 2026-11-27): the list gives each release its product's room when it has none and
+  // dates from its tasks (estimates marked). With `include=tasks` (the roadmap page) it also names each
+  // release's tasks and blocked tasks and the open tasks with no release, for readers of company-wide task
+  // lists only. Every task it reads or counts passes the caller's task privacy filter; a caller outside the
+  // wide-list boundary gets the counts only, as before.
   router.get("/companies/:companyId/roadmap", async (req, res) => {
     const companyId = companyParam(req);
+    // Fork (roadmap B3, review fixes): estimated days are counted in the viewer's time zone.
+    const { knownTimeZone } = await import("../services/departments/roadmap.js");
+    const timeZone = req.query.tz === undefined || req.query.tz === "" ? null : knownTimeZone(req.query.tz);
+    if (req.query.tz !== undefined && req.query.tz !== "" && !timeZone) {
+      throw badRequest("tz must be an IANA time zone name", { code: "invalid_query" });
+    }
+    let nameTasks = req.query.include === "tasks";
+    if (nameTasks) {
+      try {
+        await assertWideTaskReader(access, req, companyId);
+      } catch (error) {
+        if ((error as { status?: unknown } | null)?.status !== 403) throw error;
+        nameTasks = false;
+      }
+    }
     res.json(
-      await roadmap.list(companyId, {
-        kind: queryValue<RoadmapItemKind>(req.query.kind, ROADMAP_ITEM_KINDS),
-        projectId: queryId(req, "projectId"),
-        includeArchived: req.query.archived === "true",
-      }),
+      await roadmap.list(
+        companyId,
+        {
+          kind: queryValue<RoadmapItemKind>(req.query.kind, ROADMAP_ITEM_KINDS),
+          projectId: queryId(req, "projectId"),
+          includeArchived: req.query.archived === "true",
+        },
+        { readCondition: await issueReadSqlCondition(db, req.actor), nameTasks, timeZone },
+      ),
     );
   });
+
+  // Fork (roadmap B5, review fixes): "Daha fazla göster" under a product's open tasks with no release.
+  // Read-only; the same company-wide read boundary as the named lists above (low-trust agents and scoped
+  // keys get 403), only tasks the caller may read, never hidden ones. A project that is not one of the
+  // company's products answers 404.
+  router.get("/companies/:companyId/roadmap/unassigned", async (req, res) => {
+    const companyId = companyParam(req);
+    const projectId = queryId(req, "projectId");
+    if (!projectId) throw badRequest("projectId is required", { code: "invalid_query" });
+    const offset = queryWholeNumber(req, "offset", 0, ROADMAP_UNASSIGNED_OFFSET_MAX) ?? 0;
+    await assertWideTaskReader(access, req, companyId);
+    const page = await roadmap.unassignedPage(companyId, projectId, {
+      offset,
+      readCondition: await issueReadSqlCondition(db, req.actor),
+    });
+    if (!page) throw notFound("Product not found", { code: "not_found" });
+    res.json(page);
+  });
+  // Fork (roadmap B2–B5): end.
 
   router.post("/companies/:companyId/roadmap-items", validate(createRoadmapItemSchema), async (req, res) => {
     const companyId = companyParam(req);
@@ -909,8 +1034,16 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
     const detail = await roadmap.detail(row.id, { readCondition: await issueReadSqlCondition(db, req.actor) });
     if (!detail) throw notFound("Roadmap item not found");
     const issueIds = detail.issues.map((issue) => issue.id);
+    // Fork (history-and-integration): who may answer each card is judged from the request's actor, as the
+    // Decision Center judges it (an instance admin without a membership row may answer too).
+    const { decisionViewerAccess } = await import("../services/departments/decision-routing.js");
     const decisions = issueIds.length
-      ? (await routing.center(row.companyId, viewerUserId(req) ?? "", "all", { issueIds })).items
+      ? (
+        await routing.center(row.companyId, viewerUserId(req) ?? "", "all", {
+          issueIds,
+          viewer: decisionViewerAccess(req.actor, row.companyId),
+        })
+      ).items
       : [];
     const body: RoadmapItemDetail = { ...detail, decisions };
     res.json(body);
@@ -936,6 +1069,14 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
 
   router.put("/issues/:id/roadmap-item", validate(setIssueRoadmapItemSchema), async (req, res) => {
     const issue = await accessibleRow(req, issuesSvc.getById(req.params.id as string), "Issue not found");
+    // Linking, moving or unlinking rewrites the task's release label, so the caller must read the task
+    // (else 404, so a private task cannot be probed) and may change it (403 `issue_write_denied`), as on
+    // the other task-changing routes here; these two hold whatever the mount order. The agent run lock
+    // (another agent's in-progress task, 403 `issue_write_assignee_run_lock`) is checked only by the
+    // release-work router, which app.ts must keep mounted before this one (release-work.test.ts covers the
+    // lock; departments-roadmap-item-access.test.ts checks the mount order).
+    const task = await readableTask(req, issue.id, "Issue not found");
+    await assertTaskWrite(req, task, "issue:mutate");
     await roadmap.setIssueItem(issue, req.body.kind, req.body.roadmapItemId, req.body.summary);
     await audit(req, issue.companyId, "issue.roadmap_item_set", "issue", issue.id, {
       kind: req.body.kind,

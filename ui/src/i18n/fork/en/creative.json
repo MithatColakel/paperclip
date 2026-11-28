@@ -4,8 +4,6 @@
     "subtitle": "Videos, ad images and screen designs are made here.",
     "newItem": "New creative job",
     "loadError": "Could not load the creative jobs.",
-    "notEnabledTitle": "Rooms are not set up",
-    "notEnabledText": "The creative pipeline opens once the company's rooms are set up. Until then the work stays in tasks.",
     "openTasks": "Open tasks",
     "rules": {
       "everyone": "Anyone can comment; only the deciders decide."

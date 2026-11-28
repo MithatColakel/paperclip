@@ -9,7 +9,15 @@ import {
   type PlacedPlan,
   type TimelineRange,
 } from "./roadmap-model";
-import { planName, toneSurface, useLaneName, useRoadmapDates, useSpanText } from "./roadmap-format";
+import {
+  estimateNoteKey,
+  planName,
+  toneSurface,
+  useLaneName,
+  useRoadmapDates,
+  useScheduleExplanation,
+  useSpanText,
+} from "./roadmap-format";
 import { useRoadmapHref, useVersionHistoryHref } from "./roadmap-links";
 import { statusTone } from "./roadmap-status";
 
@@ -68,32 +76,42 @@ function PlanBar({ placed }: { placed: PlacedPlan }) {
   const { t } = useForkTranslation();
   const spanText = useSpanText();
   const roadmapHref = useRoadmapHref();
+  const explain = useScheduleExplanation();
   const { item, geometry } = placed;
   const surface = toneSurface(statusTone(item.status));
   const status = t(`roadmap.status.${item.status}`);
   const name = planName(item);
+  // Fork (roadmap B3): dates taken from tasks or estimated are marked "tahmini" and drawn with a dashed edge.
+  const estimateKey = estimateNoteKey(placed.dates);
   const description = [
     t("roadmap.barLabel", { name, status, dates: spanText(placed.span) }),
+    estimateKey ? t(estimateKey) : null,
     geometry.clippedStart ? t("roadmap.clippedStart") : null,
     geometry.clippedEnd ? t("roadmap.clippedEnd") : null,
   ]
     .filter(Boolean)
     .join(" · ");
+  const how = estimateKey ? explain(item) : [];
   return (
     <Link
       to={roadmapHref(item.id)}
-      title={description}
+      title={how.length > 0 ? `${description}\n${how.join(" ")}` : description}
       aria-label={description}
+      data-estimated={estimateKey ? "true" : undefined}
       className={cn(
         "absolute inset-y-1 flex min-w-0 items-center overflow-hidden rounded-md px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
         surface.className,
+        // The status surface's own border colour; only its style changes.
+        estimateKey && "border-dashed",
         geometry.clippedStart && "rounded-l-none",
         geometry.clippedEnd && "rounded-r-none",
         item.status === "cancelled" && "line-through",
       )}
       style={{ ...surface.style, left: `${geometry.leftPct}%`, width: `${geometry.widthPct}%` }}
     >
-      <span className="truncate">{`${name} · ${status}`}</span>
+      <span className="truncate">
+        {estimateKey ? `${name} · ${status} · ${t("roadmap.estimate.mark")}` : `${name} · ${status}`}
+      </span>
     </Link>
   );
 }

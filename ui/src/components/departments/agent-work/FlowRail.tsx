@@ -3,7 +3,8 @@ import { BadgeCheck, CheckCircle2, ChevronRight, Clock, Eye, Hourglass, ListOrde
 import { DEPARTMENT_COORDINATOR_IDLE_HOURS, type AgentWorkResponse } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { flowWaitFacts, railFacts, type FlowWaitFact } from "../../../pages/departments/agent-work/model";
-import { elapsedSince, formatDayTime, formatDuration } from "../../../pages/departments/agent-work/time";
+import { elapsedSince, formatDuration } from "../../../pages/departments/agent-work/time";
+import { limitOpensText } from "../../../pages/departments/agent-work/wording";
 import { toneStyle, type WorkTone } from "./tone";
 import { useAgentWorkText } from "./useAgentWorkText";
 
@@ -31,7 +32,7 @@ export function FlowRail({
   const waits = flowWaitFacts(data);
   const age = (iso: string | null) => formatDuration(elapsedSince(iso, now), t);
   const taskName = (task: { identifier: string | null; title: string } | null) => task?.identifier ?? task?.title ?? "";
-  /** "En eskisi: 4 sa · VPN-3", or only the age when the oldest task is not one the viewer may see. */
+  /** "En eskisi: 4 sa · TST-3", or only the age when the oldest task is not one the viewer may see. */
   const oldestLine = (oldestSince: string | null, task: { identifier: string | null; title: string } | null) =>
     oldestSince
       ? task
@@ -130,12 +131,7 @@ export function FlowRail({
       lines:
         facts.limits.count > 0
           ? facts.limits.agents.map((agent) =>
-            [
-              agent.name,
-              agent.resumeAt
-                ? t("agentWork.limit.resumes", { time: formatDayTime(agent.resumeAt, language, now) })
-                : t("agentWork.limit.unknown"),
-            ].join(" · "),
+            [agent.name, limitOpensText(agent.resumeAt, t, language, now)].join(" · "),
           )
           : [t("agentWork.rail.limitsNone")],
     },

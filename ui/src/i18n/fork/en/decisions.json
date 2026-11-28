@@ -1,0 +1,149 @@
+{
+  "decisionDetail": {
+    "title": "Decision details",
+    "back": "Decision center",
+    "untitled": "Untitled decision",
+    "hireTitle": "Request to hire a new agent",
+    "approvalTitles": {
+      "approve_ceo_strategy": "Strategy approval",
+      "budget_override_required": "Budget overrun approval",
+      "request_board_approval": "Approval request"
+    },
+    "anAgent": "An agent",
+    "aPerson": "Someone",
+    "loadError": "The decision could not be loaded.",
+    "notFoundTitle": "Decision not found",
+    "notFoundText": "This decision does not exist, or you may not see it.",
+    "backToCenter": "Back to the decision center",
+    "pending": "Waiting",
+    "outcomes": {
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "changes_requested": "Changes requested",
+      "answered": "Answered",
+      "expired": "Expired",
+      "cancelled": "Closed"
+    },
+    "summary": {
+      "answeredBy": "Answered by: {{name}}",
+      "closedBy": "Closed by: {{name}}",
+      "answeredAt": "When: {{time}}",
+      "note": "Note",
+      "waiting": "This decision is waiting for an answer. You can see the card in the task.",
+      "waitingFor": "This question is waiting for: {{name}}",
+      "waitingForAgent": "An agent answers this question: {{name}}",
+      "waitingApproval": "This approval is waiting for an answer. You can answer it on the approval page.",
+      "openApproval": "Open on the approval page",
+      "openTask": "Open task"
+    },
+    "answer": {
+      "chosen": "Chosen: {{labels}}",
+      "typed": "Typed: {{text}}",
+      "verdict": "{{label}}: {{verdict}}",
+      "reason": "Reason: {{reason}}",
+      "verdicts": {
+        "approve": "Approved",
+        "reject": "Rejected",
+        "defer": "Deferred"
+      }
+    },
+    "origin": {
+      "title": "Where this decision came from",
+      "task": "Task",
+      "product": "Product",
+      "parent": "Parent task",
+      "release": "Release",
+      "campaign": "Campaign",
+      "creative": "Creative piece",
+      "design": "Design proposal",
+      "screen": "Screen: {{name}}",
+      "preparedBy": "Prepared by",
+      "roomLead": "Room lead",
+      "noTask": "This decision is not linked to a task.",
+      "nobody": "None"
+    },
+    "timeline": {
+      "title": "How it got here",
+      "empty": "Nothing is recorded for this decision.",
+      "task_created": "Task opened",
+      "task_assigned": "Task assigned to: {{name}}",
+      "task_unassigned": "The task is no longer with anyone",
+      "card_opened": "Decision card opened",
+      "earlier_decision": "Earlier decision on the same task",
+      "deadline_passed": "The time to answer ran out",
+      "escalated": "No answer came; the decision also went to the company owner",
+      "answered": "Decision answered",
+      "closed": "Decision closed",
+      "by": "By: {{name}}",
+      "closedBy": "Closed by: {{name}}",
+      "waiting": "Waiting",
+      "note": "Note: {{note}}"
+    },
+    "similar": {
+      "title": "Similar decisions",
+      "subtitle": "Same room and type, last {{days}} days",
+      "empty": "No similar decisions lately.",
+      "by": "Answered by: {{name}}",
+      "note": "Note: {{note}}"
+    },
+    "rules": {
+      "title": "The room's standing rules",
+      "subtitle": "The room and its agents follow these rules.",
+      "empty": "This room has no standing rules.",
+      "noRoom": "This decision is not linked to a room.",
+      "openRoom": "Open room"
+    },
+    "visuals": {
+      "titleDesign": "Revisions of the design",
+      "titleCreative": "Versions of the creative piece",
+      "openChat": "Open the design chat",
+      "openPiece": "Open the creative piece",
+      "decided": "{{label}} · This decision's version",
+      "loadError": "The pictures could not be loaded.",
+      "empty": "No pictures yet."
+    },
+    "comments": {
+      "title": "Comments",
+      "subtitle": "The last 5 comments people wrote on the task",
+      "empty": "No comments yet.",
+      "label": "Write a comment",
+      "placeholder": "Your comment goes to the task. The agent doing the work sees it too.",
+      "supersedes": "If you comment, this question closes. The agent asks again based on your comment.",
+      "clear": "Cancel",
+      "send": "Send comment",
+      "sent": "Your comment was added to the task",
+      "error": "The comment could not be sent: {{message}}",
+      "noTask": "This decision is not linked to a task, so it takes no comments.",
+      "allInTask": "All comments are in the task"
+    },
+    "technical": {
+      "title": "Technical details",
+      "routeId": "Route",
+      "subject": "Record",
+      "type": "Type",
+      "status": "Status",
+      "urgency": "Urgency",
+      "urgent": "Urgent",
+      "normal": "Normal",
+      "createdAt": "Opened",
+      "deadline": "Answer by",
+      "escalated": "Escalated",
+      "deciders": "Deciders",
+      "cardDetails": "The card's technical note",
+      "none": "—"
+    },
+    "delegation": {
+      "title": "You can leave decisions like this to {{room}}",
+      "text": "You approved your last {{count}} {{category}} decisions in this room. If you like, write a rule so the room makes them without asking you.",
+      "open": "Open a rule draft",
+      "dismiss": "Not now",
+      "label": "Rule text",
+      "help": "Change the text as you like. When you save it, the rule is added to the room's rules.",
+      "draft": "This room makes {{category}} decisions itself and does not open a decision card. Money, privacy, access, store submission, release and device test decisions are still asked.",
+      "cancel": "Cancel",
+      "save": "Save the rule",
+      "saved": "Rule saved",
+      "error": "The rule could not be saved: {{message}}"
+    }
+  }
+}

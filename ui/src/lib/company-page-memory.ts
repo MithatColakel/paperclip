@@ -42,10 +42,13 @@ export function getRememberedPathOwnerCompanyId<T extends { id: string; issuePre
 export function sanitizeRememberedPathForCompany(params: {
   path: string | null | undefined;
   companyPrefix: string;
+  // Fork (UI tour A1): the page memory passes the fork's home (Bina); without it upstream's dashboard stays.
+  fallbackPath?: string;
 }): string {
-  const relativePath = params.path ? toCompanyRelativePath(params.path) : "/dashboard";
+  const fallbackPath = params.fallbackPath ?? "/dashboard";
+  const relativePath = params.path ? toCompanyRelativePath(params.path) : fallbackPath;
   if (!isRememberableCompanyPath(relativePath)) {
-    return "/dashboard";
+    return fallbackPath;
   }
 
   const pathname = relativePath.split("?")[0] ?? "";
@@ -57,7 +60,7 @@ export function sanitizeRememberedPathForCompany(params: {
       identifierMatch &&
       normalizeCompanyPrefix(identifierMatch[1] ?? "") !== normalizeCompanyPrefix(params.companyPrefix)
     ) {
-      return "/dashboard";
+      return fallbackPath;
     }
   }
 

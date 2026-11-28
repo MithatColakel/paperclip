@@ -114,15 +114,6 @@
       "title": "Yapım",
       "task": "Yapım görevi: {{task}}",
       "holder": "Şu an: {{name}}",
-      "status": {
-        "backlog": "Beklemede",
-        "todo": "Yapılacak",
-        "in_progress": "Yapılıyor",
-        "in_review": "Kontrolde",
-        "blocked": "Bekliyor",
-        "done": "Bitti",
-        "cancelled": "İptal"
-      },
       "banner": "Tasarım onaylandı ama yapım görevi açılmadı.",
       "open": "Yapım görevini aç",
       "opening": "Açılıyor…",
