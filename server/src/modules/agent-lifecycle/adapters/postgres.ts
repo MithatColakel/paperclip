@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { agents, agentApiKeys, companies, budgetPolicies, type Db } from "@paperclipai/db";
 import type { AgentLifecycleOperation } from "@paperclipai/shared";
-import { AgentLifecycleConflict, compatibilityStatus, isLifecycleWorkPending, transition, type LifecycleCommand } from "../domain/policy.js";
+import { AgentLifecycleConflict, LIFECYCLE_RETRY, compatibilityStatus, isLifecycleWorkPending, lifecycleFailureBacksOff, lifecycleRetryDelayMs, transition, type LifecycleCommand } from "../domain/policy.js";
 import type { LifecycleEffects } from "./effects.js";
 import type { LifecycleStore } from "../application/ports.js";
 
@@ -26,8 +26,9 @@ async function changeLockedAgent(tx: Db, effects: LifecycleEffects, agent: Lifec
     transition(agent.lifecycleState, command);
     if (agent.lifecycleOperation?.leaseUntil && Date.parse(agent.lifecycleOperation.leaseUntil) > Date.now()) return agent;
     await effects.notifyWork(tx);
+    // Fork: a manual retry also starts the failure back-off again (`failures`).
     const [updated] = await tx.update(agents).set({ lifecycleError: null,
-      lifecycleOperation: sql`${agents.lifecycleOperation} - 'retryAt' - 'leaseOwner' - 'leaseUntil'`, updatedAt: new Date() }).where(eq(agents.id, agent.id)).returning();
+      lifecycleOperation: sql`${agents.lifecycleOperation} - 'retryAt' - 'leaseOwner' - 'leaseUntil' - 'failures'`, updatedAt: new Date() }).where(eq(agents.id, agent.id)).returning();
     return updated;
   }
   if (command === "resume" && !["ready", "paused", "pausing", "resuming"].includes(agent.lifecycleState)) transition(agent.lifecycleState, command);
@@ -168,10 +169,17 @@ export function createLifecycleStore(db: Db, effects: LifecycleEffects): Lifecyc
       return rows.length > 0;
     },
     async defer(agent, owner, error, now) {
+      // Fork: a failed setup step backs off (1 min, doubling, at most 6 h)
+      // instead of running again every 60 s for as long as it fails. The count
+      // comes from the claimed row, which only the lease owner changes.
+      const failures = error && lifecycleFailureBacksOff(agent.lifecycleState)
+        ? (agent.lifecycleOperation?.failures ?? 0) + 1 : null;
+      const delayMs = !error ? LIFECYCLE_RETRY.pendingMs
+        : failures === null ? LIFECYCLE_RETRY.failureBaseMs : lifecycleRetryDelayMs(failures);
+      const next = { retryAt: new Date(now.getTime() + delayMs).toISOString(), ...(failures === null ? {} : { failures }) };
       const rows = await db.update(agents).set({
         lifecycleError: error,
-        lifecycleOperation: sql`(${agents.lifecycleOperation} - 'leaseOwner' - 'leaseUntil')
-          || jsonb_build_object('retryAt', ${new Date(now.getTime() + (error ? 60_000 : 2_000)).toISOString()}::text)`,
+        lifecycleOperation: sql`(${agents.lifecycleOperation} - 'leaseOwner' - 'leaseUntil') || ${JSON.stringify(next)}::jsonb`,
         updatedAt: now,
       }).where(and(eq(agents.id, agent.id), eq(agents.lifecycleVersion, agent.lifecycleVersion),
         sql`${agents.lifecycleOperation}->>'leaseOwner' = ${owner}`)).returning({ id: agents.id });

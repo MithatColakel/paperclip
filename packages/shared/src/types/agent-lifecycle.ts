@@ -14,6 +14,12 @@ export interface AgentLifecycleOperation {
   leaseUntil?: string;
   retryAt?: string;
   attempts: number;
+  /**
+   * Fork: failed attempts in a row in this operation. It sets the delay before
+   * the next attempt and starts again from zero with a manual retry, a
+   * configuration change, or a new operation.
+   */
+  failures?: number;
   responsibleUserId?: string | null;
 }
 

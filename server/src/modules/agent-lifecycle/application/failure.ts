@@ -10,6 +10,13 @@ const reasons = {
   harness_probe_timed_out: "The execution test timed out. Paperclip will retry automatically. If this continues, run the agent test in Configuration.",
   harness_probe_unexpected_output: "The execution test did not return the expected response. Run the agent test in Configuration to inspect the failed checks.",
   test_environment_unavailable: "The test environment is unavailable. Check the agent's environment in Configuration. Paperclip will retry automatically.",
+  // Fork: the check of an agent that is bound to a Claude pool account.
+  harness_ai_account_unavailable: "The agent's Claude account cannot be used on this device right now. Check the account and the device in Company settings. Paperclip will retry automatically.",
+  harness_ai_account_limited: "The agent's Claude account reached its usage limit. Paperclip will retry automatically; the check passes after the limit resets.",
+  harness_ai_account_signed_out: "The agent's Claude account is signed out. Its owner must sign in to the account again, then retry.",
+  harness_ai_account_auth_failed: "The agent's Claude account could not sign in. Its owner must sign in to the account again in Company settings, then retry.",
+  harness_ai_account_probe_failed: "The execution check with the agent's Claude account did not pass. Check the account in Company settings and the agent's environment, then retry.",
+  harness_ai_account_routing: "A provider routing or credential override is set for this agent, its environment or its project, so its Claude account cannot be used. Remove the override, then retry.",
   required_plugin_unavailable: "A required plugin is unavailable. Check the plugin's status in Settings. Paperclip will retry automatically.",
   invalid_lifecycle_result: "A required plugin returned an invalid result. Check the plugin's status in Settings. Paperclip will retry automatically.",
 } as const;

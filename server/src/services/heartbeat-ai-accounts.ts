@@ -821,6 +821,63 @@ export interface AssertRoutingCompatibleInput {
   checkProjectSettings?: boolean;
 }
 
+/** What would send a pool credential somewhere other than Anthropic, or hand the process another credential. */
+export type RoutingConflict =
+  /** A routing override in an env layer; names only. */
+  | { kind: "env"; overrides: string[] }
+  /** Project or argument authentication. */
+  | { kind: "auth" }
+  /** A project settings file could not be read. `error` is set for a local walk that threw. */
+  | { kind: "settings_unchecked"; where: "remote" | "local"; error?: unknown }
+  /** Helper or routing keys in the project's Claude settings. */
+  | { kind: "settings"; conflicts: string[] };
+
+/** `AssertRoutingCompatibleInput` without the run; `scanId` names the remote scan's process. */
+export type FindRoutingConflictInput = Omit<AssertRoutingCompatibleInput, "run" | "agent"> & { scanId: string };
+
+/**
+ * The routing guard's verdict (spec 4.4): the first conflict, or null when
+ * nothing routes the credential away. It walks the env layers, then the
+ * authentication arguments and the project's `.claude/settings*.json` (on the
+ * target for a remote one). A run turns a conflict into a refusal
+ * (`assertRoutingCompatible`); the first-run check of a pool-bound agent turns
+ * it into a failed check (`pool-account-probe.ts`). On a remote target a scan
+ * that could not run throws a `RoutingCheckUnavailableError`.
+ */
+export async function findRoutingConflict(input: FindRoutingConflictInput): Promise<RoutingConflict | null> {
+  const { config } = input;
+  if (input.checkEnv !== false) {
+    const overrides = findRoutingOverrides([config.env, ...(input.envLayers ?? [])]);
+    if (overrides.length > 0) return { kind: "env", overrides };
+  }
+  if (input.checkProjectSettings === false) return null;
+  const target = input.target ?? null;
+  if (target?.kind === "remote") {
+    // Fork: one remote scan decides the authentication and routing checks.
+    const extraArgs = [...(Array.isArray(config.extraArgs) ? config.extraArgs : []), ...(Array.isArray(config.args) ? config.args : [])];
+    if (extraArgs.some((arg) => typeof arg === "string" && AUTH_OVERRIDE_ARGUMENT_RE.test(arg))) return { kind: "auth" };
+    const scan = await remoteProjectSettingsScan(input.scanId, target);
+    if (scan === "auth") return { kind: "auth" };
+    if (scan === "unreadable") return { kind: "settings_unchecked", where: "remote" };
+    if (scan === "routing") return { kind: "settings", conflicts: ["a provider routing or credential key"] };
+    return null;
+  }
+  try {
+    await assertManagedAiProjectAuth(config, "anthropic", target);
+  } catch {
+    return { kind: "auth" };
+  }
+  let conflicts: string[];
+  try {
+    conflicts = await localProjectSettingsConflicts(typeof config.cwd === "string" ? config.cwd : process.cwd(), {
+      skipUserSettings: input.targetIsRemote ?? false,
+    });
+  } catch (error) {
+    return { kind: "settings_unchecked", where: "local", error };
+  }
+  return conflicts.length > 0 ? { kind: "settings", conflicts } : null;
+}
+
 // ---------------------------------------------------------------------------
 // Injection (spec 4.4)
 // ---------------------------------------------------------------------------
@@ -857,14 +914,28 @@ export function injectPoolCredential(input: {
   credential: AcquiredPoolCredential;
 }): void {
   const { config, secretKeys, context, credential } = input;
-  const env: Record<string, unknown> = { ...asRecord(config.env) };
+  config.env = poolCredentialEnv(asRecord(config.env), credential);
+  for (const key of POOL_RUN_AUTH_ENV_KEYS) secretKeys.add(key);
+  context.aiConnection = { ...credential.attribution };
+}
+
+/**
+ * The env of a process that uses a pool credential (spec 4.4), as a new
+ * object: the three auth keys blanked and the account's own set, the
+ * credential carriers deleted, and the marker `PAPERCLIP_AI_CREDENTIAL_REF`
+ * set. A run (`injectPoolCredential`) and the first-run check of a pool-bound
+ * agent (`pool-account-probe.ts`) build their env here, so the two never differ.
+ */
+export function poolCredentialEnv(
+  base: Record<string, unknown>,
+  credential: Pick<AcquiredPoolCredential, "envKey" | "value" | "credentialRef">,
+): Record<string, unknown> {
+  const env: Record<string, unknown> = { ...base };
   for (const key of POOL_RUN_AUTH_ENV_KEYS) env[key] = "";
   for (const key of POOL_RUN_REMOVED_ENV_KEYS) delete env[key];
   env[credential.envKey] = credential.value;
   env[AI_CREDENTIAL_REF_ENV_KEY] = credential.credentialRef;
-  config.env = env;
-  for (const key of POOL_RUN_AUTH_ENV_KEYS) secretKeys.add(key);
-  context.aiConnection = { ...credential.attribution };
+  return env;
 }
 
 // ---------------------------------------------------------------------------
@@ -1242,7 +1313,7 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
    * caller classifies the error as it does a lease error.
    */
   async function assertRoutingCompatible(input: AssertRoutingCompatibleInput): Promise<void> {
-    const { run, agent, config } = input;
+    const { run, agent } = input;
     const refusal = (message: string, fingerprint: string) => {
       const refused = new ConfigurationRefusal({
         reason: "ai_connection_incompatible",
@@ -1256,17 +1327,6 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
       });
       return refused;
     };
-    if (input.checkEnv !== false) {
-      const overrides = findRoutingOverrides([config.env, ...(input.envLayers ?? [])]);
-      if (overrides.length > 0) {
-        await refuse(run, refusal(
-          `${overrides.join(", ")} ${overrides.length === 1 ? "is" : "are"} set for ${agent.name}, so its Claude account cannot serve this run. Remove the provider routing override.`,
-          "env",
-        ));
-      }
-    }
-    if (input.checkProjectSettings === false) return;
-    const target = input.target ?? null;
     const authRefusal = () => refusal(`Project or argument authentication conflicts with ${agent.name}'s Claude account.`, "auth");
     const uncheckedRefusal = () => refusal(
       `The project's Claude settings could not be checked before using ${agent.name}'s Claude account.`,
@@ -1276,37 +1336,41 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
       `The project's Claude settings set ${conflicts.join(", ")}, so ${agent.name}'s Claude account cannot serve this run. Remove ${conflicts.length === 1 ? "it" : "them"} from .claude/settings.json.`,
       "settings",
     );
-    if (target?.kind === "remote") {
-      // Fork: one remote scan decides the authentication and routing checks.
-      // A scan that could not run throws a RoutingCheckUnavailableError, which
-      // is not a refusal: the caller classifies it like a lease error, so an
-      // unreachable or stopped device makes the run wait (spec 7.8, D1, D6).
-      const extraArgs = [...(Array.isArray(config.extraArgs) ? config.extraArgs : []), ...(Array.isArray(config.args) ? config.args : [])];
-      if (extraArgs.some((arg) => typeof arg === "string" && AUTH_OVERRIDE_ARGUMENT_RE.test(arg))) await refuse(run, authRefusal());
-      const scan = await remoteProjectSettingsScan(run.id, target);
-      if (scan === "auth") await refuse(run, authRefusal());
-      if (scan === "unreadable") {
-        logger.warn({ runId: run.id }, "a project Claude settings file could not be read on the execution target for a pool run");
-        await refuse(run, uncheckedRefusal());
+    // One evaluator decides for a run and for the first-run check of a
+    // pool-bound agent (`findRoutingConflict`). On a remote target, a scan
+    // that could not run throws a RoutingCheckUnavailableError, which is not a
+    // refusal: the caller classifies it like a lease error, so an unreachable
+    // or stopped device makes the run wait (spec 7.8, D1, D6).
+    const conflict = await findRoutingConflict({
+      scanId: run.id,
+      config: input.config,
+      envLayers: input.envLayers,
+      target: input.target,
+      targetIsRemote: input.targetIsRemote,
+      checkEnv: input.checkEnv,
+      checkProjectSettings: input.checkProjectSettings,
+    });
+    if (!conflict) return;
+    switch (conflict.kind) {
+      case "env": {
+        const overrides = conflict.overrides;
+        return refuse(run, refusal(
+          `${overrides.join(", ")} ${overrides.length === 1 ? "is" : "are"} set for ${agent.name}, so its Claude account cannot serve this run. Remove the provider routing override.`,
+          "env",
+        ));
       }
-      if (scan === "routing") await refuse(run, settingsRefusal(["a provider routing or credential key"]));
-      return;
+      case "auth":
+        return refuse(run, authRefusal());
+      case "settings_unchecked":
+        if (conflict.where === "remote") {
+          logger.warn({ runId: run.id }, "a project Claude settings file could not be read on the execution target for a pool run");
+        } else {
+          logger.warn({ err: conflict.error, runId: run.id }, "could not check the project's Claude settings for a pool run");
+        }
+        return refuse(run, uncheckedRefusal());
+      case "settings":
+        return refuse(run, settingsRefusal(conflict.conflicts));
     }
-    try {
-      await assertManagedAiProjectAuth(config, "anthropic", target);
-    } catch {
-      await refuse(run, authRefusal());
-    }
-    let conflicts: string[];
-    try {
-      conflicts = await localProjectSettingsConflicts(typeof config.cwd === "string" ? config.cwd : process.cwd(), {
-        skipUserSettings: input.targetIsRemote ?? false,
-      });
-    } catch (error) {
-      logger.warn({ err: error, runId: run.id }, "could not check the project's Claude settings for a pool run");
-      return refuse(run, uncheckedRefusal());
-    }
-    if (conflicts.length > 0) await refuse(run, settingsRefusal(conflicts));
   }
 
   /**

@@ -43,6 +43,21 @@ export function sshPoolClaudeConfigDir(input: {
 }
 
 /**
+ * Fork: the Claude config directory of a pool account's first-run check on an
+ * SSH host: `<remoteWorkspacePath>/.paperclip-runtime/claude/config-<ref>-probe`,
+ * a sibling of the account's run directory. The check gets a directory of its
+ * own, made empty before every check, so the host user's settings and stored
+ * login can never back it (the rule of a pool run), and the settings and
+ * sessions of a run that uses the same account at the same time stay untouched.
+ */
+export function sshPoolClaudeProbeConfigDir(input: {
+  remoteWorkspacePath: string;
+  credentialRef: string;
+}): string {
+  return `${sshPoolClaudeConfigDir({ ...input, deviceMode: false })}-probe`;
+}
+
+/**
  * Fork: keys a pool run on an SSH host unsets after the login profiles are
  * sourced, so a profile can neither route the run away from Anthropic nor
  * hand it another credential. The run's own env still wins over this list.
