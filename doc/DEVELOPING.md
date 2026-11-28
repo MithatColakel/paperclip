@@ -2221,6 +2221,38 @@ PAPERCLIP_ENABLE_DARWIN_SSH_ENV_LAB=1 npx vitest run src/ssh-run-guard.test.ts
 On a real host, kill the local `ssh` of a test run. The remote process stops within
 about 30 s, and `journalctl -t paperclip-run-guard` shows the line.
 
+### SSH run stop record
+
+A killed, timed-out or dropped SSH client says nothing about the command it
+started, so the process runner gives no stop receipt for it
+(`runAdapterExecutionTargetProcess`: only a clean exit status counts). An SSH
+host is never destroyed either, so no receipt arrives later. Whatever waits for
+that receipt would wait for good. Agent files do: a run's edits are read, and its
+copy on the host removed, only after its provider process has provably ended
+(see `doc/agent-files.md`).
+
+The stop record makes that proof available after the fact:
+
+- **Written at start:** a command started with a stop callback leaves its process
+  id in `<remote workspace>/.paperclip-runtime/run-stop/<run id>`
+  (`buildSshRunStopRecordStep`, one file per run, mode 600). The step never
+  blocks the start: a host that cannot write the file just yields no proof.
+- **Read on demand:** `confirmSshRunStopped` makes one SSH call without the login
+  profiles. The host waits until the recorded process is gone, at most the given
+  seconds, and answers `stopped`, `running` or `unknown`. It signals nothing; the
+  run guard is what ends the process. A missing or unusable record, an
+  unreachable host and a timeout are all `unknown`, never `stopped`.
+- **What counts:** the recorded process only, as for a clean exit, where the
+  client returns once the command itself has ended. A process the command left
+  behind is not waited for in either case.
+- **Clean-up:** a confirmed stop removes its record. Records of runs that ended
+  cleanly are never read; each start removes records older than two days.
+
+```sh
+cd packages/adapter-utils
+PAPERCLIP_ENABLE_DARWIN_SSH_ENV_LAB=1 npx vitest run src/ssh-run-stop.test.ts
+```
+
 ### Remote GitHub launcher staging
 
 Managed GitHub launchers stage their nine text files in one bounded control

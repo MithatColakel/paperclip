@@ -299,6 +299,13 @@ export function agentInstructionWorkingCopyService(db: Db, options: { environmen
     }
   }
 
+  /** True only when the host confirmed that the provider of this run's remote agent directory has ended.
+   * For a provider that gave no stop receipt itself; see the directory service. */
+  async function confirmRemoteStop(input: { companyId: string; runId: string; target?: AdapterExecutionTarget | null }) {
+    const row = await get(input.companyId, input.runId);
+    return Boolean(row && isAgentDirectoryCopy(row) && await directories.confirmRemoteStop(row, input.target));
+  }
+
   /** Restarts can retry persisted bytes without touching a live filesystem or launching a model. */
   async function recoverCaptured() {
     const pending = await db.select().from(copies).where(and(
@@ -422,5 +429,5 @@ export function agentInstructionWorkingCopyService(db: Db, options: { environmen
     }
     return row;
   }
-  return { prepare, checkpointWarm, canReuseWarm: directories.canReuse, adopt, reportRetirementUnconfirmed, get, hasChanges, acknowledgeExplicitSave, collectStopped, recoverCaptured, recoverStopped, list, resolve, reportUnavailable, release };
+  return { prepare, checkpointWarm, canReuseWarm: directories.canReuse, adopt, reportRetirementUnconfirmed, get, hasChanges, acknowledgeExplicitSave, collectStopped, confirmRemoteStop, recoverCaptured, recoverStopped, list, resolve, reportUnavailable, release };
 }

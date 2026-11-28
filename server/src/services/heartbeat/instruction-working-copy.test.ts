@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createHeartbeatInstructionWorkingCopy } from "./instruction-working-copy.js";
+import { awaitOwedAgentFileSaves, createHeartbeatInstructionWorkingCopy, settleOwedAgentFileSave } from "./instruction-working-copy.js";
 import { AGENT_FILES_CONTRACT } from "../agent-file-store.js";
 import { AgentDirectoryReuseInvalidatedError } from "../agent-directory-working-copies.js";
 
@@ -147,5 +147,186 @@ describe("instruction working-copy extraction boundary", () => {
     expect(f.controller.getInstructionSave()).toMatchObject({ state: "unchanged" });
     expect(f.appendRunEvent.mock.calls.at(-1)?.[0]).toBe(running);
     expect(f.context.paperclipWorkspace).toMatchObject({ agentHome: f.copy.executionRoot, agentHomeForPermissions: "/canonical" });
+  });
+});
+
+/**
+ * A stopped-provider run (every CLI adapter) saves its agent files in its own
+ * teardown, which can end after the run's terminal status. These tests drive
+ * the per-run controller the way the executor does.
+ */
+describe("agent files of a stopped run", () => {
+  const sshTarget = { kind: "remote", transport: "ssh", environmentId: "environment", remoteCwd: "/home/runner/work",
+    spec: { host: "runner.invalid", port: 22, username: "runner", remoteWorkspacePath: "/home/runner/work", remoteCwd: "/home/runner/work",
+      privateKey: null, knownHosts: null, strictHostKeyChecking: true } } as Input["workspace"]["executionTarget"];
+  const legacy = { kind: "legacy" } as unknown as Prepare["nativeRuntimeResolution"];
+  let sequence = 0;
+
+  /** `ended`: the runs the database reports as ended. */
+  function stopped(executionTarget: Input["workspace"]["executionTarget"], ended: () => string[] = () => []) {
+    const agentId = `agent-${++sequence}`;
+    const updates: unknown[] = [];
+    const queries: number[] = [];
+    const db = {
+      select: () => ({ from: () => ({ where: async () => { queries.push(1); return ended().map(id => ({ id })); } }) }),
+      update: () => ({ set: (values: unknown) => ({ where: async () => { updates.push(values); } }) }),
+    } as unknown as Input["db"];
+    const controllerFor = (runId: string) => {
+      const run = { id: runId, companyId: "company", agentId, runnerProfileJson: null, status: "running" } as ReturnType<Input["readRun"]>;
+      const copy = { runId, companyId: "company", agentId, localRoot: `/server/${runId}/live`, executionRoot: `/home/runner/work/.paperclip-runtime/agent-files/${agentId}/${runId}`,
+        entryFile: "AGENTS.md", state: "prepared", processStoppedAt: null, receipt: { schema: AGENT_FILES_CONTRACT }, errorCode: null, errorMessage: null,
+        candidateHash: "hash" } as unknown as Copy;
+      const copies = {
+        prepare: vi.fn<Input["instructionCopies"]["prepare"]>().mockResolvedValue(copy),
+        get: vi.fn<Input["instructionCopies"]["get"]>().mockResolvedValue(copy),
+        collectStopped: vi.fn<Input["instructionCopies"]["collectStopped"]>().mockResolvedValue({ ...copy, state: "saved" }),
+        confirmRemoteStop: vi.fn<Input["instructionCopies"]["confirmRemoteStop"]>().mockResolvedValue(true),
+      };
+      const appendRunEvent = vi.fn().mockResolvedValue(undefined);
+      const controller = createHeartbeatInstructionWorkingCopy({
+        db, instructionCopies: copies as unknown as Input["instructionCopies"], readRun: () => run,
+        agent: { id: agentId, companyId: "company", adapterType: "claude_local", adapterConfig: {}, runtimeConfig: {} } as Input["agent"],
+        context: { paperclipWorkspace: { agentHome: "/canonical" } } as Record<string, unknown>,
+        session: { taskSession: null, taskSessionForRun: null, sessionConfigMetadata: {} as Input["session"]["sessionConfigMetadata"] },
+        workspace: { executionTarget, executionWorkspace: { cwd: "/workspace" } as Input["workspace"]["executionWorkspace"], persistedExecutionWorkspace: null },
+        appendRunEvent,
+      });
+      const prepare = () => controller.prepare({ runtimeConfig: {}, hasInstructionFilesystem: true, nativeRuntimeResolution: legacy });
+      return { run, copy, copies, controller, prepare, appendRunEvent };
+    };
+    return { agentId, db, updates, queries, controllerFor };
+  }
+  const cancelled = { status: "cancelled", errorCode: "issue_reassigned" };
+
+  it("asks the host once the adapter is done, then saves and keeps the receipt on the run", async () => {
+    const f = stopped(sshTarget);
+    const run = f.controllerFor("run-1");
+    await run.prepare();
+    await run.controller.collectAfterRemoteStop(cancelled);
+    expect(run.copies.confirmRemoteStop).toHaveBeenCalledWith({ companyId: "company", runId: "run-1", target: sshTarget });
+    expect(run.copies.collectStopped).toHaveBeenCalledWith({ companyId: "company", runId: "run-1", target: sshTarget });
+    expect(run.controller.getInstructionSave()).toMatchObject({ state: "saved", contract: "agent_files" });
+    expect(run.appendRunEvent).toHaveBeenCalledWith(run.run, expect.objectContaining({ eventType: "instruction_save", level: "info", message: "Agent files saved." }));
+    expect(f.updates).toHaveLength(1);
+  });
+
+  it("claims no save when the host does not confirm that the process has ended", async () => {
+    const f = stopped(sshTarget);
+    const run = f.controllerFor("run-1");
+    run.copies.confirmRemoteStop.mockResolvedValue(false);
+    await run.prepare();
+    await run.controller.collectAfterRemoteStop(cancelled);
+    expect(run.copies.collectStopped).not.toHaveBeenCalled();
+    expect(run.controller.getInstructionSave()).toBeNull();
+    expect(f.updates).toEqual([]);
+  });
+
+  it.each([
+    ["a server that is shutting down", sshTarget, { status: "interrupted", errorCode: "server_shutdown_interrupted" }, {}],
+    ["a copy the provider's own stop receipt already covers", sshTarget, cancelled, { processStoppedAt: new Date() }],
+    ["a copy that is already collected", sshTarget, cancelled, { state: "saved" }],
+    ["a local run", null, cancelled, {}],
+    ["a sandbox run", { kind: "remote", transport: "sandbox", remoteCwd: "/workspace" } as Input["workspace"]["executionTarget"], cancelled, {}],
+  ] as const)("does not ask the host for %s", async (_label, target, settledRun, copyState) => {
+    const f = stopped(target);
+    const run = f.controllerFor("run-1");
+    run.copies.get.mockResolvedValue({ ...run.copy, ...copyState } as Copy);
+    await run.prepare();
+    await run.controller.collectAfterRemoteStop(settledRun);
+    expect(run.copies.confirmRemoteStop).not.toHaveBeenCalled();
+    expect(run.copies.collectStopped).not.toHaveBeenCalled();
+  });
+
+  it("holds the agent's next run until an ended run has saved, and no longer", async () => {
+    const f = stopped(sshTarget, () => ["run-1"]);
+    const first = f.controllerFor("run-1");
+    await first.prepare();
+    const next = f.controllerFor("run-2");
+    const order: string[] = [];
+    next.copies.prepare.mockImplementation(async () => { order.push("next run restores its copy"); return next.copy; });
+    first.copies.collectStopped.mockImplementation(async () => { order.push("ended run saves"); return { ...first.copy, state: "saved" } as Copy; });
+
+    const preparing = next.prepare();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(order).toEqual([]);
+    await first.controller.collectAfterRemoteStop(cancelled);
+    await preparing;
+
+    expect(order).toEqual(["ended run saves", "next run restores its copy"]);
+    expect(next.appendRunEvent).not.toHaveBeenCalled();
+    settleOwedAgentFileSave(next.run);
+  });
+
+  it("releases the next run when the ended run's teardown ends without a save", async () => {
+    const f = stopped(sshTarget, () => ["run-1"]);
+    const first = f.controllerFor("run-1");
+    first.copies.confirmRemoteStop.mockResolvedValue(false);
+    await first.prepare();
+    const next = f.controllerFor("run-2");
+    const preparing = next.prepare();
+    await first.controller.collectAfterRemoteStop(cancelled);
+    await preparing;
+    expect(next.copies.prepare).toHaveBeenCalledOnce();
+    settleOwedAgentFileSave(next.run);
+  });
+
+  it("does not wait for a run of the agent that is still running, or for another agent", async () => {
+    const f = stopped(sshTarget, () => []);
+    const concurrent = f.controllerFor("run-1");
+    await concurrent.prepare();
+    const next = f.controllerFor("run-2");
+    await next.prepare();
+    expect(next.copies.prepare).toHaveBeenCalledOnce();
+
+    const other = stopped(sshTarget, () => ["run-1"]);
+    const unrelated = other.controllerFor("run-9");
+    await unrelated.prepare();
+    expect(other.queries).toEqual([]);
+    for (const run of [concurrent.run, next.run, unrelated.run]) settleOwedAgentFileSave(run);
+  });
+
+  it("stops waiting after the bound, says so on the run, and restores the last saved folder", async () => {
+    const f = stopped(sshTarget, () => ["run-1"]);
+    const first = f.controllerFor("run-1");
+    await first.prepare();
+    const next = f.controllerFor("run-2");
+
+    expect(await awaitOwedAgentFileSaves(f.db, next.run, 15)).toEqual({ runIds: ["run-1"], timedOut: true });
+
+    vi.stubEnv("PAPERCLIP_AGENT_FILE_SAVE_WAIT_MS", "15");
+    try {
+      await next.prepare();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(next.copies.prepare).toHaveBeenCalledOnce();
+    expect(next.appendRunEvent).toHaveBeenCalledWith(next.run, expect.objectContaining({
+      eventType: "instruction_save", level: "warn", payload: expect.objectContaining({ code: "AGENT_FILES_EARLIER_SAVE_PENDING", runIds: ["run-1"] }),
+    }));
+    for (const run of [first.run, next.run]) settleOwedAgentFileSave(run);
+  });
+
+  it("starts the run anyway when the wait itself fails", async () => {
+    const f = stopped(sshTarget, () => { throw new Error("database unavailable"); });
+    const first = f.controllerFor("run-1");
+    await first.prepare();
+    const next = f.controllerFor("run-2");
+    await next.prepare();
+    expect(next.copies.prepare).toHaveBeenCalledOnce();
+    expect(next.appendRunEvent).not.toHaveBeenCalled();
+    for (const run of [first.run, next.run]) settleOwedAgentFileSave(run);
+  });
+
+  it("settles a run's owed save once, whichever teardown step gets there first", async () => {
+    const f = stopped(sshTarget, () => ["run-1"]);
+    const first = f.controllerFor("run-1");
+    await first.prepare();
+    // The provider's own stop receipt collected it; the teardown step and the
+    // executor's last line then find nothing left to settle.
+    await first.controller.collectStoppedInstructions();
+    await first.controller.collectAfterRemoteStop(cancelled);
+    settleOwedAgentFileSave(first.run);
+    expect(await awaitOwedAgentFileSaves(f.db, f.controllerFor("run-2").run, 15)).toEqual({ runIds: [], timedOut: false });
+    expect(f.queries).toEqual([]);
   });
 });

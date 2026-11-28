@@ -963,6 +963,56 @@ describe("persistent agent directories", () => {
     } finally { stage.mockRestore(); restore.mockRestore(); exclude.mockRestore(); }
   });
 
+  it("takes an SSH host's word that the provider has ended, only for the run's own uncollected copy", async () => {
+    const remoteCwd = path.join(home, "ssh-stop-proof");
+    const exclude = vi.spyOn(executionTargetTools, "runAdapterExecutionTargetShellCommand").mockResolvedValue({ exitCode: 0, signal: null, timedOut: false, stdout: "", stderr: "" });
+    const stage = vi.spyOn(ssh, "syncDirectoryToSsh").mockImplementation(async input => {
+      await fs.mkdir(path.dirname(input.remoteDir), { recursive: true });
+      await fs.cp(input.localDir, input.remoteDir, { recursive: true });
+    });
+    const restore = vi.spyOn(ssh, "restoreWorkspaceFromSshExecution").mockImplementation(async input => {
+      await fs.cp(input.remoteDir!, input.localDir, { recursive: true });
+    });
+    const confirm = vi.spyOn(ssh, "confirmSshRunStopped");
+    try {
+      const runId = randomUUID();
+      await db.insert(heartbeatRuns).values({ id: runId, companyId, agentId, invocationSource: "on_demand", responsibleUserId: userId });
+      const spec = { host: "unused.invalid", port: 22, username: "test", remoteWorkspacePath: remoteCwd, remoteCwd, privateKey: null, knownHosts: null, strictHostKeyChecking: true };
+      const target = { kind: "remote" as const, transport: "ssh" as const, environmentId: randomUUID(), remoteCwd, spec };
+      await db.insert(environments).values({ id: target.environmentId, name: "Fixture SSH stop proof", driver: "ssh" });
+      const [lease] = await db.insert(environmentLeases).values({ companyId, environmentId: target.environmentId, heartbeatRunId: runId, provider: "ssh", providerLeaseId: "fixture-host" }).returning();
+      const copy = (await copies.prepare({ companyId, agentId, runId, cwd: home, target: { ...target, leaseId: lease!.id } }))!;
+      await fs.writeFile(path.join(copy.executionRoot, "handoff-note.txt"), "written before the run was stopped");
+
+      // The host still sees the process: nothing is claimed and nothing is read.
+      confirm.mockResolvedValueOnce("running").mockResolvedValueOnce("unknown");
+      expect(await copies.confirmRemoteStop({ companyId, runId, target })).toBe(false);
+      expect(await copies.confirmRemoteStop({ companyId, runId, target })).toBe(false);
+      expect(confirm).toHaveBeenLastCalledWith(spec, { recordPath: path.posix.join(remoteCwd, ".paperclip-runtime", "run-stop", runId), waitSeconds: 45 });
+      expect(restore).not.toHaveBeenCalled();
+      expect((await copies.get(companyId, runId))?.state).toBe("prepared");
+
+      // Another environment, a sandbox or no target at all cannot vouch for this copy.
+      confirm.mockClear();
+      expect(await copies.confirmRemoteStop({ companyId, runId, target: { ...target, environmentId: randomUUID() } })).toBe(false);
+      expect(await copies.confirmRemoteStop({ companyId, runId, target: { kind: "remote", transport: "sandbox", environmentId: target.environmentId, remoteCwd } })).toBe(false);
+      expect(await copies.confirmRemoteStop({ companyId, runId })).toBe(false);
+      expect(await copies.confirmRemoteStop({ companyId, runId: (await run()).runId, target })).toBe(false);
+      expect(confirm).not.toHaveBeenCalled();
+
+      // The host confirms: the ordinary stopped collection may run.
+      confirm.mockResolvedValueOnce("stopped");
+      expect(await copies.confirmRemoteStop({ companyId, runId, target })).toBe(true);
+      expect((await copies.collectStopped({ companyId, runId, target }))?.state).toBe("saved");
+      expect(await fs.readFile(path.join(root, "handoff-note.txt"), "utf8")).toBe("written before the run was stopped");
+
+      // A collected copy needs no more proof.
+      confirm.mockClear();
+      expect(await copies.confirmRemoteStop({ companyId, runId, target })).toBe(false);
+      expect(confirm).not.toHaveBeenCalled();
+    } finally { stage.mockRestore(); restore.mockRestore(); exclude.mockRestore(); confirm.mockRestore(); }
+  });
+
   it("deduplicates concurrent stopped callbacks and discards completed operational snapshots", async () => {
     const copy = await run();
     await fs.writeFile(path.join(copy.localRoot, "note.txt"), "one write");

@@ -3646,6 +3646,7 @@ async function resolveSpawnTarget(
     remoteExecution?: RemoteExecutionSpec | null;
     remoteEnv?: Record<string, string> | null;
     remoteEnvOptions?: SshRemoteEnvOptions | null;
+    remoteStopRecordPath?: string | null;
     localProcessSandbox?: LocalProcessSandboxOptions | null;
   } = {},
 ): Promise<SpawnTarget> {
@@ -3667,6 +3668,7 @@ async function resolveSpawnTarget(
       ...(options.remoteEnvOptions?.secretEnvKeys ? { secretEnvKeys: options.remoteEnvOptions.secretEnvKeys } : {}),
       ...(options.remoteEnvOptions?.unsetEnvKeys ? { unsetEnvKeys: options.remoteEnvOptions.unsetEnvKeys } : {}),
       ...(options.remoteEnvOptions?.unsetEnvPatterns ? { unsetEnvPatterns: options.remoteEnvOptions.unsetEnvPatterns } : {}),
+      ...(options.remoteStopRecordPath ? { stopRecordPath: options.remoteStopRecordPath } : {}),
     });
     return {
       command: sshResolved,
@@ -4738,6 +4740,12 @@ export async function runChildProcess(
      * to unset after the remote login profiles are sourced.
      */
     remoteEnvOptions?: SshRemoteEnvOptions | null;
+    /**
+     * SSH only: where the remote command records its process id before it
+     * starts, so that a caller can prove later that it has ended even when
+     * this ssh client was killed or dropped (`confirmSshRunStopped`).
+     */
+    remoteStopRecordPath?: string | null;
     localProcessSandbox?: LocalProcessSandboxOptions | null;
   },
 ): Promise<RunProcessResult> {
@@ -4773,6 +4781,7 @@ export async function runChildProcess(
       remoteExecution: opts.remoteExecution ?? null,
       remoteEnv: opts.remoteExecution ? opts.env : null,
       remoteEnvOptions: opts.remoteExecution ? opts.remoteEnvOptions ?? null : null,
+      remoteStopRecordPath: opts.remoteExecution ? opts.remoteStopRecordPath ?? null : null,
       localProcessSandbox: opts.localProcessSandbox ?? null,
     })
       .then((target) => {
