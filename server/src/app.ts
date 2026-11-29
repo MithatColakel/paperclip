@@ -226,6 +226,8 @@ import { createPluginHostServiceCleanup } from "./services/plugin-host-service-c
 import { pluginRegistryService } from "./services/plugin-registry.js";
 import { createHostClientHandlers } from "@paperclipai/plugin-sdk";
 import type { BetterAuthSessionResult } from "./auth/better-auth.js";
+import { inviteOnlySignUpGate } from "./auth/sign-up-invite-gate.js";
+import type { AuthSignUpMode } from "@paperclipai/shared";
 import { createCachedViteHtmlRenderer } from "./vite-html-renderer.js";
 import {
   DEFAULT_JSON_BODY_LIMIT,
@@ -543,6 +545,7 @@ export async function createApp(
     authPublicBaseUrl?: string;
     chatWebhookPublicBaseUrl?: string;
     authReady: boolean;
+    authSignUpMode?: AuthSignUpMode;
     companyDeletionEnabled: boolean;
     announcements?: { enabled: boolean; feedUrl: string };
     instanceId?: string;
@@ -575,6 +578,7 @@ export async function createApp(
     deploymentMode: opts.deploymentMode,
     deploymentExposure: opts.deploymentExposure,
     authReady: opts.authReady,
+    authSignUpMode: opts.authSignUpMode,
     companyDeletionEnabled: opts.companyDeletionEnabled,
     databaseBackupHealth: opts.databaseBackupHealth,
     isWarmStandby,
@@ -685,6 +689,11 @@ export async function createApp(
   app.use(skillAccessRequestContext);
   app.use("/api/auth", authRoutes(db));
   if (opts.betterAuthHandler) {
+    if (opts.authSignUpMode === "invite_only") {
+      // In front of Better Auth: an account is created only for a request that
+      // carries an active invite a person can accept.
+      app.use("/api/auth", inviteOnlySignUpGate(db));
+    }
     app.all("/api/auth/{*authPath}", opts.betterAuthHandler);
   }
   app.use(llmRoutes(db));

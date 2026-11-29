@@ -206,6 +206,22 @@ describe("AuthPage", () => {
     });
   });
 
+  it.each(["invite_only", "closed"] as const)("offers no account form when sign-up is %s", async (authSignUpMode) => {
+    healthMock.mockResolvedValue({ status: "ok", deploymentMode: "authenticated", authSignUpMode });
+    const { root } = await mount();
+
+    const createOne = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "Create one",
+    );
+    expect(createOne).toBeUndefined();
+    expect(container.textContent).toContain("New accounts need an invitation link from a company owner.");
+    expect(container.querySelector('input[name="email"]')).not.toBeNull();
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
   it("uses new-password autocomplete in sign-up mode", async () => {
     const { root } = await mount();
 

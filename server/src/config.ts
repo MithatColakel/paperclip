@@ -16,6 +16,8 @@ import {
   STORAGE_PROVIDERS,
   type BindMode,
   type AuthBaseUrlMode,
+  AUTH_SIGN_UP_MODES,
+  type AuthSignUpMode,
   type DeploymentExposure,
   type DeploymentMode,
   type SecretProvider,
@@ -70,6 +72,7 @@ export interface Config {
   authPublicBaseUrl: string | undefined;
   chatWebhookPublicBaseUrl: string | undefined;
   authDisableSignUp: boolean;
+  authSignUpMode: AuthSignUpMode;
   databaseMode: DatabaseMode;
   databaseUrl: string | undefined;
   databaseMigrationUrl: string | undefined;
@@ -134,6 +137,26 @@ function detectTailnetBindHost(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * `PAPERCLIP_AUTH_SIGN_UP_MODE` wins, then `auth.signUpMode` from the config
+ * file. With neither, the older `disableSignUp` switch decides. An unknown
+ * value in the environment fails closed instead of silently opening sign-up.
+ */
+export function resolveAuthSignUpMode(input: {
+  modeFromEnv: string | undefined;
+  modeFromFile: AuthSignUpMode | undefined;
+  legacyDisableSignUp: boolean;
+}): AuthSignUpMode {
+  const fromEnv = input.modeFromEnv?.trim().toLowerCase();
+  if (fromEnv) {
+    return (AUTH_SIGN_UP_MODES as readonly string[]).includes(fromEnv)
+      ? (fromEnv as AuthSignUpMode)
+      : "closed";
+  }
+  if (input.modeFromFile) return input.modeFromFile;
+  return input.legacyDisableSignUp ? "closed" : "open";
 }
 
 export function loadConfig(): Config {
@@ -236,10 +259,18 @@ export function loadConfig(): Config {
       ? "explicit"
       : fileConfig?.auth?.baseUrlMode ?? (authPublicBaseUrl ? "explicit" : "auto"));
   const disableSignUpFromEnv = process.env.PAPERCLIP_AUTH_DISABLE_SIGN_UP;
-  const authDisableSignUp: boolean =
+  const legacyDisableSignUp: boolean =
     disableSignUpFromEnv !== undefined
       ? disableSignUpFromEnv === "true"
       : (fileConfig?.auth?.disableSignUp ?? false);
+  const authSignUpMode = resolveAuthSignUpMode({
+    modeFromEnv: process.env.PAPERCLIP_AUTH_SIGN_UP_MODE,
+    modeFromFile: fileConfig?.auth?.signUpMode,
+    legacyDisableSignUp,
+  });
+  // Better Auth's own switch closes the endpoint outright, so it is on only for
+  // `closed`; `invite_only` keeps the endpoint and gates it in front.
+  const authDisableSignUp = authSignUpMode === "closed";
   const allowedHostnamesFromEnvRaw = process.env.PAPERCLIP_ALLOWED_HOSTNAMES;
   const allowedHostnamesFromEnv = allowedHostnamesFromEnvRaw
     ? allowedHostnamesFromEnvRaw
@@ -378,6 +409,7 @@ export function loadConfig(): Config {
       process.env.PAPERCLIP_CHAT_WEBHOOK_PUBLIC_URL,
     ),
     authDisableSignUp,
+    authSignUpMode,
     databaseMode: fileDatabaseMode,
     databaseUrl: process.env.DATABASE_URL ?? fileDbUrl,
     databaseMigrationUrl: process.env.DATABASE_MIGRATION_URL,

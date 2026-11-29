@@ -32,6 +32,9 @@ Open `/invite/:token`; operators manage members in company settings and join req
 Create/revoke human links at Members → Invites
 (`/company/settings/members?tab=invites`). Human invitees receive the chosen
 role after sign-in; agent invitations still use join-request approval.
+On an instance whose sign-up mode is `invite_only`
+(`PAPERCLIP_AUTH_SIGN_UP_MODE`), the invite page is the only place a new person
+can create an account; `/auth` then offers sign-in only.
 
 ### `cli-authorization`
 
