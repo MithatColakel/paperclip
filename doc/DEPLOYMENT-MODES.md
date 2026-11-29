@@ -92,6 +92,37 @@ Paperclip now treats **bind** as a separate concern from auth:
 - recommended bind is `loopback` behind a reverse proxy; direct `lan/custom` is advanced
 - local stdio MCP runtime slots fail closed by default; set `PAPERCLIP_TRUSTED_MCP_RUNTIME_HOST` only when a trusted worker/runtime host is configured to supervise those processes. Remote HTTP MCP remains the preferred public-hosted path.
 
+### Who may create an account (fork)
+
+In `authenticated` mode the sign-up mode decides who may create an account:
+
+| Mode | Who can create an account |
+| --- | --- |
+| `open` (default) | Anyone who can reach the instance. No e-mail confirmation. |
+| `invite_only` | Only a request that carries an active invite a person can accept. |
+| `closed` | Nobody. Existing users sign in as before; a new person cannot join, even with an invite. |
+
+Set it with `PAPERCLIP_AUTH_SIGN_UP_MODE`, or `auth.signUpMode` in the config
+file. When neither is set, the older `PAPERCLIP_AUTH_DISABLE_SIGN_UP` /
+`auth.disableSignUp` switch still applies (`true` means `closed`). A value the
+server does not know is treated as `closed`.
+
+`invite_only` is the setting for a public instance. The invite page sends the
+invite token in the `x-paperclip-invite-token` header with the sign-up, and the
+server checks it before an account exists: the invite must exist and be neither
+revoked, accepted, expired nor for agents only. Any other sign-up gets `403`
+with code `SIGN_UP_INVITE_REQUIRED`. Sign-in, sessions and password reset are
+not affected. The first-admin bootstrap invite counts as an invite.
+
+The invite is only checked at sign-up; accepting it remains a separate step
+after sign-in. Until an invite is accepted, revoked or expired (company invites
+last 72 hours), whoever holds its link can create an account, so revoke a link
+that went to the wrong person. An account created this way has no company
+access until the invite is accepted.
+
+The anonymous `/api/health` response carries `authSignUpMode` when the mode is
+not `open`, so the sign-in page can hide the account form.
+
 ### Paperclip Cloud warm-pool identity
 
 A Cloud-managed warm-pool process initially boots under a `pool-*` origin. It

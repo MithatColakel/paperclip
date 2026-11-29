@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   AUTH_BASE_URL_MODES,
+  AUTH_SIGN_UP_MODES,
   BIND_MODES,
   DEPLOYMENT_EXPOSURES,
   DEPLOYMENT_MODES,
@@ -60,6 +61,9 @@ export const authConfigSchema = z.object({
   baseUrlMode: z.enum(AUTH_BASE_URL_MODES).default("auto"),
   publicBaseUrl: z.string().url().optional(),
   disableSignUp: z.boolean().default(false),
+  // Optional and unset by default: when absent, `disableSignUp` decides
+  // between `closed` and `open`.
+  signUpMode: z.enum(AUTH_SIGN_UP_MODES).optional(),
 }).passthrough();
 
 export const storageLocalDiskConfigSchema = z.object({

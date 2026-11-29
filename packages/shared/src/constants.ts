@@ -14,6 +14,16 @@ export type BindMode = (typeof BIND_MODES)[number];
 export const AUTH_BASE_URL_MODES = ["auto", "explicit"] as const;
 export type AuthBaseUrlMode = (typeof AUTH_BASE_URL_MODES)[number];
 
+// Who may create an account in `authenticated` mode. `open`: anyone who reaches
+// the instance. `invite_only`: only a request that carries an active invite a
+// person can accept. `closed`: nobody.
+export const AUTH_SIGN_UP_MODES = ["open", "invite_only", "closed"] as const;
+export type AuthSignUpMode = (typeof AUTH_SIGN_UP_MODES)[number];
+
+// Header the invite page sends with a sign-up so an `invite_only` instance can
+// check the invite before an account exists.
+export const SIGN_UP_INVITE_TOKEN_HEADER = "x-paperclip-invite-token";
+
 export const AGENT_STATUSES = [
   "active",
   "paused",

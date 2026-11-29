@@ -4,7 +4,7 @@ import { Router } from "express";
 import type { Db } from "@paperclipai/db";
 import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { heartbeatRuns, instanceUserRoles, invites } from "@paperclipai/db";
-import type { DeploymentExposure, DeploymentMode } from "@paperclipai/shared";
+import type { AuthSignUpMode, DeploymentExposure, DeploymentMode } from "@paperclipai/shared";
 import {
   readPersistedDevServerStatus,
   removeDevServerRestartRequest,
@@ -123,6 +123,7 @@ export function healthRoutes(
     deploymentMode: DeploymentMode;
     deploymentExposure: DeploymentExposure;
     authReady: boolean;
+    authSignUpMode?: AuthSignUpMode;
     companyDeletionEnabled: boolean;
     serverInfo?: ServerInfoSnapshot;
     databaseBackupHealth?: InspectDatabaseBackupHealthOptions;
@@ -403,6 +404,14 @@ export function healthRoutes(
         })
       : undefined;
 
+    // The sign-in page needs this before anyone is signed in, to hide an
+    // account form the server would refuse. It says nothing about any account,
+    // and an open instance (the default) keeps its response unchanged.
+    const signUpMode =
+      opts.deploymentMode === "authenticated" && opts.authSignUpMode && opts.authSignUpMode !== "open"
+        ? opts.authSignUpMode
+        : undefined;
+
     if (!exposeFullDetails) {
       const redactedDatabaseBackup = databaseBackup ? redactedDatabaseBackupHealth(databaseBackup) : undefined;
       const redactedWarnings = redactedDatabaseBackup?.warnings.length ? redactedDatabaseBackup.warnings : undefined;
@@ -414,6 +423,7 @@ export function healthRoutes(
         commit,
         bootstrapStatus,
         bootstrapInviteActive,
+        ...(signUpMode ? { authSignUpMode: signUpMode } : {}),
         ...(redactedDatabaseBackup ? { databaseBackup: redactedDatabaseBackup } : {}),
         ...(redactedWarnings ? { warnings: redactedWarnings } : {}),
         ...(devServer ? { devServer } : {}),
@@ -438,6 +448,7 @@ export function healthRoutes(
       authReady: opts.authReady,
       bootstrapStatus,
       bootstrapInviteActive,
+      ...(signUpMode ? { authSignUpMode: signUpMode } : {}),
       features: {
         companyDeletionEnabled: opts.companyDeletionEnabled,
       },
