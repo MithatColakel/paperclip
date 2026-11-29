@@ -3,10 +3,13 @@ import {
   Activity,
   BadgeCheck,
   Boxes,
+  ChartLine,
+  CheckCheck,
   Building2,
   ChevronRight,
   CircleCheck,
   Clapperboard,
+  DollarSign,
   FolderOpen,
   GitBranch,
   History,
@@ -34,6 +37,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { PluginSlotOutlet } from "@/plugins/slots";
 import { PluginLauncherOutlet } from "@/plugins/launchers";
 import { useForkTranslation } from "../../../i18n";
+// Fork (Kararlarım): the person's decisions in every company, counted once a minute.
+import { useMyDecisionCounts } from "../../../hooks/useMyDecisionCounts";
+import { MY_DECISIONS_PATH } from "../decisions/my-decisions-model";
+// Fork (finance): the "Finans" row, "Finans'ı kur" and the agent-costs row (doc/business-finance.md §11.2).
+import { useBusinessFinanceAccess } from "../../../hooks/useBusinessFinanceAccess";
+import { agentCostsLabelOn, financeMenuTarget, financeSetupTarget } from "../finance/finance-model";
 import { toCompanyRelativePath } from "../../../lib/company-routes";
 import { FORK_HOME_PATH, UPSTREAM_HOME_PATH } from "../../../lib/fork-home";
 import { cn, SIDEBAR_RAIL_HIDDEN_LABEL } from "../../../lib/utils";
@@ -128,12 +137,22 @@ export function ForkSidebar({
 }) {
   const { t } = useForkTranslation();
   const location = useLocation();
-  const onMoreRoute = isMoreRoute(toCompanyRelativePath(location.pathname));
+  // Fork (finance): Finans access in this company; while it is unknown none of its rows show.
+  const { access: financeAccess } = useBusinessFinanceAccess(shell.companyId);
+  const financeTarget = financeMenuTarget(financeAccess);
+  const financeSetup = financeSetupTarget(financeAccess);
+  const agentCosts = agentCostsLabelOn(financeAccess);
+  // Fork (finance): /costs and /finance count as "Daha fazla" pages only while their row is in that group.
+  const onMoreRoute = isMoreRoute(toCompanyRelativePath(location.pathname), {
+    agentCosts,
+    financeSetup: financeSetup !== null,
+  });
   const [moreOpen, setMoreOpen] = useState(onMoreRoute);
   const moreId = useId();
   // The icon rail, exactly as SidebarNavItem decides it (a takeover keeps full labels).
   const forceExpanded = useSidebarNavExpanded();
   const rail = upstream.rail && !forceExpanded;
+  const myDecisions = useMyDecisionCounts();
 
   // Opening one of the pages under "Daha fazla" (a link, the palette, the back button) shows where it is.
   useEffect(() => {
@@ -148,6 +167,7 @@ export function ForkSidebar({
     userId: shell.userId,
     agentChatEnabled: upstream.agentChatEnabled,
     showInbox: FORK_NAV_SHOW_INBOX,
+    showFinance: financeTarget !== null,
   });
   const full = plan.rows.includes("plugins");
   const inbox = inboxBadgeView(upstream.inboxBadge);
@@ -183,6 +203,11 @@ export function ForkSidebar({
         return <SidebarNavItem key={row} to={FORK_HOME_PATH} label={t("nav.building")} icon={Building2} />;
       case "roadmap":
         return <SidebarNavItem key={row} to="/roadmap" label={t("nav.roadmap")} icon={MapIcon} />;
+      case "finance":
+        // Fork (finance): owners open their first Finans page (Genel bakış once it exists), marketing deciders Bütçe.
+        return financeTarget ? (
+          <SidebarNavItem key={row} to={financeTarget} label={t("finance.nav.menuRow")} icon={ChartLine} />
+        ) : null;
       case "agentWork":
         return <SidebarNavItem key={row} to="/agent-work" label={t("nav.agentWork")} icon={Activity} />;
       case "inbox":
@@ -266,6 +291,21 @@ export function ForkSidebar({
           <SidebarNavItem to="/search" label={t("nav.search")} icon={Search} />
         </div>
 
+        {/* Kararlarım: every company's waiting decisions together, for people in more than one company. */}
+        {myDecisions.active ? (
+          <div className={primarySidebarStyles.group} data-fork-nav-group="all-companies">
+            <SidebarNavItem
+              to={MY_DECISIONS_PATH}
+              label={t("myDecisions.navLabel")}
+              // Wraps onto a second line like a long room name instead of being cut.
+              labelClassName={ROOM_LABEL_CLASS}
+              icon={CheckCheck}
+              badge={myDecisions.total}
+              badgeLabel={t("myDecisions.menu.badgeNoun", { count: myDecisions.total })}
+            />
+          </div>
+        ) : null}
+
         <div className={primarySidebarStyles.group} data-fork-nav-group="main">
           {plan.rows.map(rowNode)}
         </div>
@@ -329,6 +369,10 @@ export function ForkSidebar({
               )}
             </button>
             <div id={moreId} hidden={!moreOpen} className={primarySidebarStyles.group}>
+              {/* Fork (finance): while Finans is off, its owners set it up from here (the menu row stays hidden). */}
+              {financeSetup ? (
+                <SidebarNavItem to={financeSetup} label={t("finance.nav.setup")} icon={ChartLine} />
+              ) : null}
               {tasksRowInMain ? null : upstream.combinedInboxTasks ? (
                 tasksWithInboxBadge
               ) : (
@@ -366,6 +410,8 @@ export function ForkSidebar({
                 <SidebarNavItem to="/workspaces" label={t("nav.workspaces")} icon={GitBranch} />
               ) : null}
               <SidebarNavItem to="/agents" label={t("nav.agents")} icon={Users} />
+              {/* Fork (finance): with Finans on, Paperclip's costs page is the agents' cost ("Ajan maliyeti"). */}
+              {agentCosts ? <SidebarNavItem to="/costs" label={t("nav.agentCosts")} icon={DollarSign} /> : null}
               <SidebarNavItem to="/skills" label={t("nav.skills")} icon={Boxes} />
               <SidebarNavItem to="/apps" label={t("nav.connectors")} icon={Unplug} />
               <SidebarNavItem to="/activity" label={t("nav.audit")} icon={History} />

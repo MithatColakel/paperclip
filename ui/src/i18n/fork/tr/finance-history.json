@@ -1,0 +1,126 @@
+{
+  "financeHistory": {
+    "history": {
+      "title": "Önceki bütçe istekleri: beklenen ne idi, ne oldu?",
+      "intro": "Her istek beklenen sonucu rakamla yazar; dönem bitince Paperclip gerçekleşeni yanına koyar.",
+      "summary_one": "Sonuçlanan {{count}} istek: {{parts}}",
+      "summary_other": "Sonuçlanan {{count}} istek: {{parts}}",
+      "summaryNone": "Henüz sonuçlanan istek yok",
+      "summaryMet": "{{count}} tuttu",
+      "summaryPartial": "{{count}} kısmen",
+      "summaryMissed": "{{count}} tutmadı",
+      "tableLabel": "Önceki bütçe istekleri ve sonuçları",
+      "columns": {
+        "request": "İstek",
+        "expected": "Beklenen",
+        "actual": "Gerçekleşen",
+        "result": "Sonuç"
+      },
+      "rowTitle": "{{area}}: {{from}} → {{to}}",
+      "rowTitleNew": "{{area}}: yeni bütçe {{to}}",
+      "meta": "{{month}} bütçesi · onay: {{name}}, {{day}}",
+      "metaNoName": "{{month}} bütçesi · onay: {{day}}",
+      "metaNoDay": "{{month}} bütçesi · onay: {{name}}",
+      "metaMonth": "{{month}} bütçesi",
+      "expectedSubscribers": "Ayda {{count}} yeni abone",
+      "expectedRatio": "60 günde her 1 $ en az {{ratio}}",
+      "expectedNone": "Hedef yazılmadı",
+      "actualSpent": "{{amount}} harcandı",
+      "actualSubscribers": "{{count}} yeni abone",
+      "actualRatio": "60 günde her 1 $ → {{ratio}}",
+      "notStarted": "Bu ay için harcama olmadı.",
+      "running": "60 günlük sonuç {{day}} tarihinde kesinleşir.",
+      "notEvaluatedNoTarget": "Hedef yazılmadığı için ölçülmedi.",
+      "notEvaluated": "60 günlük oran ölçülemedi.",
+      "missed": "Harcama 60 günde geri dönmedi.",
+      "partialBoth": "Harcama geri döndü ama iki hedefin de altında kaldı.",
+      "partialSubscribers": "Harcama geri döndü ama yeni abone hedefinin altında kaldı.",
+      "partialRatio": "Harcama geri döndü ama 60 günlük hedefin altında kaldı.",
+      "empty": "Henüz karar kartıyla onaylanmış bir bütçe isteği yok. Bir istek onaylanınca beklenen ve gerçekleşen burada yan yana görünür.",
+      "note": "Aynı alan için yeni bir istek açıldığında bu geçmiş kartta görünür: karar veren, önceki tahminlerin tutup tutmadığını bilerek onaylar. 60 günlük sonuç, harcamanın son günü 60 gününü doldurunca kesinleşir; o güne dek satır \"Sürüyor\" kalır."
+    },
+    "stop": {
+      "spend": "{{month}} harcaması",
+      "spendNoMonth": "Aylık harcama",
+      "last30": "son 30 günde {{amount}}",
+      "subscribers": "Ücretli abone",
+      "subscribersNote": "{{month}} ayında bu reklamdan gelen",
+      "subscribersNoteNoMonth": "Bu reklamdan gelen",
+      "perSubscriber": "Abone başı maliyet",
+      "perSubscriberOthers": "Diğer kampanyalarda: {{list}}",
+      "ratio60": "60 günde her 1 $ →",
+      "ratio60Note": "hedef {{target}}",
+      "chartTitle": "Her 1 $ kaç $ getirdi",
+      "chartTarget": "Hedef {{target}}",
+      "chartLabel": "Her 1 $ için 7 günde {{d7}}, 30 günde {{d30}}, 60 günde {{d60}} geldi. Hedef {{target}}.",
+      "day7": "7 günde",
+      "day30": "30 günde",
+      "day60": "60 günde",
+      "belowThree": "Üç ölçümde de hedef çizgisinin altında kaldı.",
+      "belowAll": "Ölçülen her noktada hedef çizgisinin altında kaldı.",
+      "belowD60": "60 günde hedef çizgisinin altında kaldı.",
+      "verdictDays": "Hüküm {{days}} günlük orana göre verildi.",
+      "paybackNone": "Harcama 60 günde geri dönmüyor.",
+      "paybackDay": "Harcama {{day}}. günde geri döndü.",
+      "stopped": "Karar: durdur. Reklam panelinde durdurmayı doğru cihazdan bir kişi ya da uygulamanın ajanı yapar; Paperclip hiçbir şeyi durdurmaz.",
+      "kept": "Karar: devam. Kampanya yayında kalır.",
+      "keptUntil": "Karar: devam. Kampanya yayında kalır; {{day}} tarihinden sonra yeniden ölçülür ve yeni kart açılabilir.",
+      "ended": "Kart cevapsız kapandı.",
+      "opened": "Getiri'de hüküm Zararda çıkınca açıldı.",
+      "openReturns": "Getiri'de aç"
+    },
+    "request": {
+      "ratios": "Her 1 $ için 7 / 30 / 60 günde",
+      "payback": "Geri ödeme",
+      "paybackDays_one": "{{count}} gün",
+      "paybackDays_other": "{{count}} gün",
+      "paybackNone": "60 günde dönmüyor",
+      "verdict": "Hüküm"
+    },
+    "card": {
+      "owners": "Şirket sahibi",
+      "ownersGroup": "Sahip kararları"
+    },
+    "settings": {
+      "counts": "{{month}} ayında bu kuralla: {{counts}}",
+      "countItem": "{{count}} {{label}}",
+      "countsLoading": "Bu ayın hükümleri okunuyor…",
+      "countsError": "Bu ayın hükümleri okunamadı: {{reason}}",
+      "countsDirty": "Kaydedilmemiş değişiklik var: sayılar kayıtlı kurala göre; kaydedince yeni kurala göre sayılır.",
+      "openReturns": "Getiri'de gör",
+      "stopCard": {
+        "title": "Zararda görünen kampanya için durdurma kartı öner",
+        "detail": "Getiri'de bir kampanyanın hükmü Zararda çıkınca yetkili ajan ya da pazarlama karar veren durdurma kartı açabilir; kartı pazarlama karar verenleri cevaplar. Paperclip reklam panelinde hiçbir şeyi durdurmaz."
+      }
+    },
+    "phone": {
+      "title": "Getiri",
+      "adReturn30": "30 günde her 1 $ ortalama {{ratio}} getirdi",
+      "adReturn30None": "30 günlük getiri için henüz veri yok",
+      "countsLabel": "Kampanya hükümleri",
+      "listLabel": "Dikkat isteyen kampanyalar",
+      "ratioAt": "{{days}} günde her 1 $ → {{ratio}}",
+      "flat": "Her 1 $ → {{ratio}} · şimdiye dek, maliyetine göre",
+      "totalMethod": "Her 1 $ → {{ratio}} · tahmini, toplam yöntemle",
+      "notMeasured": "Getiri henüz ölçülmedi",
+      "early": "{{days}} gündür yayında",
+      "earlyFrom": "{{days}} gündür yayında · ilk hüküm {{day}} tarihinde",
+      "none": "Dikkat isteyen kampanya yok.",
+      "openReturns": "Getiri'yi aç",
+      "loading": "Getiri okunuyor…",
+      "error": "Getiri okunamadı: {{reason}}"
+    },
+    "overview": {
+      "noRevenueData": "Abonelik geliri için bu ay henüz veri gelmedi; harcamanın kendini çıkarıp çıkarmadığı söylenemez.",
+      "noRevenueDataPast": "Abonelik geliri için o ay veri yok; harcamanın kendini çıkarıp çıkarmadığı söylenemez."
+    },
+    "areas": {
+      "productPick": "Ürün seç",
+      "productRequired": "Reklam kanalı bir ürüne bağlanır: bir ürün seç.",
+      "productHelp": "Reklam harcaması ürünle eşleşir; bu kanalda \"Bütün ürünler\" seçilemez.",
+      "noProduct": "Ürün seçilmedi",
+      "noProductNote": "Reklam harcaması bu alana bağlanmaz; Düzenle'den bir ürün seç.",
+      "setupMeta": "Kanal: {{channel}} · ürün seçilmedi; reklam harcaması bu alana bağlanmaz"
+    }
+  }
+}

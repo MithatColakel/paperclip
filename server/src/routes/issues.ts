@@ -2,6 +2,8 @@ import { taskInterruptionPresentation, taskInterruptionPresentations } from "../
 import { assertAttachmentNotInDesignHistory, assertIssueNotInDesignHistory, decisionRoutingService, recordDecisionOutcomeOnAnswer, routedQuestionCloseDenial } from "../services/departments/index.js";
 // Fork (release-work): release tasks are done, not blocked; a blocked task says what it waits for.
 import { afterIssueUpdateReleaseWork, blockedNeedsWaitErrorFor, issueWaitService, releaseWorkIssueUpdateFields, takeIssueWaitReason } from "../services/departments/issue-waits.js";
+// Fork (finance): an open finance card's host task is neither deleted nor closed by a non-owner (decision A, 2026-11-29).
+import { assertFinanceCardTaskClosable, assertFinanceCardTaskDeletable } from "../services/business-finance/card-task-guard.js";
 import { parseObject } from "../adapters/utils.js";
 import { prepareRestrictedWorkspaceRetry } from "../services/restricted-workspace-retry.js";
 import { issueSummariesQuerySchema, type IssueSummary } from "@paperclipai/shared";
@@ -13843,6 +13845,8 @@ export function issueRoutes(
         { allowVisibleIssueWrite: true },
       );
       if (!issueMutationAccess) return;
+      // Fork (finance): only owners close or cancel an open finance card's task (403 business_finance_card_owner_required).
+      await assertFinanceCardTaskClosable(db, req, existing, req.body.status);
       if (req.body.comment && !(await assertBoardCommentNotPaused(req, res, existing))) return;
       const issueMutationAuthorizationReason =
         req.actor.type === "agent"
@@ -16281,6 +16285,8 @@ export function issueRoutes(
     if (!(await assertAgentIssueMutationAllowed(req, res, existing))) return;
     // Fork (design revisions): a task that holds a design's revisions stays (409 attachment_in_design_history).
     await assertIssueNotInDesignHistory(db, existing);
+    // Fork (finance): an open finance card's host task stays (409 business_finance_card_open).
+    await assertFinanceCardTaskDeletable(db, existing);
     const attachments = await svc.listAttachments(id);
 
     const issue = await svc.remove(id);
@@ -19088,6 +19094,8 @@ export function issueRoutes(
           actorAgentId: actor.agentId ?? null,
           actorUserId: actor.actorType === "user" ? actor.actorId : null,
         };
+        // Fork (finance): a review approval that closes an open finance card's task is an owner's (403).
+        await assertFinanceCardTaskClosable(db, req, currentIssue, updatePatch.status);
 
         const sourceTrust = await sourceTrustForActorWrite(currentIssue, actor);
         const commentOptions = {

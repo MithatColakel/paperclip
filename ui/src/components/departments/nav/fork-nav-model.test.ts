@@ -237,4 +237,18 @@ describe("isMoreRoute", () => {
     expect(isMoreRoute("/decision-center")).toBe(false);
     expect(isMoreRoute("/rooms/kreatif")).toBe(false);
   });
+
+  // Fork (finance): doc/business-finance.md §11.2.
+  it("counts the costs page and Finans only while their row is under Daha fazla", () => {
+    // Finans on: the costs page is "Ajan maliyeti" under Daha fazla, Finans is a main row.
+    expect(isMoreRoute("/costs", { agentCosts: true, financeSetup: false })).toBe(true);
+    expect(isMoreRoute("/finance/sources", { agentCosts: true, financeSetup: false })).toBe(false);
+    // Finans off: its owner finds "Finans'ı kur" under Daha fazla; the costs page has no row in the fork menu.
+    expect(isMoreRoute("/finance/sources?month=2026-10", { agentCosts: false, financeSetup: true })).toBe(true);
+    expect(isMoreRoute("/costs", { agentCosts: false, financeSetup: true })).toBe(false);
+    // Unknown access: neither row.
+    expect(isMoreRoute("/costs")).toBe(false);
+    expect(isMoreRoute("/finance")).toBe(false);
+    expect(isMoreRoute("/issues", { agentCosts: true, financeSetup: true })).toBe(true);
+  });
 });

@@ -2710,6 +2710,13 @@
       "when": 1795782471734,
       "tag": "0388_complex_multiple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 389,
+      "version": "7",
+      "when": 1795900771355,
+      "tag": "0389_low_triton",
+      "breakpoints": true
     }
   ]
 }

@@ -159,6 +159,28 @@ import { assetRoutes } from "./routes/assets.js";
 import { accessRoutes } from "./routes/access.js";
 import { passwordResetLinkRoutes } from "./routes/password-reset-links.js";
 import { departmentRoutes } from "./routes/departments.js";
+// Fork (Kararlarım): one person's open decisions across their companies.
+import { myDecisionRoutes } from "./routes/my-decisions.js";
+import { businessFinanceRoutes } from "./routes/business-finance.js"; // Fork (finance): budgets, returns, company P&L.
+// Fork (finance): key entry, device setup and the signed device routes (doc/business-finance.md §6.2.5–§6.2.7).
+import { businessFinanceKeyEntryRoutes } from "./routes/business-finance-key-entry.js";
+import { businessFinanceDeviceSetupRoutes } from "./routes/business-finance-device-setup.js";
+import { businessFinanceDeviceRoutes } from "./routes/business-finance-device.js";
+// Fork (finance): phase 1b routers: areas, ledger and rates, budgets, decision cards, summaries (§6.3).
+import { businessFinanceAreaRoutes } from "./routes/business-finance-areas.js";
+import { businessFinanceLedgerRoutes } from "./routes/business-finance-ledger.js";
+import { businessFinanceBudgetRoutes } from "./routes/business-finance-budgets.js";
+import { businessFinanceCardRoutes } from "./routes/business-finance-cards.js";
+import { businessFinanceSummaryRoutes } from "./routes/business-finance-summary.js";
+// Fork (finance): phase 2 routers: returns (Getiri), campaign mapping, stop cards, campaign money (§6.4).
+import { businessFinanceReturnRoutes } from "./routes/business-finance-returns.js";
+import { businessFinanceCampaignRoutes } from "./routes/business-finance-campaigns.js";
+import { businessFinanceStopRoutes } from "./routes/business-finance-stops.js";
+import { businessFinanceCampaignMoneyRoutes } from "./routes/business-finance-campaign-money.js";
+// Fork (finance): phase 3 routers: month close, cash view, beyond 60 days (§6.5).
+import { businessFinanceMonthCloseRoutes } from "./routes/business-finance-month-close.js";
+import { businessFinanceCashRoutes } from "./routes/business-finance-cash.js";
+import { businessFinanceLongTermRoutes } from "./routes/business-finance-long-term.js";
 import { agentIntegrationRoutes } from "./routes/agent-integrations.js";
 import { agentWorkRoutes } from "./routes/agent-work.js";
 import { releaseRoutes } from "./routes/releases.js"; // Fork: release notes, version history.
@@ -672,6 +694,10 @@ export async function createApp(
   // board/agent bearer authentication. Mount before actorMiddleware so its
   // per-session Bearer cannot be mistaken for an agent API key.
   app.use(voiceWebhookRoutes(db, chatChannels.voice));
+  // Fork (finance): signed device routes (doc/business-finance.md §6.2.7, §9.4). The device signature is their only
+  // credential, so they also run before actorMiddleware: no Authorization header is read and local_trusted never
+  // makes a device the board. The JSON parser above keeps the signed bytes in req.rawBody.
+  app.use("/api", businessFinanceDeviceRoutes(db));
   app.use(
     actorMiddleware(db, {
       deploymentMode: opts.deploymentMode,
@@ -1108,6 +1134,36 @@ export async function createApp(
   // Fork: departments, decision routing, roadmap, creative and design items.
   // Fork: wakes started from department routes (creative comments) need the plugin workers, like approvalRoutes.
   api.use(departmentRoutes(db, { pluginWorkerManager: workerManager }));
+  api.use(myDecisionRoutes(db)); // Fork (Kararlarım): reads only, across the caller's companies.
+  // Fork (finance): the Finans module's company routes (doc/business-finance.md §1.4, §6).
+  api.use(businessFinanceRoutes(db, { pluginWorkerManager: workerManager }));
+  // Fork (finance): key entry (§6.2.5) and device setup (§6.2.6); the setup wake uses the plugin workers (Mac Fleet).
+  api.use(businessFinanceKeyEntryRoutes(db));
+  api.use(businessFinanceDeviceSetupRoutes(db, { pluginWorkerManager: workerManager, authPublicBaseUrl: opts.authPublicBaseUrl }));
+  // Fork (finance): marketing areas (§6.3.1).
+  api.use(businessFinanceAreaRoutes(db));
+  // Fork (finance): the ledger, its CSV export and the exchange rates (§6.3.2, §6.3.3); owner only.
+  api.use(businessFinanceLedgerRoutes(db));
+  // Fork (finance): budgets (§6.3.5).
+  api.use(businessFinanceBudgetRoutes(db));
+  // Fork (finance): budget-request, overrun and connection cards and their money block (§6.3.5, §6.3.6). Host tasks
+  // are unassigned, so no run is woken and the router needs no plugin workers.
+  api.use(businessFinanceCardRoutes(db));
+  // Fork (finance): the company summary and GET /api/me/business-finance/summary (§6.3.4, §6.3.7).
+  api.use(businessFinanceSummaryRoutes(db));
+  // Fork (finance): phase 2 (§6.4): returns (Getiri), ad campaign mapping, stop cards and the campaign "Para" tab. Each
+  // sets no-store and the money normalizer on its own paths (businessFinanceRoutes above covers both roots as well).
+  // Stop cards' host tasks are unassigned, so no router here needs the plugin workers.
+  api.use(businessFinanceReturnRoutes(db));
+  api.use(businessFinanceCampaignRoutes(db));
+  api.use(businessFinanceStopRoutes(db));
+  api.use(businessFinanceCampaignMoneyRoutes(db));
+  // Fork (finance): phase 3 (§6.5): the month close and the cash view (owner only) and beyond 60 days (owners, marketing
+  // deciders, authorized agents). Each sets no-store and the money normalizer on its own paths; the long-term router's
+  // one path is not a route of the returns router, so the mount order does not matter. No router here wakes a run.
+  api.use(businessFinanceMonthCloseRoutes(db));
+  api.use(businessFinanceCashRoutes(db));
+  api.use(businessFinanceLongTermRoutes(db));
   api.use(agentIntegrationRoutes(db));
   api.use(agentWorkRoutes(db));
   api.use(releaseRoutes(db)); // Fork: release notes, checklist steps, version history.

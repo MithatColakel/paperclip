@@ -312,6 +312,8 @@ import { formatIssueActivityAction } from "@/lib/activity-format";
 import { IssueReleaseTagSlot } from "@/components/departments/releases/IssueReleaseTag";
 // Fork (release-work): release-work refusals in the viewer's language in the update toasts.
 import { releaseWorkToastText } from "@/components/departments/releases/release-work-toast";
+// Fork (finance): "Finans kurulumu" / "Finans kontrolü" for the tasks Finans opens itself.
+import { FinanceIssueOriginBadge } from "@/components/departments/finance/FinanceIssueOriginBadge";
 import { copyTextToClipboard } from "../lib/clipboard";
 import { buildIssuePropertiesPanelKey } from "../lib/issue-properties-panel-key";
 import { openSkillPanelState, shouldSuppressTaskPanelUntilPlan } from "../lib/task-side-panel-state";
@@ -7362,6 +7364,9 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
             Watchdog
           </Badge>
         ) : null}
+
+        {/* Fork (finance): the Finans setup and re-check tasks' origin, like the Routine and Watchdog badges. */}
+        <FinanceIssueOriginBadge originKind={issue.originKind} />
 
         {/* Task Chat Redesign: no mode chip in the header — mode is a
               per-request choice made in the composer, and each agent reply

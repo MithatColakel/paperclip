@@ -367,6 +367,10 @@ export async function recordDecisionOutcomeOnAnswer(
       if (outcome) {
         const { onDecisionRecorded } = await import("./design-approval.js");
         await onDecisionRecorded(db, { interactionId: input.interactionId, outcome, actor: input.actor }, deps);
+        // Fork (finance): a finance card's answer settles its budget, overrun or connection link
+        // (doc/business-finance.md §10.6); it returns at once for other cards and never throws.
+        const { onBusinessFinanceDecisionRecorded } = await import("../business-finance/decision-hook.js");
+        await onBusinessFinanceDecisionRecorded(db, { interactionId: input.interactionId, outcome, actor: input.actor });
       }
     },
     { routeId: routeRow.id, interactionId: input.interactionId },

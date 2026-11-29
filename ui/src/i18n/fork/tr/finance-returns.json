@@ -1,0 +1,400 @@
+{
+  "financeReturns": {
+    "loadError": "Getiri okunamadı",
+    "off": "Finans kapalıyken Paperclip yeni rakam çekmez ve cihazların gönderdiği rakamlar kabul edilmez; daha önce gelen rakamlar bu sayfada kalır.",
+    "dismiss": "Bildirimi kapat",
+    "openInReturns": "Getiri'de aç",
+    "verdicts": {
+      "profitable": "Kârlı",
+      "borderline": "Sınırda",
+      "losing": "Zararda",
+      "early": "Erken"
+    },
+    "verdictCount": {
+      "profitable": "{{count}} Kârlı",
+      "borderline": "{{count}} Sınırda",
+      "losing": "{{count}} Zararda",
+      "early": "{{count}} Erken"
+    },
+    "decision": {
+      "open": "Karar bekliyor",
+      "stopped": "Durduruldu (karar)",
+      "kept": "Devam (karar)"
+    },
+    "brand": {
+      "flag": "Dikkat: bir kısmı zaten gelirdi",
+      "short": "Dikkat işaretli",
+      "warnTitle": "Dikkat: bu rakam olduğundan iyi görünür",
+      "warnText": "Uygulamanın adını yazıp arayanların bir kısmı reklam olmasa da gelirdi; reklam onları yalnızca “reklamla gelmiş” saydırır. Gerçek etkiyi görmek için reklam bir ülkede 7 gün kapatılır ve toplam yeni abone sayısına bakılır. Bu kampanyanın hükmünü toplam oranla birlikte oku."
+    },
+    "wait": {
+      "dayShort_one": "hüküm {{count}} gün sonra",
+      "dayShort_other": "hüküm {{count}} gün sonra",
+      "dayLong_one": "Hüküm {{day}} tarihinde gelir ({{count}} gün sonra).",
+      "dayLong_other": "Hüküm {{day}} tarihinde gelir ({{count}} gün sonra).",
+      "alsoSpend": "Hüküm için ayrıca {{amount}} daha harcanmalı.",
+      "spendShort": "hüküm için {{amount}} daha harcanmalı",
+      "spendLong": "Kampanya yeterince eski ama toplam harcaması az: hüküm için {{amount}} daha harcanmalı.",
+      "measuringShort": "ölçüm bekleniyor",
+      "measuringLong": "Kampanya yeterince eski ve yeterince harcadı, ama ölçüm günündeki değeri henüz gelmedi; gelince hüküm verilir.",
+      "noSpendShort": "harcama yok",
+      "noSpendLong": "Kampanyanın henüz harcaması yok; harcama başlayınca ölçülür."
+    },
+    "budget": {
+      "area": {
+        "line": "Getiri: {{text}}",
+        "total": "toplam yöntemle, tahmini",
+        "notMeasured": "kampanyanın getirisinde ölçülür",
+        "noSpend": "harcama yok"
+      }
+    },
+    "entries": {
+      "openCampaign": "{{name}}: Getiri'de aç"
+    },
+    "dialog": {
+      "verdictHelp": "Yanındaki hüküm Getiri sayfasından gelir.",
+      "weakPick": "{{name}} şu an {{verdict}}; kart bunu açıkça yazar.",
+      "systemVerdict": "hüküm: {{verdict}}",
+      "pickSuggestion": "En az bir kampanya işaretlemen önerilir: kart, hükümleri ve beklenen etkiyi işaretli kampanyalardan yazar. İşaretlemeden de gönderebilirsin."
+    },
+    "tiles": {
+      "label": "Getiri özeti",
+      "adSpend": "Kampanyalara bağlı reklam harcaması · {{month}}",
+      "adSpendUnlinked": "Bir kampanyaya bağlı olmayan {{amount}} reklam harcaması bu rakamda yok; aşağıdaki toplam resim onu da sayar.",
+      "adCampaigns_one": "{{count}} reklam kampanyası",
+      "adCampaigns_other": "{{count}} reklam kampanyası",
+      "adReturn30": "Harcanan her 1 $ (30 günde)",
+      "brought": "{{ratio}} getirdi",
+      "adReturn30Note": "Bütün reklamların birlikte sonucu",
+      "adReturn30None": "30 günlük ölçüm henüz yok",
+      "loss": "Zararda duran harcama",
+      "lossNone": "Zararda kampanya yok",
+      "lossMany_one": "{{names}} ve {{count}} kampanya daha",
+      "lossMany_other": "{{names}} ve {{count}} kampanya daha",
+      "lossWaiting": "karar bekliyor",
+      "verdicts_one": "Hükümler ({{count}} iş)",
+      "verdicts_other": "Hükümler ({{count}} iş)",
+      "target": "Hedef: {{days}} günde her 1 $ en az {{ratio}} getirsin"
+    },
+    "products": {
+      "label": "Ürün",
+      "all": "Tümü",
+      "note": "Seçim, aşağıdaki toplam resmi ve kampanya tablosunu birlikte süzer"
+    },
+    "product": {
+      "all": "Bütün ürünler",
+      "several_one": "{{count}} ürün",
+      "several_other": "{{count}} ürün",
+      "hidden": "Görme iznin olmayan bir ürün"
+    },
+    "channel": {
+      "paperclip": "Paperclip kampanyası (reklamsız)"
+    },
+    "channels": {
+      "apple_ads": "Apple Ads",
+      "meta": "Meta",
+      "google_ads": "Google Ads",
+      "tiktok": "TikTok",
+      "creative": "Kreatif üretim",
+      "store_page": "Mağaza sayfası",
+      "content": "İçerik ve influencer",
+      "other": "Diğer kanal",
+      "adapty": "Adapty ekranı"
+    },
+    "picture": {
+      "title": "Toplam resim: reklamla gelen, reklamsız gelen",
+      "scope": "{{scope}} · {{period}}: ay içinde ilk kez ödeyen aboneler",
+      "scopeAll": "Bütün ürünler birlikte",
+      "noDays": "ayın ilk günü henüz bitmedi",
+      "barPart": {
+        "ad": "Reklamla gelen {{share}}",
+        "organic": "Reklamsız gelen {{share}}",
+        "unknown": "Belirsiz {{share}}"
+      },
+      "barEmpty": "Bu dönemde yeni abone yok",
+      "from": "Nereden geldi",
+      "subscribers": "Yeni abone",
+      "share": "Pay",
+      "income": "Şimdiye dek gelir",
+      "origin": {
+        "ad": "Reklamla gelen",
+        "organic": "Reklamsız gelen",
+        "unknown": "Belirsiz",
+        "total": "Toplam"
+      },
+      "originNote": {
+        "ad": "Bir reklama dokunup gelenler",
+        "organic": "Mağazada arayıp bulanlar, tavsiyeyle gelenler",
+        "unknown": "Nereden geldiği bilinmeyenler",
+        "total": "Bütün yeni aboneler"
+      },
+      "ratioLabel": "Toplam oran · pazarlamaya harcanan her 1 $",
+      "brought": "{{ratio}} getirdi",
+      "ratioText": "Pazarlamaya {{spend}} harcandı; bütün yeni abonelerden şimdiye dek {{income}} geldi.",
+      "ratioNone": "Bu dönemde pazarlamaya harcama yok.",
+      "adRatioLabel": "Yalnız reklamla gelenler sayılırsa",
+      "adRatioText": "Reklama {{spend}} harcandı; reklamla gelenlerden şimdiye dek {{income}} geldi.",
+      "adRatioNone": "Bu dönemde reklama harcama yok.",
+      "monthOpen": "Ay bitmedi; bu abonelerin geliri 60 güne kadar artar.",
+      "explain": "Kampanya tablosu yalnız reklamla geleni sayar ve iki yönde yanılabilir: reklamı görüp sonradan mağazada arayan kişi “reklamsız” görünür; uygulamanın adını arayıp reklama dokunan kişi “reklamla gelmiş” görünür, oysa bir kısmı reklam olmasa da gelirdi. Toplam oran bu iki yanılgıdan etkilenmez. Kampanyalar tek tek iyi görünürken toplam oran düşüyorsa, kampanya rakamları olduğundan iyi görünüyor demektir."
+    },
+    "table": {
+      "title": "Kampanya kampanya: harcadığını geri getiriyor mu?",
+      "sub": "Bir satırı seç; ayrıntısı aşağıda açılır. Sıra: önce karar bekleyen, sonra reklamlar harcamaya göre, en sonda reklamsız işler.",
+      "campaign": "Kampanya",
+      "spend": "{{month}} harcaması",
+      "subscribers": "Ücretli abone",
+      "ratios": "Her 1 $ kaç $ getirdi",
+      "ratioAges": "7 gün · 30 gün · 60 gün",
+      "payback": "Geri ödeme",
+      "verdict": "Hüküm",
+      "advice": "Öneri",
+      "select": "{{name}} satırını seç",
+      "ratioAge": "{{days}} gün:",
+      "flat": "Her 1 $ → {{ratio}}",
+      "totalMethod": "Tahmini · toplam yöntemle",
+      "revenue": "gelir {{amount}}",
+      "fromScreens": "kampanya ekranından",
+      "notOneByOne": "tek tek ölçülemez",
+      "tooEarly": "henüz erken",
+      "perSubscriber": "abone başı {{amount}}",
+      "estimated": "tahmini",
+      "campaignCost": "kampanyanın toplam maliyeti",
+      "emptyTitle": "Bu ay ölçülecek kampanya yok",
+      "emptyText": "Reklam harcaması ya da kampanya geliri geldikçe satırlar burada görünür.",
+      "footnote": "Çubuk dolunca harcama geri dönmüş demektir ({{line}}). “Her 1 $” rakamları o yaşa gelmiş harcamalardan hesaplanır: 60 gün sütunu en az 60 gün önce yapılan harcamaya bakar.",
+      "areaTargetsFailed": "Alanların kendi hedefleri okunamadı; çubukların rengi şirketin hedefine ({{ratio}}) göre. Hükümler alanın hedefiyle verildi."
+    },
+    "payback": {
+      "day_one": "{{count}} günde geri dönüyor",
+      "day_other": "{{count}} günde geri dönüyor",
+      "notBack": "60 günde dönmüyor",
+      "live_one": "{{count}} gündür yayında",
+      "live_other": "{{count}} gündür yayında",
+      "campaignDay": "{{day}}. günde geri döndü",
+      "campaignNotYet": "henüz geri dönmedi"
+    },
+    "advice": {
+      "decide": {
+        "label": "Karar bekliyor",
+        "note": "Durdurma kartı açık"
+      },
+      "stopped": {
+        "label": "Panelde durdur",
+        "note": "Durdur kararı verildi"
+      },
+      "kept": {
+        "label": "Devam",
+        "note": "14 gün sonra yeniden ölçülür",
+        "noteUntil": "{{day}} tarihine dek; o gün yeniden ölçülür"
+      },
+      "stop": {
+        "label": "Durdur",
+        "note": "Durdurma kartı açılabilir"
+      },
+      "stopCardsOff": {
+        "label": "Gözden geçir",
+        "note": "Durdurma kartları kapalı"
+      },
+      "review": {
+        "label": "Gözden geçir",
+        "note": "Harcadığını geri getirmiyor"
+      },
+      "watch": {
+        "label": "İzle",
+        "note": "Teklifi düşürmeyi düşün"
+      },
+      "watchWork": {
+        "label": "İzle",
+        "note": "Hedefin biraz altında"
+      },
+      "test": {
+        "label": "Kapatıp dene",
+        "note": "Bir ülkede 7 gün"
+      },
+      "keep": {
+        "label": "Devam et",
+        "note": "ya da büyüt"
+      },
+      "wait": {
+        "label": "Bekle"
+      }
+    },
+    "adviceText": {
+      "decide": "Durdurma kartı Karar merkezinde cevap bekliyor; ilk verilen cevap geçerlidir.",
+      "stopped": "Durdur kararı verildi. Kampanyayı reklam panelinde bir kişi ya da uygulamanın ajanı durdurur; Paperclip panelde hiçbir şeyi değiştirmez. Hüküm hesaplanmaya devam eder.",
+      "kept": "Devam kararı verildi: kampanya yayında kalır ve 14 gün sonra yeniden ölçülür.",
+      "keptUntil": "Devam kararı verildi: kampanya {{day}} tarihine dek yayında kalır. O gün yeniden ölçülür; hâlâ zarardaysa yeni durdurma kartı açılabilir.",
+      "stop": "Kampanya harcadığını geri getirmiyor: her 1 $ için {{ratio}} geri geliyor. Durdurma kartı pazarlama karar verenlerine gider; ilk verilen cevap geçerlidir.",
+      "stopCardsOff": "Kampanya harcadığını geri getirmiyor: her 1 $ için {{ratio}} geri geliyor. Durdurma kartları Ayarlar'da kapalı; kampanyayı reklam panelinde gözden geçir.",
+      "review": "Bu iş harcadığını geri getirmiyor: her 1 $ için {{ratio}} geri geliyor. Harcamayı gözden geçir.",
+      "watch": "Kampanya hedefin biraz altında: her 1 $ için {{ratio}} geri geliyor. Teklifi düşürüp iki hafta izlemek bütçenin içinde bir pazarlama kararıdır.",
+      "watchWork": "Bu iş hedefin biraz altında: her 1 $ için {{ratio}} geri geliyor. Harcamasını iki hafta izle; orada kalırsa gözden geçir.",
+      "test": "Görünen getiri yüksek, ama bu kişilerin bir kısmı reklam olmasa da gelirdi. Reklamı bir ülkede 7 gün kapatıp toplam yeni abone sayısına bak; sayı düşmüyorsa bu para başka kampanyaya kaydırılabilir.",
+      "keep": "Kampanya hedefin üstünde: her 1 $ için {{ratio}} geri geliyor. Olduğu gibi devam edebilir; daha çok harcamak bütçe artışı ister."
+    },
+    "curve": {
+      "title": "Harcanan her 1 $, gün geçtikçe ne kadar geri geldi?",
+      "legend": "{{line}}: harcama geri döndü",
+      "label": "Gün gün her 1 $ için geri gelen: {{values}}. {{line}} çizgisi harcamanın geri döndüğü yer.",
+      "point": "{{days}}. gün {{value}}",
+      "notMeasured": "ölçülmedi",
+      "age": "{{days}}. gün",
+      "noteBack": "Harcama {{day}}. günde geri dönüyor.",
+      "noteBackWith60": "Harcama {{day}}. günde geri dönüyor; 60. günde her 1 $ için {{ratio}} gelmiş oluyor.",
+      "noteNotBack": "60. günde harcanan her 1 $ için {{ratio}} geri gelmiş oluyor; çizgiye ulaşmıyor: kampanya 60 günde harcadığını geri getirmiyor.",
+      "noteSoFar": "Şimdilik {{days}}. günde her 1 $ için {{ratio}} geldi; sonraki günlerin değeri o yaşa gelince ölçülür.",
+      "noteNone": "Henüz ölçülen gün yok.",
+      "incomplete": "Bazı günlerin verisi eksik geldiği için o günler hesaba katılmadı."
+    },
+    "funnel": {
+      "title": "Adım adım: reklamdan ücretli aboneye",
+      "sub": "{{month}} ayında reklama dokunanlar · her adımda kaç kişi kaldı",
+      "empty": "Bu ay adım verisi yok.",
+      "steps": {
+        "tap": "Reklama dokunan",
+        "download": "İndiren",
+        "trial": "Denemeye başlayan",
+        "paid": "Ücretli olan"
+      },
+      "firstStep": "ilk adım",
+      "rate": {
+        "tap": "ilk adım",
+        "download": "indirme oranı {{percent}}",
+        "trial": "denemeye geçiş {{percent}}",
+        "paid": "ücretliye geçiş {{percent}}"
+      },
+      "cost": {
+        "tap": "dokunma başı {{amount}}",
+        "download": "indirme başı {{amount}}",
+        "trial": "deneme başı {{amount}}",
+        "paid": "abone başı {{amount}}"
+      },
+      "pendingRate": "denemeler sürüyor",
+      "pendingCost": "henüz belli değil",
+      "weakMark": "zayıf adım",
+      "noteWeak": "Zayıf adım: {{steps}}.",
+      "noteNone": "Zayıf adım yok.",
+      "rule": "Bir adım, aynı kanaldaki öbür kampanyaların hepsinden kötüyse zayıf sayılır.",
+      "notePending": "Denemeler sürdüğü için son adım henüz belli değil."
+    },
+    "countries": {
+      "title": "Ülke ülke",
+      "empty": "Bu ay ülke verisi yok.",
+      "country": "Ülke",
+      "spend": "Harcama",
+      "taps": "Dokunma",
+      "installs": "İndirme",
+      "paid": "Ücretli abone",
+      "ratio60": "60 günde her 1 $",
+      "verdict": "Hüküm",
+      "notSplit": "Ülke başına ücretli abone ve 60 günlük getiri ayrıca ölçülmüyor; ülke ülke yalnız harcama, dokunma ve indirme görünür."
+    },
+    "rule": {
+      "title": "Hüküm nasıl veriliyor?",
+      "profitable": "{{days}} günde her 1 $ en az {{profitable}} getirdi. Öneri: devam et ya da büyüt.",
+      "borderline": "{{days}} günde {{borderline}} ile {{profitable}} arası. Öneri: izle, teklifi düşür.",
+      "losing": "{{days}} günde {{borderline}} altında. Pazarlama karar verenlerine durdurma kartı açılabilir.",
+      "losingCardsOff": "{{days}} günde {{borderline}} altında. Durdurma kartları Ayarlar'da kapalı; kampanya reklam panelinde gözden geçirilir.",
+      "early": "Kampanya {{early}} günden yeniyse ya da {{spend}} altında harcadıysa hüküm verilmez. {{days}} günlük değer gelene dek de Erken kalır: ilk hüküm {{first}}. günde gelir, öncesinde tahmini hüküm verilmez.",
+      "campaignOnly": "Kampanya bazında gelir yalnız reklam kanalının kampanyayı bildirdiği yerde ölçülür.",
+      "totalMethod": "Reklamsız işlerde (mağaza sayfası, içerik) toplam harcama toplam yeni gelirle karşılaştırılır ve tahmini diye işaretlenir.",
+      "basisNet": "Gelir, mağazanın kestiği vergi, iadeler ve mağaza payı düşüldükten sonra elinize geçen tutardır.",
+      "basisGross": "Gelir brüt satıştır: vergi, iadeler ve mağaza payı düşülmez, bu yüzden getiri olduğundan yüksek görünür.",
+      "brand": "Uygulamanın adını arayanları toplayan kampanyalar “Dikkat” işareti alır; hükümleri toplam oranla birlikte okunur.",
+      "areaTarget": "Bir alanın kendi hedefi varsa o alanın kampanyaları o hedefle ölçülür.",
+      "settings": "Hedef ve eşikler Ayarlar'dan değişir."
+    },
+    "mapping": {
+      "title": "Kampanya ayarları",
+      "loading": "Kampanya ayarları okunuyor…",
+      "loadError": "Kampanya ayarları okunamadı. {{reason}}",
+      "notFound": "Bu kampanyanın ayarları bulunamadı.",
+      "brandLabel": "Dikkat işareti: uygulamanın adını arayanları topluyor",
+      "brandHelp": "Marka aramalarının hükmü toplam oranla birlikte okunur; işaret Getiri'de ve bütçe kartlarında görünür.",
+      "areaLabel": "Harcamanın sayıldığı alan",
+      "areaUnknown": "Bir alan (adı okunamadı)",
+      "areaNone": "Hiçbir alana gitmiyor: bu kanal ve ürün için açık bir alan yok.",
+      "areaOwnerHint": "Ayarlar'da bu kanal ve ürün için alan aç",
+      "areaOtherHint": "Alanı şirketin sahibi Ayarlar'dan açar.",
+      "saving": "Kaydediliyor…",
+      "saved": "Dikkat işareti kaydedildi.",
+      "saveError": "Kaydedilemedi. {{reason}}",
+      "unmappedTitle": "Alana bağlı olmayan kampanyalar",
+      "unmappedText_one": "{{count}} kampanyanın harcaması hiçbir alana gitmiyor; Bütçe'de “Alana bağlı değil” satırında görünür. Kanalı ve ürünü için bir alan açılınca harcaması oraya gider.",
+      "unmappedText_other": "{{count}} kampanyanın harcaması hiçbir alana gitmiyor; Bütçe'de “Alana bağlı değil” satırında görünür. Kanalı ve ürünü için bir alan açılınca harcaması oraya gider.",
+      "unmappedSub": "{{channel}} · bu ay {{amount}}",
+      "unmappedNone": "Şu an bir alana bağlı olmayan kampanya yok. Bütçe'de “Alana bağlı değil” satırında harcama görünüyorsa, o harcama bir kampanyaya bağlı değildir: kanalı ve ürünü için bir alan açılınca oraya gider."
+    },
+    "detail": {
+      "loading": "Kampanyanın ayrıntısı okunuyor…",
+      "loadError": "Kampanyanın ayrıntısı okunamadı. {{reason}}",
+      "fresh": "Son veri günü {{day}}",
+      "freshLate": "Son veri günü {{day}} · gecikti",
+      "freshNone": "Bu kampanya için henüz veri gelmedi.",
+      "sub": "{{sub}} · {{month}} harcaması {{amount}}",
+      "subCampaign": "{{sub}} · kampanyanın toplam maliyeti {{amount}}",
+      "openCampaign": "Kampanyayı aç",
+      "openBudget": "Bu alanın bütçesini aç",
+      "earlyTitle_one": "Henüz erken: kampanya {{count}} gündür yayında",
+      "earlyTitle_other": "Henüz erken: kampanya {{count}} gündür yayında",
+      "earlyText": "Abonelikte gelir geç oluştuğu için ölçüm günü gelmeden hüküm verilmez.",
+      "campaignTitle": "Reklamsız kampanya: geliri kampanya ekranından ölçülür",
+      "campaignText": "Kampanyanın şimdiye dek toplam maliyeti {{cost}}: elle girilen giderler, kampanyanın görevlerindeki ajan maliyeti ve bağlı reklam kampanyalarının kampanya günlerindeki harcaması. Kampanya ekranlarından {{revenue}} gelir geldi; her 1 $ {{ratio}} getirdi. Gün gün gelir ve maliyet kampanyanın sayfasında.",
+      "nonAdTitle": "Tek tek ölçülemez: toplam yöntemle tahmin edilir",
+      "nonAdText": "Bu alanın harcaması tek bir satışa bağlanamaz. Satır ürünün toplam oranını taşır ve tahmini diye işaretlenir; hükmü alanın kendi yaşı ve harcamasıyla verilir.",
+      "side": "Kampanyanın kararı ve rakamları",
+      "advice": "Öneri: {{advice}}",
+      "growOwner": "Bu alanın bütçesini değiştir",
+      "growRequest": "Bu kampanya için bütçe artışı iste"
+    },
+    "decisionBox": {
+      "category": "Pazarlama · durdur ya da devam",
+      "openTitle": "Durdurma kartı cevap bekliyor",
+      "openText": "Pazarlama karar verenleri, kampanyanın reklam panelinde durdurulup durdurulmayacağını Karar merkezinde söyler; ilk cevap geçerlidir. Şirketin sahibi de cevap verebilir.",
+      "stoppedTitle": "Durduruldu (karar)",
+      "stoppedText": "Kampanya reklam panelinde durdurulur; Paperclip panelde hiçbir şeyi değiştirmez. Hüküm hesaplanmaya devam eder.",
+      "keptTitle": "Devam (karar)",
+      "keptText": "Kampanya yayında kalır; 14 gün sonra yeniden ölçülür.",
+      "keptTextUntil": "Kampanya yayında kalır; {{day}} tarihinde yeniden ölçülür. Yeni durdurma kartı o gün açılabilir.",
+      "open": "Karar merkezinde aç"
+    },
+    "stop": {
+      "title": "Bu kampanya zararda",
+      "text": "Durdurma kartı pazarlama karar verenlerine gider; kartın rakamlarını Paperclip yazar. Cevaplanınca bu satırda görünür.",
+      "open": "Durdurma kartı aç",
+      "opening": "Kart açılıyor…",
+      "failed": "Kart açılamadı. {{reason}}",
+      "tooSoon": "Devam kararı {{day}} tarihine dek geçerli; yeni kart o gün açılabilir.",
+      "opened": "{{name}} için durdurma kartı açıldı; pazarlama karar verenleri cevap verecek.",
+      "openCard": "Kartı aç"
+    },
+    "stats": {
+      "spend": "{{month}} harcaması",
+      "lifetime": "toplam {{amount}}",
+      "paid": "Ücretli abone",
+      "ratio60": "60 günde her 1 $",
+      "payback": "Geri ödeme",
+      "paybackDays_one": "{{count}} gün",
+      "paybackDays_other": "{{count}} gün",
+      "paybackNone": "Yok",
+      "age_one": "{{count}} gündür yayında",
+      "age_other": "{{count}} gündür yayında",
+      "trialsRunning": "denemeler sürüyor",
+      "ratio7": "7 günde her 1 $",
+      "earlyData": "erken veri",
+      "verdictDay": "Hüküm tarihi",
+      "cost": "Maliyet",
+      "costNote": "toplam: hazırlık, ajan işi ve bağlı reklamlar",
+      "revenue": "Gelir",
+      "flat": "Her 1 $",
+      "paybackCampaignDay": "{{day}}. gün",
+      "totalRatio": "Toplam oran"
+    },
+    "sources": {
+      "label": "Rakamların kaynağı",
+      "lastDay": "son veri günü {{day}}",
+      "noData": "henüz veri yok"
+    }
+  }
+}

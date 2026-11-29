@@ -6,6 +6,9 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { MUSE_ASSET_VERSION, MUSE_PUBLIC_ROUTES } from "@paperclipai/shared";
 import { COMPANY_IMPORT_TRANSFERS_ROUTE_PATH } from "@paperclipai/shared/company-import-transfer";
+// Fork (finance): the code table and the log policy the finance contract tests check against.
+import { BUSINESS_FINANCE_ERROR_CODES } from "@paperclipai/shared";
+import { isPrivateBusinessFinanceHttpRequest, isSecretSensitiveHttpRequest } from "../middleware/http-log-policy.js";
 import { errorHandler } from "../middleware/index.js";
 import { buildOpenApiSpec, openApiRoutes } from "../routes/openapi.js";
 
@@ -99,7 +102,28 @@ const apiPrefixes: Record<string, string> = {
   // Fork route files (doc/departments.md, doc/password-reset-links.md).
   "agent-integrations.ts": "/api",
   "agent-work.ts": "/api",
+  "business-finance.ts": "/api", // Fork (finance): doc/business-finance.md §12.2.
+  // Fork (finance): the device router is mounted with app.use("/api", …) before actorMiddleware.
+  "business-finance-device.ts": "/api",
+  "business-finance-device-setup.ts": "/api",
+  "business-finance-key-entry.ts": "/api",
+  // Fork (finance): phase 1b routers (§6.3), mounted with api.use(…) next to the other finance routers.
+  "business-finance-areas.ts": "/api",
+  "business-finance-budgets.ts": "/api",
+  "business-finance-cards.ts": "/api",
+  "business-finance-ledger.ts": "/api",
+  "business-finance-summary.ts": "/api",
+  // Fork (finance): phase 2 routers (§6.4): returns, campaign mapping, stop cards, campaign money.
+  "business-finance-returns.ts": "/api",
+  "business-finance-campaigns.ts": "/api",
+  "business-finance-stops.ts": "/api",
+  "business-finance-campaign-money.ts": "/api",
+  // Fork (finance): phase 3 routers (§6.5): month close, cash view, beyond 60 days.
+  "business-finance-month-close.ts": "/api",
+  "business-finance-cash.ts": "/api",
+  "business-finance-long-term.ts": "/api",
   "departments.ts": "/api",
+  "my-decisions.ts": "/api",
   "password-reset-links.ts": "/api",
   "release-work.ts": "/api",
   "releases.ts": "/api",
@@ -173,7 +197,17 @@ function createApp() {
 // literals; substitute the constants' values before normalizing.
 const routePathConstantSubstitutions: Record<string, string> = {
   "${COMPANY_IMPORT_TRANSFERS_ROUTE_PATH}": COMPANY_IMPORT_TRANSFERS_ROUTE_PATH,
+  // Fork (finance): the device router builds its four paths from DEVICE_PATH; read it from the file so it cannot drift.
+  "${DEVICE_PATH}": routeFileConstant("business-finance-device.ts", "DEVICE_PATH"),
 };
+
+/** A string constant (`const NAME = "…";`) declared in a route file. */
+function routeFileConstant(file: string, name: string): string {
+  const source = fs.readFileSync(path.join(ROUTES_DIR, file), "utf8");
+  const value = new RegExp(`\\bconst ${name} = "([^"]+)";`).exec(source)?.[1];
+  if (!value) throw new Error(`${file} no longer declares ${name}`);
+  return value;
+}
 
 function normalizeExpressPath(routePath: string) {
   let substituted = routePath;
@@ -1536,5 +1570,731 @@ describe("fork departments OpenAPI contract", () => {
       .toEqual(["department_key_taken", "agent_leads_other_room", "department_not_empty"]);
     expect(codesOf(spec.paths["/api/companies/{companyId}/departments"].post.responses["409"]))
       .toEqual(["agent_leads_other_room", "department_key_taken"]);
+  });
+});
+
+// Fork (finance): the Finans module's company routes (doc/business-finance.md §6, §12.2).
+describe("fork business-finance OpenAPI contract", () => {
+  const board = [{ BoardSessionAuth: [] }, { BoardApiKeyAuth: [] }];
+  const root = "/api/companies/{companyId}/business-finance";
+  const codesOf = (response: { content: Record<string, { schema: { properties: { code: { enum: string[] } } } }> }) =>
+    response.content["application/json"].schema.properties.code.enum;
+
+  it("lists the owner routes as board-only and keeps the access read open to agents", () => {
+    const { spec } = loadSpecRoutes();
+    for (const [method, path] of [
+      ["get", `${root}/settings`],
+      ["put", `${root}/settings`],
+      ["post", `${root}/enable`],
+      ["post", `${root}/disable`],
+      ["get", `${root}/sources`],
+      ["post", `${root}/sources`],
+      ["patch", `${root}/sources/{sourceId}`],
+    ] as const) {
+      const operation = spec.paths[path][method];
+      expect(operation.tags, `${method} ${path}`).toEqual(["business-finance"]);
+      expect(operation.security, `${method} ${path}`).toEqual(board);
+      expect(operation["x-paperclip-authorization"], `${method} ${path}`).toEqual({ actor: "board" });
+      expect(codesOf(operation.responses["403"]), `${method} ${path}`)
+        .toEqual(["business_finance_owner_required", "business_finance_agent_forbidden"]);
+      const success = operation.responses[method === "post" && path.endsWith("/sources") ? "201" : "200"];
+      expect(success.headers["Cache-Control"].schema.enum, `${method} ${path}`).toEqual(["no-store"]);
+    }
+    const access = spec.paths[`${root}/access`].get;
+    expect(access["x-paperclip-authorization"]).toEqual({ actor: "board_or_agent" });
+    expect(access.responses["200"].headers["Cache-Control"].schema.enum).toEqual(["no-store"]);
+    expect(codesOf(access.responses["404"])).toEqual(["not_found"]);
+  });
+
+  it("publishes the finance error codes and optional switch bodies", () => {
+    const { spec } = loadSpecRoutes();
+    expect(codesOf(spec.paths[`${root}/settings`].put.responses["422"]))
+      .toEqual(["reporting_currency_fixed", "invalid_time_zone", "thresholds_invalid", "agent_not_in_company"]);
+    expect(codesOf(spec.paths[`${root}/sources`].get.responses["400"])).toEqual(["invalid_query"]);
+    expect(codesOf(spec.paths[`${root}/sources`].post.responses["409"])).toEqual(["source_exists"]);
+    // Fork (finance, review 1a decision 8): a typed name that cleans to empty answers 422 source_name_invalid.
+    expect(codesOf(spec.paths[`${root}/sources`].post.responses["422"])).toEqual(["source_name_invalid", "service_not_available", "link_not_in_company"]);
+    expect(codesOf(spec.paths[`${root}/sources/{sourceId}`].patch.responses["422"])).toEqual(["source_name_invalid"]);
+    expect(codesOf(spec.paths[`${root}/sources/{sourceId}`].patch.responses["409"])).toEqual(["source_wrong_mode"]);
+    expect(codesOf(spec.paths[`${root}/sources/{sourceId}`].patch.responses["404"])).toEqual(["not_found"]);
+    for (const action of ["enable", "disable"]) {
+      expect(spec.paths[`${root}/${action}`].post.requestBody.required, action).toBe(false);
+    }
+    const pullTime = spec.paths[`${root}/sources/{sourceId}`].patch.requestBody.content["application/json"].schema.properties.pullLocalTime;
+    expect(pullTime.pattern).toBe("^(0[4-9]|10):[0-5][0-9]$");
+    // No secret value, version material or binding id is part of any finance request or response contract.
+    expect(JSON.stringify(Object.entries(spec.paths).filter(([path]) => path.startsWith(root)))).not.toMatch(/material|secretValue|valueSha256/);
+  });
+
+  // Round 3: key entry (§6.2.5), device setup (§6.2.6) and the signed device routes (§6.2.7, §9.4).
+  const ownerOperations = [
+    ["get", `${root}/sources/{sourceId}/secret-options`, "200"],
+    ["post", `${root}/sources/{sourceId}/connect`, "200"],
+    ["post", `${root}/sources/{sourceId}/test`, "200"],
+    ["post", `${root}/sources/{sourceId}/activate`, "200"],
+    ["post", `${root}/sources/{sourceId}/pull-now`, "200"],
+    ["post", `${root}/sources/{sourceId}/disconnect`, "200"],
+    ["post", `${root}/sources/{sourceId}/resend`, "200"],
+    ["get", `${root}/sources/{sourceId}/device-candidates`, "200"],
+    ["post", `${root}/sources/{sourceId}/device-setup`, "201"],
+    ["get", `${root}/sources/{sourceId}/setup`, "200"],
+    ["post", `${root}/device-setups/{setupId}/provider-done`, "200"],
+    ["post", `${root}/device-setups/{setupId}/recheck`, "200"],
+    ["post", `${root}/device-setups/{setupId}/cancel`, "200"],
+  ] as const;
+  const deviceOperations = [
+    ["post", `${root}/device/check`],
+    ["post", `${root}/device/ingest`],
+    ["post", `${root}/device/rotate`],
+    ["get", `${root}/device/status`],
+  ] as const;
+  const deviceUnauthorizedCodes = [
+    "device_signature_missing",
+    "device_key_unknown",
+    "device_key_revoked",
+    "device_timestamp_skew",
+    "device_signature_invalid",
+    "device_nonce_reused",
+  ];
+
+  it("lists the key-entry and device-setup owner routes as board-only with the owner refusals", () => {
+    const { spec } = loadSpecRoutes();
+    for (const [method, path, success] of ownerOperations) {
+      const operation = spec.paths[path][method];
+      expect(operation.tags, `${method} ${path}`).toEqual(["business-finance"]);
+      expect(operation.security, `${method} ${path}`).toEqual(board);
+      expect(operation["x-paperclip-authorization"], `${method} ${path}`).toEqual({ actor: "board" });
+      expect(codesOf(operation.responses["403"]), `${method} ${path}`)
+        .toEqual(["business_finance_owner_required", "business_finance_agent_forbidden"]);
+      expect(codesOf(operation.responses["404"]), `${method} ${path}`).toEqual(["not_found"]);
+      expect(operation.responses[success].headers["Cache-Control"].schema.enum, `${method} ${path}`).toEqual(["no-store"]);
+      expect(operation.description, `${method} ${path}`).toMatch(/Company owners only/);
+    }
+    // Every write names its activity action; the reads say they are read-only.
+    for (const [method, path] of ownerOperations) {
+      expect(spec.paths[path][method].description, `${method} ${path}`).toMatch(method === "get" ? /[Rr]ead-only/ : /Activity: `business_finance\./);
+    }
+  });
+
+  it("publishes the key-entry and device-setup refusal codes and body rules", () => {
+    const { spec } = loadSpecRoutes();
+    const sources = `${root}/sources/{sourceId}`;
+    expect(codesOf(spec.paths[`${sources}/secret-options`].get.responses["409"])).toEqual(["source_wrong_mode"]);
+    const connect = spec.paths[`${sources}/connect`].post;
+    expect(codesOf(connect.responses["409"])).toEqual(["source_wrong_mode", "business_finance_secret_shared"]);
+    expect(codesOf(connect.responses["422"])).toEqual(["secret_not_selectable"]);
+    expect(connect.requestBody.required).toBe(true);
+    const variants = connect.requestBody.content["application/json"].schema.oneOf;
+    expect(variants.map((variant: { required: string[] }) => variant.required)).toEqual([["credentials"], ["secretId"]]);
+    expect(variants.every((variant: { additionalProperties: boolean }) => variant.additionalProperties === false)).toBe(true);
+    const test = spec.paths[`${sources}/test`].post;
+    expect(codesOf(test.responses["409"])).toEqual(["source_wrong_mode", "secret_missing"]);
+    expect(test.responses["429"].headers["Retry-After"].schema.type).toBe("integer");
+    // Fork (finance, review 1a D5): a designated key archived, disabled or deleted after its test answers secret_missing;
+    // decision 7: a key bound elsewhere too, or no longer bound to the source, is refused from the binding rows.
+    expect(codesOf(spec.paths[`${sources}/activate`].post.responses["409"]))
+      .toEqual(["source_wrong_mode", "source_not_tested", "secret_missing", "business_finance_secret_shared", "binding_missing"]);
+    expect(spec.paths[`${sources}/activate`].post.requestBody.content["application/json"].schema.properties.backfill.enum)
+      .toEqual(["month", "6m", "12m"]);
+    expect(codesOf(spec.paths[`${sources}/pull-now`].post.responses["409"]))
+      .toEqual(["source_wrong_mode", "source_not_connected", "source_pull_running"]);
+    expect(codesOf(spec.paths[`${sources}/disconnect`].post.responses["409"])).toEqual(["source_wrong_mode"]);
+    const resend = spec.paths[`${sources}/resend`].post;
+    expect(codesOf(resend.responses["409"])).toEqual(["source_wrong_mode", "source_not_connected"]);
+    expect(resend.responses["400"]).toBeDefined();
+    expect(resend.requestBody.content["application/json"].schema).toMatchObject({ required: ["from"], additionalProperties: false });
+    for (const action of ["test", "pull-now", "disconnect"]) {
+      expect(spec.paths[`${sources}/${action}`].post.requestBody.required, action).toBe(false);
+    }
+
+    expect(codesOf(spec.paths[`${sources}/device-candidates`].get.responses["409"])).toEqual(["source_wrong_mode"]);
+    expect(codesOf(spec.paths[`${sources}/setup`].get.responses["409"])).toEqual(["source_wrong_mode"]);
+    const start = spec.paths[`${sources}/device-setup`].post;
+    expect(start.responses["200"]).toBeUndefined();
+    expect(codesOf(start.responses["409"])).toEqual(["device_setup_open", "source_wrong_mode"]);
+    expect(codesOf(start.responses["422"]))
+      .toEqual(["agent_not_pinned", "agent_inactive", "environment_not_allowed", "apple_device_in_use", "link_not_in_company"]);
+    expect(start.description).toContain("node ~/growth-pull/growth-pull.mjs setup --setup <setupId>");
+    const setups = `${root}/device-setups/{setupId}`;
+    expect(codesOf(spec.paths[`${setups}/provider-done`].post.responses["409"])).toEqual(["device_setup_wrong_state"]);
+    expect(codesOf(spec.paths[`${setups}/recheck`].post.responses["409"])).toEqual(["device_setup_wrong_state", "device_recheck_open"]);
+    // Fork (finance, review 1a decision 3): an activated setup is not cancelled (disconnect stops it).
+    expect(codesOf(spec.paths[`${setups}/cancel`].post.responses["409"])).toEqual(["device_setup_closed", "device_setup_wrong_state"]);
+    for (const action of ["provider-done", "cancel"]) {
+      expect(spec.paths[`${setups}/${action}`].post.description, action).toContain("`{ setupId, sourceId }`");
+    }
+    for (const action of ["provider-done", "recheck", "cancel"]) {
+      expect(spec.paths[`${setups}/${action}`].post.requestBody.required, action).toBe(false);
+    }
+  });
+
+  it("keeps the setup report open to the setup run and documents its refusals", () => {
+    const { spec } = loadSpecRoutes();
+    const report = spec.paths[`${root}/device-setups/{setupId}/report`].post;
+    expect(report.tags).toEqual(["business-finance"]);
+    expect(report.security).toEqual([...board, { AgentBearerAuth: [] }]);
+    expect(report["x-paperclip-authorization"]).toEqual({ actor: "board_or_agent" });
+    expect(report.description).toContain("Only the setup agent's run");
+    expect(codesOf(report.responses["403"])).toEqual(["setup_agent_required"]);
+    // Fork (finance, review 1a #7): one 403 for a wrong caller and for a missing or another company's setup.
+    expect(report.responses["403"].description).toContain("the setup is missing or another company's");
+    expect(codesOf(report.responses["409"]))
+      .toEqual(["device_setup_closed", "device_keys_already_reported", "device_provider_key_in_use", "device_key_in_use"]);
+    expect(codesOf(report.responses["422"])).toEqual(["device_report_invalid"]);
+    expect(report.responses["200"].headers["Cache-Control"].schema.enum).toEqual(["no-store"]);
+    const kinds = report.requestBody.content["application/json"].schema.oneOf
+      .map((variant: { properties: { kind: { enum: string[] } } }) => variant.properties.kind.enum[0]);
+    expect(kinds).toEqual(["keys", "failure"]);
+  });
+
+  it("signs the device routes with the device key scheme and documents their refusals", () => {
+    const { spec } = loadSpecRoutes();
+    const scheme = spec.components.securitySchemes.BusinessFinanceDeviceSignature;
+    expect(scheme).toMatchObject({ type: "apiKey", in: "header", name: "X-Paperclip-Signature" });
+    for (const text of ["X-Paperclip-Source-Key", "X-Paperclip-Timestamp", "X-Paperclip-Nonce", "X-Paperclip-Signature", "PCF1", "sha256"]) {
+      expect(scheme.description, text).toContain(text);
+    }
+    for (const [method, path] of deviceOperations) {
+      const operation = spec.paths[path][method];
+      const label = `${method} ${path}`;
+      expect(operation.tags, label).toEqual(["business-finance"]);
+      expect(operation.security, label).toEqual([{ BusinessFinanceDeviceSignature: [] }]);
+      expect(operation["x-paperclip-authorization"], label).toEqual({ actor: "device_key" });
+      expect(operation.description, label).toContain("the device signature is the credential");
+      expect(operation.responses["200"].headers["Cache-Control"].schema.enum, label).toEqual(["no-store"]);
+      expect(codesOf(operation.responses["401"]), label).toEqual(deviceUnauthorizedCodes);
+      expect(codesOf(operation.responses["403"]).slice(0, 2), label).toEqual(["device_sole_credential", "device_key_wrong_company"]);
+      expect(codesOf(operation.responses["409"]), label).toEqual(expect.arrayContaining(["source_not_accepting"]));
+      // Fork (finance, review 1a #5 and decision 1): a module that is off refuses batches only; the check, status and
+      // rotation stay open.
+      expect(codesOf(operation.responses["409"]).includes("business_finance_disabled"), label).toBe(/\/ingest$/.test(path));
+      expect(operation.responses["429"].headers["Retry-After"].schema.type, label).toBe("integer");
+      expect(operation.responses["503"], label).toBeDefined();
+      if (method === "post") {
+        expect(operation.requestBody.required, label).toBe(true);
+        expect(codesOf(operation.responses["413"]), label).toEqual(["device_body_too_large"]);
+        expect(operation.responses["415"], label).toBeDefined();
+      } else {
+        expect(operation.requestBody, label).toBeUndefined();
+        expect(operation.responses["413"], label).toBeUndefined();
+      }
+    }
+    const check = spec.paths[`${root}/device/check`].post;
+    expect(codesOf(check.responses["403"])).toEqual(["device_sole_credential", "device_key_wrong_company"]);
+    expect(codesOf(check.responses["409"])).toEqual(["device_setup_closed", "source_not_accepting"]);
+    expect(check.description).toContain("works while the module is off");
+    expect(check.responses["422"]).toBeUndefined();
+    expect(check.requestBody.content["application/json"].schema).toMatchObject({ required: ["kit", "scope"], additionalProperties: false });
+    expect(check.requestBody.content["application/json"].schema.properties).not.toHaveProperty("egress");
+    // Fork (finance, round 4): after a failed read the kit sends 0, [] or null for what it did not read (§9.5).
+    const checkScope = check.requestBody.content["application/json"].schema.properties.scope;
+    expect(checkScope).toMatchObject({ required: ["readOk"], additionalProperties: false });
+    expect(checkScope.properties.currency.nullable).toBe(true);
+    const ingest = spec.paths[`${root}/device/ingest`].post;
+    expect(codesOf(ingest.responses["403"])).toEqual(["device_sole_credential", "device_key_wrong_company", "device_key_pending", "source_scope"]);
+    expect(codesOf(ingest.responses["409"])).toEqual(["source_not_accepting", "business_finance_disabled", "currency_changed", "timezone_changed"]);
+    expect(codesOf(ingest.responses["422"])).toEqual(["ingest_rows_invalid", "fx_rate_missing"]);
+    const rotate = spec.paths[`${root}/device/rotate`].post;
+    expect(codesOf(rotate.responses["403"])).toEqual(["device_sole_credential", "device_key_wrong_company", "device_key_pending"]);
+    expect(codesOf(rotate.responses["409"])).toEqual(["device_key_in_use", "source_not_accepting"]);
+    expect(rotate.description).toContain("works while the module is off");
+    expect(codesOf(rotate.responses["422"])).toEqual(["device_report_invalid"]);
+    const status = spec.paths[`${root}/device/status`].get;
+    expect(codesOf(status.responses["403"])).toEqual(["device_sole_credential", "device_key_wrong_company", "device_key_pending"]);
+    expect(codesOf(status.responses["409"])).toEqual(["source_not_accepting"]);
+    // Board and agent schemes never appear on a device route, and nothing here carries a private key.
+    expect(JSON.stringify(deviceOperations.map(([method, path]) => spec.paths[path][method]))).not.toMatch(/BoardSessionAuth|AgentBearerAuth|PRIVATE KEY/);
+  });
+
+  // Phase 1b (§6.3, §12.2): areas, ledger and rates, budgets, decision cards and summaries.
+  const phase1bOwnerOperations = [
+    ["post", `${root}/areas`, "201"],
+    ["post", `${root}/areas/apply-template`, "200"],
+    ["patch", `${root}/areas/{areaId}`, "200"],
+    ["post", `${root}/areas/{areaId}/archive`, "200"],
+    ["delete", `${root}/areas/{areaId}`, "204"],
+    ["get", `${root}/entries`, "200"],
+    ["get", `${root}/entries/{entryId}`, "200"],
+    ["post", `${root}/entries`, "201"],
+    ["post", `${root}/entries/{entryId}/void`, "200"],
+    ["get", `${root}/fx-rates`, "200"],
+    ["put", `${root}/fx-rates`, "200"],
+    ["put", `${root}/budgets/areas/{areaId}/months/{month}`, "200"],
+    // Phase-2 integration: the direct approval of a Paperclip campaign's own budget is owner-only like the area's.
+    ["put", `${root}/budgets/campaigns/{roadmapItemId}`, "200"],
+    ["get", `${root}/summary`, "200"],
+  ] as const;
+  const phase1bOpenOperations = [
+    ["get", `${root}/areas`, "200"],
+    ["get", `${root}/budgets`, "200"],
+    ["put", `${root}/budget-drafts`, "200"],
+    ["post", `${root}/budgets/copy-month`, "200"],
+    ["post", `${root}/budget-requests`, "201"],
+    ["post", `${root}/budget-overruns`, "201"],
+    ["post", `${root}/connection-requests`, "201"],
+    ["get", `${root}/decision-links/{interactionId}`, "200"],
+  ] as const;
+
+  it("lists the phase 1b owner routes as board-only and keeps the budget routes and cards open to agents", () => {
+    const { spec } = loadSpecRoutes();
+    for (const [method, path, success] of phase1bOwnerOperations) {
+      const operation = spec.paths[path][method];
+      const label = `${method} ${path}`;
+      expect(operation.tags, label).toEqual(["business-finance"]);
+      expect(operation.security, label).toEqual(board);
+      expect(operation["x-paperclip-authorization"], label).toEqual({ actor: "board" });
+      expect(codesOf(operation.responses["403"]), label).toEqual(["business_finance_owner_required", "business_finance_agent_forbidden"]);
+      expect(codesOf(operation.responses["404"]), label).toEqual(["not_found"]);
+      expect(Object.keys(operation.responses).filter((status) => status.startsWith("2")), label).toEqual([success]);
+      expect(operation.responses[success].headers["Cache-Control"].schema.enum, label).toEqual(["no-store"]);
+      expect(operation.description, label).toMatch(/^Company owners only; works while the module is off\./);
+      // Every write names its activity action; the reads say they are read-only.
+      expect(operation.description, label).toMatch(method === "get" ? /[Rr]ead-only/ : /Activity: `business_finance\./);
+    }
+    for (const [method, path, success] of phase1bOpenOperations) {
+      const operation = spec.paths[path][method];
+      const label = `${method} ${path}`;
+      expect(operation.tags, label).toEqual(["business-finance"]);
+      expect(operation.security, label).toEqual([...board, { AgentBearerAuth: [] }]);
+      expect(operation["x-paperclip-authorization"], label).toEqual({ actor: "board_or_agent" });
+      expect(codesOf(operation.responses["404"]), label).toEqual(["not_found"]);
+      expect(Object.keys(operation.responses).filter((status) => status.startsWith("2")), label).toEqual([success]);
+      expect(operation.responses[success].headers["Cache-Control"].schema.enum, label).toEqual(["no-store"]);
+      // Non-owners use these only while the module is on; the money block answers them 404 instead.
+      if (path.endsWith("{interactionId}")) expect(operation.responses["409"], label).toBeUndefined();
+      else expect(codesOf(operation.responses["409"]), label).toContain("business_finance_disabled");
+    }
+    const me = spec.paths["/api/me/business-finance/summary"].get;
+    expect(me.tags).toEqual(["business-finance"]);
+    expect(me.security).toEqual(board);
+    expect(me["x-paperclip-authorization"]).toEqual({ actor: "board" });
+    expect(codesOf(me.responses["403"])).toEqual(["business_finance_agent_forbidden", "business_finance_forbidden"]);
+    expect(codesOf(me.responses["400"])).toEqual(["invalid_query"]);
+    expect(me.responses["404"]).toBeUndefined();
+    expect(me.responses["200"].headers["Cache-Control"].schema.enum).toEqual(["no-store"]);
+    expect(me.description).toContain("Read-only: no card is settled and no activity row is written");
+    expect(me.parameters).toContainEqual(expect.objectContaining({ name: "month", in: "query", required: false }));
+  });
+
+  it("publishes the phase 1b refusal codes, bodies and the ledger's CSV export", () => {
+    const { spec } = loadSpecRoutes();
+    const areas = `${root}/areas`;
+    expect(codesOf(spec.paths[areas].get.responses["400"])).toEqual(["invalid_query"]);
+    expect(codesOf(spec.paths[areas].get.responses["403"])).toEqual(["business_finance_forbidden"]);
+    expect(spec.paths[areas].get.parameters).toContainEqual(expect.objectContaining({ name: "includeArchived", in: "query", required: false }));
+    // Decision 5 (2026-11-29): a second live area of the same channel and product is refused, naming the area that holds it.
+    expect(codesOf(spec.paths[areas].post.responses["409"])).toEqual(["area_key_taken", "area_channel_product_taken"]);
+    const pairTaken = spec.paths[areas].post.responses["409"].content["application/json"].schema.properties.details.oneOf[1];
+    expect(pairTaken).toMatchObject({ required: ["code", "areaId"], properties: { areaId: { type: "string", format: "uuid" } } });
+    // Phase 2 (2026-11-29): an Apple Ads, Meta, Google Ads or TikTok area names its product.
+    expect(codesOf(spec.paths[areas].post.responses["422"])).toEqual(["link_not_in_company", "area_product_required"]);
+    expect(spec.paths[areas].post.requestBody.content["application/json"].schema)
+      .toMatchObject({ required: ["name", "channel", "projectId"], additionalProperties: false });
+    const area = spec.paths[`${areas}/{areaId}`];
+    expect(codesOf(area.patch.responses["409"])).toEqual(["area_archived", "area_channel_product_taken"]);
+    expect(codesOf(area.patch.responses["422"])).toEqual(["link_not_in_company", "area_channel_mismatch", "area_product_required"]);
+    expect(area.patch.requestBody.content["application/json"].schema).toMatchObject({ additionalProperties: false });
+    expect(area.patch.requestBody.content["application/json"].schema.properties).not.toHaveProperty("key");
+    expect(codesOf(area.delete.responses["409"])).toEqual(["area_in_use"]);
+    expect(area.delete.requestBody).toBeUndefined();
+    expect(spec.paths[`${areas}/{areaId}/archive`].post.requestBody.required).toBe(false);
+    expect(codesOf(spec.paths[`${areas}/{areaId}/archive`].post.responses["409"])).toEqual(["area_has_open_request"]);
+    expect(spec.paths[`${areas}/apply-template`].post.requestBody.content["application/json"].schema.properties.template.enum)
+      .toEqual(["app_company"]);
+
+    // GET /entries documents the CSV export next to JSON (§12.2).
+    const entries = spec.paths[`${root}/entries`];
+    const listed = entries.get.responses["200"];
+    expect(Object.keys(listed.content)).toEqual(["application/json", "text/csv"]);
+    expect(listed.content["text/csv"].schema).toEqual({ type: "string" });
+    expect(Object.keys(listed.headers)).toEqual(["Cache-Control", "Content-Disposition", "X-Paperclip-Truncated"]);
+    expect(entries.get.parameters).toContainEqual({ name: "format", in: "query", required: false, schema: { type: "string", enum: ["csv"] } });
+    expect(codesOf(entries.get.responses["400"])).toEqual(["invalid_query"]);
+    expect(entries.get.description).toContain("`business_finance.entries_exported`");
+    const entryCodes = ["category_not_manual", "area_required", "area_not_allowed", "area_channel_mismatch", "link_not_in_company", "vendor_required", "fx_rate_missing"];
+    expect(codesOf(entries.post.responses["409"])).toEqual(["area_archived", "month_closed"]);
+    expect(codesOf(entries.post.responses["422"])).toEqual(entryCodes);
+    const voiding = spec.paths[`${root}/entries/{entryId}/void`].post;
+    expect(codesOf(voiding.responses["409"])).toEqual(["entry_already_voided", "month_closed", "area_archived"]);
+    expect(codesOf(voiding.responses["422"])).toEqual(entryCodes);
+    expect(voiding.requestBody.content["application/json"].schema).toMatchObject({ required: ["reason"], additionalProperties: false });
+    expect(codesOf(spec.paths[`${root}/fx-rates`].get.responses["400"])).toEqual(["invalid_query"]);
+    expect(codesOf(spec.paths[`${root}/fx-rates`].put.responses["422"])).toEqual(["fx_recompute_too_large"]);
+
+    const budgets = `${root}/budgets`;
+    // Decision 1: GET /access (before counts), GET /budgets, GET /summary and the money block settle ended cards first.
+    for (const path of [`${root}/access`, budgets, `${root}/summary`, `${root}/decision-links/{interactionId}`]) {
+      expect(spec.paths[path].get.description, path).toContain("system actor `business-finance-decisions`");
+    }
+    const direct = spec.paths[`${budgets}/areas/{areaId}/months/{month}`].put;
+    expect(codesOf(direct.responses["400"])).toEqual(["invalid_query"]);
+    expect(codesOf(direct.responses["409"])).toEqual(["area_archived", "budget_request_open"]);
+    expect(codesOf(direct.responses["422"])).toEqual(["budget_month_past"]);
+    const drafts = spec.paths[`${root}/budget-drafts`].put;
+    expect(codesOf(drafts.responses["403"])).toEqual(["business_finance_forbidden"]);
+    expect(codesOf(drafts.responses["409"])).toEqual(["business_finance_disabled", "area_archived"]);
+    expect(codesOf(drafts.responses["422"])).toEqual(["reason_has_numbers", "budget_month_past", "link_not_in_company"]);
+    expect(codesOf(spec.paths[`${budgets}/copy-month`].post.responses["422"])).toEqual(["budget_month_past"]);
+
+    const requests = spec.paths[`${root}/budget-requests`].post;
+    expect(codesOf(requests.responses["403"])).toEqual(["business_finance_agent_forbidden", "business_finance_forbidden"]);
+    expect(codesOf(requests.responses["409"])).toEqual(["business_finance_disabled", "budget_request_open", "area_archived"]);
+    // Phase-2 integration: a campaign budget request opens its card, so `area_required` is no longer an answer here.
+    expect(codesOf(requests.responses["422"])).toEqual(["budget_month_past", "campaign_not_in_area", "decision_card_invalid"]);
+    const overruns = spec.paths[`${root}/budget-overruns`].post;
+    expect(codesOf(overruns.responses["401"])).toEqual(["agent_run_required"]);
+    expect(codesOf(overruns.responses["403"]))
+      .toEqual(["business_finance_owner_required", "business_finance_forbidden", "agent_run_cancelled", "case_handoff_run_yielded"]);
+    expect(codesOf(overruns.responses["409"]))
+      .toEqual(["business_finance_disabled", "overrun_cards_off", "area_archived", "no_overrun", "overrun_card_exists"]);
+    expect(codesOf(overruns.responses["422"])).toEqual(["decision_card_invalid"]);
+    const connections = spec.paths[`${root}/connection-requests`].post;
+    expect(codesOf(connections.responses["401"])).toEqual(["agent_run_required"]);
+    expect(codesOf(connections.responses["403"])).toEqual(["business_finance_forbidden", "agent_run_cancelled", "case_handoff_run_yielded"]);
+    expect(codesOf(connections.responses["409"])).toEqual(["business_finance_disabled", "connection_request_open", "source_already_connected"]);
+    expect(codesOf(connections.responses["422"]))
+      .toEqual(["service_not_available", "reason_has_numbers", "link_not_in_company", "decision_card_invalid"]);
+    expect(codesOf(spec.paths[`${root}/summary`].get.responses["400"])).toEqual(["invalid_query"]);
+    // Decision 6: the readers open to non-owners leave out the names of products the caller may not read.
+    for (const path of [areas, budgets]) {
+      expect(spec.paths[path].get.description, path).toContain("the name of a product the caller may not read in the company");
+    }
+  });
+
+  it("documents only codes of the finance code table, each under its own status", () => {
+    const { spec } = loadSpecRoutes();
+    // Codes outside the table: activation's source error code and the upstream run checks of the card routes.
+    const extra: Record<string, string> = { binding_missing: "409", agent_run_cancelled: "403", case_handoff_run_yielded: "403" };
+    const table = BUSINESS_FINANCE_ERROR_CODES as Record<string, number>;
+    let documented = 0;
+    for (const [path, item] of Object.entries<Record<string, { responses: Record<string, any> }>>(spec.paths)) {
+      if (!path.includes("/business-finance")) continue;
+      for (const [method, operation] of Object.entries(item)) {
+        for (const [status, response] of Object.entries(operation.responses)) {
+          for (const code of response.content?.["application/json"]?.schema?.properties?.code?.enum ?? []) {
+            documented += 1;
+            expect(table[code] !== undefined ? String(table[code]) : extra[code], `${method} ${path} ${status} ${code}`).toBe(status);
+          }
+        }
+      }
+    }
+    expect(documented).toBeGreaterThan(200);
+  });
+
+  it("documents every code of the finance code table under its status", () => {
+    const { spec } = loadSpecRoutes();
+    const table = BUSINESS_FINANCE_ERROR_CODES as Record<string, number>;
+    const documented = new Set<string>();
+    for (const [path, item] of Object.entries<Record<string, { responses: Record<string, any> }>>(spec.paths)) {
+      if (!path.includes("/business-finance")) continue;
+      for (const operation of Object.values(item)) {
+        for (const [status, response] of Object.entries(operation.responses)) {
+          for (const code of response.content?.["application/json"]?.schema?.properties?.code?.enum ?? []) {
+            if (String(table[code]) === status) documented.add(code);
+          }
+        }
+      }
+    }
+    // Phase 3 (§6.5): the month close and the cash view document their codes, so no code is exempt any more; a new code
+    // fails here until a route documents it under its status.
+    expect(Object.keys(table).filter((code) => !documented.has(code)).sort()).toEqual([]);
+  });
+
+  // Phase 2 (§6.4, §12.2): returns, campaign mapping, stop cards and campaign money. No route of these four routers is
+  // owner-only (the campaign budget's direct approval, in the budgets router, is: see phase1bOwnerOperations).
+  const phase2Readers = [
+    ["get", `${root}/returns`],
+    ["get", `${root}/returns/campaigns/{campaignId}`],
+    ["get", `${root}/roadmap-items/{roadmapItemId}/money`],
+  ] as const;
+  const phase2Writers = [
+    ["get", `${root}/campaigns`, "200"],
+    ["patch", `${root}/campaigns/{campaignId}`, "200"],
+    ["put", `${root}/roadmap-items/{roadmapItemId}/money-settings`, "200"],
+  ] as const;
+  const stops = `${root}/campaign-stops`;
+
+  it("keeps the phase 2 routes authenticated and documents each group's callers and refusals", () => {
+    const { spec } = loadSpecRoutes();
+    const open = (operation: any, label: string, success: string) => {
+      expect(operation.tags, label).toEqual(["business-finance"]);
+      expect(operation.security, label).toEqual([...board, { AgentBearerAuth: [] }]);
+      expect(operation["x-paperclip-authorization"], label).toEqual({ actor: "board_or_agent" });
+      expect(codesOf(operation.responses["404"]), label).toEqual(["not_found"]);
+      expect(Object.keys(operation.responses).filter((status) => status.startsWith("2")), label).toEqual([success]);
+      expect(operation.responses[success].headers["Cache-Control"].schema.enum, label).toEqual(["no-store"]);
+      expect(codesOf(operation.responses["409"]), label).toContain("business_finance_disabled");
+    };
+    for (const [method, path] of phase2Readers) {
+      const operation = spec.paths[path][method];
+      const label = `${method} ${path}`;
+      open(operation, label, "200");
+      expect(codesOf(operation.responses["403"]), label).toEqual(["business_finance_forbidden"]);
+      expect(codesOf(operation.responses["400"]), label).toEqual(["invalid_query"]);
+      expect(operation.description, label).toMatch(/^Company owners, deciders of the room that decides marketing and authorized agents/);
+      expect(operation.description, label).toContain("system actor `business-finance-decisions`");
+      expect(operation.description, label).toMatch(/Read-only apart from settling ended cards; no activity row\.$/);
+    }
+    for (const [method, path, success] of phase2Writers) {
+      const operation = spec.paths[path][method];
+      const label = `${method} ${path}`;
+      open(operation, label, success);
+      expect(codesOf(operation.responses["403"]).slice(0, 2), label).toEqual(["business_finance_agent_forbidden", "business_finance_forbidden"]);
+      expect(operation.description, label).toMatch(/^Company owners and deciders of the room that decides marketing; agents get 403\./);
+      expect(operation.description, label).toMatch(method === "get" ? /Read-only\.$/ : /Activity: `business_finance\./);
+    }
+    const stop = spec.paths[stops].post;
+    open(stop, `post ${stops}`, "201");
+    expect(codesOf(stop.responses["401"])).toEqual(["agent_run_required"]);
+    expect(codesOf(stop.responses["403"])).toEqual(["business_finance_forbidden", "agent_run_cancelled", "case_handoff_run_yielded"]);
+    expect(codesOf(stop.responses["409"])).toEqual(["business_finance_disabled", "stop_cards_off", "stop_card_exists", "stop_card_too_soon", "not_losing"]);
+    expect(codesOf(stop.responses["422"])).toEqual(["decision_card_invalid"]);
+    expect(stop.description).toMatch(/^Company owners and deciders of the room that decides marketing, or an authorized agent inside a run/);
+    expect(stop.description).toContain("Activity: `business_finance.stop_card_opened` `{ linkId, campaignId }`");
+    // Decision 4 of phase 2: stop cards go to the deciders of the room that decides marketing, never to an area's room.
+    expect(stop.description).toContain("asks the deciders of the room that decides marketing");
+  });
+
+  it("publishes the phase 2 queries, bodies, refusal details and privacy notes", () => {
+    const { spec } = loadSpecRoutes();
+    const queryNames = (operation: { parameters?: Array<{ in: string; name: string; required: boolean }> }) =>
+      (operation.parameters ?? []).filter((parameter) => parameter.in === "query").map((parameter) => [parameter.name, parameter.required]);
+    expect(queryNames(spec.paths[`${root}/returns`].get)).toEqual([["month", false], ["projectId", false], ["areaId", false]]);
+    expect(queryNames(spec.paths[`${root}/returns/campaigns/{campaignId}`].get)).toEqual([["month", false]]);
+    expect(queryNames(spec.paths[`${root}/roadmap-items/{roadmapItemId}/money`].get)).toEqual([["month", false]]);
+    expect(queryNames(spec.paths[`${root}/campaigns`].get)).toEqual([["sourceId", false], ["unmapped", false]]);
+    expect(spec.paths[`${root}/campaigns`].get.parameters).toContainEqual({ name: "unmapped", in: "query", required: false, schema: { type: "string", enum: ["true"] } });
+
+    const mapping = spec.paths[`${root}/campaigns/{campaignId}`].patch;
+    expect(codesOf(mapping.responses["403"])).toEqual(["business_finance_agent_forbidden", "business_finance_forbidden", "business_finance_owner_required"]);
+    expect(codesOf(mapping.responses["409"])).toEqual(["business_finance_disabled", "area_archived"]);
+    expect(codesOf(mapping.responses["422"])).toEqual(["link_not_in_company", "area_channel_mismatch", "campaign_not_in_area", "attribution_key_invalid"]);
+    // Decision F of the phase-2 review: a key the Adapty pull cannot read is refused with its reason, and nothing moves.
+    expect(mapping.responses["422"].content["application/json"].schema.properties.details.oneOf[3].properties.reason.enum)
+      .toEqual(["pattern", "test_campaign"]);
+    expect(mapping.responses["422"].description).toContain("nothing is changed or unlinked");
+    expect(mapping.requestBody.content["application/json"].schema).toMatchObject({ additionalProperties: false });
+    expect(Object.keys(mapping.requestBody.content["application/json"].schema.properties)).toEqual(["areaId", "roadmapItemId", "brandSearch", "attributionKey"]);
+    expect(mapping.description).toContain("Activity: `business_finance.campaign_mapped` `{ campaignId, changed, movedEntries?, relinkedRows? }`");
+    // Decision 3 of phase 2: a new attribution key relinks the returns rows and never counts a day twice.
+    expect(mapping.description).toContain("so no day counts twice");
+    // Phase-2 review: the Getiri decision's 14-day wait (decision C), the sources of a hidden product (decision A) and the
+    // read grants of a private product's card (decision B).
+    const returnsText = spec.paths[`${root}/returns`].get.description;
+    for (const text of ["`reopenAfter` is when its 14-day wait ends", "named by its service only"]) expect(returnsText, text).toContain(text);
+    expect(spec.paths[stops].post.description).toContain("`issue_access_grant.created` per grant");
+
+    const stop = spec.paths[stops].post;
+    expect(stop.requestBody.required).toBe(true);
+    expect(stop.requestBody.content["application/json"].schema).toMatchObject({ required: ["campaignId"], additionalProperties: false });
+    const stopDetails = stop.responses["409"].content["application/json"].schema.properties.details.oneOf;
+    expect(stopDetails[3]).toMatchObject({ required: ["code", "linkId", "reopenAfter"] });
+    expect(stopDetails[4].properties.verdict.enum).toEqual(["profitable", "borderline", "losing", "early"]);
+
+    const settings = spec.paths[`${root}/roadmap-items/{roadmapItemId}/money-settings`].put;
+    expect(settings.requestBody.required).toBe(false);
+    expect(settings.requestBody.content["application/json"].schema).toMatchObject({ additionalProperties: false });
+    // The converter keeps no array bounds, so the cap of 10 screens is in the text.
+    expect(settings.requestBody.content["application/json"].schema.properties.screens.items)
+      .toMatchObject({ required: ["sourceId", "filter", "externalId", "label"], additionalProperties: false });
+    expect(settings.description).toContain("at most 10");
+    for (const reason of ["screen_in_other_campaign", "not_a_screen"]) {
+      expect(settings.responses["400"].description, reason).toContain(reason);
+    }
+    // Review 2, decision E: a target is kept while the campaign has no budget; nothing refuses it any more.
+    expect(settings.responses["400"].description).not.toContain("campaign_budget_missing");
+    expect(settings.description).toContain("a campaign without a budget keeps the target until its first budget row takes it");
+    expect(codesOf(settings.responses["422"])).toEqual(["link_not_in_company", "source_name_invalid"]);
+    expect(settings.responses["422"].content["application/json"].schema.properties.details.oneOf[0].properties.reason.enum)
+      .toEqual(["other_company", "not_adapty", "archived"]);
+    expect(settings.description).toContain("Activity: `business_finance.campaign_money_settings_updated` `{ roadmapItemId, screenCount, changed }`");
+
+    // Decision 6 of phase 1b on the readers open to non-owners; the vault's sources only for people.
+    for (const path of [`${root}/returns`, `${root}/roadmap-items/{roadmapItemId}/money`]) {
+      expect(spec.paths[path].get.description, path).toContain("the name of a product the caller may not read");
+    }
+    expect(spec.paths[`${root}/roadmap-items/{roadmapItemId}/money`].get.description).toContain("`screenSources` goes to people only, never to agents");
+  });
+
+  it("brings the phase 1b texts in line with phase 2 and the review decisions", () => {
+    const { spec } = loadSpecRoutes();
+    // Decision A: a budget left `requested` with no open card no longer blocks an archive.
+    const archive = spec.paths[`${root}/areas/{areaId}/archive`].post;
+    expect(archive.description).toContain("A budget left `requested` with no open card does not block");
+    expect(`${archive.description} ${archive.responses["409"].description}`).not.toMatch(/still `requested`|waits as `requested`/);
+    // Decision B: earlier ad spend joins a new or changed area, counted in the activity row.
+    for (const [method, path] of [["post", `${root}/areas`], ["patch", `${root}/areas/{areaId}`], ["post", `${root}/areas/apply-template`]] as const) {
+      expect(spec.paths[path][method].description, `${method} ${path}`).toContain("plus `attachedEntries` (a count) when earlier ad spend joined");
+    }
+    // Phase 2 numbers in Bütçe's history and in the money block.
+    const budgets = spec.paths[`${root}/budgets`].get.description;
+    for (const text of ["`history`", "`finalOn`", "`historySummary`"]) expect(budgets, text).toContain(text);
+    const block = spec.paths[`${root}/decision-links/{interactionId}`].get.description;
+    for (const text of ["a stop card's frozen numbers (`stop`", "`reopenAfter`", "7/30/60-day ratios"]) expect(block, text).toContain(text);
+  });
+
+  it("documents the phase-2 integration: campaign budgets, Bütçe's verdicts, stop-card attention and the companies' returns", () => {
+    const { spec } = loadSpecRoutes();
+    const direct = spec.paths[`${root}/budgets/campaigns/{roadmapItemId}`].put;
+    expect(codesOf(direct.responses["409"])).toEqual(["budget_request_open"]);
+    expect(direct.responses["422"]).toBeUndefined();
+    expect(direct.requestBody.content["application/json"].schema).toMatchObject({ required: ["amountCents"], additionalProperties: false });
+    expect(Object.keys(direct.requestBody.content["application/json"].schema.properties)).toEqual(["amountCents", "targetRatio", "note"]);
+    expect(direct.description).toContain("Activity: `business_finance.budget_set` `{ budgetId, roadmapItemId, previousBudgetId }`");
+    expect(direct.responses["404"].description).toContain("archived campaign");
+    const requests = spec.paths[`${root}/budget-requests`].post;
+    for (const text of ["A Paperclip campaign's own budget (`roadmapItemId`", "`evidence.campaign`", "never the campaign"]) {
+      expect(requests.description, text).toContain(text);
+    }
+    expect(requests.responses["404"].description).toContain("(or of that campaign)");
+    expect(spec.paths[`${root}/decision-links/{interactionId}`].get.description).toContain("frozen money as `campaign`");
+    expect(spec.paths[`${root}/budgets`].get.description).toContain("carry their `verdict` by Getiri's rule");
+    const summary = spec.paths[`${root}/summary`].get.description;
+    for (const text of ["`stop_card` items", "every open stop card", "mapping list on Getiri"]) expect(summary, text).toContain(text);
+    const companies = spec.paths["/api/me/business-finance/summary"].get.description;
+    for (const text of ["`adReturn30`", "`verdictCounts`"]) expect(companies, text).toContain(text);
+  });
+
+  // Phase 3 (§6.5, §12.2): the month close and the cash view are owner-only; beyond 60 days is a reader route.
+  const closes = `${root}/month-closes/{month}`;
+  const phase3OwnerOperations = [
+    ["get", closes],
+    ["post", `${closes}/close`],
+    ["post", `${closes}/reopen`],
+    ["post", `${closes}/reminders/{recurringKey}/dismiss`],
+    ["get", `${root}/cash`],
+    ["put", `${root}/cash/balance`],
+  ] as const;
+  const longTerm = `${root}/returns/long-term`;
+
+  it("lists the phase 3 owner routes as board-only and keeps beyond 60 days open to readers", () => {
+    const { spec } = loadSpecRoutes();
+    for (const [method, path] of phase3OwnerOperations) {
+      const operation = spec.paths[path][method];
+      const label = `${method} ${path}`;
+      expect(operation.tags, label).toEqual(["business-finance"]);
+      expect(operation.security, label).toEqual(board);
+      expect(operation["x-paperclip-authorization"], label).toEqual({ actor: "board" });
+      expect(codesOf(operation.responses["403"]), label).toEqual(["business_finance_owner_required", "business_finance_agent_forbidden"]);
+      expect(codesOf(operation.responses["404"]), label).toEqual(["not_found"]);
+      expect(Object.keys(operation.responses).filter((status) => status.startsWith("2")), label).toEqual(["200"]);
+      expect(operation.responses["200"].headers["Cache-Control"].schema.enum, label).toEqual(["no-store"]);
+      expect(operation.description, label).toMatch(/^Company owners only; works while the module is off\b/);
+      expect(operation.description, label).toMatch(method === "get" ? /Read-only/ : /Activity: `business_finance\./);
+    }
+    const reader = spec.paths[longTerm].get;
+    expect(reader.tags).toEqual(["business-finance"]);
+    expect(reader.security).toEqual([...board, { AgentBearerAuth: [] }]);
+    expect(reader["x-paperclip-authorization"]).toEqual({ actor: "board_or_agent" });
+    expect(codesOf(reader.responses["400"])).toEqual(["invalid_query"]);
+    expect(codesOf(reader.responses["403"])).toEqual(["business_finance_forbidden"]);
+    expect(codesOf(reader.responses["404"])).toEqual(["not_found"]);
+    expect(codesOf(reader.responses["409"])).toEqual(["business_finance_disabled"]);
+    expect(reader.responses["200"].headers["Cache-Control"].schema.enum).toEqual(["no-store"]);
+    expect(reader.description).toMatch(/^Company owners, deciders of the room that decides marketing and authorized agents/);
+    expect(reader.description).toContain("the name of a product the caller may not read");
+    // Decision 2 of the phase-3 integration: an unverified long-term read never stops the daily P&L feed. `reads` lists
+    // the connected, unarchived Adapty sources (`long-term-reads.ts`) with both times, and names the pull's activity row.
+    expect(reader.description).toContain("never changes the source's status, failure count or next pull");
+    expect(reader.description).toContain("that was connected and is not archived");
+    expect(reader.description).toContain("`readAt` and `failedAt` are the latest success and failure");
+    expect(reader.description).toContain("`business_finance.long_term_read_failed` `{ sourceId, code, failedAt }`");
+    expect(reader.description).toMatch(/Read-only: it settles no card and writes no activity row\.$/);
+  });
+
+  it("publishes the phase 3 refusal codes, bodies, queries and activity details", () => {
+    const { spec } = loadSpecRoutes();
+    const queryNames = (operation: { parameters?: Array<{ in: string; name: string; required: boolean }> }) =>
+      (operation.parameters ?? []).filter((parameter) => parameter.in === "query").map((parameter) => [parameter.name, parameter.required]);
+    const detailsOf = (response: any) => response.content["application/json"].schema.properties.details;
+
+    // The path's month answers 400 `invalid_query` on every month close route, and (decision 6 of the phase-3
+    // integration) a refused body `invalid_body`: every refusal of these routes carries a code.
+    expect(codesOf(spec.paths[closes].get.responses["400"])).toEqual(["invalid_query"]);
+    for (const [method, path] of phase3OwnerOperations.slice(1, 4)) {
+      expect(codesOf(spec.paths[path][method].responses["400"]), path).toEqual(["invalid_query", "invalid_body"]);
+      expect(detailsOf(spec.paths[path][method].responses["400"]).oneOf[1], path).toMatchObject({ required: ["code", "issues"] });
+    }
+    const close = spec.paths[`${closes}/close`].post;
+    expect(close.requestBody.required).toBe(false);
+    expect(close.requestBody.content["application/json"].schema).toMatchObject({ additionalProperties: false });
+    expect(codesOf(close.responses["409"])).toEqual(["month_closed", "previous_month_open", "month_not_ready"]);
+    expect(codesOf(close.responses["422"])).toEqual(["month_not_past", "fx_rate_missing"]);
+    const notReady = detailsOf(close.responses["409"]).oneOf[2];
+    expect(Object.keys(notReady.properties.missing.properties)).toEqual(["sources", "invoices", "storeReports", "inAppAds"]);
+    expect(detailsOf(close.responses["409"]).oneOf[1]).toMatchObject({ required: ["code", "month", "previousMonth"] });
+    expect(detailsOf(close.responses["422"]).oneOf[1]).toMatchObject({ required: ["code", "currency", "day"] });
+    expect(close.description).toContain("Activity: `business_finance.month_closed` `{ month, adjustments }`");
+    expect(close.description).toContain("month lock taken exclusive");
+    // Decision 4 of the phase-3 integration: a late store report corrects the first open month, never the closed one.
+    expect(close.description).toContain("store payout report that arrives after the close");
+    const reopen = spec.paths[`${closes}/reopen`].post;
+    expect(reopen.requestBody.required).toBe(true);
+    expect(reopen.requestBody.content["application/json"].schema).toMatchObject({ required: ["reason"], additionalProperties: false });
+    expect(codesOf(reopen.responses["409"])).toEqual(["next_month_closed"]);
+    expect(detailsOf(reopen.responses["409"])).toMatchObject({ required: ["code", "month", "nextMonth"] });
+    expect(reopen.description).toContain("`business_finance.month_reopened` `{ month }`, plus `foldedAdjustments`");
+    const dismiss = spec.paths[`${closes}/reminders/{recurringKey}/dismiss`].post;
+    expect(dismiss.requestBody.required).toBe(false);
+    expect(codesOf(dismiss.responses["409"])).toEqual(["month_closed"]);
+    expect(dismiss.responses["404"].description).toContain("not one the month expects");
+    // H11: the recurring key holds the vendor's slug, so the activity row names the category only.
+    expect(dismiss.description).toContain("`business_finance.reminder_dismissed` `{ month, category }`");
+    expect(spec.paths[closes].get.description).toContain("`closeBlocker`");
+
+    const cash = spec.paths[`${root}/cash`].get;
+    expect(queryNames(cash)).toEqual([["month", false], ["scenario", false]]);
+    expect(cash.parameters).toContainEqual({ name: "scenario", in: "query", required: false, schema: { type: "string", enum: ["approved", "proposal"] } });
+    expect(codesOf(cash.responses["400"])).toEqual(["invalid_query"]);
+    expect(codesOf(cash.responses["409"])).toEqual(["cash_balance_missing"]);
+    expect(detailsOf(cash.responses["409"]).properties.reason.enum).toEqual(["balance_after_month"]);
+    expect(cash.description).toContain("system actor `business-finance-decisions`");
+    expect(cash.description).toMatch(/Read-only apart from settling ended cards; no activity row\.$/);
+    const balance = spec.paths[`${root}/cash/balance`].put;
+    expect(balance.requestBody.required).toBe(true);
+    expect(balance.requestBody.content["application/json"].schema).toMatchObject({ required: ["amountCents", "day"], additionalProperties: false });
+    expect(codesOf(balance.responses["400"])).toEqual(["invalid_body", "cash_balance_day_out_of_range"]);
+    expect(detailsOf(balance.responses["400"]).oneOf[1]).toMatchObject({ required: ["code", "field", "min", "max"] });
+    expect(balance.description).toContain("Activity: `business_finance.cash_balance_set` `{ day }`, never the amount");
+    expect(queryNames(spec.paths[longTerm].get)).toEqual([["month", false], ["projectId", false], ["areaId", false]]);
+
+    // Phase 3 on the phase 1b ledger routes: closed months book adjustments, and every writer holds the month lock.
+    const rates = spec.paths[`${root}/fx-rates`].put.description;
+    for (const text of ["`adjustedEntries`", "month lock (shared)"]) expect(rates, text).toContain(text);
+    expect(spec.paths[`${root}/entries`].post.description).toContain("month lock (shared)");
+    expect(spec.paths[`${root}/entries/{entryId}/void`].post.description).toContain("month lock (shared)");
+    // A device batch never changes a closed month's row either (§6.6.6 step 6): the answer counts the adjustments.
+    const ingest = spec.paths[`${root}/device/ingest`].post.description;
+    for (const text of ["a ledger row of a closed month never changes", "`ledger.adjusted`", "month lock (shared)"]) expect(ingest, text).toContain(text);
+    // The area writers' attach of earlier ad spend leaves a closed month's rows alone (`ledger-default-area.ts`).
+    for (const [method, path] of [["post", `${root}/areas`], ["post", `${root}/areas/apply-template`], ["patch", `${root}/areas/{areaId}`]] as const) {
+      expect(spec.paths[path][method].description, `${method} ${path}`).toContain("A closed month's rows stay as they are; the attach holds the company's month lock (shared)");
+    }
+    // Decisions 3 and 5 of the phase-3 integration: a campaign's spend move holds the month lock, and a partial
+    // `cashSettings` keeps the stored keys it leaves out.
+    expect(spec.paths[`${root}/campaigns/{campaignId}`].patch.description).toContain("month lock (shared)");
+    expect(spec.paths[`${root}/settings`].put.description).toContain("A partial `cashSettings` merges into the stored one");
+  });
+
+  it("keeps every finance operation out of failure logs (§12.3)", () => {
+    const { spec } = loadSpecRoutes();
+    const paths = Object.keys(spec.paths).filter((path) => path.includes("/business-finance"));
+    expect(paths).toEqual(expect.arrayContaining([`${root}/entries`, `${root}/summary`, "/api/me/business-finance/summary"]));
+    // Phase 2: the roadmap-item money routes sit under the company finance root too, so the same rule covers them.
+    expect(paths).toEqual(expect.arrayContaining([
+      ...phase2Readers.map(([, path]) => path),
+      ...phase2Writers.map(([, path]) => path),
+      stops,
+      // Phase 3: the month close, the cash view and beyond 60 days sit under the company finance root too.
+      ...phase3OwnerOperations.map(([, path]) => path),
+      longTerm,
+    ]));
+    for (const path of paths) {
+      const url = `${path.replace(/\{[^}]+\}/g, "00000000-0000-4000-8000-000000000001")}?month=2026-11`;
+      expect(isPrivateBusinessFinanceHttpRequest(url), path).toBe(true);
+      for (const method of Object.keys(spec.paths[path])) {
+        expect(isSecretSensitiveHttpRequest(method.toUpperCase(), url), `${method} ${path}`).toBe(true);
+      }
+    }
   });
 });

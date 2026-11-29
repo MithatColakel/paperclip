@@ -49,6 +49,8 @@ const SECRET_SENSITIVE_HTTP_PATHS = [
   /^\/api\/me\/ai-accounts(?:\/|$)/i,
   /^\/api\/instance\/ai-accounts(?:\/|$)/i,
   /^\/api\/instance\/ai-hosts\/[^/]+\/accounts(?:\/|$)/i,
+  // Fork (finance): the routes that take or read a source's API key (doc/business-finance.md §12.3).
+  /^\/api\/companies\/[^/]+\/business-finance\/sources\/[^/]+\/(?:connect|test)(?:\/|$)/i,
 ];
 const SECRET_SENSITIVE_HTTP_METHODS = new Set(["POST", "PUT", "PATCH"]);
 
@@ -65,6 +67,17 @@ export function isPrivateAgentObservabilityHttpRequest(url: string | undefined):
   if (!url) return false;
   const pathname = normalizePath(url).replace(/^https?:\/\/[^/]*/i, "");
   return /^\/api\/companies\/[^/]+\/observability(?:\/|$)/i.test(pathname);
+}
+
+/**
+ * Fork (finance): finance bodies and errors carry the company's money figures (ingest rows, ledger lines,
+ * budgets), so every finance route, including the device routes and rejected or unknown paths, keeps them out
+ * of failure logs (doc/business-finance.md §12.3).
+ */
+export function isPrivateBusinessFinanceHttpRequest(url: string | undefined): boolean {
+  if (!url) return false;
+  const pathname = normalizePath(url).replace(/^https?:\/\/[^/]*/i, "");
+  return /^\/api\/(?:companies\/[^/]+|me)\/business-finance(?:\/|$)/i.test(pathname);
 }
 
 /** Muse OAuth and worker payloads stay private even on malformed/rejected paths. */
@@ -118,6 +131,9 @@ export function isSecretSensitiveHttpRequest(
   // Custom OTLP header values are arbitrary credentials, including on rejected
   // methods or malformed subpaths. Named-field redaction cannot identify them.
   if (isPrivateAgentObservabilityHttpRequest(url)) return true;
+  // Fork (finance): a database or validation error can echo submitted figures (Drizzle puts the query
+  // parameters in its message), so failed finance requests keep only generic error metadata.
+  if (isPrivateBusinessFinanceHttpRequest(url)) return true;
   // Avatar uploads and dedicated Dot MCP calls may contain private image bytes.
   if (url && /^(?:\/mcp\/runner(?:\/|$)|\/api\/companies\/[^/]+\/agents\/[^/]+\/avatar(?:\/|$))/i.test(normalizePath(url).replace(/^https?:\/\/[^/]*/i, ""))) return true;
   if (!method || !url) return false;

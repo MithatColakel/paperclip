@@ -1,0 +1,482 @@
+{
+  "financeTabs": {
+    "verdicts": {
+      "profitable": "Kârlı",
+      "borderline": "Sınırda",
+      "losing": "Zararda",
+      "early": "Erken"
+    },
+    "ratioBars": {
+      "title": "Her 1 $ kaç $ getirdi",
+      "age": "{{days}} günde",
+      "label": "Her 1 $ için 7 günde {{d7}}, 30 günde {{d30}}, 60 günde {{d60}} geldi. Hedef {{target}}.",
+      "target": "Çubuğun sağ ucundaki kesikli çizgi hedef: {{target}}."
+    },
+    "campaign": {
+      "tab": "Para",
+      "loadError": "Kampanyanın parası okunamadı",
+      "tiles": {
+        "label": "Kampanyanın parası",
+        "budget": "Kampanya bütçesi",
+        "budgetNone": "Bu kampanyanın onaylı bütçesi yok",
+        "budgetStatus": {
+          "approved": "Hazırlık için · onaylı",
+          "requested": "Hazırlık için · onay bekliyor",
+          "draft": "Hazırlık için · taslak",
+          "rejected": "Son istek reddedildi",
+          "superseded": "Yerine yenisi geldi"
+        },
+        "cost": "Harcanan",
+        "costOver": "Bütçeyi {{amount}} aştı",
+        "costUse": "Bütçenin {{percent}} kadarı · {{amount}} kaldı",
+        "costParts": "Elle girilen {{manual}} · ajan maliyeti {{agent}}",
+        "costAdOutside": "reklam harcaması {{amount}} kampanya bütçesine sayılmaz",
+        "revenue": {
+          "net": "Gelir (elinize geçen)",
+          "gross": "Gelir (brüt satış)",
+          "plain": "Gelir"
+        },
+        "revenueNoScreen": "Kampanyaya bağlı ekran yok; gelir ölçülmüyor",
+        "revenuePeriod": "{{days}} · kampanya ekranlarından",
+        "revenueNone": "Henüz gelir yok",
+        "ratio": "Harcanan her 1 $",
+        "ratioValue": "{{ratio}} getirdi",
+        "target": "Hedef {{ratio}}",
+        "paybackOn": "{{day}}. günde geri döndü",
+        "notBack": "henüz geri dönmedi",
+        "ratioNone": "Maliyet ya da gelir yok; oran hesaplanmadı"
+      },
+      "chart": {
+        "title": "Gelir: gün gün",
+        "modes": "Görünüm",
+        "mode": {
+          "total": "Toplam gelir",
+          "extra": "Ek gelir (tahmini)"
+        },
+        "pending": "bekleniyor",
+        "dayPending": "{{day}}: bekleniyor",
+        "dayValue": "{{day}}: {{amount}}",
+        "empty": "Bu kampanya için gün gün gelir yok.",
+        "noRevenue": "Henüz ölçülmüş bir gün yok.",
+        "noteTotal_one": "{{count}} günde {{amount}} geldi. Kesikli çizgi, kampanya olmasaydı beklenen günlük gelirdir.",
+        "noteTotal_other": "{{count}} günde {{amount}} geldi. Kesikli çizgi, kampanya olmasaydı beklenen günlük gelirdir.",
+        "noteTotalNoBaseline_one": "{{count}} günde {{amount}} geldi.",
+        "noteTotalNoBaseline_other": "{{count}} günde {{amount}} geldi.",
+        "noteExtra_one": "Kampanya olmasaydı beklenene göre {{count}} günde yaklaşık {{amount}} ek gelir. Bu bir tahmindir.",
+        "noteExtra_other": "Kampanya olmasaydı beklenene göre {{count}} günde yaklaşık {{amount}} ek gelir. Bu bir tahmindir.",
+        "baseline": "Kampanyadan önceki 7 gün: günde ortalama {{amount}}",
+        "truncated": "Kampanya uzun sürdüğü için grafik {{from}} tarihinden başlıyor; kutucuklardaki toplamlar bütün kampanyayı kapsar."
+      },
+      "cost": {
+        "title": "Maliyetin dökümü",
+        "tasks_one": "Kampanyaya bağlı {{count}} görev",
+        "tasks_other": "Kampanyaya bağlı {{count}} görev",
+        "manual_one": "{{count}} elle giriş",
+        "manual_other": "{{count}} elle giriş",
+        "and": " ve ",
+        "empty": "Bu kampanyaya bağlı maliyet yok.",
+        "item": "Kalem",
+        "amount": "Tutar",
+        "source": "Nereden geldi",
+        "note": "Açıklama",
+        "agentSource": "Otomatik · Paperclip",
+        "manualBy": "Elle · {{name}}",
+        "manualSource": "Elle",
+        "adSource": "Otomatik · reklam paneli",
+        "lineTasks_one": "{{count}} görev",
+        "lineTasks_other": "{{count}} görev",
+        "lineArea": "{{area}} bütçesine sayılır",
+        "total": "Toplam",
+        "areasCount": "Alan bütçelerine yalnız elle girilen {{amount}} sayılır",
+        "areasNone": "Alan bütçelerine sayılan harcama yok",
+        "areasCountWithAds": "Alan bütçelerine {{amount}} sayılır: elle girilen {{manual}} ve bağlı reklam kampanyalarının harcaması {{ad}}",
+        "footnote": "Ajan maliyeti, kampanyaya doğrudan bağlı görevlerin çalışma kayıtlarından kendiliğinden toplanır; kimse elle yazmaz. Alt görevler sayılmaz ve ajan maliyeti hiçbir alanın bütçesine eklenmez.",
+        "adFootnote": "Reklam satırları, bu kampanyaya bağlı reklam kampanyalarının kampanya günlerindeki harcamasıdır: toplama ve hükme girer, kampanya bütçesinin kullanımına girmez; her biri kendi alanının bütçesine sayılır."
+      },
+      "products": {
+        "title": "Gelir: ürünlere göre",
+        "empty": "Henüz ürüne göre gelir yok.",
+        "total": "Toplam"
+      },
+      "verdict": {
+        "title": "Hüküm",
+        "perDollar": "her 1 $ → {{ratio}}",
+        "target": "Hedef",
+        "noTarget": "yazılmadı",
+        "today": "Bugün",
+        "extra": "Yalnız ek gelire göre",
+        "payback": "Geri ödeme",
+        "paybackDay": "{{day}}. günde",
+        "noPayback": "henüz dönmedi",
+        "aboveTarget": "Hedefin üstünde",
+        "belowTarget": "Hedefin altında",
+        "rule": "Hüküm, reklam kampanyalarıyla aynı kurala göre verilir: toplam gelir kampanyanın toplam maliyetine (elle girilen giderler, ajan maliyeti ve bağlı reklam harcaması) bölünür. Kampanyanın kendi hedefi hükmün yanında gösterilir; hükmü değiştirmez.",
+        "ruleEarly": "Kampanya henüz yeni ya da maliyeti az olduğu için hüküm Erken; ilk hüküm, Getiri'deki kurala göre gün sayısı ve harcama yetince gelir. Kampanyanın kendi hedefi hükmün yanında gösterilir."
+      },
+      "method": {
+        "title": "Nasıl ölçülüyor",
+        "revenueHead": "Gelir:",
+        "revenue": {
+          "net": "Kampanyaya bağlı ekranlardan yapılan satışlar (Adapty); vergi, iadeler ve mağaza payı düşülmüş.",
+          "gross": "Kampanyaya bağlı ekranlardan yapılan satışlar (Adapty); mağaza payı ve vergi düşülmeden, brüt.",
+          "plain": "Kampanyaya bağlı ekranlardan yapılan satışlar (Adapty)."
+        },
+        "extraHead": "Ek gelir:",
+        "extra": "Kampanyadan önceki 7 günün günlük yeni abonelik gelirine göre fark (günde {{amount}}). Tahmindir.",
+        "extraNone": "Kampanyadan önceki günlerin geliri olmadığı için ek gelir hesaplanmadı.",
+        "costHead": "Maliyet:",
+        "cost": "Kampanyaya bağlı elle girilen giderler ve kampanyanın görevlerinde çalışan ajanların maliyeti.",
+        "cautionHead": "Dikkat:",
+        "caution": "Kampanya, zaten abone olacak kişileri öne çekmiş olabilir; ek gelir bu yüzden tahmindir."
+      },
+      "decisions": {
+        "title": "Para kararları",
+        "none": "Bu kampanyada bekleyen para kararı yok.",
+        "budgetApprovedBy": "Bütçe {{day}} tarihinde onaylandı ({{name}}).",
+        "budgetApproved": "Bütçe {{day}} tarihinde onaylandı.",
+        "kinds": {
+          "budget_request": "Bütçe isteği",
+          "budget_overrun": "Bütçe aşımı",
+          "campaign_stop": "Durdurma kararı",
+          "connection_request": "Bağlantı isteği"
+        },
+        "open": "Kartı aç",
+        "center": "Karar merkezini aç"
+      },
+      "next": {
+        "title": "Sonra ne olacak",
+        "endsOn": "{{day}}: Kampanya biter.",
+        "endsText": "Kalan günlerin geliri ölçüldükçe eklenir."
+      },
+      "budget": {
+        "title": "Kampanya bütçesi",
+        "pill": {
+          "approved": "Onaylı",
+          "requested": "Onay bekliyor",
+          "draft": "Taslak",
+          "rejected": "Reddedildi",
+          "superseded": "Eski bütçe",
+          "none": "Bütçe yok"
+        },
+        "state": {
+          "approved": "Onaylı bütçe {{amount}}.",
+          "requestedOwner": "{{amount}} tutarındaki istek senin onayını bekliyor.",
+          "requestedOther": "{{amount}} tutarındaki istek şirketin sahibinin onayını bekliyor.",
+          "draft": "Taslak {{amount}}; henüz onaylı bir bütçe yok.",
+          "rejected": "Son istek ({{amount}}) reddedildi; onaylı bir bütçe yok.",
+          "superseded": "Gösterilen bütçenin ({{amount}}) yerine yenisi geldi.",
+          "none": "Bu kampanyanın bütçesi yok."
+        },
+        "approvedOn": "{{day}} tarihinde onaylandı.",
+        "approvedOnBy": "{{day}} tarihinde onaylandı ({{name}}).",
+        "requestWaiting": "Bütçe isteği kartı cevap bekliyor.",
+        "newRequestWaitingOwner": "Yeni bir bütçe isteği senin onayını bekliyor.",
+        "newRequestWaitingOther": "Yeni bir bütçe isteği şirketin sahibinin onayını bekliyor.",
+        "openRequestCard": "İstek kartını aç",
+        "openCard": "Kartı aç",
+        "archived": "Kampanya arşivlendi: bütçesi değiştirilemez, istenemez ve taslağı kaydedilemez.",
+        "covers": "Kampanya bütçesi hazırlık içindir: elle girilen giderler ve ajan maliyeti bu bütçeden düşer. Bağlı reklam kampanyalarının harcaması kendi alanının bütçesine sayılır.",
+        "mode": {
+          "set": "Bütçeyi sen belirlersin; kaydedince hemen geçerli olur, kart açılmaz.",
+          "request": "Kampanya bütçesini şirketin sahibi onaylar: istek, sahibe bir karar kartı olarak gider."
+        },
+        "blocked": {
+          "set": "Açık bir bütçe isteği var. Bütçeyi değiştirmek için önce kartı Karar merkezinde cevapla.",
+          "request": "Bu kampanya için açık bir bütçe isteği var. Yeni bir istek, kart cevaplanınca açılabilir."
+        },
+        "actions": {
+          "set": "Bütçeyi belirle",
+          "change": "Bütçeyi değiştir",
+          "request": "Bütçe iste",
+          "cancel": "Vazgeç",
+          "saveDraft": "Taslak olarak kaydet",
+          "submitSet": "Bütçeyi kaydet",
+          "submitRequest": "Karar kartını aç",
+          "saving": "Kaydediliyor…"
+        },
+        "fromDraft": "Kayıtlı taslaktan dolduruldu.",
+        "liveDraft": "Kayıtlı bir taslak da var: {{amount}}.",
+        "liveDraftAgent": "{{name}} bir taslak önerdi: {{amount}}.",
+        "liveDraftUse": "Bütçe formu bu tutarla açılır.",
+        "fields": {
+          "amountSet": "Yeni bütçe",
+          "amountRequest": "İstenen bütçe",
+          "amountPlaceholder": "örnek: 600",
+          "amountToday": "Bugünkü onaylı bütçe {{amount}}.",
+          "amountFirst": "Kampanyanın ilk bütçesi.",
+          "note": "Not (isteğe bağlı)",
+          "noteHelp": "Bütçenin yanında kayıtlı kalır.",
+          "reason": "Neden",
+          "reasonHelp": "Sade yaz. Şirketin sahibi bunu kartın Neden satırında okur."
+        },
+        "problems": {
+          "amount": {
+            "empty": "Tutarı yaz.",
+            "invalid": "Tutarı rakamla yaz, örneğin 600 ya da 1.250,50.",
+            "zero": "İstenen bütçe sıfırdan büyük olmalı.",
+            "same": "Bu tutar zaten onaylı bütçe."
+          },
+          "text": {
+            "empty": "Nedeni yaz; kart bunu şirketin sahibine gösterir.",
+            "tooLong": "En çok 1.000 karakter yazılabilir."
+          },
+          "form": "Form gönderilemedi: alanlardan biri okunamadı. Sayfayı yenileyip yeniden dene."
+        },
+        "done": {
+          "set": "Bütçe kaydedildi: {{amount}}. Hemen geçerli.",
+          "request": "Kart açıldı ({{amount}}); şirketin sahibi Karar merkezinde cevaplar.",
+          "draft": "Taslak kaydedildi: {{amount}}."
+        },
+        "refusals": {
+          "requestOpenOwner": "Bu kampanya için açık bir bütçe isteği zaten var; önce kartı Karar merkezinde cevapla.",
+          "requestOpenOther": "Bu kampanya için açık bir bütçe isteği zaten var; kart cevaplanınca yeni istek açılabilir."
+        }
+      }
+    },
+    "settings": {
+      "title": "Gelir ekranları ve hedef",
+      "subtitle": "Kampanyanın geliri bu Adapty ekranlarının satışlarıdır.",
+      "edit": "Değiştir",
+      "savedWhat": "Kaydedildi: {{target}} · {{screens}}.",
+      "savedTarget": "hedef her 1 $ için en az {{ratio}}",
+      "savedNoTarget": "hedef yok",
+      "savedScreens_one": "{{count}} ekran",
+      "savedScreens_other": "{{count}} ekran",
+      "savedNoScreens": "ekran yok",
+      "savedTargetNoBudget": "Kampanyanın henüz bütçesi yok; hedef ilk bütçesine de yazılır.",
+      "targetValue": "Hedef: harcanan her 1 $ en az {{ratio}} getirsin.",
+      "targetNone": "Kampanyanın kendi hedefi yazılmadı.",
+      "screensNone": "Kampanyaya bağlı ekran yok; gelir ölçülmüyor.",
+      "screensList": "Kampanyanın ekranları",
+      "screenLine": "{{filter}} · {{id}} · {{source}}",
+      "savedSource": "Kayıtlı Adapty kaynağı",
+      "filters": {
+        "placement_id": "Yerleşim (placement)",
+        "paywall_id": "Paywall",
+        "flow_id": "Akış (flow)"
+      },
+      "screenRow": "Ekran {{index}}",
+      "source": "Adapty kaynağı",
+      "sourcePick": "Kaynak seç",
+      "filter": "Ekran türü",
+      "externalId": "Adapty kimliği",
+      "label": "Ekranın adı",
+      "removeScreen": "Ekranı kaldır",
+      "target": "Hedef: harcanan her 1 $ en az kaç $ getirsin?",
+      "targetHelp": "1,20 gibi bir oran yaz; boş bırakırsan hedef silinir.",
+      "targetNoBudget": "Kampanyanın henüz bütçesi yok: hedef şimdi kaydedilir ve hükmün yanında gösterilir; ilk bütçe (taslak, istek ya da onay) bu hedefi alır.",
+      "problems": {
+        "target": "Sıfırdan büyük, en fazla dört ondalıklı bir oran yaz (1,20 gibi).",
+        "sourceId": {
+          "required": "Bir Adapty kaynağı seç."
+        },
+        "externalId": {
+          "required": "Adapty'deki kimliği yaz.",
+          "invalid": "Kimlik 1–64 harf, rakam, nokta, alt çizgi, iki nokta ya da tireden oluşur.",
+          "duplicate": "Bu ekran listede zaten var."
+        },
+        "label": {
+          "required": "Ekrana bir ad ver.",
+          "tooLong": "Ad en fazla 80 karakter olur."
+        }
+      },
+      "screens": "Ekranlar",
+      "screensHelp": "Adapty panelindeki yerleşim, paywall ya da akış kimliğini yaz. En fazla 10 ekran; kaydedince liste bununla değişir.",
+      "sourcesError": "Adapty kaynakları okunamadı: {{reason}}",
+      "noSourcesOwner": "Bu şirkette Adapty kaynağı yok; önce Finans › Kaynaklar sayfasından Adapty'yi bağla.",
+      "noSourcesOther": "Seçilebilecek Adapty kaynağı yok; kaynakları şirketin sahibi bağlar.",
+      "addScreen": "Ekran ekle",
+      "screensMax_one": "En fazla {{count}} ekran eklenebilir.",
+      "screensMax_other": "En fazla {{count}} ekran eklenebilir.",
+      "nothingChanged": "Değişiklik yok.",
+      "cancel": "Vazgeç",
+      "saving": "Kaydediliyor…",
+      "save": "Kaydet",
+      "refusals": {
+        "screenInOtherCampaign": "Ekran {{index}} başka bir kampanyaya bağlı; önce o kampanyanın ekranlarından çıkar. Hiçbir şey kaydedilmedi; yazdıkların formda duruyor.",
+        "notAScreen": "Ekran {{index}}: bu kimlik bu kaynakta bir ekran değil, bir reklam kampanyası. Hiçbir şey kaydedilmedi; yazdıkların formda duruyor.",
+        "budgetMissing": "Hedef kampanyanın bütçesiyle birlikte yazılır; önce Kampanya bütçesi bölümünden bütçeyi belirle, iste ya da taslak kaydet."
+      }
+    },
+    "room": {
+      "tab": "Para",
+      "title": "Pazarlamanın parası",
+      "subtitle": "Bütçeden ne kaldı, harcanan para geri geliyor mu?",
+      "loading": "Yükleniyor…",
+      "or": "veya",
+      "asideLabel": "Kararlar ve açıklamalar",
+      "tiles": {
+        "label": "Özet",
+        "spent": "Bu ay harcanan",
+        "spentMonth": "{{month}} harcaması",
+        "spentNote": "{{plan}} planın {{percent}} kadarı",
+        "noPlan": "Onaylı bütçe yok",
+        "forecast": "Ay sonu tahmini",
+        "monthEnd": "Ay sonu",
+        "forecastOver_one": "plan {{plan}} · {{count}} alan bütçesini aşacak",
+        "forecastOver_other": "plan {{plan}} · {{count}} alan bütçesini aşacak",
+        "forecastOverPast_one": "plan {{plan}} · {{count}} alan bütçesini aştı",
+        "forecastOverPast_other": "plan {{plan}} · {{count}} alan bütçesini aştı",
+        "forecastWithin": "plan {{plan}} · plan içinde",
+        "return30": "30 günde her 1 $ ortalama",
+        "return30Note": "{{month}} · kampanyalara bağlı reklam harcaması {{amount}}",
+        "returnsUnavailable": "Getiri okunamadı",
+        "budgetUnavailable": "Bütçe okunamadı",
+        "loss": "Zararda duran harcama",
+        "lossNone": "Zararda kampanya yok",
+        "lossMany_one": "{{count}} kampanya · {{waiting}} karar bekliyor",
+        "lossMany_other": "{{count}} kampanya · {{waiting}} karar bekliyor",
+        "lossWaiting": "karar senden bekleniyor",
+        "lossStopped": "durdurma kararı verildi",
+        "lossKept_one": "{{count}} gün sonra yeniden ölçülür",
+        "lossKept_other": "{{count}} gün sonra yeniden ölçülür",
+        "lossKeptUntil": "{{day}} tarihinde yeniden ölçülür",
+        "lossNoCard": "durdurma kartı açılmadı"
+      },
+      "budget": {
+        "loadError": "Bütçe okunamadı",
+        "title": "Bu ayın bütçesi",
+        "titleMonth": "{{month}} bütçesi",
+        "subtitle_one": "{{month}} · {{count}} pazarlama alanı · harcanan / planlanan",
+        "subtitle_other": "{{month}} · {{count}} pazarlama alanı · harcanan / planlanan",
+        "openBudget": "Bütçe'de aç",
+        "changeBudget": "Bütçeyi değiştir",
+        "request": "Bütçe isteği",
+        "areasLabel": "Pazarlama alanları",
+        "monthEnd": "Ay sonu {{amount}}",
+        "forecast": "Ay sonu tahmini {{amount}}",
+        "filledOn": "{{day}} tarihinde doldu",
+        "fillsOn": "{{day}} tarihinde dolar",
+        "noSpendYet": "henüz harcama yok",
+        "missing_one": "{{count}} gün eksik; tahminle dolduruldu",
+        "missing_other": "{{count}} gün eksik; tahminle dolduruldu",
+        "barLabel": "{{spent}} harcandı, plan {{plan}}. {{forecast}}",
+        "barLabelNoPlan": "{{spent}} harcandı; bütçe yok",
+        "noPlanFigures": "{{spent}} · bütçe yok",
+        "total": "Toplam",
+        "totalBarLabel": "Toplam {{spent}} harcandı, plan {{plan}}, ay sonu tahmini {{forecast}}",
+        "withinPlan": "toplam plan içinde",
+        "overPlan": "toplam planı {{amount}} aşıyor",
+        "areasOver_one": "{{count}} alan aşacak",
+        "areasOver_other": "{{count}} alan aşacak",
+        "estimated": "Tahmini",
+        "unmapped": "Bir alana bağlanmamış reklam harcaması: {{amount}} (toplama girmez).",
+        "legendSpent": "Harcanan",
+        "legendWarn": "Uyarı sınırı geçildi",
+        "legendOver": "Tahmin bütçeyi aşıyor",
+        "legendElapsed": "Dikey çizgi: ayın geçen kısmı ({{percent}})",
+        "proposal": "{{month}} için önerilen toplam {{amount}}.",
+        "waitingOwner": "{{area}}: {{amount}} senin onayını bekliyor.",
+        "waitingOther": "{{area}}: {{amount}} şirketin sahibinin onayını bekliyor."
+      },
+      "returns": {
+        "loadError": "Getiri okunamadı",
+        "title": "Yayında olanlar: kârlı mı?",
+        "target": "Hedef: {{days}} günde her 1 $ en az {{ratio}} geri gelsin.",
+        "openReturns": "Getiri'de aç",
+        "empty": "{{month}} içinde harcaması olan kampanya yok.",
+        "name": "Ad",
+        "spend": "Harcama",
+        "ratioHeader": "{{days}} günde her 1 $ için",
+        "verdict": "Hüküm",
+        "advice": {
+          "header": "Öneri",
+          "decisionOpen": "Karar bekliyor",
+          "stopped": "Durduruldu",
+          "kept": "İzle",
+          "stop": "Durdur",
+          "review": "Gözden geçir",
+          "watch": "İzle",
+          "continue": "Devam",
+          "wait": "Bekle"
+        },
+        "adviceNote": {
+          "openCard": "kartı gör",
+          "stopDecided": "durdurma kararı verildi",
+          "cooldown_one": "{{count}} gün sonra yeniden ölçülür",
+          "cooldown_other": "{{count}} gün sonra yeniden ölçülür",
+          "noCard": "durdurma kartı açılmadı",
+          "cardsOff": "durdurma kartları Ayarlar'da kapalı",
+          "keptUntil": "{{day}} tarihinde yeniden ölçülür",
+          "brandSearch": "dikkat: bir kısmı zaten gelirdi",
+          "verdictOn": "hüküm {{day}} tarihinde"
+        },
+        "and": " ve ",
+        "allProducts": "bütün ürünler",
+        "productsHidden_one": "görme iznin olmayan {{count}} ürün",
+        "productsHidden_other": "görme iznin olmayan {{count}} ürün",
+        "paperclipCampaign": "Kampanya",
+        "campaignCost": "kampanyanın toplam maliyeti",
+        "brandSearch": "Dikkat",
+        "brandSearchHint": "Uygulamanın adını arayanları topluyor; bir kısmı reklamsız da gelirdi.",
+        "stoppedMark": "Durduruldu (karar)",
+        "note": {
+          "totalMethod": "tek tek ölçülemez · toplam yöntemle tahmini",
+          "revenue": "gelir {{amount}}",
+          "age_one": "{{count}} gündür yayında",
+          "age_other": "{{count}} gündür yayında",
+          "ageWith7_one": "{{count}} gündür yayında · 7 günde {{ratio}}",
+          "ageWith7_other": "{{count}} gündür yayında · 7 günde {{ratio}}",
+          "payback": "{{day}}. günde geri döndü",
+          "noPayback": "{{days}} günde dönmüyor"
+        },
+        "summarySpend": "{{month}} · kampanyalara bağlı reklam harcaması {{amount}}",
+        "summaryReturn": "30 günde her 1 $ ortalama {{ratio}} getirdi",
+        "summaryReturnNone": "30 günlük ortalama henüz yok",
+        "summaryVerdicts": "hükümler: {{profitable}} Kârlı, {{borderline}} Sınırda, {{losing}} Zararda, {{early}} Erken",
+        "sourceNoData": "{{source}} kaynağından henüz veri gelmedi; bu kaynağın kampanyalarına hüküm verilemiyor.",
+        "sourceError": "{{source}} hata veriyor; bu kaynağın kampanyalarında hüküm son gelen veriyle hesaplanıyor.",
+        "sourceLate": "{{source}} verisi gecikti: {{days}} eksik. Bu kaynağın kampanyalarında hüküm son gelen veriyle hesaplanıyor.",
+        "sourceLateNoDays": "{{source}} verisi gecikti. Bu kaynağın kampanyalarında hüküm son gelen veriyle hesaplanıyor."
+      },
+      "decisions": {
+        "title": "Senden beklenen karar",
+        "countWithDeciders_one": "{{count}} karar · {{names}} ya da şirketin sahibi, ilk cevap geçerli",
+        "countWithDeciders_other": "{{count}} karar · {{names}} ya da şirketin sahibi, ilk cevap geçerli",
+        "count_one": "{{count}} karar · ilk cevap geçerli",
+        "count_other": "{{count}} karar · ilk cevap geçerli",
+        "none": "Bekleyen para kararın yok",
+        "loadError": "Kararlar okunamadı: {{reason}}",
+        "linkError": "Bir pazarlama kartının durdurma kartı olup olmadığı okunamadı: {{reason}} Kart Karar merkezinde görünür.",
+        "areaTargetsFailed": "Alanların kendi hedefleri okunamadı; çubuklar şirketin hedefine ({{ratio}}) göre çizildi.",
+        "stopCards": "Durdurma kartları",
+        "budgetCards": "Bütçe kartları",
+        "open": "Karar merkezinde aç",
+        "center": "Bütün kararları Karar merkezinde aç"
+      },
+      "here": {
+        "title": "Burada ne var?",
+        "owner": "Burada pazarlama bütçesi ve getirisi var. Şirketin toplam kâr-zararı Finans › Genel bakış sayfasında.",
+        "other": "Şirketin toplam kâr-zararını yalnız sahip görür. Burada pazarlama bütçesi ve getirisi var.",
+        "openOverview": "Genel bakışı aç",
+        "requestLeadOwner": "Bütçeyi değiştirmek istersen:",
+        "requestLeadOther": "Bütçe artışı istersen:"
+      },
+      "who": {
+        "title": "Kim ne yapar?",
+        "heads": {
+          "budget": "Bütçeyi onaylar",
+          "marketing": "Pazarlama kararını verir",
+          "stop": "Durdurma kartını açar",
+          "numbers": "Rakamları getirir"
+        },
+        "budgetOwner": "Sen (şirketin sahibi). Bütçe istekleri sana kart olarak gelir.",
+        "budgetOther": "Şirketin sahibi. Bütçe isteğin ona kart olarak gider.",
+        "marketing": "{{names}}. İlk cevap geçerli; şirketin sahibi de cevaplayabilir.",
+        "marketingOwners": "Odada karar veren yok; şirketin sahibi karar verir.",
+        "stop": "Getiri'de bir kampanya Zararda olunca şirketin sahibi, pazarlama karar verenleri ya da yetkili bir ajan açar.",
+        "numbers": "Gelir ve abone: Paperclip her sabah Adapty'den çeker. Reklam harcaması: her uygulamanın kendi Mac'i her sabah {{time}} UTC saatinde gönderir."
+      },
+      "verdicts": {
+        "title": "Hüküm ne demek?",
+        "rules": {
+          "profitable": "{{days}} günde {{min}} ve üstü",
+          "borderline": "{{low}} ve üstü, {{high}} altı",
+          "losing": "{{low}} altı",
+          "early": "Kampanya {{early}} günden yeniyse, harcaması {{spend}} altındaysa ya da {{days}} günlük değeri henüz yoksa"
+        },
+        "footnote": "Sağdaki sayı: {{month}} içinde o hükümde kaç iş var."
+      }
+    }
+  }
+}

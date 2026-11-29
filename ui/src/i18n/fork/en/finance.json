@@ -1,0 +1,718 @@
+{
+  "finance": {
+    "nav": {
+      "menuRow": "Finance",
+      "setup": "Set up Finance"
+    },
+    "issueOrigin": {
+      "business_finance_device_setup": "Finance setup",
+      "business_finance_device_recheck": "Finance check",
+      "business_finance_card": "Finance decision",
+      "title": "This task was opened from Finance › Sources at the owner's request.",
+      "cardTitle": "This task carries a Finance decision card; the card is answered in the Decision Center."
+    },
+    "header": {
+      "title": "Finance",
+      "currency": "Currency: US dollar ($)",
+      "period": "Period: {{period}}",
+      "periodMenu": "Choose a period",
+      "sections": "Finance sections",
+      "counts": {
+        "sources_one": "{{count}} source needs attention",
+        "sources_other": "{{count}} sources need attention",
+        "budget_one": "{{count}} area will overrun",
+        "budget_other": "{{count}} areas will overrun",
+        "returns_one": "{{count}} open stop card",
+        "returns_other": "{{count}} open stop cards"
+      }
+    },
+    "tabs": {
+      "overview": { "label": "Overview", "subtitle": "The company's income, costs and profit this month" },
+      "budget": { "label": "Budget", "subtitle": "How much each area has, and how much of it is spent" },
+      "returns": { "label": "Returns", "subtitle": "Whether each campaign and channel earns back what it spends" },
+      "cash": { "label": "Cash", "subtitle": "What will come into the account, and what will go out" },
+      "entries": { "label": "Entries", "subtitle": "The money ledger: every entry in and out" },
+      "sources": { "label": "Sources", "subtitle": "Where the numbers came from, and when" },
+      "settings": { "label": "Settings", "subtitle": "Areas, targets and who sees what" }
+    },
+    "route": {
+      "loadError": "Finance could not be opened.",
+      "noAccessTitle": "You can't see this page",
+      "noAccessText": "Finance is open to the company's owners and to the people who decide on marketing.",
+      "offTitle": "Finance is off in this company",
+      "offText": "It shows here once the company's owner turns it on.",
+      "noPageTitle": "Your part of Finance isn't ready yet",
+      "noPageText": "It arrives with a later release."
+    },
+    "common": {
+      "retry": "Try again",
+      "backToSources": "Back to sources",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy. Select the text and copy it by hand.",
+      "today": "today {{time}}",
+      "yesterday": "yesterday {{time}}",
+      "dayTime": "{{day}} {{time}}",
+      "close": "Close"
+    },
+    "off": {
+      "title": "Finance is off in this company",
+      "setup": "Set up Finance",
+      "sources": "You can connect sources already. While Finance is off, Paperclip pulls nothing and numbers sent by devices are not accepted. Once it is on, the Finance row appears in the menu.",
+      "key": "You can save and test the key already. While Finance is off, Paperclip pulls nothing; filling the history also starts once Finance is on.",
+      "device": "You can finish the setup already, and the device's check works too. While Finance is off, numbers the device sends are not accepted; once Finance is on, the device's next send brings the missing days too."
+    },
+    "errors": {
+      "network": "The server could not be reached. Check your connection and try again.",
+      "server": "The request failed (error {{status}}). Try again in a moment.",
+      "validation": "Some of the details sent are not valid.",
+      "rateLimited": "Too many tries in a short time. Wait a minute and try again.",
+      "signedOut": "Your session has ended. Sign in again.",
+      "reasons": {
+        "cash_balance_missing": {
+          "balance_after_month": "The bank balance was entered for a day after this month, so this month can't start from it. Open the balance's month or a later one."
+        }
+      },
+      "codes": {
+        "invalid_query": "The address is not valid: a month or a day is written wrong.",
+        "invalid_body": "Some of the details sent are not valid for this action.",
+        "cash_balance_day_out_of_range": "The balance's day is outside the allowed range: it can't be after today or too far back.",
+        "agent_run_required": "This is done from inside an agent run.",
+        "device_signature_missing": "The device request arrived unsigned.",
+        "device_key_unknown": "The device's key is not known.",
+        "device_key_revoked": "The device's key was revoked.",
+        "device_timestamp_skew": "The device's clock does not match the server's.",
+        "device_signature_invalid": "The device request's signature is not valid.",
+        "device_nonce_reused": "The device sent the same request twice.",
+        "business_finance_owner_required": "Only the company's owner can do this.",
+        "business_finance_forbidden": "You don't have permission to do this in Finance.",
+        "business_finance_agent_forbidden": "Agents can't do this.",
+        "setup_agent_required": "Only the agent running the setup task can send this report.",
+        "device_key_pending": "The device's key has not passed its check yet.",
+        "device_key_wrong_company": "The device's key belongs to another company.",
+        "device_sole_credential": "This is the source's only key; set up a new one first.",
+        "source_scope": "This key can only write to its own source.",
+        "not_found": "The record could not be found.",
+        "business_finance_disabled": "Finance is off in this company.",
+        "source_exists": "This product already has this source.",
+        "source_wrong_mode": "This can't be done for this kind of source.",
+        "source_not_tested": "Run Test first; the source doesn't connect until a test passes.",
+        "source_not_connected": "The source is not connected.",
+        "secret_missing": "No key is saved; save the key first.",
+        "source_pull_running": "A pull is already running; try again when it's done.",
+        "source_not_accepting": "The source isn't accepting numbers right now.",
+        "business_finance_secret_shared": "This key is bound to an agent or another use; create a separate key for Finance.",
+        "device_setup_open": "This source already has an open setup.",
+        "device_setup_closed": "This setup is closed.",
+        "device_setup_wrong_state": "The setup hasn't reached this step yet.",
+        "device_keys_already_reported": "The device keys were already reported.",
+        "device_key_in_use": "This device key is used by another source.",
+        "device_provider_key_in_use": "This Apple key is already used by another source in this company. One Mac connects to only one Apple Ads source.",
+        "device_recheck_open": "A check task is already open; the result arrives when the device's agent runs it.",
+        "area_key_taken": "This area key is taken.",
+        "area_channel_product_taken": "A live area already exists for this channel and product.",
+        "area_product_required": "An area of this ad channel belongs to one product; an area shared by both products never receives this channel's spend. Choose a product.",
+        "attribution_key_invalid": "Adapty cannot read this attribution key; type the campaign's number as Adapty shows it. No record was unlinked.",
+        "area_archived": "This area is archived.",
+        "area_has_open_request": "This area has an open budget request.",
+        "area_in_use": "This area is in use.",
+        "budget_request_open": "There's already an open budget request for this area.",
+        "overrun_card_exists": "A card for this overrun is already open.",
+        "overrun_cards_off": "Overrun cards are switched off in Settings.",
+        "no_overrun": "No overrun is expected in this area.",
+        "stop_card_exists": "A stop card for this campaign is already open.",
+        "stop_cards_off": "Stop cards are switched off in Settings.",
+        "stop_card_too_soon": "The 14-day wait after the decision to keep this campaign is still running; a new card can be opened once it ends.",
+        "not_losing": "This campaign is not losing money.",
+        "connection_request_open": "There's already an open request for this connection.",
+        "source_already_connected": "This source is already connected.",
+        "entry_already_voided": "This entry was already voided.",
+        "month_closed": "This month is closed.",
+        "month_not_ready": "The month isn't ready to close.",
+        "previous_month_open": "Close the previous month first.",
+        "next_month_closed": "The next month is closed; reopen it first.",
+        "currency_changed": "The provider's currency changed.",
+        "timezone_changed": "The provider's time zone changed.",
+        "cash_balance_missing": "Enter the bank balance first.",
+        "device_body_too_large": "The device sent too much data at once.",
+        "link_not_in_company": "The selected record belongs to another company.",
+        "invalid_time_zone": "The time zone is not valid.",
+        "reporting_currency_fixed": "The reporting currency is the US dollar and can't be changed.",
+        "thresholds_invalid": "The thresholds don't fit together.",
+        "agent_not_in_company": "The agent isn't in this company.",
+        "agent_not_pinned": "The agent isn't pinned to this device.",
+        "agent_inactive": "The agent isn't active right now.",
+        "environment_not_allowed": "This device isn't open to this company.",
+        "apple_device_in_use": "This device serves another product's Apple Ads source.",
+        "secret_not_selectable": "This key can't be chosen.",
+        "service_not_available": "This source can't be added in this release.",
+        "vendor_required": "Write the vendor's name.",
+        "category_not_manual": "This kind of entry can't be typed in.",
+        "area_required": "Choose an area.",
+        "area_not_allowed": "This entry can't go to this area.",
+        "area_channel_mismatch": "The area's channel doesn't match this entry.",
+        "campaign_not_in_area": "The campaign isn't in this area.",
+        "budget_month_past": "A past month's budget can't be changed.",
+        "reason_has_numbers": "The reason can't contain numbers.",
+        "fx_rate_missing": "There's no exchange rate for this currency; enter it first.",
+        "fx_recompute_too_large": "Too many entries are affected; split the range.",
+        "ingest_rows_invalid": "The sent rows are not valid.",
+        "device_report_invalid": "The device's report is not valid.",
+        "decision_card_invalid": "The decision card could not be made.",
+        "month_not_past": "The month hasn't ended yet.",
+        "source_name_invalid": "This name has only characters that are not allowed. Type a name with letters or digits, or leave the field empty."
+      }
+    },
+    "sourceErrors": {
+      "unknown": "The source reported a problem.",
+      "auth_rejected": "The provider rejected the key. Check it and enter it again.",
+      "secret_missing": "The key in the vault is missing; enter it again.",
+      "secret_inactive": "The key in the vault is not active; enter it again.",
+      "binding_missing": "The key isn't bound to this source; save it again.",
+      "secret_shared": "The key is bound to another use too; enter a separate key for Finance.",
+      "key_read_failed": "The key could not be read from the vault.",
+      "fx_rate_missing": "An exchange rate is missing; the missing days fill in once it's entered.",
+      "rate_limited": "The provider's rate limit was hit; Paperclip tries again later.",
+      "provider_unavailable": "The provider could not be reached; Paperclip tries again later.",
+      "bad_request": "The provider did not accept the request.",
+      "response_shape": "The provider's answer is not in the expected shape.",
+      "response_too_large": "The provider's answer is too large.",
+      "currency_changed": "The provider account's currency changed; set the source up again.",
+      "timezone_changed": "The provider account's time zone changed; set the source up again.",
+      "credential_expired": "The key has expired; enter a new one.",
+      "scope_too_broad": "Access is wider than expected: the user's role must be read-only.",
+      "account_count": "The key sees a different number of accounts than expected.",
+      "read_failed": "The read failed.",
+      "key_revoked": "The device's sending key was revoked; run the setup again."
+    },
+    "kitFailures": {
+      "node_missing": "Node.js is missing on the device.",
+      "permission": "The device lacks a file permission.",
+      "key_unreadable": "The key file on the device could not be read.",
+      "kit_mismatch": "The kit on the device is not the expected version.",
+      "network": "The device could not reach Paperclip.",
+      "other": "The setup stopped with an unknown error."
+    },
+    "status": {
+      "not_connected": "Not connected",
+      "setting_up": "Setting up",
+      "connected": "Connected",
+      "late": "Late",
+      "error": "Error",
+      "expiring": "Expiring"
+    },
+    "ways": {
+      "server_pull": "Paperclip pulls",
+      "device_push": "A device sends",
+      "manual": "Typed in by hand",
+      "internal": "Paperclip's own records",
+      "deviceNamed": "A device sends · {{device}}"
+    },
+    "flows": {
+      "key": "Key entry",
+      "device": "Device setup",
+      "way": "Route: {{way}} · Flow: {{flow}}"
+    },
+    "steps": {
+      "done": "done",
+      "current": "next step",
+      "waiting": "later",
+      "blocked": "stuck"
+    },
+    "sources": {
+      "loadError": "Sources could not be loaded.",
+      "errorBanner": {
+        "label": "Source with an error",
+        "title_one": "A source has an error: {{names}}",
+        "title_other": "{{count}} sources have an error: {{names}}",
+        "text": "No numbers arrive from it until the error is fixed. Open the source to see what to do."
+      },
+      "lateBanner": {
+        "label": "Late source",
+        "title_one": "A source is late: {{names}}",
+        "title_other": "{{count}} sources are late: {{names}}",
+        "detail": "{{name}}: {{text}}.",
+        "openTask": "Open a task",
+        "taskTitle_one": "Finance: no data from {{names}}",
+        "taskTitle_other": "Finance: no data from {{count}} sources",
+        "taskDevice": "Turn on the device that sends this source ({{device}}). Once it is on, the missing days are sent by themselves.",
+        "taskServer": "Paperclip keeps pulling and fills the missing days by itself; check the source if it stays late."
+      },
+      "tiles": {
+        "label": "Summary",
+        "connected": "Connected",
+        "late": "Late",
+        "off": "Not connected",
+        "manual": "Typed in by hand",
+        "byPull_one": "{{count}} pulled by Paperclip",
+        "byPull_other": "{{count}} pulled by Paperclip",
+        "byDevice_one": "{{count}} sent by a device",
+        "byDevice_other": "{{count}} sent by devices",
+        "byInternal_one": "{{count}} from Paperclip's own records",
+        "byInternal_other": "{{count}} from Paperclip's own records",
+        "noneAlive": "Nothing is connected yet",
+        "lateOne": "One of the connected sources: {{name}} · {{missing}} missing",
+        "lateOneNoDays": "One of the connected sources: {{name}}",
+        "lateNone": "No source is late",
+        "offNone": "Every source is connected",
+        "offEmpty": "No source added yet",
+        "manualNone": "No source is typed in by hand"
+      },
+      "list": {
+        "title": "Where the numbers come from",
+        "full": "data complete",
+        "missing": "data missing",
+        "before": "source didn't exist yet",
+        "perDay": "each box is one day of the month",
+        "add": "Add a source"
+      },
+      "empty": {
+        "title": "No sources yet",
+        "text": "Add an Adapty or Apple Ads source; Finance takes its numbers from there.",
+        "action": "Add a source"
+      },
+      "howTo": {
+        "title": "How a source is connected",
+        "intro": "Every source that needs a connection uses one of two flows. Meta, Google Ads and TikTok arrive in a later stage.",
+        "keyTitle": "Key entry",
+        "keyText": "You type the key once, it stays in the vault, and Paperclip pulls by itself every day.",
+        "keyWay": "Route: Paperclip pulls · example: Adapty",
+        "deviceTitle": "Device setup",
+        "deviceText": "The screen shows the steps, the device's agent runs the setup on that device, and the key stays on the device.",
+        "deviceWay": "Route: a device sends · example: Apple Ads",
+        "open": "Open the flow",
+        "footer": "Agents read these numbers from Finance; they never see the provider's key."
+      },
+      "rules": {
+        "title": "Rules",
+        "apple": "Apple Ads numbers come from each app's own Mac; the Paperclip server never connects to Apple.",
+        "noAgents": "Agents don't write numbers: Paperclip pulls Adapty, and each app's own Mac sends the Apple Ads numbers.",
+        "keys": "Keys stay in the vault or on the device; no agent sees them.",
+        "resend": "The last 7 days are pulled or sent again every morning, so numbers the provider corrects later update by themselves.",
+        "ledger": "Entries are never deleted; a correction is a new entry, and the old one stays visible.",
+        "openEntries": "Open the entries"
+      },
+      "who": {
+        "title": "Who does what",
+        "server": "Paperclip server",
+        "serverText": "Pulls Adapty itself every morning (07:00 by default). Takes the key from the vault.",
+        "devices": "The apps' own Macs",
+        "devicesText": "The device's timer sends the Apple Ads numbers every morning at 05:00 UTC. The sending key can only write numbers to its own source; it can read nothing.",
+        "owner": "You (owner)",
+        "ownerText": "Only you enter keys. One step of the device setup is yours. You type the income and costs entered by hand and attach the invoice.",
+        "agents": "Agents",
+        "agentsText": "Read the numbers from Finance. They can't ask for a key, only for a connection."
+      },
+      "lateRule": {
+        "title": "Late warning",
+        "text": "When a source sends no data for {{hours}} hours, a warning arrives and the source shows as \"Late\" on this page.",
+        "textRange": "When a source sends no data within its own limit (between {{min}} and {{max}} hours, per source), a warning arrives and the source shows as \"Late\" on this page.",
+        "openSettings": "Open the warning settings"
+      }
+    },
+    "card": {
+      "key": {
+        "vault": "Key in the vault; no agent sees it",
+        "missing": "No key entered yet",
+        "device": "Key on the device",
+        "deviceMissing": "Device setup not done yet",
+        "none": "No key needed",
+        "internal": "Automatic; no key needed"
+      },
+      "schedule": {
+        "server": "Every morning at {{time}}",
+        "device": "Every morning at {{time}} UTC",
+        "manualIncome": "Once at month end",
+        "manualExpenses": "Monthly, when the invoice arrives",
+        "continuous": "Always up to date"
+      },
+      "lastData": "last data {{when}}",
+      "lastDataDay": "last data day {{day}} · arrived {{when}}",
+      "lastDataDayOnly": "last data day {{day}}",
+      "noData": "no data yet",
+      "coverage": "{{done}}/{{total}} days",
+      "missing": "{{days}} missing",
+      "expiresIn_one": "expires in {{count}} day",
+      "expiresIn_other": "expires in {{count}} days",
+      "settingUpServer": "Key saved; waiting for its test and activation",
+      "settingUpDevice": "Device setup in progress",
+      "checkFailed": "The check didn't pass · {{reason}}",
+      "checkStopped": "Sending stopped · {{reason}}",
+      "notConnected": "Not connected",
+      "disconnectedServer": "Disconnected · pulling stopped at once",
+      "disconnectedDevice": "Disconnected · the sending key was revoked",
+      "reminders_one": "{{count}} invoice not entered ({{vendors}})",
+      "reminders_other": "{{count}} invoices not entered ({{vendors}})",
+      "brings": {
+        "adapty": "Income, tax, refunds and the store's share; new subscriptions and renewals apart; new and lost subscribers.",
+        "apple_ads": "Ad spend, taps and installs, by day, ad campaign and country.",
+        "manual_income": "Income from in-app ads.",
+        "manual_expenses": "Entered once a month, when the invoice arrives.",
+        "paperclip_costs": "What the agents' work costs.",
+        "app_store_payouts": "The store's payout report for the month close.",
+        "meta_ads": "Meta ad spend.",
+        "google_ads": "Google Ads ad spend.",
+        "tiktok_ads": "TikTok ad spend."
+      },
+      "monthEntries_one": "{{entries}} entry this period.",
+      "monthEntries_other": "{{entries}} entries this period.",
+      "monthTotal": "This period: {{amount}}.",
+      "warn": {
+        "lateDevice": "Once the device is on, the missing days are sent by themselves.",
+        "lateServer": "Paperclip fills the missing days on its next pull.",
+        "failures_one": "The last pull failed; Paperclip will try again.",
+        "failures_other": "The last {{count}} pulls failed; Paperclip will try again.",
+        "expiringServer": "The key expires on {{day}}. Enter a new key ahead of time.",
+        "expiringDevice": "The credential on the device expires on {{day}}; renew it on the device.",
+        "timeZone": "Different day boundary: the provider account uses the {{timeZone}} time zone.",
+        "revokeServer": "Revoking the key at the provider is up to you.",
+        "revokeDevice": "Removing the API user at the provider is up to you; until then the key on the device stays valid there.",
+        "revokeDeviceApple": "Removing this source's API user in Apple Ads is up to you; until then the key on the device stays valid in Apple Ads.",
+        "checkReadFailedApple": "The last check couldn't read Apple; the source keeps working.",
+        "checkReadFailed": "The last check couldn't read the provider; the source keeps working.",
+        "checkStoppedApple": "Fix the user's access in Apple Ads, then Check again; sending starts again once the check passes.",
+        "checkStopped": "Fix the user's access at the provider, then Check again; sending starts again once the check passes."
+      },
+      "actions": {
+        "openKey": "Open connection",
+        "openDevice": "Open setup",
+        "connect": "Connect",
+        "recheck": "Check again",
+        "rechecking": "Opening a task…",
+        "resend": "Re-pull from a day",
+        "disconnect": "Disconnect",
+        "disconnecting": "Disconnecting…",
+        "income": "Enter income",
+        "expense": "Enter a cost"
+      },
+      "resend": {
+        "requestedServer": "Re-pull from {{day}} requested; it starts with the next pull.",
+        "requestedDevice": "Re-send from {{day}} requested; the device starts on its next send.",
+        "progress": "Re-pulling (from {{day}}): {{done}} of {{total}} days done",
+        "progressDevice": "Re-sending (from {{day}}): {{done}} of {{total}} days done; the device sends the rest on its next send.",
+        "waitingServer": "Re-pull queued: from {{day}} to yesterday.",
+        "waitingDevice": "Waiting for the re-send from {{day}}; the device starts on its next send."
+      },
+      "recheck": {
+        "asked": "A check task is open; once the device's agent runs it, the result shows on this card and on the setup screen.",
+        "noSetup": "This source's setup was not found; open the setup and start it again."
+      },
+      "resetup": {
+        "text": "A new setup is in progress; its new key is checked on the setup screen.",
+        "keepsSending": "A new setup is in progress; its new key is checked on the setup screen. The current connection keeps sending until the new key passes its check.",
+        "open": "Open the setup screen",
+        "loadError": "Couldn't read the setup's state: {{reason}}"
+      },
+      "lastCheck": {
+        "passed": "Last check: {{when}} · passed",
+        "failed": "Last check: {{when}} · failed"
+      },
+      "strip": {
+        "label": "{{month}}: {{done}} of {{total}} days complete",
+        "labelMissing": "{{month}}: {{done}} of {{total}} days complete; {{missing}} missing"
+      }
+    },
+    "add": {
+      "title": "Add a source",
+      "text": "Each app has its own Adapty and Apple Ads source, and every source has its own key.",
+      "service": "Source",
+      "adapty": { "title": "Adapty", "text": "Income and subscribers · Paperclip pulls · key entry" },
+      "apple_ads": { "title": "Apple Ads", "text": "Ad spend · a device sends · device setup" },
+      "product": "Product",
+      "productNone": "Choose a product",
+      "productTaken": "{{name}} (already added)",
+      "noProducts": "This company has no projects yet. Create a project for the product first.",
+      "projectsError": "Products could not be loaded.",
+      "name": "Name",
+      "nameOptional": "(optional)",
+      "namePlaceholder": "{{service}} · {{product}}",
+      "cancel": "Cancel",
+      "submit": "Add and connect",
+      "submitting": "Adding…"
+    },
+    "resend": {
+      "title": "Re-pull from a day",
+      "source": "Source: {{name}}",
+      "server": "Paperclip reads every day again, from the day you choose up to yesterday. A long range is read in parts over the next pulls.",
+      "device": "On its next send (every morning at {{time}} UTC), the device sends every day again, from the day you choose up to yesterday.",
+      "whenAdapty": "When to use it: Adapty corrected past figures, for example after the store's share rate changed.",
+      "whenOther": "When to use it: the provider corrected the figures of past days.",
+      "ledger": "Changed figures are updated in place; the old value stays in the entry's history and no entry is deleted.",
+      "day": "First day",
+      "hint": "Every day from the day you choose to yesterday ({{day}}) is read again.",
+      "problems": {
+        "empty": "Choose a day.",
+        "invalid": "Type a valid day.",
+        "future": "The day can be yesterday ({{day}}) at the latest.",
+        "tooOldDevice": "The device can send at most the last {{days}} days again; choose a later day.",
+        "tooOldServer": "At most {{days}} days back are possible; choose a later day."
+      },
+      "cancel": "Cancel",
+      "submit": "Re-pull",
+      "submitting": "Requesting…"
+    },
+    "key": {
+      "title": "{{name}} connection",
+      "steps": "Connection steps",
+      "s1": {
+        "title": "Steps",
+        "summary": "3 steps read",
+        "a1": "In the Adapty dashboard, open the settings (App settings) for {{product}} and go to API keys.",
+        "a1Generic": "In the Adapty dashboard, open the app's settings (App settings) and go to API keys.",
+        "a2": "Create a separate key for Finance and copy its value. All keys of an app share its rate limit (2 requests per second).",
+        "a3": "This key is not read-only. That's why it is typed only on this screen and never given to an agent."
+      },
+      "s2": {
+        "title": "Key",
+        "summaryVault": "The vault entry was chosen",
+        "summaryVaultNamed": "The vault entry was chosen: {{name}}",
+        "summaryNew": "A new key was saved",
+        "vault": "Use a value saved in the vault",
+        "vaultSaved": "Value never shown · saved on {{day}}",
+        "vaultNone": "The vault has no key Finance may use.",
+        "vaultPick": "Pick the entry to use; none is picked for you.",
+        "reasons": {
+          "bound_to_agent": "Bound to an agent — create a separate key for Finance",
+          "in_use": "Used elsewhere — create a separate key for Finance"
+        },
+        "fresh": "Type a new key",
+        "freshPlaceholder": "Paste the key here",
+        "freshHelp": "The value you type is saved in the vault and never shown again.",
+        "timeZone": "Time zone",
+        "timeZoneValue": "{{timeZone}} (Finance's time zone)",
+        "expiry": "Expiry date",
+        "expiryOptional": "(if any)",
+        "expiryPast": "The expiry date must be after today.",
+        "save": "Save and continue",
+        "saving": "Saving…"
+      },
+      "s3": {
+        "title": "Test",
+        "summary": "The connection works",
+        "intro": "Paperclip makes one small read; it changes nothing.",
+        "run": "Test",
+        "running": "Testing…",
+        "okTitle": "The connection works",
+        "okDay": "Yesterday ({{day}})",
+        "gross": "Paid by customers",
+        "proceeds": "After the store's share",
+        "net": "What you keep",
+        "okNote": "Only analytics read endpoints were used.",
+        "held": "This key passed its test ({{when}}).",
+        "failTitle": "The connection didn't work",
+        "keyChanged": "The key changed after Test; run Test again."
+      },
+      "s4": {
+        "title": "Fill history",
+        "sixMonths": "Last 6 months (suggested): {{range}}",
+        "twelveMonths": "Last 12 months: {{range}}",
+        "month": "Only {{month}}",
+        "start": "Connect and start filling",
+        "starting": "Connecting…",
+        "connected": "Connected · pulled every morning at {{time}}",
+        "progress": "Filling history: {{done}} of {{total}} days done",
+        "progressDone": "History filled: {{total}} days",
+        "progressWaiting": "The first pull is queued."
+      },
+      "done": {
+        "changeKey": "Change the key",
+        "changeKeyNote": "Saving a new key pauses pulling until it is tested and activated again."
+      },
+      "nav": {
+        "back": "Back",
+        "next": "Continue"
+      },
+      "side": {
+        "bringsTitle": "What this source brings",
+        "b1": "Income (paid by customers, tax, refunds, the store's share)",
+        "b2": "New subscriptions and renewals apart",
+        "b3": "New, active and lost subscribers",
+        "b4": "Income with and without ads apart",
+        "schedule": "Every morning at {{time}} · the last 7 days are pulled again each time.",
+        "whereTitle": "Where the key lives",
+        "whereStrong": "In the vault.",
+        "whereText": "The Paperclip server uses it; no agent can see it. Agents read the numbers from Finance.",
+        "rulesTitle": "Rules",
+        "r1": "Only you enter the key.",
+        "r2": "It is never written into a chat, a task or a comment.",
+        "r3": "\"Disconnect\" is one step; pulling stops at once.",
+        "r4": "Revoking the key at the provider is up to you; the screen reminds you."
+      },
+      "notFound": {
+        "title": "Source not found",
+        "text": "The source was removed or belongs to another company."
+      }
+    },
+    "device": {
+      "title": "{{name}} connection",
+      "steps": "Setup steps",
+      "loadError": "The setup could not be loaded.",
+      "choose_device": {
+        "title": "Choose the device",
+        "summary": "{{device}} chosen",
+        "start": "Start on this device",
+        "starting": "Starting…",
+        "none": "The setup needs an agent pinned to this product's device. Pin an agent to the app's Mac first.",
+        "agentLine": "{{agent}} · {{availability}}",
+        "loadError": "Devices could not be loaded.",
+        "availability": {
+          "available": "online",
+          "unavailable": "offline",
+          "retired": "retired",
+          "unknown": "status unknown"
+        },
+        "blocked": {
+          "agent_not_pinned": "The agent isn't pinned to this device.",
+          "agent_inactive": "The agent isn't running right now (paused or off).",
+          "environment_not_allowed": "This device isn't open to this company.",
+          "apple_device_in_use": "Apple rule: this device serves another product's Apple Ads source; only a product's own device connects to Apple for it."
+        }
+      },
+      "device_setup": {
+        "title": "The device runs the setup",
+        "summary": "Setup done",
+        "task": "Setup task: {{identifier}}",
+        "run": {
+          "queued": "The task is queued; the setup runs when the device's agent starts.",
+          "running": "The agent is running the setup.",
+          "waiting": "Waiting: {{reason}}",
+          "waitingNoReason": "The task is waiting.",
+          "failed": "The setup task failed.",
+          "succeeded": "The setup task finished.",
+          "none": "The task hasn't started yet."
+        },
+        "c1": "The kit was installed and its checksum verified",
+        "c2": "The key pairs were made on the device",
+        "c3": "The private key stayed on the device; it never reached Paperclip",
+        "runner": "Run by: {{agent}} · setup task"
+      },
+      "public_key": {
+        "title": "Public key",
+        "summary": "Public key ready",
+        "label": "Public key (PEM)",
+        "next": "You'll paste this into Apple Ads in the next step.",
+        "reused": "The device reused a key it had made before.",
+        "show": "Show the key",
+        "hide": "Hide the key"
+      },
+      "provider_user": {
+        "title": "Open a read-only user in Apple Ads",
+        "yours": "(your step)",
+        "summary": "Read-only user opened",
+        "i1": "Do this step from the {{device}} device.",
+        "i1Generic": "Do this step from this product's own device.",
+        "i2": "In Apple Ads, open Account Settings › User Management and add a user with the 'API Account Read Only' role.",
+        "i3": "Paste the public key on the API tab.",
+        "i4": "Keep the three IDs Apple shows (Client ID, Team ID, Key ID) at hand for the next step.",
+        "note": "Don't choose a wider role. If write access shows up, the check step won't connect the source.",
+        "done": "I did it",
+        "doneHelp": "Press it after opening the user and pasting the public key; the step is recorded as done.",
+        "doneAnnounce": "Saved: the read-only user is open. Next step: type the IDs on the device.",
+        "saving": "Saving…"
+      },
+      "device_ids": {
+        "title": "Type the IDs on the device",
+        "summary": "IDs saved on the device",
+        "text": "Open Terminal on the {{device}} device and run this command. It asks for the three IDs and starts the check by itself.",
+        "textGeneric": "Open Terminal on this product's device and run this command. It asks for the three IDs and starts the check by itself.",
+        "note": "These values never reach Paperclip.",
+        "command": "Command",
+        "waiting": "Waiting for the device…"
+      },
+      "check": {
+        "title": "Check",
+        "summary": "Scope proof complete",
+        "summaryAt": "Scope proof complete · last check {{when}}",
+        "read_one": "Read: OK · {{count}} ad campaign seen",
+        "read_other": "Read: OK · {{count}} ad campaigns seen",
+        "readFail": "Read failed",
+        "noWrite": "Write access: none (as expected)",
+        "roles": "Role: {{roles}}",
+        "rolesNotChecked": "Role: {{roles}} · not checked",
+        "accounts_one": "{{count}} account seen",
+        "accounts_other": "{{count}} accounts seen",
+        "accountsNotChecked": "Account count · not checked",
+        "rule": {
+          "passed": "passed",
+          "failed": "failed"
+        },
+        "passed": "Had the access been wider than expected, the source would not have connected.",
+        "failed": "The check didn't pass: {{reason}}",
+        "recheck": "Check again",
+        "rechecking": "Opening a task…",
+        "waiting": "Waiting for the check…",
+        "show": "Show the results",
+        "hide": "Hide the results"
+      },
+      "schedule": {
+        "title": "Sending key and timer",
+        "summary": "Timer installed",
+        "key": "The sending key made on the device is active; it can only write numbers to this source and can read nothing.",
+        "timer": "Timer: every morning at {{time}} UTC.",
+        "backfill_one": "The first run sends the last {{count}} day.",
+        "backfill_other": "The first run sends the last {{count}} days.",
+        "waiting": "Waiting for the first send…"
+      },
+      "linked": "Connected · sends every morning at {{time}} UTC",
+      "liveDuringSetup": "The current connection keeps working: until the new setup's key passes its check, the device sends with the previous key.",
+      "lastCheck": {
+        "readFailedApple": "The last check ({{when}}) couldn't read Apple; the source keeps working.",
+        "readFailed": "The last check ({{when}}) couldn't read the provider; the source keeps working.",
+        "stopped": "Sending stopped: the last check ({{when}}) didn't pass. {{reason}}",
+        "stoppedNoTime": "Sending stopped: the last check didn't pass. {{reason}}",
+        "fixApple": "Fix the user's access in Apple Ads, then Check again; sending starts again once the check passes.",
+        "fix": "Fix the user's access at the provider, then Check again; sending starts again once the check passes."
+      },
+      "recheck": {
+        "asked": "A check task is open; the result shows here once the device's agent runs it.",
+        "running": "The device's agent is running the check.",
+        "waiting": "The check task is waiting: {{reason}}",
+        "waitingNoReason": "The check task is waiting.",
+        "runFailed": "The check task failed; use Check again to retry.",
+        "noResult": "The check task ended without a result; the code the device printed is in the task's comment.",
+        "passed": "The check passed ({{when}}).",
+        "task": "Check task: {{identifier}}"
+      },
+      "closed": {
+        "cancelled": "The setup was cancelled.",
+        "expired": "The setup expired because it wasn't finished within 7 days.",
+        "superseded": "A newer setup replaced this one.",
+        "failed": "The setup failed: {{reason}}",
+        "disconnected": "Disconnected; the device's sending key was revoked.",
+        "keepsSending": "The device keeps sending with the key this setup activated; disconnect to stop it.",
+        "again": "Choose the device and start again."
+      },
+      "providerReminder": {
+        "apple_ads": "Removing the API user you opened for this source in Apple Ads is up to you; until then the key on the device stays valid in Apple Ads.",
+        "other": "Removing the API user you opened for this source at the provider is up to you; until then the key on the device stays valid there."
+      },
+      "reused": "Already done on this device",
+      "kitDrift": {
+        "title": "The kit on the device is not the expected version",
+        "expected": "Expected: {{kit}}",
+        "reported": "Reported by the device: {{kit}}",
+        "note": "This is only a warning; it does not stop the setup.",
+        "kit": "{{version}} · SHA-256 {{sha}}",
+        "kitSha": "SHA-256 {{sha}}",
+        "unset": "not set"
+      },
+      "actions": {
+        "restart": "Start over",
+        "cancel": "Cancel the setup",
+        "cancelling": "Cancelling…",
+        "keep": "Keep the current setup"
+      },
+      "cancelActivated": "The setup is already active; to stop it, use Disconnect.",
+      "side": {
+        "bringsTitle": "What this source brings",
+        "brings": "By day, ad campaign and country: spend, taps, installs.",
+        "schedule": "Every morning at {{time}} UTC · the last 7 days are sent again each time.",
+        "whereTitle": "Where the key lives",
+        "whereStrong": "The Apple Ads key is on the device.",
+        "whereText": "Paperclip holds only the public key and the check result. The Paperclip server never connects to Apple.",
+        "offTitle": "If the device is off",
+        "offText": "The source becomes \"Late\". Once the device is on, the missing days are sent by themselves."
+      }
+    }
+  }
+}

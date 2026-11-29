@@ -8,6 +8,62 @@ import {
 } from "./experimental-api-paths.js";
 import { Router } from "express";
 import { subscriptionPriceSchema, mergeSubscriptionsSchema } from "@paperclipai/shared";
+// Fork (finance): request schemas and device constants of the Finans routes (routes/business-finance*.ts).
+import { businessFinanceEmptyBodySchema, businessFinanceSettingsUpdateSchema, businessSourceCreateSchema, businessSourceUpdateSchema } from "@paperclipai/shared";
+import {
+  BUSINESS_DEVICE_HEADERS,
+  BUSINESS_DEVICE_KIT_COMMAND,
+  BUSINESS_DEVICE_MAX_SKEW_SECONDS,
+  BUSINESS_DEVICE_SIGNATURE_VERSION,
+  businessDeviceCheckSchema,
+  businessDeviceIngestSchema,
+  businessDeviceReportSchema,
+  businessDeviceRotateSchema,
+  businessDeviceSetupStartSchema,
+  businessSourceActivateSchema,
+  businessSourceConnectSchema,
+  businessSourceDisconnectSchema,
+  businessSourceResendSchema,
+} from "@paperclipai/shared";
+// Fork (finance): request schemas of the phase 1b Finans routes (areas, ledger, rates, budgets, cards, summaries).
+import {
+  BUSINESS_ENTRIES_MAX_RANGE_DAYS,
+  businessAreaCreateSchema,
+  businessAreasQuerySchema,
+  businessAreaTemplateSchema,
+  businessAreaUpdateSchema,
+  businessBudgetCopyMonthSchema,
+  businessBudgetDraftSchema,
+  businessBudgetOverrunSchema,
+  businessBudgetRequestSchema,
+  businessBudgetSetSchema,
+  businessConnectionRequestSchema,
+  businessEntriesQuerySchema,
+  businessEntryCreateSchema,
+  businessEntryVoidSchema,
+  businessFxRatesQuerySchema,
+  businessFxRatesSetSchema,
+  businessMonthQuerySchema,
+} from "@paperclipai/shared";
+// Fork (finance): request schemas of the phase 2 Finans routes (returns, campaign mapping, stop cards, campaign money).
+import {
+  BUSINESS_VERDICTS,
+  businessCampaignBudgetSetSchema,
+  businessCampaignMoneySettingsSchema,
+  businessCampaignStopSchema,
+  businessCampaignsQuerySchema,
+  businessCampaignUpdateSchema,
+  businessReturnsQuerySchema,
+} from "@paperclipai/shared";
+// Fork (finance): request schemas of the phase 3 Finans routes (month close, cash view; beyond 60 days uses Getiri's query).
+import {
+  BUSINESS_CASH_BALANCE_MAX_AGE_DAYS,
+  BUSINESS_CASH_HORIZON_MONTHS,
+  BUSINESS_LONG_TERM_MIN_HISTORY_DAYS,
+  businessCashBalanceSchema,
+  businessCashQuerySchema,
+  businessMonthReopenSchema,
+} from "@paperclipai/shared";
 // Fork: request schemas of the rooms, roadmap, release, creative, agent permission and password reset routes.
 import {
   AGENT_WORK_BLOCKED_LIST_LIMIT,
@@ -1524,13 +1580,15 @@ type OpenApiAuthLevel =
   | "runtime_tools"
   | "authenticated"
   | "board"
-  | "instance_admin";
+  | "instance_admin"
+  | "device_signature"; // Fork (finance): signed device routes (doc/business-finance.md §9.4, §12.2).
 
 const BOARD_SESSION_AUTH_SCHEME = "BoardSessionAuth";
 const BOARD_API_KEY_AUTH_SCHEME = "BoardApiKeyAuth";
 const AGENT_BEARER_AUTH_SCHEME = "AgentBearerAuth";
 const AGENT_RUN_AUTH_SCHEME = "AgentRunAuth";
 const RUNTIME_TOOLS_BEARER_AUTH_SCHEME = "RuntimeToolsBearerAuth";
+const BUSINESS_FINANCE_DEVICE_SIGNATURE_SCHEME = "BusinessFinanceDeviceSignature"; // Fork (finance): §9.4.
 
 function securityRequirement(name: string): Record<string, string[]> {
   return { [name]: [] };
@@ -1587,6 +1645,11 @@ const PUBLIC_OPERATIONS = new Set([
   // Fork: owner-issued password reset links; the token is the credential.
   "GET /api/password-reset/{token}",
   "POST /api/password-reset/{token}",
+  // Fork (finance): the signed device routes; the device signature is the credential (doc/business-finance.md §9.4).
+  "POST /api/companies/{companyId}/business-finance/device/check",
+  "POST /api/companies/{companyId}/business-finance/device/ingest",
+  "POST /api/companies/{companyId}/business-finance/device/rotate",
+  "GET /api/companies/{companyId}/business-finance/device/status",
 ]);
 
 const BOARD_ONLY_PREFIXES = [
@@ -1685,6 +1748,60 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "POST /api/departments/{id}/standing-rules",
   "PATCH /api/department-standing-rules/{id}",
   "GET /api/companies/{companyId}/decision-center",
+  // Fork (Kararlarım): one person's decisions across their companies.
+  "GET /api/me/decisions/counts",
+  "GET /api/me/decisions",
+  // Fork (finance): owner-only Finans routes (doc/business-finance.md §5.2, §12.2); agents get 403.
+  "GET /api/companies/{companyId}/business-finance/settings",
+  "PUT /api/companies/{companyId}/business-finance/settings",
+  "POST /api/companies/{companyId}/business-finance/enable",
+  "POST /api/companies/{companyId}/business-finance/disable",
+  "GET /api/companies/{companyId}/business-finance/sources",
+  "POST /api/companies/{companyId}/business-finance/sources",
+  "PATCH /api/companies/{companyId}/business-finance/sources/{sourceId}",
+  // Fork (finance): key entry and device setup (§6.2.5, §6.2.6); the setup report stays open to the setup run.
+  "GET /api/companies/{companyId}/business-finance/sources/{sourceId}/secret-options",
+  "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/connect",
+  "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/test",
+  "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/activate",
+  "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/pull-now",
+  "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/disconnect",
+  "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/resend",
+  "GET /api/companies/{companyId}/business-finance/sources/{sourceId}/device-candidates",
+  "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/device-setup",
+  "GET /api/companies/{companyId}/business-finance/sources/{sourceId}/setup",
+  "POST /api/companies/{companyId}/business-finance/device-setups/{setupId}/provider-done",
+  "POST /api/companies/{companyId}/business-finance/device-setups/{setupId}/recheck",
+  "POST /api/companies/{companyId}/business-finance/device-setups/{setupId}/cancel",
+  // Fork (finance): phase 1b owner routes (§5.2, §12.2). GET /areas, GET /budgets, the drafts, the month copy, the
+  // three card routes and GET /decision-links stay `authenticated`; each route applies its own role checks.
+  "POST /api/companies/{companyId}/business-finance/areas",
+  "PATCH /api/companies/{companyId}/business-finance/areas/{areaId}",
+  "POST /api/companies/{companyId}/business-finance/areas/{areaId}/archive",
+  "DELETE /api/companies/{companyId}/business-finance/areas/{areaId}",
+  "POST /api/companies/{companyId}/business-finance/areas/apply-template",
+  "GET /api/companies/{companyId}/business-finance/entries",
+  "GET /api/companies/{companyId}/business-finance/entries/{entryId}",
+  "POST /api/companies/{companyId}/business-finance/entries",
+  "POST /api/companies/{companyId}/business-finance/entries/{entryId}/void",
+  "GET /api/companies/{companyId}/business-finance/fx-rates",
+  "PUT /api/companies/{companyId}/business-finance/fx-rates",
+  "PUT /api/companies/{companyId}/business-finance/budgets/areas/{areaId}/months/{month}",
+  "GET /api/companies/{companyId}/business-finance/summary",
+  "GET /api/me/business-finance/summary",
+  // Fork (finance): phase 2 (§6.4) adds one owner-only route, the direct approval of a Paperclip campaign's own budget
+  // (phase-2 integration). The returns reads, the stop cards and GET money are open to authorized agents; GET/PATCH
+  // /campaigns and PUT money-settings are for owners and marketing deciders and stay `authenticated` like POST
+  // /budget-requests (agents get 403 at run time).
+  "PUT /api/companies/{companyId}/business-finance/budgets/campaigns/{roadmapItemId}",
+  // Fork (finance): phase 3 (§6.5): the month close and the cash view are owner-only. GET /returns/long-term stays
+  // `authenticated`: owners, marketing deciders and authorized agents read it, and the route refuses everyone else.
+  "GET /api/companies/{companyId}/business-finance/month-closes/{month}",
+  "POST /api/companies/{companyId}/business-finance/month-closes/{month}/close",
+  "POST /api/companies/{companyId}/business-finance/month-closes/{month}/reopen",
+  "POST /api/companies/{companyId}/business-finance/month-closes/{month}/reminders/{recurringKey}/dismiss",
+  "GET /api/companies/{companyId}/business-finance/cash",
+  "PUT /api/companies/{companyId}/business-finance/cash/balance",
   "POST /api/companies/{companyId}/release-labels/sync",
   "DELETE /api/roadmap-items/{id}/release-notes/store/{locale}",
   "POST /api/roadmap-items/{id}/release-notes/store/{locale}/approve",
@@ -2047,6 +2164,8 @@ function operationKey(method: string, path: string) {
 }
 
 function isVoiceSessionOperation(path: string) { return /^\/api\/companies\/\{companyId\}\/voice-(sessions|callbacks|phone|history)(?:\/|$)/.test(path); }
+// Fork (finance): the signed device routes (doc/business-finance.md §6.2.7, §9.4).
+function isBusinessFinanceDeviceOperation(path: string) { return /^\/api\/companies\/\{companyId\}\/business-finance\/device\/(?:check|ingest|rotate|status)$/.test(path); }
 
 function isBoardOnlyOperation(method: string, path: string) {
   if (isVoiceSessionOperation(path)) return true;
@@ -2073,6 +2192,8 @@ function resolveOperationAuthLevel(
       || /^\/api\/companies\/\{companyId\}\/agents\/\{agentId\}\/muse-binding(?:\/(?:verify|revoke|attest-stop|attest-detector-cleanup|qualification))?$/.test(path)) return "board";
   if (path === "/api/companies/{companyId}/grok-invitations"
       || /^\/api\/companies\/\{companyId\}\/agents\/\{agentId\}\/grok-binding(?:\/(?:routine|verify|retry|stop|recover))?$/.test(path)) return "board";
+  // Fork (finance): public to board and agent credentials, but signed by the device key (§9.4, §12.2).
+  if (PUBLIC_OPERATIONS.has(key) && isBusinessFinanceDeviceOperation(path)) return "device_signature";
   if (PUBLIC_OPERATIONS.has(key)) return "public";
   if (key === "POST /api/companies/{companyId}/agent-commentary") return "agent_heartbeat";
   if (method.toUpperCase() === "GET" && path.startsWith("/api/companies/{companyId}/agent-commentary")) return "board";
@@ -2135,6 +2256,13 @@ function applyDocumentFixups(document: any): any {
       bearerFormat: "Task-bound agent JWT",
       description: "Paperclip-issued JWT bound to an active task run. Agent API keys, board sessions, and connection-only tokens are rejected.",
     },
+    // Fork (finance): the device signature of the Finans device routes (doc/business-finance.md §9.4).
+    [BUSINESS_FINANCE_DEVICE_SIGNATURE_SCHEME]: {
+      type: "apiKey",
+      in: "header",
+      name: BUSINESS_DEVICE_HEADERS.signature,
+      description: businessFinanceDeviceSignatureDescription,
+    },
   };
   document.security = AUTHENTICATED_SECURITY;
 
@@ -2175,6 +2303,11 @@ function applyDocumentFixups(document: any): any {
       if (isVoiceSessionOperation(path)) {
         operation.security = [{[BOARD_SESSION_AUTH_SCHEME]: []}];
         operation["x-paperclip-authorization"] = {actor: "board", sessionBound: true};
+      }
+      // Fork (finance): a device route takes only the device signature, never a board or agent credential.
+      if (authLevel === "device_signature") {
+        operation.security = [securityRequirement(BUSINESS_FINANCE_DEVICE_SIGNATURE_SCHEME)];
+        operation["x-paperclip-authorization"] = { actor: "device_key" };
       }
 
       const key = operationKey(method, path);
@@ -13968,8 +14101,8 @@ registerForkRoute({
     "Company owners and admins. Replaces the room's decision types. Each type belongs to one room, so a listed type " +
     "held by another room moves here, and a type the room no longer lists has no room (its questions then go to the " +
     "asking agent's room, else the product's room, else the company owners). The answer is the room list. Activity: " +
-    "`department.categories_set` (`added`, `removed`, `moved` with the room each type left), not written when " +
-    "nothing changed.",
+    "`department.categories_set` (`added`, `removed`, `moved` with the room each type left), written only when " +
+    "something changed.",
   body: setDepartmentCategoriesSchema,
   responses: {
     200: sharedBody("DepartmentsResponse"),
@@ -14005,7 +14138,7 @@ registerForkRouteOptionalBody({
   tags: ["departments"],
   summary: "Archive a room",
   description:
-    "Company owners and admins. Archives a room that holds nothing; otherwise 409 `department_not_empty` says what " +
+    "Company owners and admins. Archives an empty room; otherwise 409 `department_not_empty` says what " +
     "is still in it. `force: true` archives it anyway: its decision types then have no room (`releasedCategories`), " +
     "its agents and products stay attached and come back when the room is opened again (`PATCH` with " +
     "`archived: false`), and its pending decisions stay with their deciders. A room archived already is left as it " +
@@ -14053,7 +14186,7 @@ registerForkRoute({
   summary: "Change a room",
   description:
     "Company owners and admins: name, key, description, colour, lead agent, order or `archived`. A new lead agent also " +
-    "works in the room (it leaves any other room). `archived: true` archives only a room that holds nothing (409 " +
+    "works in the room (it leaves any other room). `archived: true` archives only an empty room (409 " +
     "`department_not_empty`; `POST /api/departments/{id}/archive` can force it); `archived: false` opens it again, " +
     "without a lead that now leads or works in another room. Activity: `department.updated` (with `leadMovedFromDepartmentId` or " +
     "`leadCleared` when that happened), not written when no field changes.",
@@ -14170,7 +14303,7 @@ for (const [part, body, summary, replaces, refusal] of [
     setDepartmentMembersSchema,
     "Set a room's people",
     "the room's people, each a `decider` or a `member`; a person may be in several rooms. A person whose company " +
-      "role is `viewer` may be a member but not a decider (a viewer answers nothing)",
+      "role is `viewer` may be a member but not a decider (a viewer cannot answer decisions)",
     "a person who is not an active member of the company (`member_not_active`, `details.params.missing`), or a " +
       "viewer as a decider (`decider_cannot_decide`, `details.params.userIds` and `names`)",
   ],
@@ -14199,7 +14332,7 @@ for (const [part, body, summary, replaces, refusal] of [
     description:
       `Company owners and admins. Replaces ${replaces}. The answer is the room as the room list shows it to a board ` +
       `user. Activity: \`department.${part}_set\` (with the previous list; agents and products also with \`added\`, ` +
-      `\`removed\` and \`movedFrom\`, the rooms they left), not written when nothing changed.`,
+      `\`removed\` and \`movedFrom\`, the rooms they left), written only when something changed.`,
     body,
     responses: {
       200: sharedBody("DepartmentSummary"),
@@ -14371,6 +14504,56 @@ registerForkRoute({
         "question or approval, one of another company, a question on a task the caller may not read, or an " +
         "approval the caller may not read.",
     ),
+  },
+});
+
+// Fork (Kararlarım): one person's open decisions in every company where they are an active member
+// (routes/my-decisions.ts). Reads only, across companies; answers go through each company's routes.
+registerForkRoute({
+  method: "get",
+  path: "/api/me/decisions/counts",
+  tags: ["departments"],
+  summary: "Count the decisions waiting for me in each of my companies",
+  description:
+    "Board users only; agents get 403. One row per company where the signed-in person is an active member " +
+    "(archived companies left out; the local board: every live company), zero rows too: `mine` (the company's " +
+    "Decision Center \"for me\" count, by the same rule: a routed decision lists them as a decider; an unrouted " +
+    "question is addressed to them, or to nobody and they own the company; an unrouted approval when they own " +
+    "the company), `urgent` and `oldestAt`; `total` sums `mine`. Questions on tasks they may not read and " +
+    "approvals they may not read are not counted. The menus read it once a minute.",
+  responses: {
+    200: sharedBody("MyDecisionCountsResponse"),
+    401: r.unauthorized,
+    403: because(r.forbidden, "agents, and board actors without a signed-in user"),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/me/decisions",
+  tags: ["departments"],
+  summary: "List the decisions waiting for me in every company I belong to",
+  description:
+    "Board users only; agents get 403. Every company of the counts above with work is read by its own Decision " +
+    "Center rules (`view=mine`) with the caller's task and approval privacy: each item is that company's Decision " +
+    "Center item plus `companyId` and `waitingTaskCount` (open tasks the caller may read that wait for it: its task, " +
+    "an approval's linked tasks, and the tasks those block directly). `viewerCanAnswer` follows the answer routes " +
+    "of the item's company; answers go through those routes and are recorded and logged in that company. `people` " +
+    "(owners only) names the other members with decisions waiting in the companies the caller owns, each counted " +
+    "with the caller's privacy and their own. `for=<userId>` (owners only): that member's list in the companies the " +
+    "caller owns, read-only (`viewerCanAnswer` false), leaving out what either of them may not read; 403 " +
+    "`my_decisions_owner_only` for a caller who owns no company, 404 when the member belongs to none of them.",
+  query: z.object({ for: z.string().optional() }),
+  responses: {
+    200: sharedBody("MyDecisionsResponse"),
+    400: codedError("Bad request. `invalid_query`: `for` is not a user id.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: codedError(
+      "Forbidden: agents and board actors without a signed-in user; `my_decisions_owner_only`: `for` from a caller " +
+        "who owns no company.",
+      ["my_decisions_owner_only"],
+    ),
+    404: forkNotFound("`for` names a person who is not an active member of any company the caller owns."),
   },
 });
 
@@ -15501,7 +15684,7 @@ registerForkRoute({
   description:
     "Board users of the agent's company. Exactly the text every run of the agent gets: `text` is the run brief, the " +
     "permission summary (systems, limits and variable names, never a value) followed by the active standing rules " +
-    "of the agent's rooms; null when there is neither, and then its runs get nothing. `systems` counts the systems " +
+    "of the agent's rooms; null when there is neither, and then its runs get no brief. `systems` counts the systems " +
     "in the permission summary.",
   responses: { 200: sharedBody("AgentIntegrationBriefResponse"), 401: r.unauthorized, 403: r.forbidden, 404: agentNotFound },
 });
@@ -15773,5 +15956,2261 @@ registry.registerPath({
     403: because(r.forbidden, "the link's creator can no longer reset this password; ask for a new link"),
     404: passwordResetLinkNotFound,
     429: passwordResetRateLimited,
+  },
+});
+
+// ─── Fork (finance): business finance (routes/business-finance.ts; the other finance routers follow below) ─────
+//
+// Operator guide: doc/business-finance.md (§5 permissions, §6 API). Success bodies are named after their
+// packages/shared types. Every finance response is `Cache-Control: no-store`. Owner-only routes are listed in
+// BOARD_ONLY_OPERATIONS; `GET .../access` stays open to board users and agents of the company. Refusals carry a
+// stable `code` from `BUSINESS_FINANCE_ERROR_CODES`; owner-facing ones keep a Turkish `error` text. Activity
+// details never carry amounts, names or secrets.
+
+const businessFinanceNoStoreHeaders = {
+  "Cache-Control": { schema: { type: "string", enum: ["no-store"] } },
+};
+const businessFinanceBody = (type: string, status = "Success") => ({
+  ...sharedBody(type, status),
+  headers: businessFinanceNoStoreHeaders,
+});
+const businessFinanceOwnerForbidden = codedError(
+  "Forbidden: a caller outside the company, or a viewer's write (company access, no code). " +
+    "`business_finance_owner_required`: the route is for company owners only (admins and instance admins are not " +
+    "owners here). `business_finance_agent_forbidden`: agents never use owner routes.",
+  ["business_finance_owner_required"],
+  ["business_finance_agent_forbidden"],
+);
+const businessFinanceSourceNotFound = forkNotFound(
+  "a malformed or unknown company or source id, a source of another company, or an archived source.",
+);
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/access",
+  tags: ["business-finance"],
+  summary: "Read the caller's Finans role, tabs and abilities",
+  description:
+    "Board users and agents of the company; never 403 for a member (role `none` hides the menu row). `role`: " +
+    "`owner` (an active owner membership or the local board), `marketing_decider` (a decider of the room that " +
+    "decides marketing), `agent_reader` (an agent listed in the settings' authorized agents, without a scoped key) " +
+    "or `none`. `tabs` and `can` follow the role and the module switch (owners keep theirs while it is off); " +
+    "`counts` is null for role `none` and for agents. Before an owner's counts, or a marketing decider's while the " +
+    "module is on, the company's ended finance cards are settled (§10.6: written as the system actor " +
+    "`business-finance-decisions`), so a card that expired unanswered is not counted. Read-only apart from that.",
+  responses: {
+    200: businessFinanceBody("BusinessFinanceAccess"),
+    401: r.unauthorized,
+    403: because(r.forbidden, "another company's agent, or a board user who is not a member of the company"),
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/settings",
+  tags: ["business-finance"],
+  summary: "Read the Finans settings",
+  description:
+    "Company owners only; works while the module is off. Every settings column in camelCase (a company without a " +
+    "settings row reads as the defaults, `enabledAt: null`), `setup` (Kurulum progress) and `agentReaders`.",
+  responses: {
+    200: businessFinanceBody("BusinessFinanceSettings"),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/business-finance/settings",
+  tags: ["business-finance"],
+  summary: "Change the Finans settings",
+  description:
+    "Company owners only; works while the module is off and creates the settings row on first use. Every field is " +
+    "optional. A partial `cashSettings` merges into the stored one (phase 3): a key it names takes its value, a key it " +
+    "leaves out keeps the stored value, and the cash view fills the defaults for keys never set. A time-zone change " +
+    "moves the waiting daily pulls of the connected server-pull sources and wakes the pull queue. Activity: " +
+    "`business_finance.settings_updated` with the changed field names only.",
+  body: businessFinanceSettingsUpdateSchema,
+  responses: {
+    200: businessFinanceBody("BusinessFinanceSettings"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+    422: codedError(
+      "Unprocessable. `reporting_currency_fixed`: the reporting currency stays USD. `invalid_time_zone`: not an IANA " +
+        "time zone. `thresholds_invalid`: the borderline minimum must be above 0 and below the profitable minimum. " +
+        "`agent_not_in_company`: an authorized agent is not a non-terminated agent of this company.",
+      ["reporting_currency_fixed"],
+      ["invalid_time_zone"],
+      ["thresholds_invalid"],
+      ["agent_not_in_company"],
+    ),
+  },
+});
+
+for (const [action, summary, description] of [
+  [
+    "enable",
+    "Switch the Finans module on",
+    "Company owners only. Creates the settings row when missing, records who switched it on and creates the default " +
+      "sources (manual expenses, manual income, Paperclip costs) when missing; wakes the pull queue. Idempotent: an " +
+      "enabled module answers 200 with no activity. Activity: `business_finance.enabled`.",
+  ],
+  [
+    "disable",
+    "Switch the Finans module off",
+    "Company owners only. Data stays; server pulls stop, device batches are refused and non-owners lose access; " +
+      "wakes the pull queue. A module that is off answers 200 with no activity. Activity: `business_finance.disabled`.",
+  ],
+] as const) {
+  registerForkRouteOptionalBody({
+    method: "post",
+    path: `/api/companies/{companyId}/business-finance/${action}`,
+    tags: ["business-finance"],
+    summary,
+    description,
+    body: businessFinanceEmptyBodySchema,
+    responses: {
+      200: businessFinanceBody("BusinessFinanceSettings"),
+      400: r.badRequest,
+      401: r.unauthorized,
+      403: businessFinanceOwnerForbidden,
+      404: forkCompanyNotFound,
+    },
+  });
+}
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/sources",
+  tags: ["business-finance"],
+  summary: "List the Finans data sources",
+  description:
+    "Company owners only. One card per non-archived source with its status computed at read time (`late` after the " +
+    "source's hours without data, `expiring` within 14 days of expiry, `error` with `credential_expired` once " +
+    "expired, `error` with the check's code for a device source a failed re-check stopped), schedule, coverage of " +
+    "`month` (default: the current month of the finance time zone), backfill progress, device and key state with the " +
+    "last check of the shown key's setup, whether a stored key test is of the key's current vault version, provider " +
+    "locks, the month's totals of manual and internal sources and the recurring invoice reminders. Secret metadata " +
+    "only: never a key value.",
+  query: z.object({ month: z.string().optional() }),
+  responses: {
+    200: businessFinanceBody("BusinessSourcesResponse"),
+    400: codedError("Bad request. `invalid_query`: `month` is not YYYY-MM.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources",
+  tags: ["business-finance"],
+  summary: "Add a Finans data source for a product",
+  description:
+    "Company owners only. One source per service and product (`adapty` or `apple_ads` in this phase); the key is " +
+    "`<service>-<product slug>` and the default name `<service> · <product>`. Every stored name, the default and a " +
+    "typed one, drops backticks, `$`, `;`, `|`, `&`, `<`, `>`, `~`, backslashes, quotes, line breaks and control " +
+    "characters and keeps at most 80 characters; a typed name left empty by that answers 422 `source_name_invalid`. " +
+    "The source starts `not_connected`. Activity: `business_finance.source_created` with ids only.",
+  body: businessSourceCreateSchema,
+  responses: {
+    201: businessFinanceBody("BusinessSourceView", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkNotFound("a malformed or unknown company id, or an unknown product."),
+    409: codedError("Conflict. `source_exists`: the product already has a source of this service.", ["source_exists"]),
+    422: codedError(
+      "Unprocessable. `source_name_invalid`: the typed name holds only characters the cleaning removes (`details.field: " +
+        "\"name\"`; checked before any row). `service_not_available`: the service cannot be added in this phase. " +
+        "`link_not_in_company`: the product belongs to another company.",
+      ["source_name_invalid", z.object({ code: z.literal("source_name_invalid"), field: z.literal("name") })],
+      ["service_not_available"],
+      ["link_not_in_company"],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}",
+  tags: ["business-finance"],
+  summary: "Change a Finans data source",
+  description:
+    "Company owners only. `pullLocalTime` (04:00–10:59 in the finance time zone) and `expiresAt` for server-pull " +
+    "sources, `fieldMapping` for Adapty, `expectedAccountCount` for device sources, `lateAfterHours` and " +
+    "`resetProviderLocks` for server-pull and device sources, `name` for any (cleaned like a new source's name; " +
+    "422 `source_name_invalid` when the cleaning leaves it empty). A new pull time moves the waiting daily pull and " +
+    "wakes the pull queue. Activity: `business_finance.source_updated` with the changed field names.",
+  body: businessSourceUpdateSchema,
+  responses: {
+    200: businessFinanceBody("BusinessSourceView"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError("Conflict. `source_wrong_mode`: the field does not apply to this source's kind.", ["source_wrong_mode"]),
+    422: codedError(
+      "Unprocessable. `source_name_invalid`: the typed name holds only characters the cleaning removes (`details.field: " +
+        "\"name\"`; checked before any row).",
+      ["source_name_invalid", z.object({ code: z.literal("source_name_invalid"), field: z.literal("name") })],
+    ),
+  },
+});
+
+// ─── Fork (finance): key entry, device setup and the signed device routes ─────────────────────────────────────────
+//
+// routes/business-finance-key-entry.ts (§6.2.5), business-finance-device-setup.ts (§6.2.6) and
+// business-finance-device.ts (§6.2.7, §9). The owner routes are in BOARD_ONLY_OPERATIONS and work while the module is
+// off. The setup report stays `authenticated`: only the setup agent's bound run passes it. The four device routes
+// are in PUBLIC_OPERATIONS (no board or agent credential) and carry the BusinessFinanceDeviceSignature scheme through
+// `resolveOperationAuthLevel`. No request or response here carries a key value back, and every response, refusals
+// included, is `Cache-Control: no-store`.
+
+const businessFinanceSetupNotFound = forkNotFound("a malformed or unknown company or setup id, or a setup of another company.");
+const businessFinanceRetryAfterHeaders = {
+  ...businessFinanceNoStoreHeaders,
+  "Retry-After": { description: "Seconds to wait before the next try", schema: { type: "integer" } },
+};
+
+/** The text of the BusinessFinanceDeviceSignature scheme: the four headers and the canonical string (§9.4). */
+const businessFinanceDeviceSignatureDescription =
+  "The Finans device signature (doc/business-finance.md §9.4). A device request carries exactly four headers and no " +
+  "`Authorization` header, cookie or `Origin`: " +
+  `\`${BUSINESS_DEVICE_HEADERS.keyId}\` (the device key id, a UUID), ` +
+  `\`${BUSINESS_DEVICE_HEADERS.timestamp}\` (Unix time in seconds, at most ${BUSINESS_DEVICE_MAX_SKEW_SECONDS} seconds from the server clock), ` +
+  `\`${BUSINESS_DEVICE_HEADERS.nonce}\` (16–64 characters of A–Z, a–z, 0–9, \`_\` and \`-\`, new for every request) and ` +
+  `\`${BUSINESS_DEVICE_HEADERS.signature}\` (ECDSA P-256 / SHA-256 in IEEE P1363 form, 64 bytes, base64url without padding). ` +
+  "The signature covers the canonical string, six lines joined with `\\n` and no trailing newline: " +
+  `\`${BUSINESS_DEVICE_SIGNATURE_VERSION}\`, the method, the path and query exactly as sent (starting with \`/api/\`), ` +
+  "the timestamp, the nonce, and the sha256 hex of the exact body bytes (of the empty string for a GET). Paperclip " +
+  "stores only the device's public key; no bearer token exists.";
+
+const businessFinanceDeviceUnauthorized = codedError(
+  "Unauthorized: the signature does not prove the device. `device_signature_missing`: a header is missing or " +
+    "malformed. `device_key_unknown`: no such device key. `device_key_revoked`: the key was revoked (after a rotation " +
+    "the old key may repeat its identical rotate call for 10 minutes). `device_timestamp_skew`: the timestamp is more " +
+    `than ${BUSINESS_DEVICE_MAX_SKEW_SECONDS} seconds from the server clock. \`device_signature_invalid\`: the signature ` +
+    "does not verify over the canonical string. `device_nonce_reused`: the nonce was used within the last 10 minutes.",
+  ["device_signature_missing"],
+  ["device_key_unknown"],
+  ["device_key_revoked"],
+  ["device_timestamp_skew"],
+  ["device_signature_invalid"],
+  ["device_nonce_reused"],
+);
+const businessFinanceDeviceForbiddenText =
+  "Forbidden. `device_sole_credential`: the request also carries an `Authorization`, `Cookie` or `Origin` header (the " +
+  "device signature is the only credential). `device_key_wrong_company`: the key belongs to another company than the " +
+  "path.";
+const businessFinanceDeviceTooLarge = codedError(
+  "Payload too large. `device_body_too_large`: the body is over 2 MB; send fewer days per request.",
+  ["device_body_too_large"],
+);
+const businessFinanceDeviceNotJson = because(r.unsupportedMediaType, "the body is not `application/json`");
+const businessFinanceDeviceLimited = {
+  ...because(
+    r.tooManyRequests,
+    "more than 60 requests a minute from one address, or 120 an hour with one key; no `code`, and `Retry-After` " +
+      "says when to try again",
+  ),
+  headers: businessFinanceRetryAfterHeaders,
+};
+const businessFinanceDeviceDraining = {
+  description: "Service unavailable: the instance is preparing to sleep (`instance_preparing_to_sleep`); retry after `Retry-After`",
+  content: r.serverError.content,
+  headers: businessFinanceRetryAfterHeaders,
+};
+const businessFinanceDeviceCaller =
+  "Device key only (security `BusinessFinanceDeviceSignature`): the device signature is the credential, and a board, " +
+  "agent or browser credential sent along is refused (403 `device_sole_credential`). Company and source come from the " +
+  "key; a path company that differs is refused.";
+
+// Key entry (server-pull sources)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/secret-options",
+  tags: ["business-finance"],
+  summary: "List the vault secrets a server-pull source may use",
+  description:
+    "Company owners only; works while the module is off. The company's active company-scope vault secrets, selectable " +
+    "ones first, each with whether it may be picked and why not (`bound_to_agent`, `in_use`) and how many agents and " +
+    "other consumers use it (this source's own binding counts for neither). Names, keys and version numbers only: " +
+    "never a secret value. Read-only.",
+  responses: {
+    200: businessFinanceBody("BusinessSecretOptionsResponse"),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError("Conflict. `source_wrong_mode`: only server-pull sources take a vault secret.", ["source_wrong_mode"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/connect",
+  tags: ["business-finance"],
+  summary: "Save or pick the key of a server-pull source",
+  description:
+    "Company owners only. Exactly one of `credentials.value` (a new key: stored in the company vault and bound to the " +
+    "source through its system binding; a key Finance made earlier is rotated, or replaced and archived when something " +
+    "else uses it) or `secretId` (an active company secret with no other binding). The value is taken once and never " +
+    "returned: no response or activity row carries it, or the secret's id or name. The source moves to `setting_up` " +
+    "with no passing test, no next pull and no lease; activation needs a passing test. Activity: " +
+    "`business_finance.source_key_saved` `{ sourceId, mode, secretVersion }`.",
+  body: businessSourceConnectSchema,
+  responses: {
+    200: businessFinanceBody("BusinessSourceView"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkNotFound(
+      "a malformed or unknown company or source id, an archived source, or a vault secret that is unknown or belongs " +
+        "to another company.",
+    ),
+    409: codedError(
+      "Conflict. `source_wrong_mode`: keys are entered only for server-pull sources. `business_finance_secret_shared`: " +
+        "the picked secret is bound to an agent or to another consumer; enter a separate key for Finance.",
+      ["source_wrong_mode"],
+      ["business_finance_secret_shared"],
+    ),
+    422: codedError("Unprocessable. `secret_not_selectable`: the picked secret is not an active company secret.", ["secret_not_selectable"]),
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/test",
+  tags: ["business-finance"],
+  summary: "Test the saved key of an Adapty source (\"Dene\")",
+  description:
+    "Company owners only. Reads the saved key through the source's system binding (the vault records the read) and " +
+    "makes one small read of yesterday's totals in the finance time zone (two provider requests). Answers 200 `{ ok: true, day, " +
+    "customersPaidCents, proceedsCents, netCents }`, or 200 `{ ok: false, code, message }` with a source error code " +
+    "when the provider refused or failed. A pass is recorded (activation needs it) and reconnects a source in error " +
+    "with a pull at once. At most 5 tests per source and minute (per process); the 409 checks come first and do not " +
+    "count. The key never leaves the server. Activity: `business_finance.source_tested` `{ sourceId, ok, code }`.",
+  body: businessFinanceEmptyBodySchema,
+  responses: {
+    200: businessFinanceBody("BusinessSourceTestResult"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError(
+      "Conflict. `source_wrong_mode`: only Adapty server-pull sources have a test read. `secret_missing`: no key is " +
+        "saved yet.",
+      ["source_wrong_mode"],
+      ["secret_missing"],
+    ),
+    429: {
+      ...because(
+        r.tooManyRequests,
+        "a sixth test of this source within a minute; no `code`, and `Retry-After` (also `details.retryAfterSeconds`) " +
+          "says when to try again",
+      ),
+      headers: businessFinanceRetryAfterHeaders,
+    },
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/activate",
+  tags: ["business-finance"],
+  summary: "Connect a tested server-pull source and choose its history",
+  description:
+    "Company owners only. Needs an active designated key, bound to this source only, and a passing test of its " +
+    "current vault version. `backfill`: from the first day of yesterday's month in the finance time zone (`month`), " +
+    "or of the month five (`6m`) or eleven (`12m`) months before it. The source becomes `connected`, the pull queue " +
+    "is woken and the first pull starts at once; days already pulled are not pulled again. The key value is not read " +
+    "here (only its vault status, version and bindings). Activity: `business_finance.source_activated` " +
+    "`{ sourceId, backfillFrom }` (an id and a day only).",
+  body: businessSourceActivateSchema,
+  responses: {
+    200: businessFinanceBody("BusinessSourceView"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError(
+      "Conflict. `source_wrong_mode`: only server-pull sources are activated here. `source_not_tested`: no passing " +
+        "test of the key's current vault version (none since the key was saved, or the key was rotated on the vault " +
+        "page after its test). `secret_missing`: the designated key was deleted (`details.reason: \"missing\"`), or " +
+        "archived or disabled on the vault page after its test (`\"inactive\"`); enter or pick a key again. " +
+        "`business_finance_secret_shared`: the designated key is bound to an agent or another consumer too (the pull " +
+        "would refuse it); enter a separate key for Finance. `binding_missing`: the source's own binding to the key is " +
+        "gone; save the key again. Both are checked from the vault's binding rows, without reading the value.",
+      ["source_wrong_mode"],
+      ["source_not_tested"],
+      ["secret_missing", z.object({ code: z.literal("secret_missing"), reason: z.enum(["missing", "inactive"]) })],
+      ["business_finance_secret_shared"],
+      ["binding_missing"],
+    ),
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/pull-now",
+  tags: ["business-finance"],
+  summary: "Pull a connected server-pull source at once",
+  description:
+    "Company owners only. Moves the source's next pull to now and wakes the pull queue. A source in error is retried " +
+    "with a test instead. Activity: `business_finance.source_pull_requested` (ids only).",
+  body: businessFinanceEmptyBodySchema,
+  responses: {
+    200: businessFinanceBody("BusinessSourceView"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError(
+      "Conflict. `source_wrong_mode`: only server-pull sources are pulled by Paperclip. `source_not_connected`: the " +
+        "source is not stored as connected. `source_pull_running`: a pull holds the source now; try again when it ends.",
+      ["source_wrong_mode"],
+      ["source_not_connected"],
+      ["source_pull_running"],
+    ),
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/disconnect",
+  tags: ["business-finance"],
+  summary: "Disconnect a server-pull or device source",
+  description:
+    "Company owners only. Server pull: removes the source's system binding (reads fail at once), archives a key " +
+    "Finance created and leaves a picked vault secret alone, and clears the key, schedule and lease; a running pull " +
+    "drops its result. Device push: revokes every key of the source (`reason: \"leak_suspected\"` records that " +
+    "reason) and cancels the open setup and its tasks. Data stays. Activity: `business_finance.source_disconnected` " +
+    "`{ sourceId, secretArchived, keysRevoked, setupCancelled }` (flags and counts, never the secret's id or name).",
+  body: businessSourceDisconnectSchema,
+  responses: {
+    200: businessFinanceBody("BusinessSourceView"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError("Conflict. `source_wrong_mode`: manual and Paperclip sources have no connection.", ["source_wrong_mode"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/resend",
+  tags: ["business-finance"],
+  summary: "Read a source again from a day (\"Şu günden yeniden çek\")",
+  description:
+    "Company owners only. `from` lies between yesterday (finance time zone) and 400 days back for a server pull, or " +
+    "88 days back for a device (Apple keeps 88 days of reports). A waiting earlier day is kept. A server pull re-reads " +
+    "from that day to yesterday, oldest first, starting at once; rows are updated in place with their history. Its " +
+    "returns data is read again too, after the ledger days: the campaign cohorts of the install days from 60 days " +
+    "before `from`, the funnel and the Adapty screens' revenue from `from` (a provider's recalculation reaches the " +
+    "returns and the campaign money). A device reads the day back as `resumeFromDay` on its next status call. The card " +
+    "shows `resend` progress (the ledger days); no figure is returned here. Activity: " +
+    "`business_finance.resend_requested` `{ sourceId, from, requestedAt }` (an id, a day and the request's instant only).",
+  body: businessSourceResendSchema,
+  responses: {
+    200: businessFinanceBody("BusinessSourceView"),
+    400: because(
+      r.badRequest,
+      "a validation error, or `from` outside the allowed days (no `code`; `details` names `field`, `min` and `max`)",
+    ),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError(
+      "Conflict. `source_wrong_mode`: manual and Paperclip sources are not read again. `source_not_connected`: a " +
+        "server-pull source that is neither connected nor in error.",
+      ["source_wrong_mode"],
+      ["source_not_connected"],
+    ),
+  },
+});
+
+// Device setup (device-push sources)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/device-candidates",
+  tags: ["business-finance"],
+  summary: "List the agents and devices that may set up a device source",
+  description:
+    "Company owners only; device-push sources. Every non-terminated agent pinned to an environment, with that " +
+    "environment, its device and availability, whether a setup may start there and why not (`agent_not_pinned`, " +
+    "`agent_inactive`, `environment_not_allowed`, `apple_device_in_use`). Read-only; creates no device row.",
+  responses: {
+    200: businessFinanceBody("BusinessDeviceCandidatesResponse"),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError("Conflict. `source_wrong_mode`: the source is not set up on a device.", ["source_wrong_mode"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/device-setup",
+  tags: ["business-finance"],
+  summary: "Start a device setup (\"Bu cihazda başlat\")",
+  description:
+    "Company owners only; device-push sources with a product. Opens a setup session for 7 days and a fixed task for " +
+    "the agent on that device whose only command is " +
+    `\`${BUSINESS_DEVICE_KIT_COMMAND} setup --setup <setupId>\`, ` +
+    "wakes the agent and moves the source to `setting_up`. `restart: true` supersedes an open setup. The task text " +
+    "carries no key, provider id or name: its title and lines are fixed words, the source key and the setup id. " +
+    "Activity: `business_finance.device_setup_started` with ids only (and " +
+    "`business_finance.device_setup_superseded` on a restart).",
+  body: businessDeviceSetupStartSchema,
+  responses: {
+    201: businessFinanceBody("BusinessDeviceSetupView", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkNotFound("a malformed or unknown company or source id, an archived source, or an unknown agent."),
+    409: codedError(
+      "Conflict. `device_setup_open`: the source has an open setup (send `restart: true` to replace it). " +
+        "`source_wrong_mode`: the source is not set up on a device, or has no product.",
+      ["device_setup_open"],
+      ["source_wrong_mode"],
+    ),
+    422: codedError(
+      "Unprocessable. `agent_not_pinned`: the agent is not pinned to this environment. `agent_inactive`: the agent is " +
+        "paused or otherwise not active. `environment_not_allowed`: the company may not run work there, or the run " +
+        "would go elsewhere. `apple_device_in_use`: the device already serves another product's Apple Ads source. " +
+        "`link_not_in_company`: the agent belongs to another company.",
+      ["agent_not_pinned"],
+      ["agent_inactive"],
+      ["environment_not_allowed"],
+      ["apple_device_in_use"],
+      ["link_not_in_company"],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/setup",
+  tags: ["business-finance"],
+  summary: "Read a device source and its displayed setup",
+  description:
+    "Company owners only; device-push sources. The source card and one setup (`null` before the first): the open " +
+    "setup, else the setup that holds the source's live key (the active key, else one a failed re-check stopped), " +
+    "else the newest. The effective status (a setup that has not activated reads `expired` past its expiry; an " +
+    "`active` one never expires), the setup task and the latest re-check task (`recheckTask`), the run state, the " +
+    "reported public keys " +
+    "and fingerprints, the last check, the steps (`note: \"reused\"` when the provider key was reused and the check " +
+    "passed) and `kitDrift` against the expected kit in the settings (a warning, never a block). Public keys only; " +
+    "read-only.",
+  responses: {
+    200: businessFinanceBody("BusinessSourceSetupResponse"),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError("Conflict. `source_wrong_mode`: the source is not set up on a device.", ["source_wrong_mode"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/device-setups/{setupId}/report",
+  tags: ["business-finance"],
+  summary: "Report the device's public keys from the setup run",
+  description:
+    "Only the setup agent's run: a task-run JWT of an agent of this company that is bound to the setup (its agent, a " +
+    "running run on the setup or re-check task, an active lease on the setup's environment). Every other caller, the " +
+    "board included, and every caller naming a missing or another company's setup, gets the same 403 " +
+    "`setup_agent_required`, so the answer never tells whether a setup exists. The kit sends public keys and fingerprints only (`kind: " +
+    "\"keys\"`), or a failure code (`kind: \"failure\"`, accepted while the setup waits for the keys; the answer is " +
+    "then `{ setupId, sourceId, status: \"failed\", failureCode }`). A secret detector refuses private keys, tokens and " +
+    "over-long fields before the schema. A provider key that another source of the same company uses is refused " +
+    "(one device serves one Apple Ads source; a new setup of the same source may reuse its key). The device key is " +
+    "stored `pending`; the answer names the signed routes and " +
+    "the server's public URL. Activity: `business_finance.device_keys_reported` (fingerprints), " +
+    "`business_finance.device_report_rejected` (`code` and a fixed `reason`, never a value) or " +
+    "`business_finance.device_setup_failed`.",
+  body: businessDeviceReportSchema,
+  responses: {
+    200: businessFinanceBody("BusinessDeviceReportResponse"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: codedError(
+      "Forbidden. `setup_agent_required`, one fixed answer: the caller is not a run token of this company, the setup " +
+        "is missing or another company's, or the caller is not the setup's bound run. Only the last writes " +
+        "`business_finance.device_report_rejected`, at most once per agent and setup per hour (no code: a caller outside the " +
+        "company).",
+      ["setup_agent_required"],
+    ),
+    404: forkNotFound("a malformed company or setup id (a missing setup answers 403 `setup_agent_required`)."),
+    409: codedError(
+      "Conflict. `device_setup_closed`: the setup is closed or expired, or its source is gone. " +
+        "`device_keys_already_reported`: other keys (or a failure after the keys) for a setup that has its keys. " +
+        "`device_provider_key_in_use`: another source of this company uses the provider key (its open setup, or the " +
+        "setup that holds its device key); the setup then ends `failed` with this code. `device_key_in_use`: the " +
+        "device key is already registered.",
+      ["device_setup_closed"],
+      ["device_keys_already_reported"],
+      ["device_provider_key_in_use"],
+      ["device_key_in_use"],
+    ),
+    422: codedError(
+      "Unprocessable. `device_report_invalid`: a secret value, an over-long field, or a key that is not an EC P-256 " +
+        "SPKI public key (or the same key twice).",
+      ["device_report_invalid"],
+    ),
+  },
+});
+
+for (const [action, summary, description, conflict] of [
+  [
+    "provider-done",
+    "Confirm the provider step of a device setup (\"Yaptım\")",
+    "Company owners only. The owner added the provider public key in the provider's console: `keys_reported` becomes " +
+      "`provider_done`. Activity: `business_finance.device_provider_confirmed` `{ setupId, sourceId }`.",
+    codedError("Conflict. `device_setup_wrong_state`: the setup is not waiting for this step.", ["device_setup_wrong_state"]),
+  ],
+  [
+    "recheck",
+    "Run the device check again (\"Tekrar kontrol et\")",
+    "Company owners only. Opens a fixed task for the setup's agent whose only command is " +
+      `\`${BUSINESS_DEVICE_KIT_COMMAND} check --source <sourceKey>\` ` +
+      "and wakes the agent. The path's setup names the source; the task goes to the open setup when it can be " +
+      "checked (after the keys: `keys_reported`, `provider_done`, `check_failed`, `active`), else to the setup that " +
+      "holds the source's live key (connected or active; a working source can be checked again), whose key is not " +
+      "revoked. The answer is that setup's view. Activity: `business_finance.device_recheck_requested` " +
+      "`{ setupId, sourceId, issueId }` (with `requestedSetupId` when the task went to another setup).",
+    codedError(
+      "Conflict. `device_setup_wrong_state`: the setup is not open or connected after the keys, or its key was " +
+        "revoked. `device_recheck_open`: a re-check task is still open.",
+      ["device_setup_wrong_state"],
+      ["device_recheck_open"],
+    ),
+  ],
+  [
+    "cancel",
+    "Cancel a device setup (\"Kurulumu iptal et\")",
+    "Company owners only. Closes an open setup that has not activated and cancels its open tasks; its pending key is " +
+      "revoked (`setup_cancelled`). An activated setup (`active`: its key works) is not cancelled here: disconnecting " +
+      "the source stops it. Activity: `business_finance.device_setup_cancelled` `{ setupId, sourceId }`.",
+    codedError(
+      "Conflict. `device_setup_closed`: the setup is already closed. `device_setup_wrong_state`: the setup activated " +
+        "(its key works); disconnect the source to stop it.",
+      ["device_setup_closed"],
+      ["device_setup_wrong_state"],
+    ),
+  ],
+] as const) {
+  registerForkRouteOptionalBody({
+    method: "post",
+    path: `/api/companies/{companyId}/business-finance/device-setups/{setupId}/${action}`,
+    tags: ["business-finance"],
+    summary,
+    description,
+    body: businessFinanceEmptyBodySchema,
+    responses: {
+      200: businessFinanceBody("BusinessDeviceSetupView"),
+      400: r.badRequest,
+      401: r.unauthorized,
+      403: businessFinanceOwnerForbidden,
+      404: businessFinanceSetupNotFound,
+      409: conflict,
+    },
+  });
+}
+
+// Signed device routes (the device signature is the credential)
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/device/check",
+  tags: ["business-finance"],
+  summary: "Prove the device's provider access (device check)",
+  description:
+    `${businessFinanceDeviceCaller} Signed with the setup's pending (or active) key, while the setup is ` +
+    "`keys_reported`, `provider_done`, `check_failed`, `active` or `connected` (a working source can be checked again). " +
+    "The body is the scope proof only (`kit`, `scope`, `credentialExpiresAt`; strict, no provider ids; after a failed " +
+    "read the other scope fields may be 0, empty or null). Apple Ads rule, in order: `readOk` (`read_failed`), the " +
+    "expected account count (`account_count`), read-only roles only (`scope_too_broad`). A pass activates the key (or " +
+    "keeps it active), connects the source, refreshes the stored proof and answers `{ activated: true, keyState: " +
+    "\"active\", sourceId, schedule, … }`. A fail answers `{ activated: false, code, keyState }`: on an active key " +
+    "`read_failed` is a warning and the key stays `active`; `account_count` and `scope_too_broad` put it back to " +
+    "`pending` until a check passes. Activity (system `business-finance-device`): `business_finance.device_checked`, " +
+    "`business_finance.device_key_activated` on an activation and `business_finance.device_key_suspended` when an " +
+    "active key goes back to pending, with ids, fingerprints, codes and counts only. The check works while the module " +
+    "is off, so a setup started during set-up activates; its batches wait until the module is on.",
+  body: businessDeviceCheckSchema,
+  responses: {
+    200: businessFinanceBody("BusinessDeviceCheckResponse"),
+    400: r.badRequest,
+    401: businessFinanceDeviceUnauthorized,
+    403: codedError(businessFinanceDeviceForbiddenText, ["device_sole_credential"], ["device_key_wrong_company"]),
+    409: codedError(
+      "Conflict. `device_setup_closed`: the key's setup is in another state or expired, or no longer names this key " +
+        "(a key made by rotation takes over its predecessor's setup). `source_not_accepting`: the source is archived " +
+        "or not a device source.",
+      ["device_setup_closed"],
+      ["source_not_accepting"],
+    ),
+    413: businessFinanceDeviceTooLarge,
+    415: businessFinanceDeviceNotJson,
+    429: businessFinanceDeviceLimited,
+    503: businessFinanceDeviceDraining,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/device/ingest",
+  tags: ["business-finance"],
+  summary: "Send a batch of the device's daily figures",
+  description:
+    `${businessFinanceDeviceCaller} Signed with the active key. Whole days (at most 31) of the device's report: Apple ` +
+    "Ads spend per day, campaign and country (estimated `ad_spend` ledger rows) and the `ad_*` measures. The batch is " +
+    "authoritative for its window (a missing row is zero) and idempotent (the same batch twice leaves the rows as " +
+    "they were). Phase 3: a ledger row of a closed month never changes; a re-sent value that differs, a row the window " +
+    "no longer carries and a new row of that month are booked as prior-period adjustments on the first day of the " +
+    "first open month (counted in `ledger.adjusted`), under the company's month lock (shared). The first batch locks " +
+    "the currency and the report time zone. A refused batch shows the source as " +
+    "\"Hata\". The answer carries counts and the next `resumeFromDay` only: the key reads no figures back. Activity (system " +
+    "`business-finance-device`): `business_finance.device_ingested` with counts, never amounts or campaign names.",
+  body: businessDeviceIngestSchema,
+  responses: {
+    200: businessFinanceBody("BusinessDeviceIngestResponse"),
+    400: r.badRequest,
+    401: businessFinanceDeviceUnauthorized,
+    403: codedError(
+      `${businessFinanceDeviceForbiddenText} \`device_key_pending\`: the key is not active yet (only the check is ` +
+        "open to it). `source_scope`: the batch carries rows this source may not write.",
+      ["device_sole_credential"],
+      ["device_key_wrong_company"],
+      ["device_key_pending"],
+      ["source_scope"],
+    ),
+    409: codedError(
+      "Conflict. `source_not_accepting`: the source is archived or not a device source. `business_finance_disabled`: " +
+        "the module is off. `currency_changed` / `timezone_changed`: the batch's currency or report time zone differs " +
+        "from the locked one until the owner resets the locks.",
+      ["source_not_accepting"],
+      ["business_finance_disabled"],
+      ["currency_changed"],
+      ["timezone_changed"],
+    ),
+    413: businessFinanceDeviceTooLarge,
+    415: businessFinanceDeviceNotJson,
+    422: codedError(
+      "Unprocessable. `ingest_rows_invalid`: rows outside the window or repeated (`details` lists the first indexes " +
+        "into `rows`, never values), or more entries than a device batch may carry (reason `too_many_rows`, list " +
+        "`rows` or `campaigns`: at most 5,000 campaigns, and more rows than a 2 MB body holds). `fx_rate_missing`: " +
+        "no exchange rate for a non-USD currency.",
+      ["ingest_rows_invalid"],
+      ["fx_rate_missing"],
+    ),
+    429: businessFinanceDeviceLimited,
+    503: businessFinanceDeviceDraining,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/device/rotate",
+  tags: ["business-finance"],
+  summary: "Replace the device key",
+  description:
+    `${businessFinanceDeviceCaller} Signed with the active key. Registers a new EC P-256 public key and revokes the old ` +
+    "one (`rotated`) in one step; the new key is active at once and takes over the old key's setup, so the device " +
+    "check keeps working with it. For 10 minutes the old key may repeat the identical call and gets the same answer. " +
+    "Public key only: the secret detector refuses anything else. It works while the module is off (only batches " +
+    "wait for the switch). Activity (system `business-finance-device`): `business_finance.device_key_rotated` with " +
+    "the setup id and the two fingerprints.",
+  body: businessDeviceRotateSchema,
+  responses: {
+    200: businessFinanceBody("BusinessDeviceRotateResponse"),
+    400: r.badRequest,
+    401: businessFinanceDeviceUnauthorized,
+    403: codedError(
+      `${businessFinanceDeviceForbiddenText} \`device_key_pending\`: only an active key rotates.`,
+      ["device_sole_credential"],
+      ["device_key_wrong_company"],
+      ["device_key_pending"],
+    ),
+    409: codedError(
+      "Conflict. `device_key_in_use`: the new key is already registered; make a new one. `source_not_accepting`: the " +
+        "source is archived or not a device source.",
+      ["device_key_in_use"],
+      ["source_not_accepting"],
+    ),
+    413: businessFinanceDeviceTooLarge,
+    415: businessFinanceDeviceNotJson,
+    422: codedError(
+      "Unprocessable. `device_report_invalid`: a secret value, or a key that is not an EC P-256 SPKI public key.",
+      ["device_report_invalid"],
+    ),
+    429: businessFinanceDeviceLimited,
+    503: businessFinanceDeviceDraining,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/device/status",
+  tags: ["business-finance"],
+  summary: "Read the device's schedule and resume day",
+  description:
+    `${businessFinanceDeviceCaller} Signed with the active key. The key state, the daily schedule (05:00 UTC), the day ` +
+    "to send from (`resumeFromDay`: the earlier of a requested re-read day and the day after the last delivered day, " +
+    "else 88 days back, and never more than 88 days back), the " +
+    "window limits, the locked currency and report time zone and the server time. No other data is readable with the " +
+    "key, and the only write is the key's last use. It answers while the module is off too (batches do not).",
+  responses: {
+    200: businessFinanceBody("BusinessDeviceStatusResponse"),
+    401: businessFinanceDeviceUnauthorized,
+    403: codedError(
+      `${businessFinanceDeviceForbiddenText} \`device_key_pending\`: the key is not active yet (only the check is open ` +
+        "to it).",
+      ["device_sole_credential"],
+      ["device_key_wrong_company"],
+      ["device_key_pending"],
+    ),
+    409: codedError("Conflict. `source_not_accepting`: the source is archived or not a device source.", ["source_not_accepting"]),
+    429: businessFinanceDeviceLimited,
+    503: businessFinanceDeviceDraining,
+  },
+});
+
+// ─── Fork (finance): phase 1b — areas, ledger and rates, budgets, decision cards and summaries ─────────────────────
+//
+// routes/business-finance-areas.ts (§6.3.1), business-finance-ledger.ts (§6.3.2, §6.3.3), business-finance-budgets.ts
+// (§6.3.5), business-finance-cards.ts (§6.3.5, §6.3.6, §10) and business-finance-summary.ts (§6.3.4, §6.3.7). Owner
+// routes are in BOARD_ONLY_OPERATIONS and work while the module is off. The reads and writes open to marketing deciders
+// and authorized agents stay `authenticated`; their routes refuse other callers, and non-owners while the module is off.
+// Every response, refusals included, is `Cache-Control: no-store`; no activity row carries an amount, a name or a note.
+
+const businessFinanceMonthInvalid = codedError("Bad request. `invalid_query`: `month` is not YYYY-MM.", ["invalid_query"]);
+const businessFinanceReaderForbidden = codedError(
+  "Forbidden: a caller outside the company, or a viewer's write (company access, no code). `business_finance_forbidden`: " +
+    "the caller is neither a company owner, nor a decider of the room that decides marketing, nor an authorized agent.",
+  ["business_finance_forbidden"],
+);
+const businessFinanceDisabledForReaders = codedError(
+  "Conflict. `business_finance_disabled`: the module is off; until an owner switches it on only owners use Finans.",
+  ["business_finance_disabled"],
+);
+const businessFinanceAreaNotFound = forkNotFound("a malformed or unknown company or area id, or an area of another company.");
+const businessFinanceAreaLinkNotFound = forkNotFound(
+  "a malformed or unknown company or area id, an area of another company, or an unknown product or room (an archived " +
+    "room counts as missing).",
+);
+/**
+ * Phase 2 (2026-11-29): an area of a channel whose spend a per-product source reports names one product
+ * (`businessAreaNeedsProduct`), since that spend joins only the area of its exact channel and product.
+ */
+const businessFinanceAreaProductRequired = [
+  "area_product_required",
+  z.object({ code: z.literal("area_product_required"), field: z.literal("projectId") }),
+] as const;
+const businessFinanceAreaProductText =
+  "`area_product_required`: an Apple Ads, Meta, Google Ads or TikTok area without a product (`details.field: " +
+  "\"projectId\"`; checked after every other refusal), since that channel's spend joins only the area of its own product.";
+const businessFinanceAreaLinkElsewhere = codedError(
+  `Unprocessable. \`link_not_in_company\`: the product or room belongs to another company (\`details.field\`). ${businessFinanceAreaProductText}`,
+  ["link_not_in_company", z.object({ code: z.literal("link_not_in_company"), field: z.enum(["projectId", "departmentId"]) })],
+  businessFinanceAreaProductRequired,
+);
+/**
+ * Decision B of the phase-1b review (2026-11-29): ad spend that arrived before its area joins it in the same write.
+ * Phase 3: only rows of months that are not closed, under the month lock (`ledger-default-area.ts`).
+ */
+const businessFinanceAreaAttachClosedMonths =
+  "A closed month's rows stay as they are; the attach holds the company's month lock (shared), so no month closes " +
+  "during it.";
+const businessFinanceAreaAttachText =
+  "The ad spend of the area's channel and product that has no area yet joins it in the same transaction. " +
+  businessFinanceAreaAttachClosedMonths;
+/** Decision 5 (2026-11-29): one live area per channel and product; `details.areaId` names the area that holds the pair. */
+const businessFinanceAreaPairTaken = [
+  "area_channel_product_taken",
+  z.object({ code: z.literal("area_channel_product_taken"), areaId: z.string().uuid() }),
+] as const;
+const businessFinanceProjectNamesNote =
+  "For a caller who is not an owner, the name of a product the caller may not read in the company (the `project:read` " +
+  "check, such as a private project without the caller as a member) is left out as `projectName: null`; owners see " +
+  "every name.";
+const businessFinanceSettlesCards =
+  "Settles the company's ended finance cards first (§10.6: cards that expired, were superseded or withdrawn, or were " +
+  "answered without the hook; at most 50 per read, written as the system actor `business-finance-decisions`; a \"no\" " +
+  "whose route outcome is not recorded yet is left to the answer hook for two minutes), then sends a budget left " +
+  "`requested` with no open card back to a draft (activity `business_finance.budget_request_closed` with `stale: true`), " +
+  "and gives the deciders and the active owners of an open card on a private product the read grant on its host task " +
+  "they lack (activity `issue_access_grant.created`).";
+const businessFinanceEntryBadRequest = because(
+  r.badRequest,
+  "a validation error, or an uncoded refusal with `details.field`: `attachmentAssetId` (the invoice is not a PDF, JPEG " +
+    "or PNG; also `details.contentType`) or `adjustsMonth` (sent for an open month, or naming another month than the " +
+    "day's closed month)",
+);
+const businessFinanceEntryUnprocessable = codedError(
+  "Unprocessable. `category_not_manual`: the category comes from a source and is not typed by hand. `area_required`: a " +
+    "marketing category needs an area. `area_not_allowed`: the category is not written to a marketing area. " +
+    "`area_channel_mismatch`: the area's channel does not take this category. `link_not_in_company`: the area, product, " +
+    "campaign or invoice belongs to another company (`details.field`). `vendor_required`: a recurring row needs a " +
+    "vendor. `fx_rate_missing`: no rate for the currency on or before the day; type one in Ayarlar first.",
+  ["category_not_manual"],
+  ["area_required"],
+  ["area_not_allowed"],
+  ["area_channel_mismatch"],
+  ["link_not_in_company"],
+  ["vendor_required"],
+  ["fx_rate_missing"],
+);
+const businessFinanceCardRunForbidden =
+  "`agent_run_cancelled` / `case_handoff_run_yielded`: the agent's run was cancelled or handed its task on (checked in " +
+  "the card's transaction).";
+
+// Areas
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/areas",
+  tags: ["business-finance"],
+  summary: "List the marketing areas",
+  description:
+    "Company owners, deciders of the room that decides marketing and authorized agents; non-owners only while the " +
+    "module is on. Live areas (`draft`, `active`) by sort order with the product name and the plan in effect this " +
+    "month (`currentPlan`, carry-over included); archived areas only with `includeArchived=true`, listed last with " +
+    `\`currentPlan: null\`. ${businessFinanceProjectNamesNote} Read-only.`,
+  query: businessAreasQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessAreasResponse"),
+    400: codedError("Bad request. `invalid_query`: `includeArchived` is given and is not `true`.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkCompanyNotFound,
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/areas",
+  tags: ["business-finance"],
+  summary: "Add a marketing area",
+  description:
+    "Company owners only; works while the module is off. Always a `draft` (an area becomes `active` when its first " +
+    "budget is approved). The name is cleaned to one line of at most 80 characters (a name with no visible character " +
+    "left is a 400); without a typed `key` the area takes the first free slug of its name (`<slug>`, `<slug>-2`, …); " +
+    "`returnMeasure` defaults from the channel; without `sortOrder` the area goes after the existing ones. One live " +
+    "area per channel and product; an Apple Ads, Meta, Google Ads or TikTok area names its product. " +
+    `${businessFinanceAreaAttachText} Activity: \`business_finance.area_created\` \`{ areaId, key, channel, projectId }\`, ` +
+    "plus `attachedEntries` (a count) when earlier ad spend joined.",
+  body: businessAreaCreateSchema,
+  responses: {
+    201: businessFinanceBody("BusinessArea", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkNotFound("a malformed or unknown company id, or an unknown product or room (an archived room counts as missing)."),
+    409: codedError(
+      "Conflict. `area_key_taken`: an area of the company, archived ones included, holds the typed key " +
+        "(`details.field: \"key\"`). `area_channel_product_taken`: a live area of the same channel and product exists " +
+        "(`details.areaId`; a null product is a pair of its own, and an archived area frees its pair).",
+      ["area_key_taken", z.object({ code: z.literal("area_key_taken"), field: z.literal("key") })],
+      businessFinanceAreaPairTaken,
+    ),
+    422: businessFinanceAreaLinkElsewhere,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/areas/apply-template",
+  tags: ["business-finance"],
+  summary: "Create the default marketing areas from a template",
+  description:
+    "Company owners only; works while the module is off. `app_company`: one `Apple Ads · {product}` area per live, " +
+    "open product (archived and private projects left out), then the shared areas for creative production, store page " +
+    "work and content and influencers, all as drafts. An item whose key exists, or whose channel and product already " +
+    "have a live area, is skipped, so applying the template again adds no area. The ad spend that has no area yet " +
+    `joins the new area of its channel and product in the same transaction. ${businessFinanceAreaAttachClosedMonths} ` +
+    "Answers 200 `{ created, skipped }` " +
+    "(`skipped`: the template keys not created). Activity: `business_finance.areas_template_applied` `{ created }` on " +
+    "the company, plus `attachedEntries` (a count) when earlier ad spend joined, only when an area was created.",
+  body: businessAreaTemplateSchema,
+  responses: {
+    200: businessFinanceBody("BusinessAreaTemplateResult"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/companies/{companyId}/business-finance/areas/{areaId}",
+  tags: ["business-finance"],
+  summary: "Change a marketing area",
+  description:
+    "Company owners only; works while the module is off. Every field is optional; the key never changes (a `key` in " +
+    "the body is a 400) and an archived area takes no change. A new channel must fit the area's live ledger rows and " +
+    "mapped campaigns; a return measure left at the old channel's default moves to the new channel's default. One live " +
+    "area per channel and product; a new channel or product may not leave an Apple Ads, Meta, Google Ads or TikTok " +
+    "area without a product (an older shared area keeps working for its other fields). When the channel or the product " +
+    "changes, the ad spend of the new pair that has no area yet joins the area in the same transaction. " +
+    `${businessFinanceAreaAttachClosedMonths} Activity: ` +
+    "`business_finance.area_updated` `{ areaId, changed }`, plus `attachedEntries` (a count) when earlier ad spend " +
+    "joined, only when a field changed.",
+  body: businessAreaUpdateSchema,
+  responses: {
+    200: businessFinanceBody("BusinessArea"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceAreaLinkNotFound,
+    409: codedError(
+      "Conflict. `area_archived`: the area is archived. `area_channel_product_taken`: a new channel or product would " +
+        "give the area the pair of another live area (`details.areaId`).",
+      ["area_archived"],
+      businessFinanceAreaPairTaken,
+    ),
+    422: codedError(
+      "Unprocessable. `link_not_in_company`: the product or room belongs to another company (`details.field`). " +
+        "`area_channel_mismatch`: the new channel does not fit the area's live ledger rows (`details.reason: " +
+        "\"ledger_rows\"`, with `categories`) or its mapped campaigns (`\"campaigns\"`, with `channels`). " +
+        businessFinanceAreaProductText,
+      ["link_not_in_company", z.object({ code: z.literal("link_not_in_company"), field: z.enum(["projectId", "departmentId"]) })],
+      [
+        "area_channel_mismatch",
+        z.object({
+          code: z.literal("area_channel_mismatch"),
+          reason: z.enum(["ledger_rows", "campaigns"]),
+          categories: z.array(z.string()).optional(),
+          channels: z.array(z.string()).optional(),
+        }),
+      ],
+      businessFinanceAreaProductRequired,
+    ),
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/areas/{areaId}/archive",
+  tags: ["business-finance"],
+  summary: "Archive a marketing area",
+  description:
+    "Company owners only; works while the module is off. Refused while a budget request or overrun card of the area or " +
+    "of one of its budgets is open (a card that ended but is not settled yet still counts). A budget left `requested` " +
+    "with no open card does not block: the next finance read sends it back to a draft. The area leaves Bütçe and keeps " +
+    "its rows. Idempotent: an archived area answers 200 with no activity. Activity: `business_finance.area_archived` " +
+    "`{ areaId }`.",
+  body: businessFinanceEmptyBodySchema,
+  responses: {
+    200: businessFinanceBody("BusinessArea"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceAreaNotFound,
+    409: codedError(
+      "Conflict. `area_has_open_request`: a budget request or overrun card of the area is open; answer the card first.",
+      ["area_has_open_request"],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "delete",
+  path: "/api/companies/{companyId}/business-finance/areas/{areaId}",
+  tags: ["business-finance"],
+  summary: "Delete an unused draft area",
+  description:
+    "Company owners only; works while the module is off. Only a `draft` with no ledger row (voided ones included), no " +
+    "budget other than drafts, no decision card and no mapped campaign; its budget drafts are deleted with it and its " +
+    "key is free again. Archive an area that is in use instead. Activity: `business_finance.area_deleted` " +
+    "`{ areaId, key }`.",
+  responses: {
+    204: { description: "No content: the area and its budget drafts were deleted", headers: businessFinanceNoStoreHeaders },
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceAreaNotFound,
+    409: codedError(
+      "Conflict. `area_in_use`: the area is not an unused draft (`details.reason`: `not_draft`, `ledger_rows`, " +
+        "`budgets`, `decision_links` or `campaigns`).",
+      [
+        "area_in_use",
+        z.object({
+          code: z.literal("area_in_use"),
+          reason: z.enum(["not_draft", "ledger_rows", "budgets", "decision_links", "campaigns"]),
+        }),
+      ],
+    ),
+  },
+});
+
+// Ledger and exchange rates (owner only)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/entries",
+  tags: ["business-finance"],
+  summary: "List the ledger entries (Kayıtlar) or export them as CSV",
+  description:
+    "Company owners only; works while the module is off. A month (default: the current month of the finance time " +
+    `zone, the whole calendar month) or a \`from\`–\`to\` range of at most ${BUSINESS_ENTRIES_MAX_RANGE_DAYS} days, with ` +
+    "filters; newest day first, paged with the opaque `nextCursor` (`limit` 1–100, default 50), and `totals` over the " +
+    "whole filter. Paperclip's AI and agent cost appears as virtual daily rows read from cost_events (`virtual: true`, " +
+    "up to yesterday in the finance time zone), never stored. `format=csv` answers `text/csv` with " +
+    "`Content-Disposition` (`finans-kayitlar-<month>.csv`), at most 50,000 rows (`X-Paperclip-Truncated: true` when " +
+    "cut; cursor and limit ignored), text a spreadsheet would read as a formula starting with an apostrophe. The JSON " +
+    "listing is read-only; each CSV export writes `business_finance.entries_exported` `{ month, rowCount, truncated, " +
+    "filters }`. Invoice asset ids appear only in these owner-only responses.",
+  query: businessEntriesQuerySchema,
+  responses: {
+    200: {
+      description: "Success: `BusinessEntriesResponse`, or with `format=csv` the export as `text/csv; charset=utf-8`",
+      content: {
+        "application/json": { schema: z.record(z.string(), z.unknown()) },
+        "text/csv": { schema: z.string() },
+      },
+      headers: {
+        ...businessFinanceNoStoreHeaders,
+        "Content-Disposition": {
+          description: "CSV only: `attachment; filename=\"finans-kayitlar-<month>.csv\"` (`<from>_<to>` for a range)",
+          schema: { type: "string" },
+        },
+        "X-Paperclip-Truncated": {
+          description: "CSV only: `true` when the export stopped at its row limit",
+          schema: { type: "string", enum: ["true"] },
+        },
+      },
+    },
+    400: codedError(
+      "Bad request. `invalid_query`: a malformed filter, both `month` and a range, a range longer than " +
+        `${BUSINESS_ENTRIES_MAX_RANGE_DAYS} days, or a bad cursor.`,
+      ["invalid_query"],
+    ),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/entries/{entryId}",
+  tags: ["business-finance"],
+  summary: "Read one ledger entry with its history and links",
+  description:
+    "Company owners only; works while the module is off. The entry view plus `history` (oldest first), " +
+    "`replacementChain` (oldest first, the entry included; empty without a chain) and `links` (`areaBudget`: the " +
+    "area's plan and spend that month, or null; `pnlLine`: the P&L line of the category with the month's total). " +
+    "Read-only.",
+  responses: {
+    200: businessFinanceBody("BusinessLedgerEntryDetail"),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkNotFound("a malformed or unknown company or entry id, an entry of another company, or a virtual AI-cost row."),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/entries",
+  tags: ["business-finance"],
+  summary: "Add a manual expense or income entry",
+  description:
+    "Company owners only; works while the module is off. Manual categories of the given direction; marketing " +
+    "categories need an area whose channel takes the category, other categories refuse one; a recurring row needs a " +
+    "vendor; an invoice must be a PDF, JPEG or PNG asset of the company. The amount keeps its currency and is priced in " +
+    "USD with the day's rate, else the last known rate (marked estimated). A product left out is the area's product. A " +
+    "day in a closed month needs `adjustsMonth` naming that month and is booked on the first day of the first open " +
+    "month as a prior-period adjustment. The write holds the company's month lock (shared), so the day's month cannot " +
+    "close between the check and the insert. Activity: `business_finance.entry_created` `{ entryId, direction, " +
+    "category, day, recurring }`.",
+  body: businessEntryCreateSchema,
+  responses: {
+    201: businessFinanceBody("BusinessLedgerEntryView", "Created"),
+    400: businessFinanceEntryBadRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkNotFound("a malformed or unknown company id, or an unknown area, product, campaign or invoice (`details.field`)."),
+    409: codedError(
+      "Conflict. `area_archived`: the area is archived. `month_closed`: the day's month is closed and `adjustsMonth` " +
+        "does not name it.",
+      ["area_archived"],
+      ["month_closed"],
+    ),
+    422: businessFinanceEntryUnprocessable,
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/entries/{entryId}/void",
+  tags: ["business-finance"],
+  summary: "Void a ledger entry, optionally with a replacement",
+  description:
+    "Company owners only; works while the module is off. One transaction voids the row (source rows too) with " +
+    "`reason` and inserts the optional `replacement`, which takes the links it leaves out from the voided row and may " +
+    "keep the voided row's category even when it is not a manual one. A row of a closed month is refused (409 " +
+    "`month_closed`); the void holds the company's month lock (shared), so the row's month cannot close between the " +
+    "check and the void. Answers `{ voided, replacement }`. Activity: `business_finance.entry_voided` `{ entryId, " +
+    "replacementId }`.",
+  body: businessEntryVoidSchema,
+  responses: {
+    200: businessFinanceBody("BusinessEntryVoidResult"),
+    400: businessFinanceEntryBadRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkNotFound(
+      "a malformed or unknown company or entry id, an entry of another company, or an unknown link of the replacement " +
+        "(`details.field`).",
+    ),
+    409: codedError(
+      "Conflict. `entry_already_voided`: the entry was voided before. `month_closed`: the entry's month is closed. " +
+        "`area_archived`: the replacement names another area that is archived.",
+      ["entry_already_voided"],
+      ["month_closed"],
+      ["area_archived"],
+    ),
+    422: businessFinanceEntryUnprocessable,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/fx-rates",
+  tags: ["business-finance"],
+  summary: "List the typed exchange rates",
+  description:
+    "Company owners only; works while the module is off. The rates the owner typed (USD per unit, one per currency and " +
+    "day), newest day first, then by currency, at most 1,000; filters `currency`, `from` and `to`. Read-only.",
+  query: businessFxRatesQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessFxRatesResponse"),
+    400: codedError("Bad request. `invalid_query`: a malformed filter, or `from` after `to`.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/business-finance/fx-rates",
+  tags: ["business-finance"],
+  summary: "Save exchange rates and reprice the entries they cover",
+  description:
+    "Company owners only; works while the module is off. 1–400 rates, one per currency and day (not USD; above 0, at " +
+    "most 12 decimals). Only new or changed rates are stored (`saved`); in the same transaction every non-voided entry " +
+    "of that currency from the first changed day whose applicable rate changed is repriced (`recomputedEntries`). " +
+    "Phase 3: a closed month's rows stay as they are; each one the new rates would reprice gets a USD prior-period " +
+    "adjustment in the first open month instead (`adjustedEntries`, sent only when above 0; these count toward the " +
+    "repricing limit). The save holds the company's month lock (shared), so no month closes during it. Activity: " +
+    "`business_finance.fx_rates_set` `{ count, currencies, from, to, recomputedEntries }` (plus `adjustedEntries` when " +
+    "above 0), only when a rate changed.",
+  body: businessFxRatesSetSchema,
+  responses: {
+    200: businessFinanceBody("BusinessFxRatesSetResult"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+    422: codedError(
+      "Unprocessable. `fx_recompute_too_large`: more entries to reprice than one save may change (`details.limit`); no " +
+        "rate is stored.",
+      ["fx_recompute_too_large", z.object({ code: z.literal("fx_recompute_too_large"), limit: z.number().int() })],
+    ),
+  },
+});
+
+// Budgets
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/budgets",
+  tags: ["business-finance"],
+  summary: "Read the month's marketing budgets (Bütçe)",
+  description:
+    "Company owners, deciders of the room that decides marketing and authorized agents; non-owners only while the " +
+    `module is on. ${businessFinanceSettlesCards} Then \`month\` (default: the current month of the finance time zone) ` +
+    "from the loader that `GET /access` and the summary use: each live area, and an archived one that spent that " +
+    "month, with its plan, spend, pace, forecast, children (ad campaigns, Paperclip campaigns, other entries), next " +
+    "month's draft, request and approval, open cards of any month (each with its own month) and deciders; the totals " +
+    "and the ad spend without an area. Phase 2 adds `history`: the area budgets a budget request card asked for " +
+    "(approved, or superseded since) in `month` and the 11 months before it, newest first, at most 50, each with the " +
+    "area's actual spend, new paid subscribers and 60-day ratio (null until the result is final on `finalOn`) and its " +
+    "result against the request's expected targets; `historySummary` counts the settled results. The ad campaign and " +
+    "Paperclip campaign children carry their `verdict` by Getiri's rule (`early` until the value at `verdictDays` " +
+    "exists). No " +
+    `vendor or note appears. ${businessFinanceProjectNamesNote} Read-only apart from settling ended cards.`,
+  query: businessMonthQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessBudgetsView"),
+    400: businessFinanceMonthInvalid,
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkCompanyNotFound,
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/business-finance/budgets/areas/{areaId}/months/{month}",
+  tags: ["business-finance"],
+  summary: "Approve an area's budget for a month directly",
+  description:
+    "Company owners only; works while the module is off. The current month or a later one. Settles ended cards first " +
+    "(an expired request card no longer blocks), then writes the approved budget: it supersedes the month's approved " +
+    "budget (`previousBudgetId`), and a draft area becomes `active`. The same amount with the same or no note returns " +
+    "the stored budget with no activity; drafts stay as they are. The `note` is stored as the budget's reason. A " +
+    "marketing budget never stops anything. Activity: `business_finance.budget_set` `{ budgetId, areaId, month, " +
+    "previousBudgetId }`.",
+  body: businessBudgetSetSchema,
+  responses: {
+    200: businessFinanceBody("BusinessBudgetView"),
+    400: codedError(
+      "Bad request. `invalid_query`: the path's month is not YYYY-MM. A body that fails validation answers 400 without a code.",
+      ["invalid_query"],
+    ),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceAreaNotFound,
+    409: codedError(
+      "Conflict. `area_archived`: the area is archived. `budget_request_open`: a budget request card of this area and " +
+        "month is open; answer the card instead.",
+      ["area_archived"],
+      ["budget_request_open"],
+    ),
+    422: codedError("Unprocessable. `budget_month_past`: only the current or a later month is approved.", ["budget_month_past"]),
+  },
+});
+
+// Fork (finance, phase-2 integration, 2026-11-29): a Paperclip campaign's own budget (§6.4), one for the whole campaign.
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/business-finance/budgets/campaigns/{roadmapItemId}",
+  tags: ["business-finance"],
+  summary: "Approve a Paperclip campaign's own budget directly",
+  description:
+    "Company owners only; works while the module is off. A live roadmap item of kind `campaign` (no month: one " +
+    "budget for the whole campaign, which pays for its preparation; manual entries and agent cost count against it, " +
+    "the linked ad campaigns' spend stays in their area's budget). Settles ended cards first (an expired request card " +
+    "no longer blocks), then writes the approved budget: it supersedes the campaign's approved budget " +
+    "(`previousBudgetId`). `targetRatio` sets (null clears) the campaign's own target on the new budget and its drafts; " +
+    "left out, the current target stays. The same amount, target and note (or no note) return the stored budget with no " +
+    "activity; drafts stay as they are. The `note` is stored as the budget's reason. A marketing budget never stops " +
+    "anything. Activity: `business_finance.budget_set` `{ budgetId, roadmapItemId, previousBudgetId }`.",
+  body: businessCampaignBudgetSetSchema,
+  responses: {
+    200: businessFinanceBody("BusinessBudgetView"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkNotFound(
+      "a malformed or unknown company or item id, an item of another company, an item that is not a campaign, or an " +
+        "archived campaign.",
+    ),
+    409: codedError(
+      "Conflict. `budget_request_open`: a budget request card of this campaign is open; answer the card instead.",
+      ["budget_request_open"],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/business-finance/budget-drafts",
+  tags: ["business-finance"],
+  summary: "Save a budget draft",
+  description:
+    "Company owners, deciders of the room that decides marketing and authorized agents (no run needed); non-owners " +
+    "only while the module is on. Exactly one subject: an area with `month` (the current month or a later one), or a " +
+    "Paperclip campaign (`roadmapItemId`, a live campaign item; a new campaign draft takes the campaign's target, and " +
+    "a person may send it as a budget request with `fromDraftId`). One draft per subject: the body " +
+    "replaces its amount, reason and expected figures and the caller becomes the drafter; the same draft again writes " +
+    "no activity. A draft never opens a card. An agent's reason may hold no number character of any script. Activity: " +
+    "`business_finance.budget_draft_saved` `{ budgetId, areaId, roadmapItemId, month, byAgent }`.",
+  body: businessBudgetDraftSchema,
+  responses: {
+    200: businessFinanceBody("BusinessBudgetView"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkNotFound(
+      "a malformed or unknown company id, an unknown area, or a campaign item that is missing, archived or not a campaign.",
+    ),
+    409: codedError(
+      "Conflict. `business_finance_disabled`: the module is off (non-owners). `area_archived`: the area is archived.",
+      ["business_finance_disabled"],
+      ["area_archived"],
+    ),
+    422: codedError(
+      "Unprocessable. `reason_has_numbers`: an agent's reason holds a number; the server adds every figure. " +
+        "`budget_month_past`: an area draft for a past month. `link_not_in_company`: the area or campaign item belongs " +
+        "to another company.",
+      ["reason_has_numbers"],
+      ["budget_month_past"],
+      ["link_not_in_company"],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/budgets/copy-month",
+  tags: ["business-finance"],
+  summary: "Copy a month's area plans into drafts for another month",
+  description:
+    "Company owners, deciders of the room that decides marketing and authorized agents; non-owners only while the " +
+    "module is on. A draft for each live area with a plan in effect in `fromMonth` (carry-over included) and no " +
+    "draft, request or approval in `toMonth`, of that plan's amount (`previousBudgetId` names it). `toMonth` is the " +
+    "current month or a later one and differs from `fromMonth`. Answers `{ created }`. Activity: " +
+    "`business_finance.budgets_copied` `{ fromMonth, toMonth, created }`, only when a draft was created.",
+  body: businessBudgetCopyMonthSchema,
+  responses: {
+    200: businessFinanceBody("BusinessBudgetsCopyResult"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkCompanyNotFound,
+    409: businessFinanceDisabledForReaders,
+    422: codedError("Unprocessable. `budget_month_past`: `toMonth` is before the current month.", ["budget_month_past"]),
+  },
+});
+
+// Decision cards (§10): each opens a routed confirmation on its own unassigned host task, decided by the company's
+// active owners, in one transaction with the budget row (requests) and the decision link.
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/budget-requests",
+  tags: ["business-finance"],
+  summary: "Ask the owners for an area or a campaign budget (budget card)",
+  description:
+    "Company owners and deciders of the room that decides marketing; agents get 403 (they save drafts). Non-owners " +
+    "only while the module is on. Opens a card for the company's active owners (category `budget`, never room routing) " +
+    "with the request's evidence; the budget row becomes `requested` (`fromDraftId` turns that draft into the request " +
+    "and, when `expected` is left out, keeps the draft's expected targets; `expected: {}` drops them). An area budget " +
+    "names the current month or a later one. A Paperclip campaign's own budget (`roadmapItemId`, a live campaign item, " +
+    "no month and no `campaignIds`) freezes the campaign's money (cost so far, budget use, revenue, ratio, verdict) as " +
+    "`evidence.campaign`; the host task's title names the product, never the campaign, and an approval supersedes the " +
+    "campaign's approved budget. Answers 201 `{ budget, link, issue }`. Activity: `business_finance.budget_requested` " +
+    "`{ budgetId, linkId, areaId, roadmapItemId, month, campaignCount }`, with the card's `issue.created`, " +
+    "`issue.thread_interaction_created` and `decision.routed`. " +
+    `${businessFinanceSettlesCards} So an open card that refuses the request is visible to the people who decide it.`,
+  body: businessBudgetRequestSchema,
+  responses: {
+    201: businessFinanceBody("BusinessBudgetRequestCreated", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: codedError(
+      "Forbidden: a caller outside the company, or a viewer's write (company access, no code). " +
+        "`business_finance_agent_forbidden`: agents never open budget cards. `business_finance_forbidden`: the caller " +
+        "is neither a company owner nor a marketing decider.",
+      ["business_finance_agent_forbidden"],
+      ["business_finance_forbidden"],
+    ),
+    404: forkNotFound(
+      "a malformed or unknown company id, an unknown area, a campaign item that is unknown, another company's, archived " +
+        "or not a campaign, or a `fromDraftId` that is not a draft of that area and month (or of that campaign).",
+    ),
+    409: codedError(
+      "Conflict. `business_finance_disabled`: the module is off (non-owners). `budget_request_open`: a request card of " +
+        "this area and month (or of this campaign) is open. `area_archived`: the area is archived.",
+      ["business_finance_disabled"],
+      ["budget_request_open"],
+      ["area_archived"],
+    ),
+    422: codedError(
+      "Unprocessable. `budget_month_past`: a past month. `campaign_not_in_area`: a named campaign is not one of the " +
+        "area's. `decision_card_invalid`: the card does not follow the decision card rules.",
+      ["budget_month_past"],
+      ["campaign_not_in_area"],
+      ["decision_card_invalid"],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/budget-overruns",
+  tags: ["business-finance"],
+  summary: "Open an overrun card for an area this month",
+  description:
+    "Company owners, or an authorized agent inside a run; other people get 403 `business_finance_owner_required`, " +
+    "other agents 403 `business_finance_forbidden`. Non-owners only while the module is on. The current month only, " +
+    "while the area's month-end forecast passes its plan, computed by the loader `GET /budgets` uses. The card freezes " +
+    "the plan, spend, forecast, the amount over (rounded up to whole dollars) and the new ceiling, and asks the " +
+    "company's active owners (category `budget`). " +
+    "Answers 201 `{ link, issue }`. Activity: `business_finance.overrun_card_opened` `{ linkId, areaId, month }`. " +
+    `${businessFinanceSettlesCards} So an open card that refuses this one is visible to the people who decide it.`,
+  body: businessBudgetOverrunSchema,
+  responses: {
+    201: businessFinanceBody("BusinessCardOpenedResult", "Created"),
+    400: r.badRequest,
+    401: codedError("Unauthorized. `agent_run_required`: an agent without a run; cards are opened inside a run.", ["agent_run_required"]),
+    403: codedError(
+      "Forbidden: a caller outside the company, or a viewer's write (company access, no code). " +
+        "`business_finance_owner_required`: a person who is not a company owner. `business_finance_forbidden`: an " +
+        `agent that is not authorized. ${businessFinanceCardRunForbidden}`,
+      ["business_finance_owner_required"],
+      ["business_finance_forbidden"],
+      ["agent_run_cancelled"],
+      ["case_handoff_run_yielded"],
+    ),
+    404: forkNotFound("a malformed or unknown company id, or an unknown area."),
+    409: codedError(
+      "Conflict. `business_finance_disabled`: the module is off (non-owners). `overrun_cards_off`: overrun cards are " +
+        "switched off in the settings. `area_archived`: the area is archived. `no_overrun`: not the current month, or " +
+        "the forecast does not pass the plan. `overrun_card_exists`: the area has an overrun card for this month.",
+      ["business_finance_disabled"],
+      ["overrun_cards_off"],
+      ["area_archived"],
+      ["no_overrun"],
+      ["overrun_card_exists"],
+    ),
+    422: codedError("Unprocessable. `decision_card_invalid`: the card does not follow the decision card rules.", ["decision_card_invalid"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/connection-requests",
+  tags: ["business-finance"],
+  summary: "Ask the owners to connect a data source (connection card)",
+  description:
+    "An authorized agent, or the bound device agent of that service and product's source, inside a run; people " +
+    "(owners included) and task-scoped or skill-test keys get 403 `business_finance_forbidden`. Only while the module " +
+    "is on. The reason may hold no number character of any script. The card asks the company's active owners " +
+    "(category `access_security`) and names the data, the connection flow (key entry or device setup), the device and " +
+    "the source's page; an approval creates the source when the product has none. Answers 201 `{ link, issue }`. " +
+    "Activity: `business_finance.connection_requested` `{ linkId, service, projectId }`. " +
+    `${businessFinanceSettlesCards} So an open card that refuses this one is visible to the people who decide it.`,
+  body: businessConnectionRequestSchema,
+  responses: {
+    201: businessFinanceBody("BusinessCardOpenedResult", "Created"),
+    400: r.badRequest,
+    401: codedError("Unauthorized. `agent_run_required`: an agent without a run; cards are opened inside a run.", ["agent_run_required"]),
+    403: codedError(
+      "Forbidden: a caller outside the company (company access, no code). `business_finance_forbidden`: a person, a " +
+        "scoped key, or an agent that is neither authorized nor the source's bound device agent. " +
+        businessFinanceCardRunForbidden,
+      ["business_finance_forbidden"],
+      ["agent_run_cancelled"],
+      ["case_handoff_run_yielded"],
+    ),
+    404: forkNotFound("a malformed or unknown company id, or an unknown product."),
+    409: codedError(
+      "Conflict. `business_finance_disabled`: the module is off. `connection_request_open`: a request for this service " +
+        "and product is open. `source_already_connected`: the product's source is connected.",
+      ["business_finance_disabled"],
+      ["connection_request_open"],
+      ["source_already_connected"],
+    ),
+    422: codedError(
+      "Unprocessable. `service_not_available`: the service cannot be connected in this phase. `reason_has_numbers`: the " +
+        "reason holds a number. `link_not_in_company`: the product belongs to another company. `decision_card_invalid`: " +
+        "the card does not follow the decision card rules.",
+      ["service_not_available"],
+      ["reason_has_numbers"],
+      ["link_not_in_company"],
+      ["decision_card_invalid"],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/decision-links/{interactionId}",
+  tags: ["business-finance"],
+  summary: "Read the money block of a finance card",
+  description:
+    "Company owners (every card) and marketing deciders named among the card's deciders; agents, other members and " +
+    "non-owners while the module is off get 404, so the Decision Center shows no block. " +
+    `${businessFinanceSettlesCards} Then the link's numbers: a ` +
+    "budget request's evidence (from phase 2 each named campaign's 7/30/60-day ratios, payback, paid subscribers and " +
+    "cost per subscriber; a Paperclip campaign's own request names the campaign in `areaName` and adds its frozen " +
+    "money as `campaign`) and earlier requests with their actual results, an overrun's frozen numbers, a stop card's " +
+    "frozen numbers (`stop`: the verdict and its age, the ratios against the target, payback, the spend, paid " +
+    "subscribers, cost per subscriber and the profitable campaigns of the same product; once answered `answer` `stop` " +
+    "or `keep`, and after a \"Devam et\" `reopenAfter`, when a new card may open), or a connection's service, product, " +
+    "permission, device and flow path. No figure comes from an agent and no secret is included. Read-only apart from " +
+    "settling ended cards.",
+  responses: {
+    200: businessFinanceBody("BusinessDecisionMoneyBlock"),
+    401: r.unauthorized,
+    403: because(r.forbidden, "a caller outside the company (company access)"),
+    404: forkNotFound(
+      "a malformed or unknown company or interaction id, a card without a finance link or of another company, or a " +
+        "caller who may not read the card's money.",
+    ),
+  },
+});
+
+// Summaries (owner only)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/summary",
+  tags: ["business-finance"],
+  summary: "Read the company's month summary (Genel bakış)",
+  description:
+    `Company owners only; works while the module is off. ${businessFinanceSettlesCards} Then \`month\` (default: the ` +
+    "current month of the finance time zone) in one read-only snapshot: the P&L up to yesterday in the finance time " +
+    "zone (AI and agent cost read from cost_events, the same days as the ledger's virtual rows), `certainty` " +
+    "(`estimated` until the month is closed), the same-days comparison with the previous month, products, shared " +
+    "lines, subscriber movement, the total picture, six months, freshness per source (each row with the source's " +
+    "`mode`; a manual source also lists in `reminders` the vendors of its recurring invoices not entered in the month) " +
+    "and the attention list (each item a `kind` with `params` for the screen's own wording, Turkish `title` and " +
+    "`detail` as a fallback, and a company-relative `link`). Phase 2 adds `stop_card` items (every open stop card, " +
+    "linking the campaign's Getiri row with the card's `interactionId`, and for the current month every losing ad " +
+    "campaign that may get a card and has none) and `unmapped_spend` (ad spend without an area, linking the mapping " +
+    "list on Getiri). No activity row.",
+  query: businessMonthQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessFinanceSummary"),
+    400: businessFinanceMonthInvalid,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/me/business-finance/summary",
+  tags: ["business-finance"],
+  summary: "Read the finance summary of every company I own",
+  description:
+    "A signed-in board user or the implicit local board. Every live company where the caller is an active owner (at " +
+    "most 50, by name), each read with that company's own owner check; a company whose check refuses the caller is " +
+    "left out, and a person who owns no company gets an empty list. A company with the module off carries no figures, " +
+    "only its name, prefix, `enabled: false` and `comparison: null`; the others carry the month's P&L, marketing " +
+    "totals, waiting money decisions, data health, six months' profit and the same-days comparison, and (phase 2) " +
+    "Getiri's month summary by its own rules: `adReturn30` and `verdictCounts`. Read-only: no card " +
+    "is settled and no activity row is written.",
+  query: businessMonthQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessFinanceCompaniesSummary"),
+    400: businessFinanceMonthInvalid,
+    401: r.unauthorized,
+    403: codedError(
+      "Forbidden. `business_finance_agent_forbidden`: agents never read the all-companies summary. " +
+        "`business_finance_forbidden`: a board credential that names no user.",
+      ["business_finance_agent_forbidden"],
+      ["business_finance_forbidden"],
+    ),
+  },
+});
+
+// ─── Fork (finance): phase 2 — returns, campaign mapping, stop cards and campaign money ─────────────────────────────
+//
+// routes/business-finance-returns.ts (§6.4, §4.4–§4.7), business-finance-campaigns.ts (§6.4), business-finance-stops.ts
+// (§6.4, §10.4) and business-finance-campaign-money.ts (§4.9, §6.4). No route here is owner-only, so none is in
+// BOARD_ONLY_OPERATIONS: the reads and the stop card are open to authorized agents, and the writes for owners and
+// marketing deciders refuse agents at run time (403 `business_finance_agent_forbidden`). Non-owners use them only while
+// the module is on. Every response, refusals included, is `Cache-Control: no-store` with amounts as canonical cents
+// strings; agents read the numbers and never carry one (H2); no activity row carries an amount, a campaign name or a
+// screen label.
+
+const businessFinanceReturnReaders =
+  "Company owners, deciders of the room that decides marketing and authorized agents (a listed agent's low-trust run " +
+  "reads as role `none` and is refused); non-owners only while the module is on.";
+const businessFinanceMarketingWriters =
+  "Company owners and deciders of the room that decides marketing; agents get 403. Non-owners only while the module " +
+  "is on.";
+const businessFinanceMarketingWriterForbidden = codedError(
+  "Forbidden: a caller outside the company, or a viewer's write (company access, no code). " +
+    "`business_finance_agent_forbidden`: agents never use this route. `business_finance_forbidden`: the caller is " +
+    "neither a company owner nor a decider of the room that decides marketing.",
+  ["business_finance_agent_forbidden"],
+  ["business_finance_forbidden"],
+);
+const businessFinancePhase2Settles =
+  "Settles the company's ended finance cards first (§10.6, written as the system actor `business-finance-decisions`), " +
+  "so a stop card that ended unanswered shows as ended, and lets the deciders of an open card on a private product " +
+  "read its host task (`issue_access_grant.created`).";
+const businessFinanceReturnsProductNames =
+  "For a caller who is not an owner, the name of a product the caller may not read in the company is left out as " +
+  "`name: null`; owners see every name.";
+
+// Returns (Getiri)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/returns",
+  tags: ["business-finance"],
+  summary: "Read the month's campaign returns (Getiri)",
+  description:
+    `${businessFinanceReturnReaders} ${businessFinancePhase2Settles} Then \`month\` (default: the current month of the ` +
+    "finance time zone): the ad campaigns with ad spend on the month's complete days or an open stop card, the " +
+    "Paperclip campaigns whose days meet the month with cost or revenue, and the areas measured by their product's total " +
+    "with spend in the month (`kind` `ad_campaign`, `paperclip_campaign`, `non_ad`), each with spend, paid subscribers, " +
+    "the 7/30/60-day ratios, payback, the verdict (`early` while the campaign is younger than `rule.earlyAgeDays` days, " +
+    "has spent less than `rule.earlySpendMinCents` or has no value at `rule.verdictDays` days yet; then `profitable`, " +
+    "`borderline` or `losing` by the company's thresholds), its stop card (`decision`: the open card, else the newest " +
+    "answered one; after a \"Devam et\" `reopenAfter` is when its 14-day wait ends, and once it has ended the row " +
+    "carries no decision) and the \"Dikkat\" mark; open " +
+    "decisions first, then ad campaigns by spend, then the rest. `projectId` and `areaId` filter the rows and the " +
+    "summary; `products`, the total picture (ad against organic, for all products and per product) and the freshness " +
+    `of the automatic sources come with them. ${businessFinanceReturnsProductNames} A source of such a product is named ` +
+    "by its service only (\"Adapty\"). Read-only apart from settling ended " +
+    "cards; no activity row.",
+  query: businessReturnsQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessReturnsView"),
+    400: codedError("Bad request. `invalid_query`: a malformed `month`, `projectId` or `areaId`.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkCompanyNotFound,
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/returns/campaigns/{campaignId}",
+  tags: ["business-finance"],
+  summary: "Read one ad campaign's returns, funnel and countries",
+  description:
+    `${businessFinanceReturnReaders} ${businessFinancePhase2Settles} Then one ad campaign in \`month\`: its Getiri ` +
+    "row (with its stop card), the return curve with `incomplete` and payback, the month's funnel (tap, download, " +
+    "trial, paid; a step is `weak` against the other campaigns of its channel and `pending` while its count is not " +
+    "final), the country table (spend, taps, installs, and paid subscribers where rows carry a country; the " +
+    "per-country 60-day ratio and verdict stay null), its area and Paperclip campaign links, the freshness of its spend " +
+    "source and its product's Adapty sources, and the linked Paperclip campaign's money. Read-only apart from settling " +
+    "ended cards; no activity row.",
+  query: businessMonthQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessReturnDetail"),
+    400: businessFinanceMonthInvalid,
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkNotFound("a malformed or unknown company or campaign id, another company's campaign, or an Adapty screen."),
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+// Campaign mapping (owners and marketing deciders)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/campaigns",
+  tags: ["business-finance"],
+  summary: "List the ad campaigns with their mapping",
+  description:
+    `${businessFinanceMarketingWriters} The company's ad campaigns (Adapty screens are left out): the area mapping ` +
+    "(`areaId`), the area their spend lands in (`resolvedAreaId`: the mapping, else the single live area of the " +
+    "campaign's channel and product, else null), the linked Paperclip campaign, the \"Dikkat\" mark, the attribution " +
+    "key, the countries and this finance month's spend (day 1 to yesterday); by that spend, then name. `sourceId` keeps " +
+    "one source's campaigns (an unknown or another company's source gives an empty list); `unmapped=true` keeps those " +
+    "no area counts. Read-only.",
+  query: businessCampaignsQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessCampaignsResponse"),
+    400: codedError("Bad request. `invalid_query`: a malformed `sourceId`, or `unmapped` other than `true`.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceMarketingWriterForbidden,
+    404: forkCompanyNotFound,
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/companies/{companyId}/business-finance/campaigns/{campaignId}",
+  tags: ["business-finance"],
+  summary: "Map an ad campaign to an area or a Paperclip campaign",
+  description:
+    `${businessFinanceMarketingWriters} Every field is optional. \`areaId\`: a live area of the campaign's own channel ` +
+    "and product (null sends it back to its default area); the campaign's non-voided ad spend in months that are not " +
+    "closed moves with it, under the company's month lock (shared), so no month closes during the move. " +
+    "`roadmapItemId`: a live Paperclip campaign item of the company, or null. `brandSearch`: the " +
+    "\"Dikkat\" mark (the campaign collects people who search the app's name). `attributionKey`: owners only, the " +
+    "Adapty value whose cohort and funnel rows the campaign gets (null: the external id); a value the Adapty pull " +
+    "cannot read is refused (422 `attribution_key_invalid`). In the same transaction the " +
+    "returns rows that carry the campaign's value and no campaign join it; after a key change the rows of the old value " +
+    "leave it (they stay unlinked for a campaign that takes that value later), so no day counts twice, and the next " +
+    "pull reads the campaign's days again. A body that changes no field writes no row. Answers the campaign as " +
+    "`GET /campaigns` lists it. Activity: `business_finance.campaign_mapped` `{ campaignId, changed, movedEntries?, " +
+    "relinkedRows? }` (field names and row counts only).",
+  body: businessCampaignUpdateSchema,
+  responses: {
+    200: businessFinanceBody("BusinessCampaignListItem"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: codedError(
+      "Forbidden: a caller outside the company, or a viewer's write (company access, no code). " +
+        "`business_finance_agent_forbidden`: agents never map campaigns. `business_finance_forbidden`: the caller is " +
+        "neither a company owner nor a decider of the room that decides marketing. `business_finance_owner_required`: " +
+        "an `attributionKey` from a marketing decider.",
+      ["business_finance_agent_forbidden"],
+      ["business_finance_forbidden"],
+      ["business_finance_owner_required"],
+    ),
+    404: forkNotFound(
+      "a malformed or unknown company or campaign id, another company's campaign or an Adapty screen, an unknown area, " +
+        "or a roadmap item that is unknown or not a live campaign.",
+    ),
+    409: codedError(
+      "Conflict. `business_finance_disabled`: the module is off (non-owners). `area_archived`: the area is archived.",
+      ["business_finance_disabled"],
+      ["area_archived"],
+    ),
+    422: codedError(
+      "Unprocessable. `link_not_in_company`: the area or the roadmap item belongs to another company (`details.field`). " +
+        "`area_channel_mismatch`: the area's channel is not the campaign's (`details.channel`, `details.areaChannel`). " +
+        "`campaign_not_in_area`: the area belongs to another product. `attribution_key_invalid`: a new `attributionKey` " +
+        "the Adapty pull cannot read (`details.reason` `pattern`: more than 64 characters or a character other than " +
+        "letters, digits, `.`, `_`, `:` and `-`; `test_campaign`: Apple's test campaign id); nothing is changed or unlinked.",
+      ["link_not_in_company", z.object({ code: z.literal("link_not_in_company"), field: z.enum(["areaId", "roadmapItemId"]) })],
+      [
+        "area_channel_mismatch",
+        z.object({
+          code: z.literal("area_channel_mismatch"),
+          field: z.literal("areaId"),
+          reason: z.literal("channel"),
+          channel: z.string(),
+          areaChannel: z.string(),
+        }),
+      ],
+      ["campaign_not_in_area", z.object({ code: z.literal("campaign_not_in_area"), field: z.literal("areaId"), reason: z.literal("product") })],
+      [
+        "attribution_key_invalid",
+        z.object({ code: z.literal("attribution_key_invalid"), field: z.literal("attributionKey"), reason: z.enum(["pattern", "test_campaign"]) }),
+      ],
+    ),
+  },
+});
+
+// Stop or continue (§10.4)
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/campaign-stops",
+  tags: ["business-finance"],
+  summary: "Open a stop-or-continue card for a losing ad campaign",
+  description:
+    "Company owners and deciders of the room that decides marketing, or an authorized agent inside a run; other people " +
+    "and agents get 403 `business_finance_forbidden`. Non-owners only while the module is on. The body names an ad " +
+    "campaign only (ids only: the server computes every number). Settles ended cards first, so a card that ended " +
+    "unanswered never blocks a new one. The campaign's verdict must be `losing`; one open card per campaign, and none " +
+    "for 14 days after a \"Devam et\" answer. The card freezes the campaign's numbers by the Getiri rules (ratios, " +
+    "verdict, payback, spend, paid subscribers, cost per subscriber and the profitable campaigns of the same product) " +
+    "and asks the deciders of the room that decides marketing, the people with marketing-decider access (the owners " +
+    "when no room decides it or the room has no decider; an area's own room is not used; category `marketing`); its " +
+    "host task is unassigned and its title names no campaign. On a private product the host task stays private and its " +
+    "deciders and the active owners get a read grant on it, so they see the card. Answers 201 `{ link, issue }`. " +
+    "Activity: `business_finance.stop_card_opened` `{ linkId, campaignId }`, with the card's `issue.created`, " +
+    "`issue.thread_interaction_created` and `decision.routed` (and `issue_access_grant.created` per grant).",
+  body: businessCampaignStopSchema,
+  responses: {
+    201: businessFinanceBody("BusinessCardOpenedResult", "Created"),
+    400: r.badRequest,
+    401: codedError("Unauthorized. `agent_run_required`: an agent without a run; cards are opened inside a run.", ["agent_run_required"]),
+    403: codedError(
+      "Forbidden: a caller outside the company, or a viewer's write (company access, no code). " +
+        "`business_finance_forbidden`: neither a company owner, nor a marketing decider, nor an authorized agent. " +
+        businessFinanceCardRunForbidden,
+      ["business_finance_forbidden"],
+      ["agent_run_cancelled"],
+      ["case_handoff_run_yielded"],
+    ),
+    404: forkNotFound("a malformed or unknown company id, or a campaign that is unknown, another company's or an Adapty screen."),
+    409: codedError(
+      "Conflict. `business_finance_disabled`: the module is off (non-owners). `stop_cards_off`: stop cards are switched " +
+        "off in the settings. `stop_card_exists`: the campaign has an open stop card (`details.linkId` when known). " +
+        "`stop_card_too_soon`: a \"Devam et\" answer holds the campaign until `details.reopenAfter`. `not_losing`: the " +
+        "verdict is not `losing` (`details.verdict`).",
+      ["business_finance_disabled"],
+      ["stop_cards_off"],
+      ["stop_card_exists", z.object({ code: z.literal("stop_card_exists"), linkId: z.string().uuid().optional() })],
+      [
+        "stop_card_too_soon",
+        z.object({ code: z.literal("stop_card_too_soon"), linkId: z.string().uuid(), reopenAfter: z.string().datetime() }),
+      ],
+      ["not_losing", z.object({ code: z.literal("not_losing"), verdict: z.enum(BUSINESS_VERDICTS) })],
+    ),
+    422: codedError("Unprocessable. `decision_card_invalid`: the card does not follow the decision card rules.", ["decision_card_invalid"]),
+  },
+});
+
+// Paperclip campaign money (the campaign "Para" tab, §4.9)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/roadmap-items/{roadmapItemId}/money",
+  tags: ["business-finance"],
+  summary: "Read a Paperclip campaign's money (Para tab)",
+  description:
+    `${businessFinanceReturnReaders} A roadmap item of kind \`campaign\`, archived ones included. ` +
+    `${businessFinancePhase2Settles} Then in one read-only snapshot: the campaign's own budget (approved, else ` +
+    "requested, else the latest draft) with its target; next to an approved or requested budget, the campaign's live " +
+    "draft (`draft`: its newest draft written after the approval, never the row that only keeps a target, with the " +
+    "drafting agent's name; null without one); the cost through yesterday (manual entries booked on it, one " +
+    "line per category, area and person with no vendor or note; the agent cost of the tasks linked to it, one line per " +
+    "agent; the spend of the ad campaigns linked to it on its days, counted in the total and the verdict but never in " +
+    "the budget use); the revenue of its Adapty screens per day (null for a day their sources have not delivered; " +
+    "`month` limits only the daily list, at most 92 days), the baseline (the average over the days of the 7 before the " +
+    "start that the products' Adapty sources delivered; null without one), payback and the verdict by " +
+    "the company's rule; revenue by product, the screens, the open cards and the income basis. For a caller who is not " +
+    "an owner, the name of a product the caller may not read is left out (`name: null`); `screenSources` goes to " +
+    "people only, never to agents. Read-only apart from settling ended cards; no activity row.",
+  query: businessMonthQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessCampaignMoney"),
+    400: businessFinanceMonthInvalid,
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkNotFound("a malformed or unknown company or item id, another company's item, or an item that is not a campaign."),
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "put",
+  path: "/api/companies/{companyId}/business-finance/roadmap-items/{roadmapItemId}/money-settings",
+  tags: ["business-finance"],
+  summary: "Set a Paperclip campaign's revenue screens and target",
+  description:
+    `${businessFinanceMarketingWriters} A roadmap item of kind \`campaign\`, archived ones included (so a finished ` +
+    "campaign's screen can be freed). `screens` replaces the campaign's Adapty screens: at most 10, each on a live " +
+    "Adapty source of this company and named once per source; labels are cleaned like source names; `[]` clears them; " +
+    "a removed screen is unlinked, never deleted; a screen another campaign holds is refused; a changed screen (a new " +
+    "filter) has its earlier days read again by the next pull. `targetRatio` sets or clears the target on every live " +
+    "budget row of the campaign; a campaign without a budget keeps the target until its first budget row takes it " +
+    "(the answer then has `budget: null` and the target in `verdict.target`). An empty body " +
+    "changes no field. A refusal rolls the whole write back. Settles ended cards first, then answers the campaign's " +
+    "money as `GET …/money` does. Activity: `business_finance.campaign_money_settings_updated` `{ roadmapItemId, " +
+    "screenCount, changed }` (field names and a count; no label, ratio or Adapty id), only when a field changed.",
+  body: businessCampaignMoneySettingsSchema,
+  responses: {
+    200: businessFinanceBody("BusinessCampaignMoney"),
+    400: because(
+      r.badRequest,
+      "a validation error, or an uncoded refusal with `details.reason`: `screen_in_other_campaign` (another campaign " +
+        "holds the screen; `details.roadmapItemId`, `field`, `index`) or `not_a_screen` (the id is an ad campaign of " +
+        "that source)",
+    ),
+    401: r.unauthorized,
+    403: businessFinanceMarketingWriterForbidden,
+    404: forkNotFound(
+      "a malformed or unknown company or item id, another company's item or one that is not a campaign, or an unknown " +
+        "source (`details.field: \"screens\"` with `details.index`).",
+    ),
+    409: businessFinanceDisabledForReaders,
+    422: codedError(
+      "Unprocessable. `link_not_in_company`: a screen's source is another company's, not an Adapty source, or archived " +
+        "(`details.reason`, with `details.index`). `source_name_invalid`: a screen label holds only characters the " +
+        "cleaning removes (`details.index`).",
+      [
+        "link_not_in_company",
+        z.object({
+          code: z.literal("link_not_in_company"),
+          field: z.literal("screens"),
+          index: z.number().int(),
+          reason: z.enum(["other_company", "not_adapty", "archived"]),
+        }),
+      ],
+      ["source_name_invalid", z.object({ code: z.literal("source_name_invalid"), field: z.literal("screens"), index: z.number().int() })],
+    ),
+  },
+});
+
+// ─── Fork (finance): phase 3 — month close, cash view and beyond 60 days ────────────────────────────────────────────
+//
+// routes/business-finance-month-close.ts (§6.5, §2.3.13), business-finance-cash.ts (§6.5, §13.3 item 27) and
+// business-finance-long-term.ts (§6.5). The month close and the cash view are owner-only (BOARD_ONLY_OPERATIONS) and
+// work while the module is off; GET /returns/long-term stays `authenticated` for owners, marketing deciders and
+// authorized agents (non-owners only while the module is on). Every response, refusals included, is
+// `Cache-Control: no-store` with amounts as canonical cents strings; no activity row carries an amount, a vendor or a
+// campaign name (H11), and agents read numbers here and never carry one (H2).
+
+/** `details.issues`: the zod issues of a refused path value, query or body. */
+const businessFinanceIssues = (code: "invalid_query" | "invalid_body") =>
+  z.object({ code: z.literal(code), issues: z.array(z.record(z.string(), z.unknown())) });
+/**
+ * The path's `month` of the month close routes is checked before any read (§5.3 step 1); a write's body after the role
+ * check (decision 6 of the phase-3 integration: `invalid_body`, never an uncoded "Validation error").
+ */
+const businessFinanceCloseBadRequest = (body?: string) => {
+  const month = "Bad request. `invalid_query`: the path's `month` is not YYYY-MM (answered before any read; `details.issues`).";
+  if (!body) return codedError(month, ["invalid_query", businessFinanceIssues("invalid_query")]);
+  return codedError(
+    `${month} \`invalid_body\`: ${body} (\`details.issues\`).`,
+    ["invalid_query", businessFinanceIssues("invalid_query")],
+    ["invalid_body", businessFinanceIssues("invalid_body")],
+  );
+};
+const businessFinanceMonthLockText =
+  "It runs under the company's month lock taken exclusive, so no ledger write of the company (a batch, an entry or a " +
+  "void, an exchange-rate save, the area or campaign moves of ad spend) is in flight while it changes the month.";
+
+// Month close (Ay kapanışı, owner only)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/month-closes/{month}",
+  tags: ["business-finance"],
+  summary: "Read a month's close: checklist, estimated against final, summary",
+  description:
+    "Company owners only; works while the module is off. A closed month answers what its close stored: the checklist, " +
+    "the estimated-against-final lines and the summary, with `closedAt` and `closedByName`. Any other month is computed " +
+    "now in one read-only snapshot: each connected automatic source's owed and delivered days (`daysWithData` of " +
+    "`daysInMonth`, owed from the source's first data day or the history start the owner chose; a source that owes no " +
+    "day of the month is left out), the recurring invoices the month expects (entered, dismissed or waiting; " +
+    "`recurringKey` is `<category>:<vendor slug>`), the store payout reports with their difference, the in-app ad " +
+    "income and whether it is final, the five lines (`subscription_net`, `in_app_ads`, `ad_spend`, " +
+    "`other_expense_total`, `profit`; `finalCents` stays null until the line's evidence is in) and the summary. " +
+    "`closeBlocker` names the code `POST …/close` would refuse with now (`month_not_past`, `previous_month_open`, " +
+    "`month_not_ready`) and `reopenBlocker` is `next_month_closed` while the next month is closed; both are null " +
+    "otherwise. `reopenedAt` stays as history after a reopen. Read-only.",
+  responses: {
+    200: businessFinanceBody("BusinessMonthClose"),
+    400: businessFinanceCloseBadRequest(),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/month-closes/{month}/close",
+  tags: ["business-finance"],
+  summary: "Close a month (Ay kapanışı)",
+  description:
+    `Company owners only; works while the module is off. The body is \`{}\` or left out. ${businessFinanceMonthLockText} ` +
+    "Refusals in this order: 422 `month_not_past` (only a month before the current month of the finance time zone " +
+    "closes), 409 `month_closed` (closed already), 409 `previous_month_open` (the month before is open and holds rows; " +
+    "months close oldest first), 409 `month_not_ready` (`details.missing`: the source ids, recurring keys and " +
+    "store-report source ids still missing, and whether the in-app ad income is not final yet), 422 `fx_rate_missing` " +
+    "(a store report's currency has no rate on or before the month's last day). Then one `close_adjustment` row per " +
+    "line where a store report differs from the month's rows (USD, dated the month's last day, final, " +
+    "`adjustsMonth` the month; a second close recomputes them with a revision), every estimated row of the month " +
+    "turns final, and the checklist, the lines and the summary are stored. From then on a void of one of its rows is " +
+    "refused (409 `month_closed`), a new entry dated in it needs `adjustsMonth`, and that entry, a source value that " +
+    "changes and an exchange rate that would reprice one of its rows are booked as prior-period adjustments in the " +
+    "first open month; so is the difference of a store payout report that arrives after the close (the month keeps " +
+    "its figures). Answers the month as `GET` does. Activity: " +
+    "`business_finance.month_closed` `{ month, adjustments }` (a count).",
+  body: businessFinanceEmptyBodySchema,
+  responses: {
+    200: businessFinanceBody("BusinessMonthClose"),
+    400: businessFinanceCloseBadRequest("a body other than `{}`"),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+    409: codedError(
+      "Conflict. `month_closed`: the month is closed already. `previous_month_open`: close `details.previousMonth` " +
+        "first. `month_not_ready`: the checklist is not complete (`details.missing`: ids and keys only).",
+      ["month_closed", z.object({ code: z.literal("month_closed"), month: z.string() })],
+      ["previous_month_open", z.object({ code: z.literal("previous_month_open"), month: z.string(), previousMonth: z.string() })],
+      [
+        "month_not_ready",
+        z.object({
+          code: z.literal("month_not_ready"),
+          month: z.string(),
+          missing: z.object({
+            sources: z.array(z.string().uuid()),
+            invoices: z.array(z.string()),
+            storeReports: z.array(z.string().uuid()),
+            inAppAds: z.boolean(),
+          }),
+        }),
+      ],
+    ),
+    422: codedError(
+      "Unprocessable. `month_not_past`: the month has not ended. `fx_rate_missing`: a store report's currency has no " +
+        "rate on or before the month's last day (`details.currency`, `details.day`); type one in Ayarlar first.",
+      ["month_not_past", z.object({ code: z.literal("month_not_past"), month: z.string() })],
+      ["fx_rate_missing", z.object({ code: z.literal("fx_rate_missing"), currency: z.string(), day: z.string() })],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/month-closes/{month}/reopen",
+  tags: ["business-finance"],
+  summary: "Reopen a closed month",
+  description:
+    `Company owners only; works while the module is off. \`reason\` (1–500 characters) is stored with the reopen. ` +
+    `${businessFinanceMonthLockText} Only while the next month is open (409 \`next_month_closed\`); a month that is ` +
+    "not closed is answered as it is, unchanged and with no activity row. The prior-period adjustments that sources " +
+    "and exchange-rate saves booked for the month's rows are folded back into those rows (the amount at the rate of " +
+    "the row's day, a new revision with its history) and voided with a fixed reason, so a later re-send never counts a " +
+    "correction twice; the owner's own adjustment entries stay. The rows the close made final read estimated again " +
+    "(source rows, system adjustments and the typed rows the close turned final); the close adjustments stay and the " +
+    "next close recomputes them. Answers the month as `GET` does. Activity: `business_finance.month_reopened` " +
+    "`{ month }`, plus `foldedAdjustments` (a count) when adjustments were folded back.",
+  body: businessMonthReopenSchema,
+  responses: {
+    200: businessFinanceBody("BusinessMonthClose"),
+    400: businessFinanceCloseBadRequest("a body without a `reason` of 1–500 characters, or with another field"),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+    409: codedError(
+      "Conflict. `next_month_closed`: the next month is closed; reopen `details.nextMonth` first.",
+      ["next_month_closed", z.object({ code: z.literal("next_month_closed"), month: z.string(), nextMonth: z.string() })],
+    ),
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/month-closes/{month}/reminders/{recurringKey}/dismiss",
+  tags: ["business-finance"],
+  summary: "Count a month's recurring invoice as entered (Girildi say)",
+  description:
+    "Company owners only; works while the module is off. The body is `{}` or left out. Marks one recurring invoice the " +
+    "month expects (`checklist.invoices[].recurringKey`, `<category>:<vendor slug>`, URL-encoded in the path) as handled " +
+    `for the month, so the invoice check passes without an entry; a second dismissal changes no row. ${businessFinanceMonthLockText} ` +
+    "Answers the month as `GET` does. Activity: `business_finance.reminder_dismissed` `{ month, category }` (the key " +
+    "holds the vendor's slug, so only its category is logged).",
+  body: businessFinanceEmptyBodySchema,
+  responses: {
+    200: businessFinanceBody("BusinessMonthClose"),
+    400: businessFinanceCloseBadRequest("a body other than `{}`"),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkNotFound("a malformed or unknown company id, or a recurring key that is malformed or not one the month expects."),
+    409: codedError(
+      "Conflict. `month_closed`: the month is closed; its checklist no longer changes.",
+      ["month_closed", z.object({ code: z.literal("month_closed"), month: z.string() })],
+    ),
+  },
+});
+
+// Cash view (Nakit, owner only)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/cash",
+  tags: ["business-finance"],
+  summary: "Read the month's expected cash (Nakit)",
+  description:
+    "Company owners only; works while the module is off. `month` (default: the current month of the finance time zone; " +
+    `at most ${BUSINESS_CASH_HORIZON_MONTHS} months after it) and \`scenario\` (\`approved\`, the default, or ` +
+    "`proposal`: each live area's latest pending budget from the current month on counts as approved, a request before " +
+    "a draft). From the bank balance the owner typed (`PUT /cash/balance`; the balance at the start of its day): the " +
+    "opening balance; the payouts dated in the month (the store pays a month's net subscription income " +
+    "`storePayoutLagDays` days after that month's last day, in-app ad income is paid on day `inAppAdsPayoutDay` " +
+    "`inAppAdsPayoutMonthsLater` months later; defaults 34, 21 and 2 from the settings' `cashSettings`; a month that " +
+    "has not ended counts the last complete month's figures, `projected` and estimated); the outflows by group and " +
+    "schedule (the scenario's marketing plan spread evenly over the days, servers on the 1st and the 15th, AI cost on " +
+    "the last day, tools and subscriptions per day, salaries and fixed costs on the 1st while their switches are on; " +
+    "costs repeat the last complete month before it); the month-end balance and the other scenario's; the balances at " +
+    "the end of days 7, 14, 21 and the last day; the low point; and the payout table. Settles the company's ended " +
+    "finance cards first (§10.6, written as the system actor `business-finance-decisions`), so a budget request whose " +
+    "card ended counts as it settled. Read-only apart from settling ended cards; no activity row.",
+  query: businessCashQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessCashView"),
+    400: codedError(
+      `Bad request. \`invalid_query\`: a malformed or repeated \`month\` or \`scenario\`, or a month more than ` +
+        `${BUSINESS_CASH_HORIZON_MONTHS} months after the current one (\`details.field: "month"\`, \`details.max\`).`,
+      [
+        "invalid_query",
+        z.object({
+          code: z.literal("invalid_query"),
+          issues: z.array(z.record(z.string(), z.unknown())).optional(),
+          field: z.literal("month").optional(),
+          max: z.string().optional(),
+        }),
+      ],
+    ),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+    409: codedError(
+      "Conflict. `cash_balance_missing`: no bank balance was typed yet (`PUT /cash/balance`); with `details.reason: " +
+        "\"balance_after_month\"` (and `details.balanceDay`) the month ends before the typed balance's day, so the view " +
+        "starts later.",
+      [
+        "cash_balance_missing",
+        z.object({
+          code: z.literal("cash_balance_missing"),
+          reason: z.literal("balance_after_month").optional(),
+          balanceDay: z.string().optional(),
+        }),
+      ],
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/business-finance/cash/balance",
+  tags: ["business-finance"],
+  summary: "Type the bank balance the cash view starts from",
+  description:
+    "Company owners only; works while the module is off and creates the settings row on first use. `amountCents` is " +
+    "signed (a minus is an overdrawn account) and `day` runs from " +
+    `${BUSINESS_CASH_BALANCE_MAX_AGE_DAYS} days back to today in the finance time zone. Stores the balance, its day and ` +
+    "who typed it; the cash view starts from it. Answers the settings (`BusinessFinanceSettings`). The same balance and " +
+    "day again write no row. Activity: `business_finance.cash_balance_set` `{ day }`, never the amount.",
+  body: businessCashBalanceSchema,
+  responses: {
+    200: businessFinanceBody("BusinessFinanceSettings"),
+    400: codedError(
+      "Bad request. `invalid_body`: a body the schema refuses (`details.issues`). `cash_balance_day_out_of_range`: a " +
+        `day after today or more than ${BUSINESS_CASH_BALANCE_MAX_AGE_DAYS} days back in the finance time zone ` +
+        "(`details.field: \"day\"`, `details.min`, `details.max`).",
+      ["invalid_body", businessFinanceIssues("invalid_body")],
+      [
+        "cash_balance_day_out_of_range",
+        z.object({ code: z.literal("cash_balance_day_out_of_range"), field: z.literal("day"), min: z.string(), max: z.string() }),
+      ],
+    ),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: forkCompanyNotFound,
+  },
+});
+
+// Beyond 60 days (60 günden sonrası)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/returns/long-term",
+  tags: ["business-finance"],
+  summary: "Read the ad campaigns' returns beyond 60 days",
+  description:
+    `${businessFinanceReturnReaders} Then \`month\` (default: the current month of the finance time zone): the ad ` +
+    "campaigns with ad spend on the month's complete days, by that spend (`projectId` and `areaId` keep one product's " +
+    "or one area's), each with its 60-day ratio and verdict as on Getiri and its points at 120, 180, 270 and 365 " +
+    "days: measured over the campaign's own cohorts that reached the age (`measured: true`), else a forecast, the " +
+    "current 60-day ratio times the campaign's own multiplier or, without one, its product's (`measured: false`, " +
+    "`multiplier` `campaign` or `product`), else null. No forecast before the campaign's oldest cohort is " +
+    `${BUSINESS_LONG_TERM_MIN_HISTORY_DAYS} days old (\`reasonNoForecast\` \`history_too_short\`; also \`no_ratio60\` ` +
+    "and `no_multiplier`). `expected12` is always a forecast, the 60-day ratio times the 365-day multiplier, with its " +
+    "verdict by the company's thresholds and the campaign's own target; it never replaces the 60-day verdict. " +
+    "`reads`: for each Adapty source of the company that was connected and is not archived (one per product; only the " +
+    "asked product's with `projectId`), the state of its long-term cohort reads, whose request bodies are not verified " +
+    "against the account yet: `ok` (one succeeded), `unverified` (none has succeeded yet) or `failed` (the latest one " +
+    "failed; `code`, a source error code); `readAt` and `failedAt` are the latest success and failure (null when none). " +
+    "The pull records a failure as `business_finance.long_term_read_failed` `{ sourceId, code, failedAt }` and never " +
+    "changes the source's status, failure count or next pull for it. " +
+    `${businessFinanceReturnsProductNames} Read-only: it settles no card and writes no activity row.`,
+  query: businessReturnsQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessLongTermView"),
+    400: codedError("Bad request. `invalid_query`: a malformed or repeated `month`, `projectId` or `areaId`.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkCompanyNotFound,
+    409: businessFinanceDisabledForReaders,
   },
 });

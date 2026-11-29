@@ -1,0 +1,482 @@
+{
+  "financeTabs": {
+    "verdicts": {
+      "profitable": "Profitable",
+      "borderline": "Borderline",
+      "losing": "Losing",
+      "early": "Early"
+    },
+    "ratioBars": {
+      "title": "What each $1 brought back",
+      "age": "In {{days}} days",
+      "label": "Each $1 brought back {{d7}} in 7 days, {{d30}} in 30 days and {{d60}} in 60 days. Target {{target}}.",
+      "target": "The dashed line at the right end of each bar is the target: {{target}}."
+    },
+    "campaign": {
+      "tab": "Money",
+      "loadError": "The campaign's money could not be read",
+      "tiles": {
+        "label": "The campaign's money",
+        "budget": "Campaign budget",
+        "budgetNone": "This campaign has no approved budget",
+        "budgetStatus": {
+          "approved": "For preparation · approved",
+          "requested": "For preparation · waiting for approval",
+          "draft": "For preparation · draft",
+          "rejected": "The last request was rejected",
+          "superseded": "Replaced by a newer one"
+        },
+        "cost": "Spent",
+        "costOver": "{{amount}} over the budget",
+        "costUse": "{{percent}} of the budget · {{amount}} left",
+        "costParts": "Entered by hand {{manual}} · agent cost {{agent}}",
+        "costAdOutside": "{{amount}} of ad spend is outside the campaign budget",
+        "revenue": {
+          "net": "Revenue (what you keep)",
+          "gross": "Revenue (gross sales)",
+          "plain": "Revenue"
+        },
+        "revenueNoScreen": "No screen is linked to the campaign; revenue is not measured",
+        "revenuePeriod": "{{days}} · from the campaign's screens",
+        "revenueNone": "No revenue yet",
+        "ratio": "Each $1 spent",
+        "ratioValue": "brought back {{ratio}}",
+        "target": "Target {{ratio}}",
+        "paybackOn": "paid back on day {{day}}",
+        "notBack": "not paid back yet",
+        "ratioNone": "No cost or no revenue; no ratio yet"
+      },
+      "chart": {
+        "title": "Revenue by day",
+        "modes": "View",
+        "mode": {
+          "total": "Total revenue",
+          "extra": "Extra revenue (estimated)"
+        },
+        "pending": "waiting",
+        "dayPending": "{{day}}: waiting",
+        "dayValue": "{{day}}: {{amount}}",
+        "empty": "No revenue by day for this campaign.",
+        "noRevenue": "No day has been measured yet.",
+        "noteTotal_one": "{{amount}} came in {{count}} day. The dashed line is the daily revenue expected without the campaign.",
+        "noteTotal_other": "{{amount}} came in {{count}} days. The dashed line is the daily revenue expected without the campaign.",
+        "noteTotalNoBaseline_one": "{{amount}} came in {{count}} day.",
+        "noteTotalNoBaseline_other": "{{amount}} came in {{count}} days.",
+        "noteExtra_one": "About {{amount}} of extra revenue in {{count}} day compared with what was expected without the campaign. This is an estimate.",
+        "noteExtra_other": "About {{amount}} of extra revenue in {{count}} days compared with what was expected without the campaign. This is an estimate.",
+        "baseline": "The 7 days before the campaign: {{amount}} a day on average",
+        "truncated": "The campaign is long, so the chart starts on {{from}}; the tiles' totals cover the whole campaign."
+      },
+      "cost": {
+        "title": "Where the cost comes from",
+        "tasks_one": "{{count}} task linked to the campaign",
+        "tasks_other": "{{count}} tasks linked to the campaign",
+        "manual_one": "{{count}} manual entry",
+        "manual_other": "{{count}} manual entries",
+        "and": " and ",
+        "empty": "No cost is linked to this campaign.",
+        "item": "Item",
+        "amount": "Amount",
+        "source": "Where it came from",
+        "note": "Description",
+        "agentSource": "Automatic · Paperclip",
+        "manualBy": "By hand · {{name}}",
+        "manualSource": "By hand",
+        "adSource": "Automatic · ad panel",
+        "lineTasks_one": "{{count}} task",
+        "lineTasks_other": "{{count}} tasks",
+        "lineArea": "Counts towards the {{area}} budget",
+        "total": "Total",
+        "areasCount": "Only the {{amount}} entered by hand counts towards area budgets",
+        "areasNone": "Nothing counts towards an area budget",
+        "areasCountWithAds": "{{amount}} counts towards area budgets: {{manual}} entered by hand and {{ad}} spent by the linked ad campaigns",
+        "footnote": "Agent cost is added up automatically from the work records of the tasks linked directly to the campaign; nobody types it. Sub-tasks are not counted, and agent cost is never added to an area's budget.",
+        "adFootnote": "Ad lines are the spend of the ad campaigns linked to this campaign on the campaign's days: they count in the total and the verdict, not in the campaign budget's use; each one counts towards its own area's budget."
+      },
+      "products": {
+        "title": "Revenue by product",
+        "empty": "No revenue by product yet.",
+        "total": "Total"
+      },
+      "verdict": {
+        "title": "Verdict",
+        "perDollar": "each $1 → {{ratio}}",
+        "target": "Target",
+        "noTarget": "not set",
+        "today": "Today",
+        "extra": "Extra revenue only",
+        "payback": "Payback",
+        "paybackDay": "on day {{day}}",
+        "noPayback": "not yet",
+        "aboveTarget": "Above the target",
+        "belowTarget": "Below the target",
+        "rule": "The verdict follows the same rule as ad campaigns: total revenue divided by the campaign's total cost (manual expenses, agent cost and linked ad spend). The campaign's own target is shown next to the verdict; it does not change it.",
+        "ruleEarly": "The campaign is still new or has cost little, so the verdict is Early; the first verdict comes once it is old enough and has spent enough under the rule on Returns. The campaign's own target is shown next to the verdict."
+      },
+      "method": {
+        "title": "How it is measured",
+        "revenueHead": "Revenue:",
+        "revenue": {
+          "net": "Sales made on the screens linked to the campaign (Adapty), after tax, refunds and the store's share.",
+          "gross": "Sales made on the screens linked to the campaign (Adapty), gross, before the store's share and tax.",
+          "plain": "Sales made on the screens linked to the campaign (Adapty)."
+        },
+        "extraHead": "Extra revenue:",
+        "extra": "The difference from the daily new-subscription revenue of the 7 days before the campaign ({{amount}} a day). It is an estimate.",
+        "extraNone": "There was no revenue in the days before the campaign, so extra revenue is not calculated.",
+        "costHead": "Cost:",
+        "cost": "Expenses entered by hand for the campaign and the cost of the agents working on its tasks.",
+        "cautionHead": "Careful:",
+        "caution": "The campaign may have pulled forward people who would have subscribed anyway, which is why extra revenue is an estimate."
+      },
+      "decisions": {
+        "title": "Money decisions",
+        "none": "No money decision is waiting on this campaign.",
+        "budgetApprovedBy": "The budget was approved on {{day}} ({{name}}).",
+        "budgetApproved": "The budget was approved on {{day}}.",
+        "kinds": {
+          "budget_request": "Budget request",
+          "budget_overrun": "Budget overrun",
+          "campaign_stop": "Stop decision",
+          "connection_request": "Connection request"
+        },
+        "open": "Open the card",
+        "center": "Open the Decision Center"
+      },
+      "next": {
+        "title": "What happens next",
+        "endsOn": "{{day}}: the campaign ends.",
+        "endsText": "Revenue of the remaining days is added as it is measured."
+      },
+      "budget": {
+        "title": "Campaign budget",
+        "pill": {
+          "approved": "Approved",
+          "requested": "Awaiting approval",
+          "draft": "Draft",
+          "rejected": "Rejected",
+          "superseded": "Old budget",
+          "none": "No budget"
+        },
+        "state": {
+          "approved": "Approved budget {{amount}}.",
+          "requestedOwner": "A request for {{amount}} awaits your approval.",
+          "requestedOther": "A request for {{amount}} awaits the company owner's approval.",
+          "draft": "Draft {{amount}}; no approved budget yet.",
+          "rejected": "The last request ({{amount}}) was rejected; no approved budget.",
+          "superseded": "The budget shown ({{amount}}) has been replaced.",
+          "none": "This campaign has no budget."
+        },
+        "approvedOn": "Approved on {{day}}.",
+        "approvedOnBy": "Approved on {{day}} ({{name}}).",
+        "requestWaiting": "The budget request card is waiting for an answer.",
+        "newRequestWaitingOwner": "A new budget request awaits your approval.",
+        "newRequestWaitingOther": "A new budget request awaits the company owner's approval.",
+        "openRequestCard": "Open the request card",
+        "openCard": "Open the card",
+        "archived": "The campaign is archived: its budget cannot be changed, requested or saved as a draft.",
+        "covers": "A campaign budget is for the preparation: manual expenses and agent cost come out of it. The spend of linked ad campaigns counts in their own area's budget.",
+        "mode": {
+          "set": "You set the budget; it applies as soon as you save it, and no card opens.",
+          "request": "The company owner approves the campaign budget: a request goes to them as a decision card."
+        },
+        "blocked": {
+          "set": "A budget request is open. To change the budget, answer the card in the Decision Center first.",
+          "request": "This campaign has an open budget request. A new request can be opened once the card is answered."
+        },
+        "actions": {
+          "set": "Set the budget",
+          "change": "Change the budget",
+          "request": "Request a budget",
+          "cancel": "Cancel",
+          "saveDraft": "Save as draft",
+          "submitSet": "Save the budget",
+          "submitRequest": "Open the decision card",
+          "saving": "Saving…"
+        },
+        "fromDraft": "Filled in from the saved draft.",
+        "liveDraft": "There is also a saved draft: {{amount}}.",
+        "liveDraftAgent": "{{name}} proposed a draft: {{amount}}.",
+        "liveDraftUse": "The budget form opens with this amount.",
+        "fields": {
+          "amountSet": "New budget",
+          "amountRequest": "Requested budget",
+          "amountPlaceholder": "e.g. 600",
+          "amountToday": "Current approved budget {{amount}}.",
+          "amountFirst": "The campaign's first budget.",
+          "note": "Note (optional)",
+          "noteHelp": "It stays recorded next to the budget.",
+          "reason": "Reason",
+          "reasonHelp": "Write plainly. The company owner reads it in the card's Why line."
+        },
+        "problems": {
+          "amount": {
+            "empty": "Type the amount.",
+            "invalid": "Type the amount in figures, for example 600 or 1,250.50.",
+            "zero": "The requested budget must be above zero.",
+            "same": "This amount is already the approved budget."
+          },
+          "text": {
+            "empty": "Write the reason; the card shows it to the company owner.",
+            "tooLong": "You can write at most 1,000 characters."
+          },
+          "form": "The form could not be sent: one of the fields could not be read. Reload the page and try again."
+        },
+        "done": {
+          "set": "Budget saved: {{amount}}. It applies now.",
+          "request": "Card opened ({{amount}}); the company owner answers it in the Decision Center.",
+          "draft": "Draft saved: {{amount}}."
+        },
+        "refusals": {
+          "requestOpenOwner": "This campaign already has an open budget request; answer the card in the Decision Center first.",
+          "requestOpenOther": "This campaign already has an open budget request; a new request can be opened once the card is answered."
+        }
+      }
+    },
+    "settings": {
+      "title": "Revenue screens and target",
+      "subtitle": "The campaign's revenue is the sales of these Adapty screens.",
+      "edit": "Change",
+      "savedWhat": "Saved: {{target}} · {{screens}}.",
+      "savedTarget": "target at least {{ratio}} for each $1",
+      "savedNoTarget": "no target",
+      "savedScreens_one": "{{count}} screen",
+      "savedScreens_other": "{{count}} screens",
+      "savedNoScreens": "no screen",
+      "savedTargetNoBudget": "The campaign has no budget yet; its first budget takes the target too.",
+      "targetValue": "Target: each $1 spent should bring back at least {{ratio}}.",
+      "targetNone": "The campaign has no target of its own.",
+      "screensNone": "No screen is linked to the campaign; revenue is not measured.",
+      "screensList": "The campaign's screens",
+      "screenLine": "{{filter}} · {{id}} · {{source}}",
+      "savedSource": "Saved Adapty source",
+      "filters": {
+        "placement_id": "Placement",
+        "paywall_id": "Paywall",
+        "flow_id": "Flow"
+      },
+      "screenRow": "Screen {{index}}",
+      "source": "Adapty source",
+      "sourcePick": "Pick a source",
+      "filter": "Screen type",
+      "externalId": "Adapty id",
+      "label": "Screen name",
+      "removeScreen": "Remove the screen",
+      "target": "Target: how much should each $1 spent bring back at least?",
+      "targetHelp": "Type a ratio such as 1.20; leave it empty to remove the target.",
+      "targetNoBudget": "The campaign has no budget yet: the target is saved now and shown next to the verdict; its first budget (a draft, a request or an approval) takes it.",
+      "problems": {
+        "target": "Type a ratio above zero with at most four decimals (such as 1.20).",
+        "sourceId": {
+          "required": "Pick an Adapty source."
+        },
+        "externalId": {
+          "required": "Type the id from Adapty.",
+          "invalid": "The id has 1–64 letters, digits, dots, underscores, colons or dashes.",
+          "duplicate": "This screen is already in the list."
+        },
+        "label": {
+          "required": "Give the screen a name.",
+          "tooLong": "The name can have at most 80 characters."
+        }
+      },
+      "screens": "Screens",
+      "screensHelp": "Type the placement, paywall or flow id from the Adapty dashboard. At most 10 screens; saving replaces the list.",
+      "sourcesError": "The Adapty sources could not be read: {{reason}}",
+      "noSourcesOwner": "This company has no Adapty source; connect Adapty on Finance › Sources first.",
+      "noSourcesOther": "No Adapty source can be picked; the company owner connects the sources.",
+      "addScreen": "Add a screen",
+      "screensMax_one": "At most {{count}} screen can be added.",
+      "screensMax_other": "At most {{count}} screens can be added.",
+      "nothingChanged": "Nothing changed.",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "save": "Save",
+      "refusals": {
+        "screenInOtherCampaign": "Screen {{index}} belongs to another campaign; remove it from that campaign's screens first. Nothing was saved; what you typed stays in the form.",
+        "notAScreen": "Screen {{index}}: this id is not a screen of that source but an ad campaign. Nothing was saved; what you typed stays in the form.",
+        "budgetMissing": "The target is saved with the campaign's budget; set, request or draft the budget in Campaign budget first."
+      }
+    },
+    "room": {
+      "tab": "Money",
+      "title": "Marketing money",
+      "subtitle": "What is left of the budget, and is the money spent coming back?",
+      "loading": "Loading…",
+      "or": "or",
+      "asideLabel": "Decisions and notes",
+      "tiles": {
+        "label": "Summary",
+        "spent": "Spent this month",
+        "spentMonth": "Spent in {{month}}",
+        "spentNote": "{{percent}} of the {{plan}} plan",
+        "noPlan": "No approved budget",
+        "forecast": "Month-end forecast",
+        "monthEnd": "Month end",
+        "forecastOver_one": "plan {{plan}} · {{count}} area will pass its budget",
+        "forecastOver_other": "plan {{plan}} · {{count}} areas will pass their budgets",
+        "forecastOverPast_one": "plan {{plan}} · {{count}} area passed its budget",
+        "forecastOverPast_other": "plan {{plan}} · {{count}} areas passed their budgets",
+        "forecastWithin": "plan {{plan}} · within the plan",
+        "return30": "Average per $1 in 30 days",
+        "return30Note": "Campaign-linked ad spend in {{month}}: {{amount}}",
+        "returnsUnavailable": "Returns could not be read",
+        "budgetUnavailable": "The budget could not be read",
+        "loss": "Spend on losing campaigns",
+        "lossNone": "No campaign is losing",
+        "lossMany_one": "{{count}} campaign · {{waiting}} decisions waiting",
+        "lossMany_other": "{{count}} campaigns · {{waiting}} decisions waiting",
+        "lossWaiting": "your decision is waiting",
+        "lossStopped": "a stop decision was made",
+        "lossKept_one": "measured again in {{count}} day",
+        "lossKept_other": "measured again in {{count}} days",
+        "lossKeptUntil": "measured again on {{day}}",
+        "lossNoCard": "no stop card opened"
+      },
+      "budget": {
+        "loadError": "The budget could not be read",
+        "title": "This month's budget",
+        "titleMonth": "Budget of {{month}}",
+        "subtitle_one": "{{month}} · {{count}} marketing area · spent / planned",
+        "subtitle_other": "{{month}} · {{count}} marketing areas · spent / planned",
+        "openBudget": "Open in Budget",
+        "changeBudget": "Change the budget",
+        "request": "Budget request",
+        "areasLabel": "Marketing areas",
+        "monthEnd": "Month end {{amount}}",
+        "forecast": "Month-end forecast {{amount}}",
+        "filledOn": "filled on {{day}}",
+        "fillsOn": "fills on {{day}}",
+        "noSpendYet": "no spend yet",
+        "missing_one": "{{count}} day missing; filled in by the forecast",
+        "missing_other": "{{count}} days missing; filled in by the forecast",
+        "barLabel": "{{spent}} spent, plan {{plan}}. {{forecast}}",
+        "barLabelNoPlan": "{{spent}} spent; no budget",
+        "noPlanFigures": "{{spent}} · no budget",
+        "total": "Total",
+        "totalBarLabel": "{{spent}} spent in total, plan {{plan}}, month-end forecast {{forecast}}",
+        "withinPlan": "within the total plan",
+        "overPlan": "{{amount}} over the total plan",
+        "areasOver_one": "{{count}} area will pass its budget",
+        "areasOver_other": "{{count}} areas will pass their budgets",
+        "estimated": "Estimated",
+        "unmapped": "Ad spend not linked to an area: {{amount}} (not in the total).",
+        "legendSpent": "Spent",
+        "legendWarn": "Warning level passed",
+        "legendOver": "Forecast passes the budget",
+        "legendElapsed": "Vertical line: the part of the month gone ({{percent}})",
+        "proposal": "Proposed total for {{month}}: {{amount}}.",
+        "waitingOwner": "{{area}}: {{amount}} is waiting for your approval.",
+        "waitingOther": "{{area}}: {{amount}} is waiting for the company owner's approval."
+      },
+      "returns": {
+        "loadError": "Returns could not be read",
+        "title": "Running now: is it profitable?",
+        "target": "Target: each $1 should bring back at least {{ratio}} in {{days}} days.",
+        "openReturns": "Open in Returns",
+        "empty": "No campaign spent in {{month}}.",
+        "name": "Name",
+        "spend": "Spend",
+        "ratioHeader": "Per $1 in {{days}} days",
+        "verdict": "Verdict",
+        "advice": {
+          "header": "Suggestion",
+          "decisionOpen": "Decision waiting",
+          "stopped": "Stopped",
+          "kept": "Watch",
+          "stop": "Stop",
+          "review": "Review",
+          "watch": "Watch",
+          "continue": "Keep going",
+          "wait": "Wait"
+        },
+        "adviceNote": {
+          "openCard": "see the card",
+          "stopDecided": "a stop decision was made",
+          "cooldown_one": "measured again in {{count}} day",
+          "cooldown_other": "measured again in {{count}} days",
+          "noCard": "no stop card opened",
+          "cardsOff": "stop cards are off in Settings",
+          "keptUntil": "measured again on {{day}}",
+          "brandSearch": "careful: some of it would have come anyway",
+          "verdictOn": "verdict on {{day}}"
+        },
+        "and": " and ",
+        "allProducts": "all products",
+        "productsHidden_one": "{{count}} product you can't see",
+        "productsHidden_other": "{{count}} products you can't see",
+        "paperclipCampaign": "Campaign",
+        "campaignCost": "the campaign's total cost",
+        "brandSearch": "Careful",
+        "brandSearchHint": "It collects people who search for the app's name; some of them would have come without ads.",
+        "stoppedMark": "Stopped (decision)",
+        "note": {
+          "totalMethod": "cannot be measured on its own · estimated with the total method",
+          "revenue": "revenue {{amount}}",
+          "age_one": "running for {{count}} day",
+          "age_other": "running for {{count}} days",
+          "ageWith7_one": "running for {{count}} day · {{ratio}} in 7 days",
+          "ageWith7_other": "running for {{count}} days · {{ratio}} in 7 days",
+          "payback": "paid back on day {{day}}",
+          "noPayback": "does not pay back in {{days}} days"
+        },
+        "summarySpend": "Campaign-linked ad spend in {{month}}: {{amount}}",
+        "summaryReturn": "each $1 brought back {{ratio}} on average in 30 days",
+        "summaryReturnNone": "no 30-day average yet",
+        "summaryVerdicts": "verdicts: {{profitable}} Profitable, {{borderline}} Borderline, {{losing}} Losing, {{early}} Early",
+        "sourceNoData": "No data has come from {{source}} yet; its campaigns cannot get a verdict.",
+        "sourceError": "{{source}} reports an error; the verdicts of its campaigns use the last data that came.",
+        "sourceLate": "{{source}} data is late: {{days}} missing. The verdicts of its campaigns use the last data that came.",
+        "sourceLateNoDays": "{{source}} data is late. The verdicts of its campaigns use the last data that came."
+      },
+      "decisions": {
+        "title": "Decisions waiting for you",
+        "countWithDeciders_one": "{{count}} decision · {{names}} or the company owner, the first answer counts",
+        "countWithDeciders_other": "{{count}} decisions · {{names}} or the company owner, the first answer counts",
+        "count_one": "{{count}} decision · the first answer counts",
+        "count_other": "{{count}} decisions · the first answer counts",
+        "none": "No money decision is waiting for you",
+        "loadError": "The decisions could not be read: {{reason}}",
+        "linkError": "Could not read whether a marketing card is a stop card: {{reason}} The card shows in the Decision Center.",
+        "areaTargetsFailed": "The areas' own targets could not be read; the bars are drawn against the company target ({{ratio}}).",
+        "stopCards": "Stop cards",
+        "budgetCards": "Budget cards",
+        "open": "Open in the Decision Center",
+        "center": "Open every decision in the Decision Center"
+      },
+      "here": {
+        "title": "What is here?",
+        "owner": "This is the marketing budget and its return. The company's whole profit and loss is on Finance › Overview.",
+        "other": "Only the owner sees the company's whole profit and loss. This is the marketing budget and its return.",
+        "openOverview": "Open the overview",
+        "requestLeadOwner": "To change the budget:",
+        "requestLeadOther": "To ask for a bigger budget:"
+      },
+      "who": {
+        "title": "Who does what?",
+        "heads": {
+          "budget": "Approves the budget",
+          "marketing": "Makes marketing decisions",
+          "stop": "Opens stop cards",
+          "numbers": "Brings the numbers"
+        },
+        "budgetOwner": "You (the company owner). Budget requests come to you as cards.",
+        "budgetOther": "The company owner. Your budget request goes to them as a card.",
+        "marketing": "{{names}}. The first answer counts; the company owner can answer too.",
+        "marketingOwners": "The room has no deciders; the company owner decides.",
+        "stop": "When a campaign is Losing on Returns, the company owner, the marketing deciders or an authorized agent opens one.",
+        "numbers": "Revenue and subscribers: Paperclip pulls them from Adapty every morning. Ad spend: each app's own Mac sends it every morning at {{time}} UTC."
+      },
+      "verdicts": {
+        "title": "What does the verdict mean?",
+        "rules": {
+          "profitable": "{{min}} or more in {{days}} days",
+          "borderline": "{{low}} or more, below {{high}}",
+          "losing": "below {{low}}",
+          "early": "The campaign is younger than {{early}} days, has spent less than {{spend}}, or has no {{days}}-day value yet"
+        },
+        "footnote": "The number on the right: how many items have that verdict in {{month}}."
+      }
+    }
+  }
+}

@@ -35,6 +35,10 @@ import { roomCenterPath } from "../../components/departments/decisions/links/dec
 import { RoomsSetupGuide } from "../../components/departments/setup/RoomsSetupGuide";
 // Fork (UX list A5): the Kreatif room carries the creative pipeline as a tab.
 import { CreativePipeline } from "./CreativePipeline";
+// Fork (finance): the room that decides marketing carries its money tab (doc/business-finance.md §11.1 FinansPazarlama).
+import { RoomMoneyTab } from "../../components/departments/finance/RoomMoneyTab";
+import { roomMoneyTabVisible } from "../../components/departments/finance/money-tabs-model";
+import { useBusinessFinanceAccess } from "../../hooks/useBusinessFinanceAccess";
 import {
   agentDisplayStatus,
   agentHref,
@@ -54,8 +58,10 @@ import {
 const OVERVIEW_DECISIONS = 3;
 
 /** UX list A5: the room that decides creative work also shows the pipeline (`?tab=creative`). */
-type RoomPageTab = RoomTab | "creative";
+// Fork (finance): the room that decides marketing also shows its money (`?tab=money`).
+type RoomPageTab = RoomTab | "creative" | "money";
 const CREATIVE_TAB = "creative";
+const MONEY_TAB = "money";
 
 function RoomHeader({
   room,
@@ -163,6 +169,8 @@ export function RoomPage() {
     retry: false,
     staleTime: 30_000,
   });
+  // Fork (finance): Finans access decides the money tab; read only for the room that decides marketing.
+  const financeAccess = useBusinessFinanceAccess(selectedCompanyId, { enabled: ready && Boolean(room && handlesMarketing(room)) });
 
   useEffect(() => {
     setBreadcrumbs([{ label: t("building.title"), href: "/building" }, { label: room?.name ?? roomKey }]);
@@ -242,12 +250,20 @@ export function RoomPage() {
 
   const canManage = canManageRoomRules(accessQuery.data, companyId, room);
   const creativeRoom = room.categories.includes("creative");
-  const pageTab: RoomPageTab = creativeRoom && searchParams.get("tab") === CREATIVE_TAB ? CREATIVE_TAB : tab;
-  const pageTabs: RoomPageTab[] = creativeRoom ? [ROOM_TABS[0], CREATIVE_TAB, ...ROOM_TABS.slice(1)] : [...ROOM_TABS];
+  // Fork (finance): owners and marketing deciders get the money tab while Finans is on and returns have shipped.
+  const moneyTab = roomMoneyTabVisible(financeAccess.access, room);
+  const requestedTab = searchParams.get("tab");
+  const pageTab: RoomPageTab =
+    creativeRoom && requestedTab === CREATIVE_TAB ? CREATIVE_TAB : moneyTab && requestedTab === MONEY_TAB ? MONEY_TAB : tab;
+  const roomOwnTabs: RoomPageTab[] = [];
+  if (creativeRoom) roomOwnTabs.push(CREATIVE_TAB);
+  if (moneyTab) roomOwnTabs.push(MONEY_TAB);
+  const pageTabs: RoomPageTab[] = [ROOM_TABS[0], ...roomOwnTabs, ...ROOM_TABS.slice(1)];
   const decisionCount = decisionsQuery.data ? roomDecisions.length : room.stats.pendingDecisions;
   const tabCounts: Record<RoomPageTab, number | null> = {
     overview: null,
     creative: null,
+    money: null,
     decisions: decisionCount,
     agents: roomAgentsWithLead(room).length,
     rules: room.standingRules.length,
@@ -282,7 +298,11 @@ export function RoomPage() {
                   : "border-border bg-background text-foreground hover:bg-accent",
               )}
             >
-              {key === CREATIVE_TAB ? t("nav2.creative.tab") : t(`rooms.tabs.${key}`)}
+              {key === CREATIVE_TAB
+                ? t("nav2.creative.tab")
+                : key === MONEY_TAB
+                  ? t("financeTabs.room.tab")
+                  : t(`rooms.tabs.${key}`)}
               {count !== null ? <span className="font-semibold">{count}</span> : null}
             </button>
           );
@@ -290,6 +310,11 @@ export function RoomPage() {
       </div>
 
       {pageTab === CREATIVE_TAB ? <CreativePipeline embedded /> : null}
+
+      {/* Fork (finance): the marketing room's money (budget, returns and its open money cards). */}
+      {pageTab === MONEY_TAB && financeAccess.access ? (
+        <RoomMoneyTab companyId={companyId} room={room} access={financeAccess.access} />
+      ) : null}
 
       {pageTab === "overview" ? (
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">

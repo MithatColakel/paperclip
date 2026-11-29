@@ -1,0 +1,126 @@
+{
+  "financeHistory": {
+    "history": {
+      "title": "Earlier budget requests: what was expected, what happened?",
+      "intro": "Every request states its expected result in numbers; once the period ends, Paperclip puts what happened next to it.",
+      "summary_one": "{{count}} settled request: {{parts}}",
+      "summary_other": "{{count}} settled requests: {{parts}}",
+      "summaryNone": "No request has settled yet",
+      "summaryMet": "{{count}} met",
+      "summaryPartial": "{{count}} partly met",
+      "summaryMissed": "{{count}} missed",
+      "tableLabel": "Earlier budget requests and their results",
+      "columns": {
+        "request": "Request",
+        "expected": "Expected",
+        "actual": "Actual",
+        "result": "Result"
+      },
+      "rowTitle": "{{area}}: {{from}} → {{to}}",
+      "rowTitleNew": "{{area}}: new budget {{to}}",
+      "meta": "{{month}} budget · approved by {{name}}, {{day}}",
+      "metaNoName": "{{month}} budget · approved {{day}}",
+      "metaNoDay": "{{month}} budget · approved by {{name}}",
+      "metaMonth": "{{month}} budget",
+      "expectedSubscribers": "{{count}} new subscribers per month",
+      "expectedRatio": "every $1 brings at least {{ratio}} in 60 days",
+      "expectedNone": "No target stated",
+      "actualSpent": "{{amount}} spent",
+      "actualSubscribers": "{{count}} new subscribers",
+      "actualRatio": "every $1 → {{ratio}} in 60 days",
+      "notStarted": "Nothing was spent that month.",
+      "running": "The 60-day result is final on {{day}}.",
+      "notEvaluatedNoTarget": "Not measured because no target was stated.",
+      "notEvaluated": "The 60-day return could not be measured.",
+      "missed": "The spend did not come back within 60 days.",
+      "partialBoth": "The spend came back but fell short of both targets.",
+      "partialSubscribers": "The spend came back but fell short of the new-subscriber target.",
+      "partialRatio": "The spend came back but fell short of the 60-day target.",
+      "empty": "No budget request has been approved by a decision card yet. Once one is, what was expected and what happened show here side by side.",
+      "note": "When a new request opens for the same area, this history shows on its card, so the decider approves knowing whether earlier estimates held. The 60-day result is final once the last day of spend is 60 days old; until then the row stays \"Running\"."
+    },
+    "stop": {
+      "spend": "{{month}} spend",
+      "spendNoMonth": "Monthly spend",
+      "last30": "{{amount}} in the last 30 days",
+      "subscribers": "Paid subscribers",
+      "subscribersNote": "From this ad in {{month}}",
+      "subscribersNoteNoMonth": "From this ad",
+      "perSubscriber": "Cost per subscriber",
+      "perSubscriberOthers": "Other campaigns: {{list}}",
+      "ratio60": "Every $1 in 60 days →",
+      "ratio60Note": "target {{target}}",
+      "chartTitle": "What every $1 brought back",
+      "chartTarget": "Target {{target}}",
+      "chartLabel": "Every $1 brought {{d7}} in 7 days, {{d30}} in 30 days and {{d60}} in 60 days. Target {{target}}.",
+      "day7": "7 days",
+      "day30": "30 days",
+      "day60": "60 days",
+      "belowThree": "All three measurements stayed below the target line.",
+      "belowAll": "Every measured point stayed below the target line.",
+      "belowD60": "At 60 days it stayed below the target line.",
+      "verdictDays": "The verdict uses the {{days}}-day return.",
+      "paybackNone": "The spend does not come back within 60 days.",
+      "paybackDay": "The spend came back on day {{day}}.",
+      "stopped": "Decision: stop. A person on the right device or the app's agent stops it in the ad panel; Paperclip stops nothing.",
+      "kept": "Decision: keep. The campaign stays live.",
+      "keptUntil": "Decision: keep. The campaign stays live; after {{day}} it is measured again and a new card may open.",
+      "ended": "The card closed without an answer.",
+      "opened": "Opened when its verdict on Returns turned Losing.",
+      "openReturns": "Open in Returns"
+    },
+    "request": {
+      "ratios": "Per $1 in 7 / 30 / 60 days",
+      "payback": "Payback",
+      "paybackDays_one": "{{count}} day",
+      "paybackDays_other": "{{count}} days",
+      "paybackNone": "Not within 60 days",
+      "verdict": "Verdict"
+    },
+    "card": {
+      "owners": "Company owner",
+      "ownersGroup": "Owner decisions"
+    },
+    "settings": {
+      "counts": "In {{month}} under this rule: {{counts}}",
+      "countItem": "{{count}} {{label}}",
+      "countsLoading": "Reading this month's verdicts…",
+      "countsError": "This month's verdicts could not be read: {{reason}}",
+      "countsDirty": "There are unsaved changes: the counts follow the saved rule and are counted again under the new rule once you save.",
+      "openReturns": "See in Returns",
+      "stopCard": {
+        "title": "Suggest a stop card for a campaign that looks Losing",
+        "detail": "When a campaign's verdict on Returns turns Losing, an authorized agent or a marketing decider may open a stop card; the marketing deciders answer it. Paperclip stops nothing in the ad panel."
+      }
+    },
+    "phone": {
+      "title": "Returns",
+      "adReturn30": "Every $1 brought back {{ratio}} on average in 30 days",
+      "adReturn30None": "No 30-day return yet",
+      "countsLabel": "Campaign verdicts",
+      "listLabel": "Campaigns that need attention",
+      "ratioAt": "Every $1 → {{ratio}} in {{days}} days",
+      "flat": "Every $1 → {{ratio}} · so far, against its cost",
+      "totalMethod": "Every $1 → {{ratio}} · estimated, total method",
+      "notMeasured": "Return not measured yet",
+      "early": "Live for {{days}} days",
+      "earlyFrom": "Live for {{days}} days · first verdict on {{day}}",
+      "none": "No campaign needs attention.",
+      "openReturns": "Open Returns",
+      "loading": "Reading returns…",
+      "error": "Returns could not be read: {{reason}}"
+    },
+    "overview": {
+      "noRevenueData": "No subscription income data has arrived this month yet, so whether the spend pays for itself cannot be told.",
+      "noRevenueDataPast": "There is no subscription income data for that month, so whether the spend paid for itself cannot be told."
+    },
+    "areas": {
+      "productPick": "Choose a product",
+      "productRequired": "An ad channel belongs to one product: choose a product.",
+      "productHelp": "Ad spend is matched by product; \"All products\" cannot be chosen for this channel.",
+      "noProduct": "No product chosen",
+      "noProductNote": "Ad spend does not join this area; choose a product in Edit.",
+      "setupMeta": "Channel: {{channel}} · no product chosen; ad spend does not join this area"
+    }
+  }
+}

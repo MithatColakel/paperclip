@@ -22,6 +22,8 @@ import {
   logActivity,
 } from "../services/index.js";
 import { assertBoard, getAccessibleResource, getActorInfo } from "./authz.js";
+// Fork (finance): a subtree cancel closes an open finance card's host task only for an owner (doc/business-finance.md §10.1).
+import { assertFinanceCardTreeCancellable } from "../services/business-finance/card-task-guard.js";
 
 import type { PluginWorkerManager } from "../services/plugin-worker-manager.js";
 
@@ -125,6 +127,9 @@ export function issueTreeControlRoutes(
     const root = await getAccessibleResource(req, res, resolveRootIssue(req), "Root issue not found");
     if (!root) return;
     if (!(await assertIssueReadAllowed(req, res, root))) return;
+    // Fork (finance): 403 `business_finance_card_owner_required` before the hold when a cancel would close an open
+    // finance card's host task and the caller is not an owner (decision A(2), doc/business-finance.md §10.1).
+    await assertFinanceCardTreeCancellable(db, req, root, req.body.mode);
 
     const actor = getActorInfo(req);
     const actorInput = {

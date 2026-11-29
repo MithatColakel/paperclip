@@ -6,6 +6,7 @@ export * from "./agent-integrations.js";
 export * from "./agent-work.js";
 export * from "./releases.js";
 export * from "./release-work.js"; // Fork (release-work): release labels on tasks and blocked-task waits.
+export * from "./business-finance.js"; // Fork (finance): budgets, returns and company P&L (doc/business-finance.md).
 export { composioAppSetupSchema, composioAppsRefreshSchema, composioAppsSyncSchema, composioAppAccountSchema, type ComposioAppSetupInput, type ComposioAppSetupResult, type ComposioAppAccountInput, type ComposioAppAccount, type ComposioAppSnapshot, type ComposioAppSyncState, type ComposioAppsResponse } from "./composio-app-setup.js";
 export { agentAdapterTypeSchema, optionalAgentAdapterTypeSchema } from "./adapter-type.js";
 export {

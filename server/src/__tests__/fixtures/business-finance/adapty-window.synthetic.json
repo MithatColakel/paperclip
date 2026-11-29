@@ -1,0 +1,2182 @@
+{
+ "_fixture": "synthetic: made-up numbers in the response shapes Phase 0 part A recorded for Adapty's Analytics Export API (2026-11-28): data.<metric>.data[] series { type, title, values: [{ x, y }] } plus a total series, money under revenue / proceeds / net_revenue (refunds already deducted), counts under common, x = the local day start with its offset (Europe/Istanbul). Not an Adapty response and not from any real app.",
+ "timeZone": "Europe/Istanbul",
+ "window": {
+  "from": "2026-11-26",
+  "to": "2026-11-27"
+ },
+ "responses": {
+  "revenue|country|all": {
+   "data": {
+    "revenue": {
+     "data": [
+      {
+       "type": "DE",
+       "title": "Germany",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 250
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": -20
+        }
+       ]
+      },
+      {
+       "type": "US",
+       "title": "United States",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 400
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 300
+        }
+       ]
+      },
+      {
+       "type": "JP",
+       "title": "Japan",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 150
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 99.99
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 800
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 379.99
+        }
+       ]
+      }
+     ],
+     "value": 1179.99,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "proceeds": {
+     "data": [
+      {
+       "type": "DE",
+       "title": "Germany",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 212.5
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": -17
+        }
+       ]
+      },
+      {
+       "type": "US",
+       "title": "United States",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 340
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 255
+        }
+       ]
+      },
+      {
+       "type": "JP",
+       "title": "Japan",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 127.5
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 84.99
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 680
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 322.99
+        }
+       ]
+      }
+     ],
+     "value": 1002.99,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "proceeds",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Proceeds",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "net_revenue": {
+     "data": [
+      {
+       "type": "DE",
+       "title": "Germany",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 178.5
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": -14.28
+        }
+       ]
+      },
+      {
+       "type": "US",
+       "title": "United States",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 340
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 255
+        }
+       ]
+      },
+      {
+       "type": "JP",
+       "title": "Japan",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 114.75
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 76.49
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 633.25
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 317.21
+        }
+       ]
+      }
+     ],
+     "value": 950.46,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "net_revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Net revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    }
+   }
+  },
+  "revenue|period|all": {
+   "data": {
+    "revenue": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 120
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": -10
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 180
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 89.99
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 500
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 300
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 800
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 379.99
+        }
+       ]
+      }
+     ],
+     "value": 1179.99,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "proceeds": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 102
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": -8.5
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 153
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 76.49
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 425
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 255
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 680
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 322.99
+        }
+       ]
+      }
+     ],
+     "value": 1002.99,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "proceeds",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Proceeds",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "net_revenue": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 94.5
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": -7.14
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 140.25
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 69.35
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 398.5
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 255
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 633.25
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 317.21
+        }
+       ]
+      }
+     ],
+     "value": 950.46,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "net_revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Net revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    }
+   }
+  },
+  "revenue|period|ads": {
+   "data": {
+    "revenue": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 100
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 120
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 89.99
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 200
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 100
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 420
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 189.99
+        }
+       ]
+      }
+     ],
+     "value": 609.99,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "proceeds": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 85
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 102
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 76.49
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 170
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 85
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 357
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 161.49
+        }
+       ]
+      }
+     ],
+     "value": 518.49,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "proceeds",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Proceeds",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "net_revenue": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 79
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 93.5
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 69.35
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 160
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 85
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 332.5
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 154.35
+        }
+       ]
+      }
+     ],
+     "value": 486.85,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "net_revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Net revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    }
+   }
+  },
+  "refund_money|period|all": {
+   "data": {
+    "revenue": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 10
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 12
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 5
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 12
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 15
+        }
+       ]
+      }
+     ],
+     "value": 27,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "proceeds": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 8.5
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 10.2
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 4.25
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 10.2
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 12.75
+        }
+       ]
+      }
+     ],
+     "value": 22.95,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "proceeds",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Proceeds",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "net_revenue": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 7.14
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 9.18
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 4.25
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 9.18
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 11.39
+        }
+       ]
+      }
+     ],
+     "value": 20.57,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "net_revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Net revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    }
+   }
+  },
+  "refund_money|period|ads": {
+   "data": {
+    "revenue": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 2
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 5
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 2
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 5
+        }
+       ]
+      }
+     ],
+     "value": 7,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "proceeds": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 1.7
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 4.25
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 1.7
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 4.25
+        }
+       ]
+      }
+     ],
+     "value": 5.95,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "proceeds",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Proceeds",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    },
+    "net_revenue": {
+     "data": [
+      {
+       "type": 0,
+       "title": "Trial",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "title": "Activation",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 2,
+       "title": "Renewal 1",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 1.53
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 3,
+       "title": "Renewal 2",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 4,
+       "title": "Renewal 3",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 5,
+       "title": "Renewal 4",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 6,
+       "title": "Renewal 5",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": 7,
+       "title": "Renewals 6+",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 0
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 4.25
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 1.53
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 4.25
+        }
+       ]
+      }
+     ],
+     "value": 5.78,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "net_revenue",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Net revenue",
+     "is_json": true,
+     "unit": "USD",
+     "recommended_period": null
+    }
+   }
+  },
+  "subscriptions_new|attribution_status|all": {
+   "data": {
+    "common": {
+     "data": [
+      {
+       "type": "non_organic",
+       "title": "non_organic",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 6
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 4
+        }
+       ]
+      },
+      {
+       "type": "organic",
+       "title": "organic",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 2
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": "No Data",
+       "title": "No Data",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 1
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      },
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 9
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 4
+        }
+       ]
+      }
+     ],
+     "value": 13,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "common",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Count",
+     "is_json": true,
+     "unit": null,
+     "recommended_period": null
+    }
+   }
+  },
+  "subscriptions_active|-|all": {
+   "data": {
+    "common": {
+     "data": [
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 1240
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 1236
+        }
+       ]
+      }
+     ],
+     "value": 1236,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "common",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Count",
+     "is_json": true,
+     "unit": null,
+     "recommended_period": null
+    }
+   }
+  },
+  "subscriptions_expired|-|all": {
+   "data": {
+    "common": {
+     "data": [
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 7
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 9
+        }
+       ]
+      }
+     ],
+     "value": 16,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "common",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Count",
+     "is_json": true,
+     "unit": null,
+     "recommended_period": null
+    }
+   }
+  },
+  "trials_new|-|all": {
+   "data": {
+    "common": {
+     "data": [
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 31
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 0
+        }
+       ]
+      }
+     ],
+     "value": 31,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "common",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Count",
+     "is_json": true,
+     "unit": null,
+     "recommended_period": null
+    }
+   }
+  },
+  "refund_events|-|all": {
+   "data": {
+    "common": {
+     "data": [
+      {
+       "type": "total",
+       "title": "Total",
+       "values": [
+        {
+         "x": "2026-11-26T00:00:00+0300",
+         "y": 2
+        },
+        {
+         "x": "2026-11-27T00:00:00+0300",
+         "y": 2
+        }
+       ]
+      }
+     ],
+     "value": 4,
+     "value_from": null,
+     "value_to": null,
+     "compare_value_from": null,
+     "compare_value_to": null,
+     "title": "common",
+     "type": "multi",
+     "default_aggregation": "sum",
+     "description": "<div>synthetic description</div>",
+     "metric_name": "Count",
+     "is_json": true,
+     "unit": null,
+     "recommended_period": null
+    }
+   }
+  }
+ }
+}

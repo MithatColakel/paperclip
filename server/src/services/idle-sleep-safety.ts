@@ -8,6 +8,8 @@ import { sql } from "drizzle-orm";
 import { verifiedResourceCleanup } from "./cleanup-verification-proof.js";
 import { companyHoldMismatch } from "../modules/agent-lifecycle/index.js";
 import { pendingBudgetRunCancellationPredicate } from "./heartbeat/budget-cancellation.js";
+// Fork (finance): the daily server pull's pending-work predicate (doc/business-finance.md §8.7).
+import { BUSINESS_PULL_PENDING_SQL } from "./business-finance/pull-service.js";
 
 export interface IdleSleepDrainStatus {
   ownerId?: string;
@@ -219,6 +221,8 @@ const WORK_CHECKS = [
     WHERE c.status = 'active' AND s.enabled AND s.automatic_updates
       AND (s.access_scope = 'company' OR EXISTS (
         SELECT 1 FROM project_skill_sources b WHERE b.source_id = s.id AND b.company_id = s.company_id AND b.active))`,
+  // Fork (finance): a connected server-pull source keeps a stored daily deadline the in-process scheduler alone holds.
+  BUSINESS_PULL_PENDING_SQL,
   // These less common work sources fail closed on any retained state. Their
   // terminal-state exceptions can be added with tests for the owning service.
   ...[

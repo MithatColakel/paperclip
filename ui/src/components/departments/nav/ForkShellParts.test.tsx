@@ -9,6 +9,7 @@ import { CompanySettingsSidebar } from "@/components/CompanySettingsSidebar";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { i18n } from "../../../i18n";
 import { ForkShellProvider } from "../../../lib/fork-home";
+import { financeAccess } from "../finance/finance-test-fixtures";
 import { ForkCommandPages, useForkDashboardLabel } from "./ForkCommandPages";
 
 /**
@@ -20,7 +21,13 @@ import { ForkCommandPages, useForkDashboardLabel } from "./ForkCommandPages";
 const mocks = vi.hoisted(() => ({
   departmentsList: vi.fn(),
   decisionCenter: vi.fn(),
+  // Fork (Kararlarım): the cross-company count and the person's companies.
+  myDecisionCounts: vi.fn(),
+  companies: undefined as Array<{ id: string; issuePrefix: string; name: string; status: string }> | undefined,
+  pathname: "/TES/company/settings",
   access: vi.fn(),
+  // Fork (finance): the palette's Finans access read (its entry is covered in finance/FinanceNav.test.tsx).
+  financeAccess: vi.fn(),
   experimental: vi.fn(),
   openNewIssue: vi.fn(),
   setSidebarOpen: vi.fn(),
@@ -28,12 +35,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/departments", () => ({
-  departmentsApi: { list: mocks.departmentsList, decisionCenter: mocks.decisionCenter },
+  departmentsApi: { list: mocks.departmentsList, decisionCenter: mocks.decisionCenter, myDecisionCounts: mocks.myDecisionCounts },
 }));
 vi.mock("@/api/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/access")>()),
   accessApi: { getCurrentBoardAccess: mocks.access },
 }));
+vi.mock("@/api/business-finance", () => ({ businessFinanceApi: { access: mocks.financeAccess } }));
 vi.mock("@/api/instanceSettings", () => ({ instanceSettingsApi: { getExperimental: mocks.experimental } }));
 vi.mock("@/api/sidebarBadges", () => ({ sidebarBadgesApi: { get: vi.fn(async () => ({ joinRequests: 2 })) } }));
 vi.mock("@/api/plugins", () => ({ pluginsApi: { list: vi.fn(async () => []) } }));
@@ -42,6 +50,7 @@ vi.mock("@/context/CompanyContext", () => ({
   useCompany: () => ({
     selectedCompanyId: "company-1",
     selectedCompany: { id: "company-1", issuePrefix: "TES", name: "Test" },
+    companies: mocks.companies,
   }),
 }));
 vi.mock("@/context/DialogContext", () => ({ useDialogActions: () => ({ openNewIssue: mocks.openNewIssue }) }));
@@ -71,7 +80,7 @@ vi.mock("@/lib/router", () => ({
   ),
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => vi.fn(),
-  useLocation: () => ({ pathname: "/TES/company/settings", search: "", hash: "" }),
+  useLocation: () => ({ pathname: mocks.pathname, search: "", hash: "" }),
 }));
 vi.mock("@/components/ui/command", () => ({
   CommandGroup: ({ heading, children }: { heading: string; children: ReactNode }) => (
@@ -86,6 +95,15 @@ vi.mock("@/components/ui/command", () => ({
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** Finans is off and the viewer has no Finans role: no Finans entry shows. */
+const FINANCE_OFF = financeAccess({
+  enabled: false,
+  role: "none",
+  tabs: [],
+  can: { setBudget: false, requestBudget: false, draftBudget: false, mapCampaigns: false, openOverrunCard: false, openStopCard: false },
+  counts: null,
+});
 
 function setRooms(enabled: boolean) {
   mocks.departmentsList.mockResolvedValue({
@@ -148,9 +166,21 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  for (const mock of [mocks.departmentsList, mocks.decisionCenter, mocks.access, mocks.experimental, mocks.openNewIssue, mocks.setSidebarOpen]) {
+  for (const mock of [
+    mocks.departmentsList,
+    mocks.decisionCenter,
+    mocks.myDecisionCounts,
+    mocks.access,
+    mocks.financeAccess,
+    mocks.experimental,
+    mocks.openNewIssue,
+    mocks.setSidebarOpen,
+  ]) {
     mock.mockReset();
   }
+  mocks.financeAccess.mockResolvedValue(FINANCE_OFF);
+  mocks.companies = undefined;
+  mocks.pathname = "/TES/company/settings";
   mocks.experimental.mockResolvedValue({ enableAgentChat: true });
   mocks.decisionCenter.mockResolvedValue({
     companyId: "company-1",
@@ -330,6 +360,57 @@ describe("phone menu (A5)", () => {
     await until(() => expect(link("/inbox")).not.toBeNull());
     expect(link("/chats")).toBeNull();
     expect(link("/inbox")?.textContent).toBe("4Gelen");
+  });
+
+  it("counts and opens every company's decisions for a person in more than one company", async () => {
+    setRooms(true);
+    setAccess("owner");
+    mocks.companies = [
+      { id: "company-1", issuePrefix: "TES", name: "Test", status: "active" },
+      { id: "company-2", issuePrefix: "IKI", name: "İkinci örnek", status: "active" },
+    ];
+    mocks.myDecisionCounts.mockResolvedValue({
+      total: 11,
+      companies: [
+        { companyId: "company-1", mine: 7, urgent: 0, oldestAt: "2026-11-27T08:00:00.000Z" },
+        { companyId: "company-2", mine: 4, urgent: 1, oldestAt: "2026-11-27T09:00:00.000Z" },
+      ],
+    });
+    await render(
+      <ForkShellProvider>
+        <MobileBottomNav visible />
+      </ForkShellProvider>,
+    );
+    await until(() => expect(link("/my-decisions")).not.toBeNull());
+    expect(link("/my-decisions")?.textContent).toBe("11Kararlar");
+    expect(link("/decision-center")).toBeNull();
+  });
+
+  it("keeps Kararlar as the current tab on a decision's full card opened from Kararlarım", async () => {
+    setRooms(true);
+    setAccess("owner");
+    mocks.pathname = "/IKI/decision-center/interaction/x";
+    mocks.companies = [
+      { id: "company-1", issuePrefix: "TES", name: "Test", status: "active" },
+      { id: "company-2", issuePrefix: "IKI", name: "İkinci örnek", status: "active" },
+    ];
+    mocks.myDecisionCounts.mockResolvedValue({
+      total: 2,
+      companies: [
+        { companyId: "company-1", mine: 1, urgent: 0, oldestAt: "2026-11-27T08:00:00.000Z" },
+        { companyId: "company-2", mine: 1, urgent: 0, oldestAt: "2026-11-27T09:00:00.000Z" },
+      ],
+    });
+    await render(
+      <ForkShellProvider>
+        <MobileBottomNav visible />
+      </ForkShellProvider>,
+    );
+    await until(() => expect(link("/my-decisions")).not.toBeNull());
+    expect(link("/my-decisions")?.className).toContain("text-foreground");
+    expect(link("/my-decisions")?.className).not.toContain("text-muted-foreground");
+    // Another tab is not lit by the decision pages.
+    expect(link("/building")?.className).toContain("text-muted-foreground");
   });
 
   it("keeps Paperclip's bar outside the fork shell", async () => {

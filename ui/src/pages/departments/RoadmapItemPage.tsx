@@ -31,8 +31,12 @@ import { useRoadmapDates } from "../../components/departments/roadmap/roadmap-fo
 import { KindBadge, RoadmapStatusPill } from "../../components/departments/roadmap/RoadmapStatusPill";
 // Fork (UI tour A3): a release opens without rooms too, with a one-line band.
 import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
+// Fork (finance): a campaign's "Para" tab (`?tab=money`, doc/business-finance.md §11.1 FinansKampanya).
+import { CampaignMoneyTab } from "../../components/departments/finance/CampaignMoneyTab";
+import { campaignMoneyTabVisible } from "../../components/departments/finance/money-tabs-model";
+import { useBusinessFinanceAccess } from "../../hooks/useBusinessFinanceAccess";
 
-const TABS = ["tasks", "checklist", "decisions", "release-notes", "notes"] as const;
+const TABS = ["tasks", "checklist", "money", "decisions", "release-notes", "notes"] as const;
 type PlanTab = (typeof TABS)[number];
 
 function isTab(value: string | null): value is PlanTab {
@@ -80,6 +84,8 @@ export function RoadmapItemPage() {
   });
   const item = itemQuery.data;
   const decisions = usePlanDecisions(item, item?.companyId ?? companyId);
+  // Fork (finance): Finans access decides a campaign's money tab; read only for campaigns.
+  const financeAccess = useBusinessFinanceAccess(selectedCompanyId, { enabled: item?.kind === "campaign" });
   // A plan opened under another company's address (an old link, a hand-typed
   // URL) moves to its own company: first its address, then the selection.
   const itemCompany = item ? companies.find((company) => company.id === item.companyId) ?? null : null;
@@ -176,8 +182,14 @@ export function RoadmapItemPage() {
   // title says it otherwise; a campaign shows its label.
   const shownLabel = item.kind === "release" ? item.displayLabel ?? item.label : item.label;
   // Release notes belong to releases; a campaign link to that tab opens the tasks.
+  // Fork (finance): so does a link to the money tab that this viewer, item or phase does not get.
+  const moneyTab = campaignMoneyTabVisible(financeAccess.access, item);
   const tab: PlanTab =
-    isTab(requestedTab) && !(requestedTab === "release-notes" && item.kind !== "release") ? requestedTab : "tasks";
+    isTab(requestedTab)
+    && !(requestedTab === "release-notes" && item.kind !== "release")
+    && !(requestedTab === "money" && !moneyTab)
+      ? requestedTab
+      : "tasks";
   const setTab = (next: string) => {
     const params = new URLSearchParams(searchParams);
     if (next === "tasks") params.delete("tab");
@@ -250,6 +262,12 @@ export function RoadmapItemPage() {
                   {t("roadmap.item.tabs.checklist")}
                   <TabCount value={`${progress.done}/${progress.total}`} />
                 </TabsTrigger>
+                {/* Fork (finance): the campaign's money, for owners and marketing deciders while Finans is on. */}
+                {moneyTab ? (
+                  <TabsTrigger value="money" className="px-3">
+                    {t("financeTabs.campaign.tab")}
+                  </TabsTrigger>
+                ) : null}
                 <TabsTrigger value="decisions" className="px-3">
                   {t("roadmap.item.tabs.decisions")}
                   <TabCount value={decisions.decisions.length} />
@@ -270,6 +288,12 @@ export function RoadmapItemPage() {
             <TabsContent value="checklist">
               <PlanChecklist item={item} />
             </TabsContent>
+            {moneyTab && financeAccess.access ? (
+              <TabsContent value="money">
+                {/* Fork (finance, review 2 #21): an archived campaign's budget is read only. */}
+                <CampaignMoneyTab companyId={item.companyId} itemId={item.id} access={financeAccess.access} archived={Boolean(item.archivedAt)} />
+              </TabsContent>
+            ) : null}
             <TabsContent value="decisions">
               <PlanDecisions
                 item={item}

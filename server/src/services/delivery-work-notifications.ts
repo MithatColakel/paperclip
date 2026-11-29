@@ -46,6 +46,8 @@ export const DELIVERY_QUEUES = {
   routineSchedules: "routine-schedules",
   issueMonitors: "issue-monitors",
   caseHandoffs: "case-handoffs",
+  // Fork (finance): daily server pulls of finance data sources (doc/business-finance.md §8).
+  businessFinancePulls: "business-finance-pulls",
 } as const;
 export type DeliveryQueue = typeof DELIVERY_QUEUES[keyof typeof DELIVERY_QUEUES];
 

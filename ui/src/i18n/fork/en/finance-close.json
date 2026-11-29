@@ -1,0 +1,190 @@
+{
+  "financeClose": {
+    "crumb": "{{month}} close",
+    "title": "{{month}} close",
+    "loadError": "Couldn't read the month close",
+    "off": "While Finance is off, Paperclip pulls no figures and figures sent by devices are refused; the sources' missing days arrive once Finance is on. You can still close or reopen the month.",
+    "invalid": {
+      "title": "This address doesn't name a month",
+      "text": "The close page opens for one month; pick the month from the link on the Overview.",
+      "back": "Back to the overview"
+    },
+    "future": {
+      "title": "{{month}} hasn't started yet",
+      "text": "A month is closed after it ends."
+    },
+    "status": {
+      "open": "not closed",
+      "closed": "closed",
+      "progress": "{{done}}/{{total}} checks done",
+      "reopened": "This month was reopened {{when}}. The close adjustments stayed; they are computed again when the month closes again."
+    },
+    "done": {
+      "closed": "{{month}} is closed; the figures are final.",
+      "reopened": "{{month}} was reopened.",
+      "dismissed": "The {{vendor}} invoice counts as entered for this month.",
+      "entry": "Entry added; the checklist was refreshed.",
+      "adjustment": "Correction saved: it was booked in the first open month as a prior-period adjustment."
+    },
+    "checklist": {
+      "title": "Checklist",
+      "subtitle": "{{month}} can close once all four are done",
+      "subtitleClosed": "The checks as they stood when the month closed",
+      "done": "Done",
+      "open": "Missing",
+      "groups": {
+        "sources": "Are the sources complete?",
+        "invoices": "Are the invoices entered?",
+        "storeReports": "Store payout report",
+        "inAppAds": "In-app ad income"
+      },
+      "sources": {
+        "days": "{{days}}/{{total}} days",
+        "complete": "Done",
+        "incomplete": "Missing",
+        "ask": "Ask for the missing days",
+        "asking": "Asking…",
+        "askedServer": "Asked: Paperclip reads every day from {{day}} to yesterday again.",
+        "askedDevice": "Asked: on its next send the device sends every day from {{day}} to yesterday again.",
+        "running": "Reading again · {{done}} of {{total}} days done",
+        "waiting": "Re-read waiting (from {{day}})",
+        "tooOld": "This month's missing days can no longer be asked for: at most the last {{days}} days can be read again.",
+        "unavailable": "This source can't read days again; see its state on Sources.",
+        "openSources": "Open in Sources",
+        "readError": "Couldn't read the sources' state: {{reason}}",
+        "empty": "No source counts days this month."
+      },
+      "invoices": {
+        "entered": "Entered",
+        "dismissed": "Counted as entered",
+        "pending": "Waiting",
+        "enter": "Add expense",
+        "dismiss": "Count as entered",
+        "dismissing": "Saving…",
+        "empty": "No recurring invoice is expected this month."
+      },
+      "storeReports": {
+        "received": "Received",
+        "pending": "Waiting",
+        "diff": "difference {{percent}}",
+        "empty": "No source sends a store payout report; this check counts as done."
+      },
+      "inAppAds": {
+        "final": "Final: {{final}} (estimate {{estimated}})",
+        "estimated": "Estimated: {{estimated}}. Done once the final figure is entered.",
+        "none": "No in-app ad income was entered for this month.",
+        "done": "Done",
+        "pending": "Waiting",
+        "enter": "Add income",
+        "finalize": "Make final in Entries"
+      }
+    },
+    "diff": {
+      "title": "Estimated against final",
+      "subtitle": "Estimated: shown during the month · Final: the close figure",
+      "columns": {
+        "line": "Line",
+        "estimated": "Estimated",
+        "final": "Final",
+        "difference": "Difference"
+      },
+      "lines": {
+        "subscription_net": "What you keep from subscriptions",
+        "in_app_ads": "In-app ad income",
+        "ad_spend": "Ad spend",
+        "other_expense_total": "Other expenses",
+        "profit": "Profit"
+      },
+      "pending": "waiting",
+      "note": "A line's final figure is written once its source reports: the store payout report, the invoices and the final ad income. The close writes a close adjustment for every line that differs.",
+      "empty": "There is no difference list yet."
+    },
+    "bar": {
+      "label": "Close the month",
+      "readyTitle": "{{month}} is ready to close",
+      "readyText": "All four checks are done. Closing makes the {{month}} figures final.",
+      "notReadyTitle": "{{month}} can't close yet",
+      "notReadyText": "Left before closing: {{items}}.",
+      "notReadyUnknown": "The month doesn't count as ready to close yet; reload the page and check again.",
+      "previousText": "Every check is done; closing also needs the previous month to be closed.",
+      "previousAlso": "The previous month must be closed too.",
+      "runningTitle": "{{month}} is still running",
+      "runningText": "A month is closed after it ends. The checklist fills during the month.",
+      "close": "Close the month",
+      "missing": {
+        "source_one": "{{count}} missing day of {{name}}",
+        "source_other": "{{count}} missing days of {{name}}",
+        "invoice": "the {{vendor}} invoice",
+        "storeReport": "the {{name}} store payout report",
+        "inAppAds": "the final in-app ad income"
+      },
+      "closedLabel": "Month closed",
+      "closedTitle": "{{month}} is closed · the figures are final",
+      "closedText": "A correction that arrives later is booked in {{next}} as a \"prior-period adjustment\"; {{month}} doesn't change.",
+      "closedTextLater": "A correction that arrives later is booked in the first open month as a \"prior-period adjustment\"; {{month}} doesn't change.",
+      "closedBy": "Closed by {{name}} · {{when}}",
+      "closedAt": "Closed {{when}}",
+      "reopen": "Reopen",
+      "reopenBlocked": "{{next}} is closed; reopen it first to reopen this month.",
+      "adjustTitle": "Correct a closed month",
+      "adjustText": "A late invoice or income is booked in the first open month as a prior-period adjustment.",
+      "adjustExpense": "Add an expense correction",
+      "adjustIncome": "Add an income correction"
+    },
+    "later": {
+      "title": "Corrections that arrived after the close",
+      "empty": "No prior-period adjustment yet.",
+      "effect": "Total effect on profit: {{amount}}",
+      "open": "Open in Entries",
+      "more": "More in Entries",
+      "truncated": "Only corrections booked on {{range}} are shown; later ones are in Entries.",
+      "loadError": "Couldn't read the later corrections: {{reason}}"
+    },
+    "summary": {
+      "title": "Month summary",
+      "pnl": "Income {{income}}, expenses {{expense}}, profit {{profit}}.",
+      "pnlPrevious": "Income {{income}}, expenses {{expense}}, profit {{profit}} ({{previousMonth}} {{previousProfit}}).",
+      "marketing": "Marketing: {{spent}} spent; {{over}} of {{areas}} areas went over budget.",
+      "marketingNone": "Marketing: {{spent}} spent; no area went over budget.",
+      "marketingSpent": "Marketing: {{spent}} spent.",
+      "verdicts": "Returns: {{counts}}.",
+      "verdictsNone": "Returns: no campaign has a verdict this month.",
+      "subscribers": "Subscribers: {{start}} at the start of the month, {{end}} at the end.",
+      "saved": "The summary was saved with the close.",
+      "savedOnClose": "The summary is saved with the close.",
+      "notYet": "The summary is saved when the month closes."
+    },
+    "confirmClose": {
+      "title": "Close {{month}}?",
+      "text": "Closing makes the {{month}} figures final: the month's daily figures are marked final and a close adjustment is written for every line that differs.",
+      "after": "Corrections that arrive later are booked in the first open month as \"prior-period adjustments\". The month can be reopened if needed; if the next month is closed, that one is reopened first.",
+      "cancel": "Cancel",
+      "submit": "Close the month",
+      "submitting": "Closing…"
+    },
+    "confirmReopen": {
+      "title": "Reopen {{month}}?",
+      "text": "Once reopened, entries can be added for {{month}} and the sources' corrections are written straight into it. The close adjustments stay; they are computed again when the month closes again.",
+      "after": "The daily figures the close made final read estimated again. Prior-period adjustments that sources sent after the close are folded back into this month's entries; corrections entered by hand stay where they are.",
+      "reason": "Why are you reopening it?",
+      "reasonHint": "Kept in the close record; at most 500 characters.",
+      "reasonRequired": "Write a reason.",
+      "cancel": "Cancel",
+      "submit": "Reopen",
+      "submitting": "Reopening…"
+    },
+    "links": {
+      "open": "Open the {{month}} close",
+      "sectionTitle": "Month-end comparison",
+      "sectionText": "When a month closes, the total of the daily entries is compared with the invoices and the store payout report; the difference list is on the month close page."
+    },
+    "adjust": {
+      "title": "Correction for {{month}}",
+      "text": "{{month}} is closed. This entry doesn't change the {{month}} figures; it is booked on the first day of the first open month as a \"prior-period adjustment\".",
+      "dayOutside": "The day must be in {{month}}.",
+      "useAdjustment": "Enter as a correction for {{month}}",
+      "closedEntry": "An entry of a closed month can't be voided or changed; add the difference as a correction on the month close page.",
+      "refused": "This day isn't in a closed month or doesn't match the corrected month; check the day."
+    }
+  }
+}

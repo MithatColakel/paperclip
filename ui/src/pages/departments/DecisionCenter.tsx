@@ -23,6 +23,7 @@ import {
   decisionDetailPath,
   decisionKey,
   isCardTab,
+  ownerFinanceCardCount,
   parseDecisionListQuery,
   roomOptions,
   roomPowersFor,
@@ -111,6 +112,8 @@ export function DecisionCenter() {
   const rooms = useMemo(() => roomOptions(departments, tabItems, query.room), [departments, tabItems, query.room]);
   const types = useMemo(() => typeOptions(tabItems, query.type), [tabItems, query.type]);
   const roomPowers = useMemo(() => roomPowersFor(departments, query.room), [departments, query.room]);
+  // Fork (finance, decision 6): finance cards that go to the owners get their own row in the rail.
+  const ownersCount = useMemo(() => ownerFinanceCardCount(items), [items]);
   const filtersSet = activeFilterCount(query) > 0;
 
   const update = useCallback(
@@ -368,6 +371,7 @@ export function DecisionCenter() {
           today={today}
           departments={departments}
           counts={counts}
+          ownersCount={ownersCount}
           selectedRoom={query.room}
           roomPowers={roomPowers}
           onShowMine={(urgency) => update({ tab: "mine", urgency })}

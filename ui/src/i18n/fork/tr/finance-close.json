@@ -1,0 +1,190 @@
+{
+  "financeClose": {
+    "crumb": "{{month}} kapanışı",
+    "title": "{{month}} kapanışı",
+    "loadError": "Ay kapanışı okunamadı",
+    "off": "Finans kapalıyken Paperclip rakam çekmez ve cihazların gönderdiği rakamlar kabul edilmez; kaynakların eksik günleri Finans açılınca gelir. Ayı yine de kapatabilir ya da yeniden açabilirsin.",
+    "invalid": {
+      "title": "Bu adres bir ay göstermiyor",
+      "text": "Kapanış sayfası bir ayla açılır; ayı Genel bakış'taki bağlantıdan seç.",
+      "back": "Genel bakışa dön"
+    },
+    "future": {
+      "title": "{{month}} henüz başlamadı",
+      "text": "Bir ay, bittikten sonra kapatılır."
+    },
+    "status": {
+      "open": "kapanmadı",
+      "closed": "kapandı",
+      "progress": "{{done}}/{{total}} kontrol tamam",
+      "reopened": "Bu ay {{when}} yeniden açıldı. Kapanış düzeltmeleri kaldı; ay yeniden kapanınca yeniden hesaplanır."
+    },
+    "done": {
+      "closed": "{{month}} kapandı; rakamlar kesinleşti.",
+      "reopened": "{{month}} yeniden açıldı.",
+      "dismissed": "{{vendor}} faturası bu ay için girildi sayıldı.",
+      "entry": "Kayıt eklendi; kontrol listesi yenilendi.",
+      "adjustment": "Düzeltme kaydedildi: kapanmamış ilk aya geçmiş ay düzeltmesi olarak yazıldı."
+    },
+    "checklist": {
+      "title": "Kontrol listesi",
+      "subtitle": "Dördü de tamam olunca {{month}} kapatılabilir",
+      "subtitleClosed": "Ay kapanırken kontrollerin durumu",
+      "done": "Tamam",
+      "open": "Eksik",
+      "groups": {
+        "sources": "Kaynaklar tam mı?",
+        "invoices": "Faturalar girildi mi?",
+        "storeReports": "Mağaza ödeme raporu",
+        "inAppAds": "Uygulama içi reklam geliri"
+      },
+      "sources": {
+        "days": "{{days}}/{{total}} gün",
+        "complete": "Tamam",
+        "incomplete": "Eksik",
+        "ask": "Eksik günleri iste",
+        "asking": "İsteniyor…",
+        "askedServer": "İstendi: Paperclip {{day}} gününden düne kadar her günü yeniden okur.",
+        "askedDevice": "İstendi: cihaz sıradaki gönderiminde {{day}} gününden düne kadar her günü yeniden gönderir.",
+        "running": "Yeniden okunuyor · {{total}} günün {{done}} günü tamam",
+        "waiting": "Yeniden okuma bekliyor ({{day}} gününden itibaren)",
+        "tooOld": "Bu ayın eksik günleri artık istenemez: en çok son {{days}} gün yeniden okunabilir.",
+        "unavailable": "Bu kaynak günleri yeniden okuyamıyor; durumunu Kaynaklar'da gör.",
+        "openSources": "Kaynaklar'da aç",
+        "readError": "Kaynakların durumu okunamadı: {{reason}}",
+        "empty": "Bu ay günleri sayılan bir kaynak yok."
+      },
+      "invoices": {
+        "entered": "Girildi",
+        "dismissed": "Girildi sayıldı",
+        "pending": "Bekliyor",
+        "enter": "Gider gir",
+        "dismiss": "Girildi say",
+        "dismissing": "Kaydediliyor…",
+        "empty": "Bu ay beklenen tekrarlayan fatura yok."
+      },
+      "storeReports": {
+        "received": "Geldi",
+        "pending": "Bekliyor",
+        "diff": "fark {{percent}}",
+        "empty": "Mağaza ödeme raporu gönderen bir kaynak yok; bu kontrol tamam sayılır."
+      },
+      "inAppAds": {
+        "final": "Kesinleşti: {{final}} (tahmin {{estimated}})",
+        "estimated": "Tahmini: {{estimated}}. Kesin rakam girilince tamamlanır.",
+        "none": "Bu ay için uygulama içi reklam geliri girilmedi.",
+        "done": "Tamam",
+        "pending": "Bekliyor",
+        "enter": "Gelir gir",
+        "finalize": "Kayıtlarda kesinleştir"
+      }
+    },
+    "diff": {
+      "title": "Tahmini ile kesin arasındaki fark",
+      "subtitle": "Tahmini: ay içinde görünen · Kesin: kapanış rakamı",
+      "columns": {
+        "line": "Kalem",
+        "estimated": "Tahmini",
+        "final": "Kesin",
+        "difference": "Fark"
+      },
+      "lines": {
+        "subscription_net": "Abonelikten elinize geçen",
+        "in_app_ads": "Uygulama içi reklam geliri",
+        "ad_spend": "Reklam harcaması",
+        "other_expense_total": "Öbür giderler",
+        "profit": "Kâr"
+      },
+      "pending": "bekleniyor",
+      "note": "Kesin rakam, kalemin kaynağı rapor verince yazılır: mağaza ödeme raporu, faturalar ve kesinleşen reklam geliri. Kapanışta farkı olan her kalem için bir kapanış düzeltmesi yazılır.",
+      "empty": "Fark listesi henüz oluşmadı."
+    },
+    "bar": {
+      "label": "Ayı kapat",
+      "readyTitle": "{{month}} kapatılmaya hazır",
+      "readyText": "Dört kontrol de tamam. Kapatınca {{month}} rakamları kesinleşir.",
+      "notReadyTitle": "{{month}} henüz kapatılamaz",
+      "notReadyText": "Kapatmak için kalan: {{items}}.",
+      "notReadyUnknown": "Ay henüz kapanışa hazır sayılmıyor; sayfayı yenileyip yeniden bak.",
+      "previousText": "Kontrollerin hepsi tamam; kapatmak için önceki ayın da kapanmış olması gerekir.",
+      "previousAlso": "Önceki ayın da kapanmış olması gerekir.",
+      "runningTitle": "{{month}} sürüyor",
+      "runningText": "Bir ay, bittikten sonra kapatılır. Kontrol listesi ay boyunca dolar.",
+      "close": "Ayı kapat",
+      "missing": {
+        "source_one": "{{name}} kaynağının eksik {{count}} günü",
+        "source_other": "{{name}} kaynağının eksik {{count}} günü",
+        "invoice": "{{vendor}} faturası",
+        "storeReport": "{{name}} mağaza ödeme raporu",
+        "inAppAds": "uygulama içi reklam gelirinin kesin rakamı"
+      },
+      "closedLabel": "Ay kapandı",
+      "closedTitle": "{{month}} kapandı · rakamlar kesin",
+      "closedText": "Sonradan gelen düzeltme {{next}} ayına \"geçmiş ay düzeltmesi\" olarak yazılır; {{month}} değişmez.",
+      "closedTextLater": "Sonradan gelen düzeltme, kapanmamış ilk aya \"geçmiş ay düzeltmesi\" olarak yazılır; {{month}} değişmez.",
+      "closedBy": "Kapatan: {{name}} · {{when}}",
+      "closedAt": "Kapandı: {{when}}",
+      "reopen": "Yeniden aç",
+      "reopenBlocked": "{{next}} kapalı; bu ayı yeniden açmak için önce onu yeniden aç.",
+      "adjustTitle": "Kapanmış aya düzeltme",
+      "adjustText": "Geç gelen bir fatura ya da gelir, kapanmamış ilk aya geçmiş ay düzeltmesi olarak yazılır.",
+      "adjustExpense": "Gider düzeltmesi gir",
+      "adjustIncome": "Gelir düzeltmesi gir"
+    },
+    "later": {
+      "title": "Kapanıştan sonra gelen düzeltmeler",
+      "empty": "Henüz geçmiş ay düzeltmesi yok.",
+      "effect": "Kâra toplam etkisi: {{amount}}",
+      "open": "Kayıtlarda aç",
+      "more": "Daha fazlası Kayıtlar'da",
+      "truncated": "Yalnız {{range}} günlerine yazılan düzeltmeler gösteriliyor; sonrakiler Kayıtlar'da.",
+      "loadError": "Sonradan gelen düzeltmeler okunamadı: {{reason}}"
+    },
+    "summary": {
+      "title": "Aylık özet",
+      "pnl": "Gelir {{income}}, gider {{expense}}, kâr {{profit}}.",
+      "pnlPrevious": "Gelir {{income}}, gider {{expense}}, kâr {{profit}} ({{previousMonth}} {{previousProfit}}).",
+      "marketing": "Pazarlama: {{spent}} harcandı; {{areas}} alandan {{over}} tanesi bütçesini aştı.",
+      "marketingNone": "Pazarlama: {{spent}} harcandı; hiçbir alan bütçesini aşmadı.",
+      "marketingSpent": "Pazarlama: {{spent}} harcandı.",
+      "verdicts": "Getiri: {{counts}}.",
+      "verdictsNone": "Getiri: bu ay hükmü olan kampanya yok.",
+      "subscribers": "Abone: ay başında {{start}}, ay sonunda {{end}}.",
+      "saved": "Özet kapanışla birlikte kaydedildi.",
+      "savedOnClose": "Özet kapanışla birlikte kaydedilir.",
+      "notYet": "Özet ay kapanınca kaydedilir."
+    },
+    "confirmClose": {
+      "title": "{{month}} kapatılsın mı?",
+      "text": "Kapatınca {{month}} rakamları kesinleşir: ayın günlük rakamları kesin olarak işaretlenir ve farkı olan her kalem için bir kapanış düzeltmesi yazılır.",
+      "after": "Sonra gelen düzeltmeler kapanmamış ilk aya \"geçmiş ay düzeltmesi\" olarak yazılır. Gerekirse ay yeniden açılabilir; sonraki ay kapalıysa önce o açılır.",
+      "cancel": "Vazgeç",
+      "submit": "Ayı kapat",
+      "submitting": "Kapatılıyor…"
+    },
+    "confirmReopen": {
+      "title": "{{month}} yeniden açılsın mı?",
+      "text": "Yeniden açınca {{month}} için kayıt girilebilir ve kaynakların düzeltmeleri doğrudan bu aya yazılır. Kapanış düzeltmeleri kalır; ay yeniden kapanınca yeniden hesaplanır.",
+      "after": "Kapanışta kesinleşen günlük rakamlar yeniden tahmini olur. Kaynaklardan sonradan gelen geçmiş ay düzeltmeleri bu ayın kayıtlarına geri işlenir; elle girilen düzeltmeler yerinde kalır.",
+      "reason": "Neden yeniden açıyorsun?",
+      "reasonHint": "Kapanışın kaydında saklanır; en çok 500 karakter.",
+      "reasonRequired": "Bir neden yaz.",
+      "cancel": "Vazgeç",
+      "submit": "Yeniden aç",
+      "submitting": "Açılıyor…"
+    },
+    "links": {
+      "open": "{{month}} kapanışını aç",
+      "sectionTitle": "Ay sonu karşılaştırması",
+      "sectionText": "Ay kapanınca günlük kayıtların toplamı faturalarla ve mağaza ödeme raporuyla karşılaştırılır; fark listesi ay kapanışı sayfasındadır."
+    },
+    "adjust": {
+      "title": "{{month}} için düzeltme",
+      "text": "{{month}} kapalı. Bu kayıt {{month}} rakamlarını değiştirmez; kapanmamış ilk ayın ilk gününe \"geçmiş ay düzeltmesi\" olarak yazılır.",
+      "dayOutside": "Gün {{month}} içinde olmalı.",
+      "useAdjustment": "{{month}} için düzeltme olarak gir",
+      "closedEntry": "Kapanmış ayın kaydı iptal edilemez ve değiştirilemez; farkı ay kapanışı sayfasından düzeltme olarak gir.",
+      "refused": "Bu gün kapanmış bir aya ait değil ya da düzeltilen ayla uyuşmuyor; günü kontrol et."
+    }
+  }
+}

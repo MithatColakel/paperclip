@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "@/lib/queryKeys";
 import { SidebarCompanyMenu } from "./SidebarCompanyMenu";
 import { SidebarCompanyMenu as SidebarCompanyMenuProduction } from "./SidebarCompanyMenu.production";
+import { ForkShellProvider } from "@/lib/fork-home";
+import { i18n } from "@/i18n";
 
 vi.mock("./PluginOrganizationSwitcher", () => ({ PluginOrganizationSwitcher: ({ children }: { children: ReactNode }) => children }));
 
@@ -29,6 +31,10 @@ const mockSidebarPreferencesApi = vi.hoisted(() => ({
   updateCompanyOrder: vi.fn(),
 }));
 const mockNavigateTopLevel = vi.hoisted(() => vi.fn());
+// Fork (Kararlarım): the cross-company count the fork shell's menus read.
+const mockDepartmentsApi = vi.hoisted(() => ({ myDecisionCounts: vi.fn() }));
+
+vi.mock("@/api/departments", () => ({ departmentsApi: mockDepartmentsApi }));
 
 vi.mock("@/api/auth", () => ({
   authApi: mockAuthApi,
@@ -571,6 +577,62 @@ describe("SidebarCompanyMenu", () => {
     // A truncated name stays recoverable on hover.
     expect(label?.getAttribute("title")).toBe("Acme Labs");
 
+    act(() => {
+      root.unmount();
+    });
+  });
+
+  it("shows each company's waiting decisions and an all-companies row inside the fork shell", async () => {
+    const language = i18n.language;
+    await i18n.changeLanguage("tr");
+    mockDepartmentsApi.myDecisionCounts.mockResolvedValue({
+      total: 4,
+      companies: [
+        { companyId: "company-1", mine: 3, urgent: 1, oldestAt: "2026-11-27T08:00:00.000Z" },
+        { companyId: "company-2", mine: 1, urgent: 0, oldestAt: "2026-11-28T08:00:00.000Z" },
+        { companyId: "company-3", mine: 0, urgent: 0, oldestAt: null },
+      ],
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ForkShellProvider>
+            <SidebarCompanyMenu />
+          </ForkShellProvider>
+        </QueryClientProvider>,
+      );
+    });
+    await flushReact();
+    await flushReact();
+    await openMenu("Open Acme Labs organization switcher");
+
+    const allRow = document.body.querySelector('a[href="/my-decisions"]');
+    expect(allRow?.textContent).toContain("Kararlarım: tüm şirketler");
+    expect(allRow?.textContent).toContain("2 şirkette karar bekliyor");
+    expect(allRow?.querySelector(".sr-only")?.textContent).toBe("4 karar bekliyor");
+    const rowOf = (name: string) =>
+      Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((item) => item.textContent?.includes(name));
+    expect(rowOf("Acme Labs")?.textContent).toContain("PAP · 3 karar · 1 acil");
+    expect(rowOf("Acme Labs")?.querySelector('[data-slot="company-pending-count"]')?.textContent).toBe("3");
+    expect(rowOf("Strata")?.textContent).toContain("STR · 1 karar");
+    // A company with nothing waiting keeps its plain prefix and no count.
+    expect(rowOf("Anachronist Wiki")?.querySelector('[data-slot="company-pending-count"]')).toBeNull();
+    expect(mockDepartmentsApi.myDecisionCounts).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      root.unmount();
+    });
+    await i18n.changeLanguage(language);
+  });
+
+  it("reads no decision counts outside the fork shell", async () => {
+    const { root } = renderMenu();
+    await flushReact();
+    await openMenu("Open Acme Labs organization switcher");
+    expect(document.body.querySelector('a[href="/my-decisions"]')).toBeNull();
+    expect(mockDepartmentsApi.myDecisionCounts).not.toHaveBeenCalled();
     act(() => {
       root.unmount();
     });

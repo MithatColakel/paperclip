@@ -95,6 +95,31 @@ const Costs = lazy(() => import("./pages/Costs").then((module) => ({ default: mo
 const WhatNeedsMe = lazy(() => import("./pages/WhatNeedsMe").then((module) => ({ default: module.WhatNeedsMe })));
 const DecisionQueuePage = lazy(() => import("./pages/DecisionQueuePage").then((module) => ({ default: module.DecisionQueuePage })));
 const DecisionCenter = lazy(() => import("./pages/departments/DecisionCenter").then((module) => ({ default: module.DecisionCenter })));
+// Fork (Kararlarım): one person's decisions in every company they belong to.
+const MyDecisions = lazy(() => import("./pages/departments/MyDecisions").then((module) => ({ default: module.MyDecisions })));
+// Fork (finance): Finans, phase 1a pages (doc/business-finance.md §11.1).
+const FinanceIndex = lazy(() => import("./pages/departments/finance/FinanceRoute").then((module) => ({ default: module.FinanceIndex })));
+const FinanceSourcesPage = lazy(() => import("./pages/departments/finance/FinanceSourcesPage").then((module) => ({ default: module.FinanceSourcesPage })));
+const SourceKeyFlowPage = lazy(() => import("./pages/departments/finance/SourceKeyFlowPage").then((module) => ({ default: module.SourceKeyFlowPage })));
+const SourceDeviceFlowPage = lazy(() => import("./pages/departments/finance/SourceDeviceFlowPage").then((module) => ({ default: module.SourceDeviceFlowPage })));
+// Fork (finance): Bütçe, phase 1b (doc/business-finance.md §11.1); marketing deciders land here.
+const FinanceBudgetPage = lazy(() => import("./pages/departments/finance/FinanceBudgetPage").then((module) => ({ default: module.FinanceBudgetPage })));
+// Fork (finance): Genel bakış (owners land here) and Tüm şirketler, phase 1b (doc/business-finance.md §11.1).
+const FinanceOverviewPage = lazy(() => import("./pages/departments/finance/FinanceOverviewPage").then((module) => ({ default: module.FinanceOverviewPage })));
+const FinanceCompaniesPage = lazy(() => import("./pages/departments/finance/FinanceCompaniesPage").then((module) => ({ default: module.FinanceCompaniesPage })));
+// Fork (finance): Kayıtlar, the ledger, phase 1b (doc/business-finance.md §11.1).
+const FinanceEntriesPage = lazy(() => import("./pages/departments/finance/FinanceEntriesPage").then((module) => ({ default: module.FinanceEntriesPage })));
+// Fork (finance): Ayarlar and Kurulum, phase 1b, owners only (doc/business-finance.md §11.1).
+const FinanceSettingsPage = lazy(() => import("./pages/departments/finance/FinanceSettingsPage").then((module) => ({ default: module.FinanceSettingsPage })));
+const FinanceSetupPage = lazy(() => import("./pages/departments/finance/FinanceSetupPage").then((module) => ({ default: module.FinanceSetupPage })));
+// Fork (finance): Getiri, phase 2, owners and marketing deciders (doc/business-finance.md §11.1).
+const FinanceReturnsPage = lazy(() => import("./pages/departments/finance/FinanceReturnsPage").then((module) => ({ default: module.FinanceReturnsPage })));
+// Fork (finance): Nakit, the cash view, phase 3, owners only (doc/business-finance.md §11.1).
+const FinanceCashPage = lazy(() => import("./pages/departments/finance/FinanceCashPage").then((module) => ({ default: module.FinanceCashPage })));
+// Fork (finance): 60 günden sonrası under Getiri, phase 3, owners and marketing deciders (doc/business-finance.md §11.1).
+const FinanceLongTermPage = lazy(() => import("./pages/departments/finance/FinanceLongTermPage").then((module) => ({ default: module.FinanceLongTermPage })));
+// Fork (finance): Ay kapanışı of one month under Genel bakış, phase 3, owners only (doc/business-finance.md §11.1).
+const FinanceMonthClosePage = lazy(() => import("./pages/departments/finance/FinanceMonthClosePage").then((module) => ({ default: module.FinanceMonthClosePage })));
 // Fork (decision detail, UI tour B4): one decision with its context.
 const DecisionDetail = lazy(() => import("./pages/departments/DecisionDetail").then((module) => ({ default: module.DecisionDetail })));
 const Building = lazy(() => import("./pages/departments/Building").then((module) => ({ default: module.Building })));
@@ -439,6 +464,23 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="decisions/queues/:key" element={<DecisionQueuePage />} />
       <Route path="decision-center" element={<DecisionCenter />} />
       <Route path="decision-center/:subjectKind/:subjectId" element={<DecisionDetail />} />
+      <Route path="my-decisions" element={<MyDecisions />} />
+      {/* Fork (finance): `finance` and tabs without a page yet open the person's first Finans page. */}
+      <Route path="finance" element={<FinanceIndex />} />
+      <Route path="finance/overview" element={<FinanceOverviewPage />} />
+      <Route path="finance/companies" element={<FinanceCompaniesPage />} />
+      <Route path="finance/budget" element={<FinanceBudgetPage />} />
+      <Route path="finance/returns" element={<FinanceReturnsPage />} />
+      <Route path="finance/returns/long-term" element={<FinanceLongTermPage />} />
+      <Route path="finance/cash" element={<FinanceCashPage />} />
+      <Route path="finance/close/:month" element={<FinanceMonthClosePage />} />
+      <Route path="finance/entries" element={<FinanceEntriesPage />} />
+      <Route path="finance/settings" element={<FinanceSettingsPage />} />
+      <Route path="finance/setup" element={<FinanceSetupPage />} />
+      <Route path="finance/sources" element={<FinanceSourcesPage />} />
+      <Route path="finance/sources/:sourceId/connect" element={<SourceKeyFlowPage />} />
+      <Route path="finance/sources/:sourceId/device-setup" element={<SourceDeviceFlowPage />} />
+      <Route path="finance/*" element={<FinanceIndex />} />
       <Route path="building" element={<Building />} />
       <Route path="rooms/:roomKey" element={<RoomPage />} />
       <Route path="roadmap" element={<Roadmap />} />
@@ -868,6 +910,10 @@ export function App() {
           <Route path="decisions" element={<UnprefixedBoardRedirect />} />
           <Route path="decision-center" element={<UnprefixedBoardRedirect />} />
           <Route path="decision-center/:subjectKind/:subjectId" element={<UnprefixedBoardRedirect />} />
+          <Route path="my-decisions" element={<UnprefixedBoardRedirect />} />
+          {/* Fork (finance): Finans pages without a company prefix. */}
+          <Route path="finance" element={<UnprefixedBoardRedirect />} />
+          <Route path="finance/*" element={<UnprefixedBoardRedirect />} />
           <Route path="building" element={<UnprefixedBoardRedirect />} />
           <Route path="rooms/:roomKey" element={<UnprefixedBoardRedirect />} />
           <Route path="roadmap" element={<UnprefixedBoardRedirect />} />

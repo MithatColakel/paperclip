@@ -31,7 +31,7 @@ API: `present` — `GET /api/companies/{companyId}/secrets/catalog`.
 
 Agent access: `available` through permitted same-company legacy REST or admitted native GET call_api. No dedicated secrets CLI catalog command.
 
-Policy: board_or_agent, company access and `secrets:read`. Returns only `{id,name,key,status}` for nondeleted company-scope secrets; user/instance scopes and values/material are excluded. Board full metadata listing below is a different route.
+Policy: board_or_agent, company access and `secrets:read`. Returns only `{id,name,key,status}` for nondeleted company-scope secrets; user/instance scopes and values/material are excluded. Fork (finance): Finance-designated secrets (`providerMetadata.businessFinance` set, or a `business-finance.` key; `isFinanceDesignatedSecret` in [source-credentials.ts](../../server/src/services/business-finance/source-credentials.ts)) are left out for board and agent callers alike ([secrets-routes.test.ts](../../server/src/__tests__/secrets-routes.test.ts), [Finance](business-finance.md#key-entry)). Board full metadata listing below is a different route.
 
 Evidence: `source-only` — Reviewed at `3bbc2104b65caf9f7763938a01260a5673e12f7a`. [routes/secrets.ts:585](../../server/src/routes/secrets.ts); [services/secrets.ts:3793](../../server/src/services/secrets.ts).
 

@@ -4,6 +4,7 @@ import {
   isPrivateMuseHttpRequest,
   isSecretSensitiveHttpRequest,
   shouldSilenceHttpSuccessLog,
+  isPrivateBusinessFinanceHttpRequest,
 } from "../middleware/http-log-policy.js";
 
 describe("isPrivateWebhookHttpRequest", () => {
@@ -207,5 +208,45 @@ describe("Muse HTTP privacy",()=>{
     expect(isPrivateMuseHttpRequest("/api/issues/task")).toBe(false);
     expect(shouldSilenceHttpSuccessLog("GET","/api/muse/v1/signal",200)).toBe(true);
     expect(shouldSilenceHttpSuccessLog("GET","/api/muse/v1/signal",503)).toBe(false);
+  });
+});
+
+// Fork (finance): doc/business-finance.md §12.3.
+describe("finance HTTP privacy", () => {
+  it("covers every finance route, the device routes and rejected or unknown finance paths", () => {
+    for (const path of [
+      "/api/companies/company/business-finance",
+      "/api/companies/company/business-finance/settings",
+      "/api/companies/company/business-finance/sources/source/connect",
+      "/api/companies/company/business-finance/sources/source/test?retry=1",
+      "/api/companies/company/business-finance/device/ingest",
+      "/api/companies/company/business-finance/device/status",
+      "/api/companies/company/business-finance/device-setups/setup/report",
+      "/api/companies/company/business-finance/unknown/path",
+      "/api/me/business-finance",
+      "/api/me/business-finance/summary?month=2026-11",
+      "/API/COMPANIES/company/BUSINESS-FINANCE/entries",
+      "https://paperclip.test/api/me/business-finance/summary",
+    ]) {
+      expect(isPrivateBusinessFinanceHttpRequest(path)).toBe(true);
+      for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+        expect(isSecretSensitiveHttpRequest(method, path)).toBe(true);
+      }
+    }
+  });
+
+  it("leaves adjacent routes alone", () => {
+    for (const path of [
+      "/api/companies/company/business-finance-extra",
+      "/api/companies/business-finance",
+      "/api/companies/company/costs",
+      "/api/me/business-finances",
+      "/api/business-finance",
+      "/business-finance/device/ingest",
+    ]) {
+      expect(isPrivateBusinessFinanceHttpRequest(path)).toBe(false);
+      expect(isSecretSensitiveHttpRequest("POST", path)).toBe(false);
+    }
+    expect(isPrivateBusinessFinanceHttpRequest(undefined)).toBe(false);
   });
 });

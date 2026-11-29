@@ -1,0 +1,148 @@
+{
+  "financeCash": {
+    "title": "Nakit: {{month}}",
+    "off": "Bakiyeyi ve ödeme günlerini şimdiden girebilirsin. Finans kapalıyken Paperclip rakam çekmez; nakit görünümü eldeki kayıtlarla hesaplanır.",
+    "loadError": "Nakit görünümü okunamadı",
+    "dismiss": "Kapat",
+    "months": {
+      "label": "Hangi ay",
+      "current": "bu ay"
+    },
+    "scenario": {
+      "label": "Hangi bütçeyle hesaplansın",
+      "approved": "Onaylı bütçeyle",
+      "proposal": "{{month}} önerisi onaylanırsa",
+      "otherApproved": "Onaylı bütçeyle {{amount}}",
+      "otherProposal": "Öneri onaylanırsa {{amount}}"
+    },
+    "tiles": {
+      "label": "Nakit özeti",
+      "balanceToday": "Bugünkü bakiye",
+      "balance": "Bakiye",
+      "balanceTyped": "{{day}} · elle girildi",
+      "update": "Bakiyeyi güncelle",
+      "inflow": "{{month}} ayında girecek",
+      "inflowSubscription": "{{month}} ayının abonelik geliri {{day}} tarihinde yatar",
+      "inflowAds": "{{month}} ayının reklam geliri {{day}} tarihinde yatar",
+      "inflowOther": "En büyük giriş {{day}} tarihinde",
+      "inflowNone": "Bu ay beklenen giriş yok",
+      "outflow": "{{month}} ayında çıkacak",
+      "end": "Ay sonu beklenen bakiye",
+      "endSame": "Bütçe önerisi bu tutarı değiştirmiyor",
+      "balanceStart": "Ay başı bakiyesi",
+      "balanceProjected": "{{day}} itibarıyla, tahmini"
+    },
+    "payout": {
+      "title": "Para ne zaman yatar",
+      "month": "Ay",
+      "kept": "Elinize geçen",
+      "when": "Ne zaman yatar",
+      "state": "Durum",
+      "amounts": "{{subscription}} abonelik + {{ads}} reklam",
+      "days": "{{storeDay}} (mağaza) · {{adsDay}} (reklam ağı)",
+      "forming": "Henüz oluşuyor",
+      "final": "Kesin",
+      "estimated": "Tahmini",
+      "none": "Gösterilecek ay yok.",
+      "lagsStore_one": "Mağaza bir ayın gelirini ay bittikten {{count}} gün sonra öder.",
+      "lagsStore_other": "Mağaza bir ayın gelirini ay bittikten {{count}} gün sonra öder.",
+      "lagsAds_one": "Uygulama içi reklam geliri {{count}} ay sonra, ayın {{day}}. günü yatar.",
+      "lagsAds_other": "Uygulama içi reklam geliri {{count}} ay sonra, ayın {{day}}. günü yatar.",
+      "lagsAdsSameMonth": "Uygulama içi reklam geliri aynı ay, ayın {{day}}. günü yatar.",
+      "lagsSpend": "Reklam harcaması ise harcandığı günlerde karttan çekilir.",
+      "lagsEdit": "Ödeme günlerini değiştir",
+      "lagsLoadError": "Ödeme günleri okunamadı: {{reason}}",
+      "formingEstimate": "Tahmin: {{amounts}} ({{month}} ayına göre)"
+    },
+    "lags": {
+      "title": "Ödeme günleri",
+      "storeDays": "Mağaza ödemesi: ay bittikten kaç gün sonra",
+      "adsMonths": "Reklam ağı ödemesi: kaç ay sonra",
+      "adsDay": "Reklam ağı ödemesi: ayın kaçında",
+      "defaults": "Varsayılan: mağaza {{days}} gün sonra; reklam ağı {{months}} ay sonra, ayın {{day}}. günü.",
+      "problem": "{{min}} ile {{max}} arasında bir tam sayı yaz.",
+      "cancel": "Vazgeç",
+      "save": "Kaydet",
+      "saving": "Kaydediliyor…",
+      "saved": "Ödeme günleri kaydedildi."
+    },
+    "flow": {
+      "title": "{{month}}: giriş ve çıkış",
+      "item": "Kalem",
+      "amount": "Tutar",
+      "when": "Ne zaman",
+      "in": "Giriş",
+      "out": "Çıkış",
+      "inSubscription": "{{month}} abonelik geliri",
+      "inAds": "{{month}} reklam geliri",
+      "inSubscriptionPlain": "Abonelik geliri",
+      "inAdsPlain": "Reklam geliri",
+      "inTotal": "Toplam giriş",
+      "outTotal": "Toplam çıkış",
+      "inNone": "Bu ay beklenen giriş yok.",
+      "outNone": "Bu ay beklenen çıkış yok.",
+      "groups": {
+        "marketing": "Pazarlama bütçesi",
+        "servers": "Sunucular",
+        "ai_agents": "Yapay zekâ ve ajanlar",
+        "tools": "Araçlar ve abonelikler",
+        "salaries": "Maaşlar",
+        "fixed_other": "Diğer sabit giderler"
+      },
+      "schedules": {
+        "daily": "Ay içinde, her güne yayılır",
+        "day_1_and_15": "Ayın 1'i ve 15'i",
+        "month_end": "Ay sonu",
+        "day_1": "Ayın 1'i"
+      },
+      "end": "Ay sonu bakiye",
+      "formula": "{{balance}} bakiye + {{inflow}} giriş − {{outflow}} çıkış",
+      "projectedFrom": "Ay bitmedi; {{month}} ayının rakamıyla tahmin",
+      "basis": "{{month}} ayındaki gibi"
+    },
+    "weeks": {
+      "title": "Her haftanın sonunda bakiye",
+      "week": "{{n}}. hafta",
+      "chartLabel": "{{scenario}}, her haftanın sonunda bakiye: {{values}}. {{low}}",
+      "chartValue": "{{week}}, {{day}}: {{amount}}",
+      "low": "En düşük: {{day}}, {{amount}}",
+      "lowNext": "En düşük: {{day}}, {{amount}} (sonraki giriş {{next}} tarihinde)",
+      "negative": "Bakiye eksiye düşüyor.",
+      "none": "Bu ay için hafta yok."
+    },
+    "effect": {
+      "titleUp": "Bütçe artışının nakde etkisi",
+      "titleDown": "Bütçe azalışının nakde etkisi",
+      "text": "{{month}} önerisi onaylanırsa ay sonu bakiye {{approved}} yerine {{proposal}} olur.",
+      "income": "Bu ek harcamanın geliri en erken {{day}} tarihinde yatar."
+    },
+    "note": {
+      "title": "Bu ekran ne, ne değil",
+      "text": "Banka bakiyesi elle girilir; Paperclip bankaya bağlanmaz. Tarihler tahmindir; ay kapanınca kesinleşir.",
+      "openClose": "Ay kapanışını aç"
+    },
+    "balance": {
+      "title": "Banka bakiyesi",
+      "missingTitle": "Önce banka bakiyesini gir",
+      "missingText": "Nakit görünümü bankadaki paradan başlar. Paperclip bankaya bağlanmaz; tutarı bankanın uygulamasından bakıp sen yazarsın.",
+      "amount": "Bakiye ($)",
+      "amountHint": "Örnek: {{example}}. Hesap eksideyse başına eksi koy.",
+      "day": "Hangi günün bakiyesi",
+      "save": "Bakiyeyi kaydet",
+      "saving": "Kaydediliyor…",
+      "cancel": "Vazgeç",
+      "saved": "Bakiye kaydedildi: {{amount}} · {{day}}",
+      "problems": {
+        "empty": "Tutarı yaz.",
+        "invalid": "Tutarı {{example}} gibi yaz.",
+        "dayInvalid": "Geçerli bir gün seç.",
+        "dayFuture": "Bugünden sonraki bir gün seçilemez.",
+        "dayTooOld": "En fazla {{days}} gün öncesinin bakiyesi girilebilir.",
+        "outOfRange": "Bakiyenin günü {{range}} aralığında olmalı."
+      },
+      "afterTitle": "Bakiye bu aydan sonraki bir güne girildi",
+      "afterText": "Nakit görünümü {{day}} tarihinden başlar; bu ay o günden önce bitiyor.",
+      "afterAction": "Bu aya dön"
+    }
+  }
+}

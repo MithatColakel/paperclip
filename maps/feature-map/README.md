@@ -109,11 +109,12 @@ Use this index to open a recipe or copy its feature and full capability IDs.
 
 | Feature ID | Recipe | Capability IDs |
 | --- | --- | --- |
-| `departments` | [Rooms and the Decision Center](departments.md) | `departments/rooms`, `departments/decision-routing`, `departments/decision-center`, `departments/standing-rules` |
+| `departments` | [Rooms and the Decision Center](departments.md) | `departments/rooms`, `departments/decision-routing`, `departments/decision-center`, `departments/my-decisions`, `departments/standing-rules` |
 | `roadmap` | [Roadmap, releases, and release notes](roadmap.md) | `roadmap/items`, `roadmap/task-links`, `roadmap/blocked-waits`, `roadmap/checklist`, `roadmap/release-notes`, `roadmap/version-history` |
 | `creative` | [Creative pipeline and design proposals](creative.md) | `creative/pieces`, `creative/versions`, `creative/comments`, `creative/design-screens`, `creative/performance` |
 | `agent-work` | [Agent work](agent-work.md) | `agent-work/overview` |
 | `agent-permissions` | [Agent permissions and company systems](agent-permissions.md) | `agent-permissions/grants`, `agent-permissions/company-systems`, `agent-permissions/overview`, `agent-permissions/run-brief` |
+| `business-finance` | [Finance (Finans)](business-finance.md) | `business-finance/access`, `business-finance/sources`, `business-finance/key-entry`, `business-finance/device-setup`, `business-finance/device-ingest`, `business-finance/settings`, `business-finance/areas`, `business-finance/overview`, `business-finance/companies-summary`, `business-finance/budget`, `business-finance/budget-requests`, `business-finance/decision-cards`, `business-finance/ledger`, `business-finance/fx-rates`, `business-finance/setup`, `business-finance/returns`, `business-finance/campaigns`, `business-finance/stop-cards`, `business-finance/campaign-money`, `business-finance/room-money`, `business-finance/month-close`, `business-finance/cash`, `business-finance/long-term` |
 
 ### Contributor surfaces
 

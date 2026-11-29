@@ -1,0 +1,148 @@
+{
+  "financeCash": {
+    "title": "Cash: {{month}}",
+    "off": "You can enter the balance and the payout days already. While Finance is off, Paperclip pulls no figures; the cash view uses the records already here.",
+    "loadError": "The cash view couldn't be read",
+    "dismiss": "Close",
+    "months": {
+      "label": "Which month",
+      "current": "this month"
+    },
+    "scenario": {
+      "label": "Which budget to calculate with",
+      "approved": "With the approved budget",
+      "proposal": "If the {{month}} proposal is approved",
+      "otherApproved": "{{amount}} with the approved budget",
+      "otherProposal": "{{amount}} if the proposal is approved"
+    },
+    "tiles": {
+      "label": "Cash summary",
+      "balanceToday": "Today's balance",
+      "balance": "Balance",
+      "balanceTyped": "{{day}} · entered by hand",
+      "update": "Update the balance",
+      "inflow": "Coming in during {{month}}",
+      "inflowSubscription": "{{month}} subscription income arrives on {{day}}",
+      "inflowAds": "{{month}} ad income arrives on {{day}}",
+      "inflowOther": "The largest amount arrives on {{day}}",
+      "inflowNone": "Nothing is expected to come in this month",
+      "outflow": "Going out during {{month}}",
+      "end": "Expected balance at month end",
+      "endSame": "The budget proposal doesn't change this",
+      "balanceStart": "Balance at the start of the month",
+      "balanceProjected": "As of {{day}}, estimated"
+    },
+    "payout": {
+      "title": "When the money arrives",
+      "month": "Month",
+      "kept": "What you keep",
+      "when": "When it arrives",
+      "state": "Status",
+      "amounts": "{{subscription}} subscriptions + {{ads}} ads",
+      "days": "{{storeDay}} (store) · {{adsDay}} (ad network)",
+      "forming": "Still building up",
+      "final": "Final",
+      "estimated": "Estimated",
+      "none": "No months to show.",
+      "lagsStore_one": "The store pays a month's income {{count}} day after the month ends.",
+      "lagsStore_other": "The store pays a month's income {{count}} days after the month ends.",
+      "lagsAds_one": "In-app ad income arrives {{count}} month later, on day {{day}}.",
+      "lagsAds_other": "In-app ad income arrives {{count}} months later, on day {{day}}.",
+      "lagsAdsSameMonth": "In-app ad income arrives in the same month, on day {{day}}.",
+      "lagsSpend": "Ad spend leaves the card on the days it is spent.",
+      "lagsEdit": "Change the payout days",
+      "lagsLoadError": "The payout days couldn't be read: {{reason}}",
+      "formingEstimate": "Estimate: {{amounts}} (based on {{month}})"
+    },
+    "lags": {
+      "title": "Payout days",
+      "storeDays": "Store payout: days after the month ends",
+      "adsMonths": "Ad network payout: months later",
+      "adsDay": "Ad network payout: day of the month",
+      "defaults": "Default: the store after {{days}} days; the ad network {{months}} months later, on day {{day}}.",
+      "problem": "Enter a whole number from {{min}} to {{max}}.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Payout days saved."
+    },
+    "flow": {
+      "title": "{{month}}: in and out",
+      "item": "Item",
+      "amount": "Amount",
+      "when": "When",
+      "in": "In",
+      "out": "Out",
+      "inSubscription": "{{month}} subscription income",
+      "inAds": "{{month}} in-app ad income",
+      "inSubscriptionPlain": "Subscription income",
+      "inAdsPlain": "In-app ad income",
+      "inTotal": "Total in",
+      "outTotal": "Total out",
+      "inNone": "Nothing is expected to come in.",
+      "outNone": "Nothing is expected to go out.",
+      "groups": {
+        "marketing": "Marketing budget",
+        "servers": "Servers",
+        "ai_agents": "AI and agents",
+        "tools": "Tools and subscriptions",
+        "salaries": "Salaries",
+        "fixed_other": "Other fixed costs"
+      },
+      "schedules": {
+        "daily": "Spread over every day of the month",
+        "day_1_and_15": "On the 1st and the 15th",
+        "month_end": "At month end",
+        "day_1": "On the 1st"
+      },
+      "end": "Balance at month end",
+      "formula": "{{balance}} balance + {{inflow}} in − {{outflow}} out",
+      "projectedFrom": "The month hasn't ended; estimated from {{month}}",
+      "basis": "Same as {{month}}"
+    },
+    "weeks": {
+      "title": "Balance at the end of each week",
+      "week": "Week {{n}}",
+      "chartLabel": "{{scenario}}, balance at the end of each week: {{values}}. {{low}}",
+      "chartValue": "{{week}}, {{day}}: {{amount}}",
+      "low": "Lowest: {{day}}, {{amount}}",
+      "lowNext": "Lowest: {{day}}, {{amount}} (next money in on {{next}})",
+      "negative": "The balance goes below zero.",
+      "none": "No weeks for this month."
+    },
+    "effect": {
+      "titleUp": "What the budget increase does to cash",
+      "titleDown": "What the budget cut does to cash",
+      "text": "If the {{month}} proposal is approved, the balance at month end is {{proposal}} instead of {{approved}}.",
+      "income": "The income from this extra spend arrives on {{day}} at the earliest."
+    },
+    "note": {
+      "title": "What this page is, and isn't",
+      "text": "The bank balance is entered by hand; Paperclip doesn't connect to the bank. Dates are estimates; they become final when the month is closed.",
+      "openClose": "Open the month close"
+    },
+    "balance": {
+      "title": "Bank balance",
+      "missingTitle": "Enter the bank balance first",
+      "missingText": "The cash view starts from the money in the bank. Paperclip doesn't connect to the bank; you look the amount up in your bank's app and type it.",
+      "amount": "Balance ($)",
+      "amountHint": "For example {{example}}. Put a minus in front if the account is overdrawn.",
+      "day": "Balance of which day",
+      "save": "Save the balance",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "saved": "Balance saved: {{amount}} · {{day}}",
+      "problems": {
+        "empty": "Enter the amount.",
+        "invalid": "Write the amount like {{example}}.",
+        "dayInvalid": "Pick a valid day.",
+        "dayFuture": "You can't pick a day after today.",
+        "dayTooOld": "The balance can be at most {{days}} days old.",
+        "outOfRange": "The balance's day must be within {{range}}."
+      },
+      "afterTitle": "The balance was entered for a later day",
+      "afterText": "The cash view starts on {{day}}; this month ends before that day.",
+      "afterAction": "Go to this month"
+    }
+  }
+}

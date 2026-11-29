@@ -231,6 +231,7 @@ Source: `server/src/routes/departments.ts`, `release-work.ts`, `releases.ts`,
 | --- | --- |
 | Rooms | `GET/POST /companies/:companyId/departments`, `POST …/departments/setup`, `GET …/departments/setup-preview`, `GET …/departments/settings`, `PUT …/departments/order`, `GET /organization-presets`, `PATCH /departments/:id`, `PUT /departments/:id/members` · `agents` · `projects` · `categories`, `GET /departments/:id/archive-blockers`, `POST /departments/:id/archive`, `GET /departments/:id/open-work`, `PUT /companies/:companyId/decision-category-routes`, `POST /departments/:id/standing-rules`, `PATCH /department-standing-rules/:id` |
 | Waiting work | `GET /departments/:id/flow-waits` (one room), `GET /companies/:companyId/flow-waits` (every room, each task once); see [Room counts and waiting work](#room-counts-and-waiting-work) |
+| Kararlarım | `GET /me/decisions/counts` (every company's count, read by the menus once a minute), `GET /me/decisions?for=` (the whole list; `for`: an owner reads another member's list, read-only); see [Kararlarım](#kararlarım-one-persons-decisions-in-every-company) |
 | Decisions | `GET /companies/:companyId/decision-center?view=mine\|all` (`issueId`: one task's questions only), `GET /companies/:companyId/decision-center?view=history&days=` (the viewer's own decisions and what happened since), `GET /companies/:companyId/decision-center/items/:subjectKind/:subjectId`, `GET /issues/:id/decision-outcomes`; questions and approvals keep the upstream routes, with `decisionCategory`, `decisionCard`, `decisionUrgency`, `decisionDepartmentKey`, and `decisionChangesRequested` on reject |
 | Roadmap | `GET /companies/:companyId/roadmap` (`include=tasks` names tasks for company-wide readers; `tz` sets the day for estimates), `GET /companies/:companyId/roadmap/unassigned?projectId=&offset=` (a product's open tasks in no release, 25 at a time), `POST /companies/:companyId/roadmap-items`, `GET/PATCH /roadmap-items/:id`, `GET /release-templates`, `GET /issues/:id/roadmap-items`, `PUT /issues/:id/roadmap-item`, `PATCH /roadmap-items/:id/checklist/:stepKey` |
 | Release work | `GET /companies/:companyId/issue-release-tags?issueIds=`, `PUT/DELETE /issues/:id/wait-reason`, `PATCH /issues/:id` with `waitReason`, `POST /companies/:companyId/release-labels/sync` |
@@ -859,6 +860,63 @@ and keeps both hooks wired), the room, release, creative and design page tests, 
 `IssueDetail` suites (unchanged behaviour without rooms), and
 `server/src/__tests__/departments-decision-cancel.test.ts`.
 
+## Kararlarım: one person's decisions in every company
+
+A person who belongs to more than one company sees every decision waiting for them
+in all of those companies on one page, **Kararlarım** (`/<prefix>/my-decisions`, the
+same list whichever company is selected). Source: `server/src/routes/my-decisions.ts`,
+`server/src/services/departments/my-decisions.ts`,
+`ui/src/pages/departments/MyDecisions.tsx`; types `MyDecision*` in
+`packages/shared/src/departments.ts`.
+
+- **What is counted.** The companies are the person's active memberships (archived
+  companies left out; the local board reads every live company and owns those where its
+  own membership is an active owner, as `center` judges it). In each company the
+  rule is the Decision Center's "Bana gelenler": a routed decision when the person is
+  one of its deciders; an unrouted question addressed to them, or to nobody (no person,
+  no agent) when they own the company; an unrouted approval when they own the company.
+  Questions on tasks they may not read and approvals they may not read are neither
+  listed nor counted, as in each company's own center. `GET /me/decisions/counts`
+  counts every company in two SQL queries (`mine`, `urgent`, `oldestAt`, and `total`);
+  its number equals each company's own "Bana gelenler" count (the server test compares
+  them). The full list reads each company with work through the Decision Center
+  (`center`, view `mine`), one company after another, only while the page is open.
+- **Each item** is that company's Decision Center item plus `companyId` and
+  `waitingTaskCount`: the open tasks the person may read that wait for it (the
+  question's own task, an approval's linked tasks, and the tasks those block directly).
+- **Answering.** A plain yes or no that needs no note (`buttons` mode without
+  `rejectRequiresReason`) is answered on the page with "Onayla" / "Reddet". The answer
+  goes through the same interaction and approval routes as the Decision Center card
+  (`sendDecisionAnswer`, shared with the card); those routes are not company-prefixed:
+  the server finds the decision's company, checks access there and records and logs
+  the answer in that company. Everything else (steps, items, a reason, an approval page,
+  a governed card, or no right to answer) opens the full card in that company's
+  Decision Center (`/<prefix>/decision-center/<kind>/<id>`); the company prefix in the
+  address selects that company. An answer cannot be taken back, as on the card.
+- **The page.** Four tiles (waiting, due today or past due, waiting longest, tasks
+  waiting on them), company chips (`?company=`), two views: company by company, the
+  company with the most pressing decision first (`?view=company`, the default), or one
+  list by urgency (`?view=urgency`: past due and due today first, then the longest
+  waiting). Each row: company (in the one list), room and type, urgent, deadline, how
+  long it has waited, who prepared it, the task and how many tasks wait on it; the
+  question opens the card's short text and where the answer is recorded. The right
+  column lists every company with its count and the rules. It refreshes every minute.
+- **Owners: whose decisions.** An owner sees the other members with decisions waiting
+  in the companies they own (`people`, each counted with the owner's privacy and the
+  member's own) and opens one (`?for=<userId>`): that member's list in those companies,
+  read-only, without what either of them may not read; to answer as the owner they open
+  the card in that company. A caller who owns no company gets 403
+  `my_decisions_owner_only`; a member of none of the owner's companies 404.
+- **Menus.** Inside the fork shell and only for a person in more than one live company
+  (`useMyDecisionCounts`, one request a minute shared by every menu): the left menu's
+  "Kararlarım: tüm şirketler" row with the total, the company menu's first row (total,
+  how many companies wait) and each company's count and urgent count, the phone's
+  "Kararlar" tab (the total, opening Kararlarım) and the command palette. The selected
+  company's own "Karar merkezi" count stays as it is. With one company nothing of this
+  shows and nothing is read.
+- **Not in this version.** A reminder to someone else ("Hatırlat") needs a notification
+  system the fork does not have yet.
+
 ## The fork shell (UI tour A)
 
 The company shell opens on Bina and uses the fork's menus. One switch turns it all
@@ -899,6 +957,13 @@ the legacy shell) keep Paperclip's behaviour.
   Inbox + Task List flag the inbox row is drawn as "Görevler" with the inbox's count
   (that flag makes the inbox a view of Tasks). In the collapsed icon rail the light
   counts (rooms, inbox) show as dots.
+  The read-only Roadmap plugin (`paperclip.roadmap`, a board of `v:<key>` labels) is
+  disabled in production since 2026-11-28 (the owner asked for it after seeing two
+  roadmaps in the menu). Its sidebar link opened the same page as Yol haritası, because
+  the fork's `/roadmap` and `/roadmap/:itemId` routes take its page address, and for the
+  same reason its project tab ("Open Roadmap") and task chip linked to pages that do not
+  exist; the fork's releases, release labels and version history replace it. Re-enable it
+  (`POST /api/plugins/:id/enable`) only after moving its page to an address of its own.
 - **Setup guide and room-less pages (A3).** `components/departments/setup/`:
   `RoomsSetupGuide` on Bina and `/rooms/:key` (the setup preview's rooms; owners and
   admins get "Önce bak" and "Odaları kur" → `/company/settings/rooms?setup=1`, everyone

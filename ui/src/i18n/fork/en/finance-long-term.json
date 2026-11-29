@@ -1,0 +1,103 @@
+{
+  "financeLongTerm": {
+    "title": "Beyond 60 days",
+    "crumb": "Beyond 60 days",
+    "intro": "The 60-day verdict shows the short term. Annual renewals and long subscriptions come in later. The 12-month figures on this page, and every figure that was not measured, are estimates.",
+    "reads": {
+      "title": "Some sources' reads beyond 60 days are missing",
+      "source": {
+        "plain": "Adapty",
+        "named": "Adapty · {{name}}",
+        "hidden": "Adapty · a product you can't see"
+      },
+      "unverified": "{{source}}: not verified. No read beyond 60 days has succeeded for this source yet; the 4, 6, 9 and 12 month values may be missing.",
+      "failedOn": "{{source}}: could not be read. The latest try on {{day}} failed. {{reason}}",
+      "failed": "{{source}}: could not be read. {{reason}}",
+      "lastRead": "The 4–12 month values come from the last successful read on {{day}}.",
+      "neverRead": "No read has succeeded for this source yet; the 4–12 month values may be missing.",
+      "scope": "This only affects this page: the daily figures, the source's status on Sources and the next pull stay as they are."
+    },
+    "back": "Back to Returns",
+    "loadError": "Could not read the returns beyond 60 days",
+    "link": "Beyond 60 days",
+    "table": {
+      "title": "Each $1, over time",
+      "sub": "Pick a row to open its detail below. Each figure is the income that came back for each $1 spent, up to that age.",
+      "campaign": "Ad campaign",
+      "d60": "60 days (measured)",
+      "m6": "6 months",
+      "m12": "12 months (estimated)",
+      "verdict60": "60-day verdict",
+      "expected12": "Expected at 12 months",
+      "select": "Select the campaign {{name}}",
+      "measured": "measured",
+      "estimated": "estimated",
+      "historyShort": "Needs at least {{months}} months of history",
+      "legendSolid": "Solid label: the verdict from the 60-day measurement",
+      "legendDashed": "Dashed label: an expectation based on the forecast",
+      "emptyTitle": "No ad campaign to show beyond 60 days this month",
+      "emptyText": "The long term starts from the ad campaigns' 60-day measurement; campaigns appear here once there is one to measure.",
+      "noRatio60": "No 60-day value",
+      "noMultiplier": "No cohort has reached 12 months"
+    },
+    "expected": {
+      "noForecast": "No forecast",
+      "changed": {
+        "profitable": "Expected to turn profitable",
+        "borderline": "Expected to be borderline",
+        "losing": "Expected to be losing",
+        "early": "Early"
+      }
+    },
+    "detail": {
+      "label": "Selected ad campaign",
+      "verdict60": "60-day verdict",
+      "expected12": "Expected at 12 months",
+      "chartTitle": "How much of each $1 comes back over time?",
+      "legendMeasured": "measured",
+      "legendEstimated": "estimated",
+      "legendLine": "Target: {{line}} (the spend came back)",
+      "chartLabel": "{{name}}, what came back for each $1 spent: {{values}}. Target {{line}}.",
+      "chartPoint": "{{age}} {{value}} ({{kind}})",
+      "measured": "measured",
+      "estimated": "estimated",
+      "noForecast": "no forecast",
+      "notMeasured": "not measured",
+      "age60": "60 days",
+      "ageMonths": "{{months}} months",
+      "earlyTitle": "Too early: no forecast",
+      "earlyText": "The campaign is new and has no 60-day measurement yet. No forecast is made for a campaign with less than {{months}} months of history.",
+      "no60Title": "No 60-day measurement yet",
+      "no60Text": "This campaign's spend has no 60-day value yet; the long term starts from the 60-day measurement. No forecast is made for a campaign with less than {{months}} months of history.",
+      "historyShortTitle": "No forecast",
+      "historyShortText": "This campaign's oldest cohort is younger than {{days}} days. No forecast is made for a campaign with less than {{months}} months of history; only measured figures are shown here.",
+      "story": {
+        "back60": "The spend comes back within 60 days.",
+        "backLaterEstimated": "The spend does not come back within 60 days, but by the forecast it does in month {{months}}.",
+        "backLaterMeasured": "The spend did not come back within 60 days, but it did in month {{months}}.",
+        "neverEstimated": "The spend does not come back within 60 days, and by the forecast not within 12 months either.",
+        "neverMeasured": "The spend did not come back within 60 days, nor within 12 months.",
+        "notBack60": "The spend does not come back within 60 days.",
+        "sixMonths": "In 6 months each $1 brought back {{ratio}}.",
+        "twelveMeasured": "In 12 months each $1 brought back {{ratio}}.",
+        "twelveEstimated": "By the forecast, each $1 brings back {{ratio}} in 12 months.",
+        "twelveEstimatedShort": "In 12 months each $1 brings back {{ratio}}.",
+        "brand": "Caution: some of these subscribers would have come without the ad.",
+        "expectedAfterMeasured": "From today's 60-day value, {{ratio}} is expected for each $1 in 12 months."
+      },
+      "historyDays": "The campaign's first spend was {{history}} days ago.",
+      "noMultiplierTitle": "No forecast could be made",
+      "noMultiplierText": "Neither this campaign nor its product has a cohort that reached 12 months; only measured figures are shown here.",
+      "fromProduct": "The campaign has no cohort of that age, so the forecast rests on every cohort of its product."
+    },
+    "method": {
+      "title": "How the forecast is made",
+      "history": "It looks at what the same campaign's older cohorts earned after day 60. No forecast is made for a campaign with less than {{months}} months of history.",
+      "fallback": "When the campaign has no older cohort of that age, every cohort of the same product is used. Annual renewals are not modelled on their own; the 12-month forecast rests on what older cohorts brought in 12 months.",
+      "decision": "Estimated figures never decide on their own; the verdict comes from the 60-day measurement."
+    },
+    "phase3": {
+      "openCash": "Open the cash view"
+    }
+  }
+}

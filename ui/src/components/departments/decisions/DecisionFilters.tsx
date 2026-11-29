@@ -8,6 +8,7 @@ import {
   DECISION_SORTS,
   DECISION_URGENCY_FILTERS,
   NO_VALUE,
+  OWNERS_VALUE,
   activeFilterCount,
   type DecisionListQuery,
   type DecisionRoomOption,
@@ -129,7 +130,12 @@ function FilterFields({
           <option value="">{t("decisionCenter.filters.all")}</option>
           {rooms.map((room) => (
             <option key={room.value} value={room.value}>
-              {room.value === NO_VALUE ? t("decisionCenter.unrouted") : room.name}
+              {room.value === NO_VALUE
+                ? t("decisionCenter.unrouted")
+                : room.value === OWNERS_VALUE
+                  ? // Fork (finance, decision 6): finance cards that go to the company's owners.
+                    t("financeHistory.card.ownersGroup")
+                  : room.name}
             </option>
           ))}
         </select>

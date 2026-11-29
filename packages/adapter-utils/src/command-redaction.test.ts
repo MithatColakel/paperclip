@@ -145,3 +145,58 @@ second-line\" status=401`;
     expect(output).toContain(REDACTED_COMMAND_TEXT_VALUE);
   });
 });
+
+// Fork (finance): doc/business-finance.md §12.3. The base64 lines are made-up text, not a key.
+describe("PEM private keys", () => {
+  const body = [
+    "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgZmFrZS1maXh0dXJl",
+    "LWJvZHktbm90LWEta2V5LWF0LWFsbC0wMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw",
+    "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
+  ];
+  const pem = (label = "", newline = "\n") =>
+    `-----BEGIN ${label}PRIVATE KEY-----${newline}${body.join(newline)}${newline}-----END ${label}PRIVATE KEY-----`;
+  /** True when any 8 characters of the key body survived. */
+  const leaks = (text: string) =>
+    body.some((line) => Array.from({ length: line.length - 7 }, (_, i) => line.slice(i, i + 8)).some((part) => text.includes(part)));
+
+  it.each(["", "EC ", "RSA ", "OPENSSH ", "ENCRYPTED "])("redacts a whole %sPRIVATE KEY block and keeps the text around it", (label) => {
+    expect(redactCommandText(`saved:\n${pem(label)}\ndone`)).toBe(`saved:\n${REDACTED_COMMAND_TEXT_VALUE}\ndone`);
+    expect(redactDiagnosticText(`x ${pem(label, "\r\n")} y`)).toBe(`x ${REDACTED_COMMAND_TEXT_VALUE} y`);
+  });
+
+  it("redacts a key inside a JSON-encoded run log event", () => {
+    const event = JSON.stringify({ type: "tool_result", content: `$ cat key.pem\n${pem()}\nok` });
+    const output = redactCommandText(event);
+    expect(leaks(output)).toBe(false);
+    expect(JSON.parse(output).content).toBe(`$ cat key.pem\n${REDACTED_COMMAND_TEXT_VALUE}\nok`);
+  });
+
+  it("redacts both halves of a key cut by a run log chunk boundary", () => {
+    for (const newline of ["\n", "\r\n", "\\n"]) {
+      const text = `out: ${pem("", newline)}${newline}next line`;
+      for (let cut = 1; cut < text.length; cut += 1) {
+        const halves = [text.slice(0, cut), text.slice(cut)].map((half) => redactCommandText(half));
+        expect(leaks(halves.join("|")), `cut at ${cut}`).toBe(false);
+      }
+    }
+  });
+
+  it("keeps public keys, certificates and code that names the markers", () => {
+    for (const text of [
+      "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE\n-----END PUBLIC KEY-----",
+      "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\n-----END CERTIFICATE-----",
+      'if (!pem.startsWith("-----BEGIN OPENSSH PRIVATE KEY-----")) throw new Error("bad key");',
+      'if (pem.endsWith("-----END PRIVATE KEY-----")) return pem;',
+    ]) expect(redactCommandText(text)).toBe(text);
+  });
+
+  it("stays linear on long hostile input", () => {
+    const started = Date.now();
+    for (const text of [
+      "-----BEGIN PRIVATE KEY-----".repeat(20_000),
+      `${"A".repeat(63)}\n`.repeat(8_000) + "x -----END PRIVATE KEY-----",
+      `${"-A ".repeat(200_000)}\n${"A".repeat(500_000)} -----END PRIVATE KEY-----`,
+    ]) redactCommandText(text);
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+});

@@ -1,12 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { BadgeCheck, House, Inbox, Menu, MessageCircle, Plus, SquarePen, type LucideIcon } from "lucide-react";
-import { NavLink } from "@/lib/router";
+import { NavLink, useLocation } from "@/lib/router";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useCompany } from "../../../context/CompanyContext";
 import { useDialogActions } from "../../../context/DialogContext";
 import { useSidebar } from "../../../context/SidebarContext";
 import { useForkTranslation } from "../../../i18n";
+// Fork (Kararlarım): with more than one company, "Kararlar" counts and opens every company's decisions.
+import { useMyDecisionCounts } from "../../../hooks/useMyDecisionCounts";
+import { MY_DECISIONS_PATH } from "../decisions/my-decisions-model";
+import { toCompanyRelativePath } from "../../../lib/company-routes";
 import { FORK_HOME_PATH } from "../../../lib/fork-home";
 import { SIDEBAR_SCROLL_RESET_STATE } from "../../../lib/navigation-scroll";
 import { cn } from "../../../lib/utils";
@@ -40,18 +44,34 @@ function CountBadge({ count, light = false }: { count: number; light?: boolean }
   );
 }
 
-function NavTab({ to, label, icon, badge }: { to: string; label: string; icon: LucideIcon; badge?: ReactNode }) {
+function NavTab({
+  to,
+  label,
+  icon,
+  badge,
+  alsoActiveOn = [],
+}: {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: ReactNode;
+  /** Company-relative pages (and their sub-pages) where the tab also shows as the current one. */
+  alsoActiveOn?: readonly string[];
+}) {
+  const location = useLocation();
+  const relative = toCompanyRelativePath(location.pathname);
+  const onRelatedPage = alsoActiveOn.some((path) => relative === path || relative.startsWith(`${path}/`));
   return (
     <NavLink
       to={to}
       state={SIDEBAR_SCROLL_RESET_STATE}
       className={({ isActive }) =>
-        cn(ITEM_CLASS, isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground")
+        cn(ITEM_CLASS, isActive || onRelatedPage ? "text-foreground" : "text-muted-foreground hover:text-foreground")
       }
     >
       {({ isActive }) => (
         <>
-          <ItemIcon icon={icon} active={isActive} badge={badge} />
+          <ItemIcon icon={icon} active={isActive || onRelatedPage} badge={badge} />
           <span className="truncate">{label}</span>
         </>
       )}
@@ -70,7 +90,8 @@ interface NewEntry {
 
 /**
  * Fork (UI tour A5): the phone's bottom menu inside the fork shell. Ana sayfa
- * opens Bina; Kararlar carries the waiting decisions; "+" adds a task straight
+ * opens Bina; Kararlar carries the waiting decisions (with more than one
+ * company: every company's, on the Kararlarım page); "+" adds a task straight
  * away while that is the only thing it adds (with a second one, such as "Sorun
  * bildir", it opens a small sheet); the fourth tab is Sohbet for people who may
  * chat, otherwise the inbox; Menü opens the usual drawer.
@@ -90,6 +111,7 @@ export function ForkMobileBottomNav({
   const { openNewIssue } = useDialogActions();
   const { setSidebarOpen, sidebarOpen } = useSidebar();
   const shell = useForkShell(selectedCompanyId);
+  const myDecisions = useMyDecisionCounts();
   const [sheetOpen, setSheetOpen] = useState(false);
   const role = shell.menuRole;
   const chatAllowed = agentChatEnabled && (isOwnerOrAdminRole(role) || role === "decider");
@@ -129,10 +151,12 @@ export function ForkMobileBottomNav({
       <div className="grid h-16 px-1" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         <NavTab to={FORK_HOME_PATH} label={t("nav2.mobile.home")} icon={House} />
         <NavTab
-          to="/decision-center"
+          to={myDecisions.active ? MY_DECISIONS_PATH : "/decision-center"}
           label={t("nav2.mobile.decisions")}
           icon={BadgeCheck}
-          badge={<CountBadge count={shell.pendingMine} />}
+          badge={<CountBadge count={myDecisions.active ? myDecisions.total : shell.pendingMine} />}
+          // Opening a full card from Kararlarım keeps "Kararlar" as the current tab.
+          alsoActiveOn={myDecisions.active ? ["/decision-center"] : []}
         />
         {onlyEntry ? (
           <button

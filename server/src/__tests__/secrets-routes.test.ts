@@ -1092,6 +1092,45 @@ describe("secret routes", () => {
       expect(res.body[0]).toMatchObject({ id: expect.any(String), name: "MY_API_KEY", key: "my_api_key", status: "active" });
     });
 
+    // Fork (finance): doc/business-finance.md §12.3.
+    it("leaves Finance-designated secrets out for board and agent callers", async () => {
+      mockSecretService.list.mockResolvedValue([
+        ...fullSecrets,
+        {
+          ...fullSecrets[0],
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          name: "finans/kaynak-a-1a2b3c4d",
+          key: "business-finance.source-1.1a2b3c4d",
+          providerMetadata: { businessFinance: { sourceId: "source-1" } },
+        },
+        { ...fullSecrets[0], id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Renamed", key: "business-finance.source-2.5e6f7a8b" },
+        {
+          ...fullSecrets[0],
+          id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+          name: "Rekeyed",
+          key: "rekeyed_value",
+          providerMetadata: { businessFinance: { sourceId: "source-3" } },
+        },
+        {
+          ...fullSecrets[0],
+          id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          name: "finans/looks-like-finance",
+          key: "finance_key",
+          providerMetadata: { region: "eu" },
+        },
+      ]);
+
+      for (const app of [createApp(), createApp({ type: "agent", agentId: "agent-1", companyId: "company-1" })]) {
+        const res = await request(app).get("/api/companies/company-1/secrets/catalog");
+        expect(res.status).toBe(200);
+        expect(res.body.map((secret: { id: string }) => secret.id)).toEqual([
+          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "ffffffff-ffff-4fff-8fff-ffffffffffff",
+        ]);
+      }
+    });
+
     it.each(["skill_test", "task_bridge"])(
       "rejects %s keys from the company secret catalog",
       async (kind) => {

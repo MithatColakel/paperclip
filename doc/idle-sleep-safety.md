@@ -329,6 +329,7 @@ sources conservatively block on any retained records. Active issue watchdogs
 block sleep even when their watched issue is complete and no review has started.
 Missing migrations, malformed configuration and database errors produce unknown
 without exposing SQL or tenant data.
+Fork (finance): a connected Finance server-pull source (`business_data_sources` with `mode = 'server_pull'`, a stored `next_pull_at`, Finance enabled and a company that is not archived) blocks sleep, because its daily pull deadline lives only in the in-process scheduler (`BUSINESS_PULL_PENDING_SQL`, doc/business-finance.md §8.7).
 
 Active `runtime_auth` connections with purpose `ai` are saved credentials, not
 independent workers. Their saved configuration does not block sleep. Login

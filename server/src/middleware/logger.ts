@@ -9,6 +9,8 @@ import {
   isPrivateAgentObservabilityHttpRequest,
   isPrivateMuseHttpRequest,
   shouldSilenceHttpSuccessLog,
+  // Fork (finance): finance figures stay out of failure logs (doc/business-finance.md §12.3).
+  isPrivateBusinessFinanceHttpRequest,
 } from "./http-log-policy.js";
 import {
   redactSensitive,
@@ -166,6 +168,10 @@ export function createHttpLogger(baseLogger: Logger) {
         return { ...value, err: { type: "Error", message: "Agent observability request failed" } };
       }
       if (isPrivateMuseHttpRequest(requestClassificationUrl(req)))return {...value,err:{type:"Error",message:"External agent request failed"}};
+      // Fork (finance): an error object can carry submitted figures (Drizzle's message lists query parameters).
+      if (isPrivateBusinessFinanceHttpRequest(requestClassificationUrl(req))) {
+        return { ...value, err: { type: "Error", message: "Business finance request failed" } };
+      }
       if (isPrivateAgentCommentaryHttpRequest(requestClassificationUrl(req))) {
         return { ...value, err: { type: "Error", message: "Feedback request failed" } };
       }
@@ -183,6 +189,10 @@ export function createHttpLogger(baseLogger: Logger) {
         const ctx = (res as any).__errorContext;
         if (/^\/mcp\/(?:oauth|paperclip)(?:\/|$)/.test(requestClassificationUrl(req) ?? "")) {
           return { reqBody: "[REDACTED]", ...(ctx ? { errorContext: { name: "Error" } } : {}) };
+        }
+        // Fork (finance): finance bodies carry the company's money figures; omit them, as for the routes below.
+        if (isPrivateBusinessFinanceHttpRequest(requestClassificationUrl(req))) {
+          return { reqBody: "[REDACTED]", ...(ctx || (res as any).err ? { errorContext: { name: "Error" } } : {}) };
         }
         if (isPrivateWebhook(req) || isPrivateMuseHttpRequest(requestClassificationUrl(req)) || isPrivateAgentCommentaryHttpRequest(requestClassificationUrl(req)) || isPrivateAgentObservabilityHttpRequest(requestClassificationUrl(req))) {
           // Omit, rather than recursively redact, the entire provider payload.

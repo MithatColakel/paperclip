@@ -2684,3 +2684,107 @@ not one person but the company owners and each room's deciders:
   (`flow_waits_access_denied` on the waits).
 
 Everything stays company-scoped and every change writes an activity entry.
+
+## Fork: Finance (budgets, returns, company P&L) (2026-11-28)
+
+This fork section adds to the board model above; it does not replace it, and
+upstream's cost and budget system (§13: `cost_events`, `budget_policies` and
+the hard stop) is unchanged. Plan:
+`doc/plans/2026-11-28-finans-butce-getiri-kar-zarar.md`. Design and contract:
+[Finance](business-finance.md), the single source of truth for the module.
+
+Finans shows a company as a business: a monthly marketing budget per area, a
+ledger of every day's money in and out, the returns of ad and Paperclip
+campaigns (phase 2), and the company's profit and loss, with an owner-only
+summary across every company the person owns. Each company's owner switches it
+on. Phase 1a (sources and connections), phase 1b (areas, ledger, budgets,
+cards and summaries), phase 2 (returns and numeric decisions) and phase 3
+(month close, cash view, beyond 60 days) are built and verified (2026-11-30);
+nothing is deployed yet.
+
+- **Tables.** One migration creates the module's 13 tables, every one with
+  `company_id` and nothing added to an existing table: `business_finance_settings`,
+  `business_areas` (marketing areas: channel × product), `business_budgets` (an
+  area's monthly budget or a campaign's own), `business_campaigns`,
+  `business_ledger_entries` (rows are voided, never deleted),
+  `business_measures`, `business_cohort_returns`, `business_data_sources`,
+  `business_source_keys` (device public keys only), `business_device_setups`,
+  `business_decision_links` (finance work ↔ decision card), `business_fx_rates`
+  and `business_month_closes`. Money is cents in `numeric(24,7)`, reported in
+  USD.
+- **Who.** The owner (an active owner membership or the implicit local board;
+  company and instance admins are not owners) sees and changes everything.
+  Marketing deciders (the room that decides marketing) read budgets and areas,
+  request budgets, save drafts and copy a month. Authorized agents (listed in the settings)
+  read budgets and areas, save drafts and copy a month, and open overrun cards
+  and connection requests inside a run; they never see the P&L, the ledger or
+  the sources. Everyone else gets nothing, except that the agent of an app's
+  own Mac may ask for its source's connection.
+- **Two connection flows.** Key entry (server pull, Adapty): the owner types a
+  separate key once; it is stored in the company vault with a system binding to
+  its source, tested with "Dene", and Paperclip pulls the source every morning
+  at 07:00 finance time. Device setup (device push, Apple Ads): the owner starts
+  a fixed task with exactly one kit command for the agent of the app's own Mac;
+  the kit reports public keys only, the owner pastes the provider key into
+  Apple Ads and types the ids on the Mac, a signed read-only check activates
+  the device key, and the Mac pushes signed daily batches (05:00 UTC). AI and
+  agent cost is read from `cost_events`; invoices are typed by the owner.
+- **Hard rules.** H1 the server never calls Apple; H2 no model writes or carries
+  numbers (agents pass ids and save drafts; an agent's reason with a number is
+  refused); H3 secrets are never shown in a response, activity row, log, run log
+  or command line; H4 marketing budgets never stop agents, runs or ad spending;
+  H5 company boundary on every table and query; H6 the all-companies summary is
+  a per-person read that writes nothing (AGENTS.md §5 rule 1 exception); H7
+  "Kesin" only after an invoice or a store report, automatic rows stay
+  estimated until the month close; H8 AI cost is read, not copied; H9 device
+  kits hold read-only provider roles and the check refuses wider access; H10
+  card answers are final (no undo, no counter-amount); H11 finance numbers never
+  leave the instance (no Telemetry event, no amounts or names in activity rows).
+- **Decision cards.** Budget requests, overruns and connection requests are
+  plain routed `request_confirmation` cards on their own unassigned host task,
+  decided by the company's active owners; their answers settle the budget or
+  source through an answer hook, and cards that end without an answer are
+  settled when read.
+- **Phase 2: returns and numeric decisions (2026-11-29).** Paperclip's daily
+  Adapty pull also reads, inside the same claims and request budget, each ad
+  campaign's install-day cohorts and funnel counts and the revenue of the
+  Adapty screens a Paperclip campaign names; the server computes every ratio,
+  payback day and verdict with one set of shared rules (a campaign stays
+  "Erken" until its 60-day value exists). Getiri (`GET /returns`) shows every ad
+  campaign, Paperclip campaign and area without ads with its 7/30/60-day return
+  and verdict; owners and marketing deciders read it and map ad campaigns to
+  areas, and authorized agents read it too. A stop-or-continue card
+  (`POST /campaign-stops`, the campaign id only) asks the deciders of the room
+  that decides marketing, falling back to the owners, whether a losing ad
+  campaign should stop; owners, marketing deciders and authorized agents
+  inside a run open it, a "Devam et" holds the campaign back 14 days, and
+  Paperclip never changes anything in an ad panel. A Paperclip campaign gets a
+  "Para" tab (its cost from manual entries, agent cost and linked ad spend
+  against its revenue) and the marketing room a "Para" tab; Bütçe shows what
+  each approved budget request expected against what happened. Agents still
+  never carry a number, never map campaigns and never answer a card.
+- **Phase 3: month close, cash view, beyond 60 days (2026-11-29).** The
+  owner closes a past month once its checklist passes (every connected
+  source's owed days, the recurring invoices entered or dismissed, the store
+  payout reports, the in-app ad income final) and the month before is closed;
+  the close books store-report differences, turns the month's rows "Kesin"
+  and locks the month. A company month lock makes every ledger writer
+  (provider batches, manual entries and voids, exchange rates, area and
+  campaign moves) wait for a close or see it, and a later correction to a
+  closed month lands in the first open month as a prior-period adjustment;
+  only the newest closed month reopens, and a reopen folds those adjustments
+  back. The cash view (owner only) projects a month's bank balance from the
+  balance the owner types: store payouts 34 days after a month's end, in-app
+  ad payouts on day 21 two months later, the marketing plan and the costs
+  of the month before (never a month that has not ended), under the
+  approved budgets or the waiting proposals. The returns
+  beyond 60 days show measured and forecast returns at 120 to 365 days and a
+  dashed 12-month expectation that never replaces the 60-day verdict; owners,
+  marketing deciders and authorized agents read them. The daily Adapty pull
+  also reads cohorts older than 120 days; a failed read there never changes
+  the source's status. Agents never close a month, type a balance or read
+  the cash view.
+
+Everything stays company-scoped and every change writes an activity entry
+without amounts or names. See [Finance](business-finance.md) §1.3 for the hard
+rules, §5 for permissions and §6 for the API.

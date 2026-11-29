@@ -1,0 +1,117 @@
+{
+  "myDecisions": {
+    "title": "My decisions",
+    "navLabel": "My decisions: all companies",
+    "subtitle": "Every decision waiting for you in every company you belong to, in one list. Answer the simple ones without switching company; your answer is recorded in the company the decision belongs to.",
+    "refreshNote": "Refreshes every minute",
+    "loadError": "Couldn't load the decisions.",
+    "refreshError": "Couldn't refresh the list; this is the last one read.",
+    "backToMine": "Back to my list",
+    "tiles": {
+      "label": "Summary",
+      "waiting": "Waiting decisions",
+      "waitingNote_one": "in {{count}} company",
+      "waitingNote_other": "in {{count}} companies",
+      "waitingNone": "None in any company",
+      "due": "Due today or past due",
+      "dueOverdue_one": "{{count}} decision is past due",
+      "dueOverdue_other": "{{count}} decisions are past due",
+      "dueToday": "Waiting for an answer today",
+      "dueNone": "Nothing due",
+      "oldest": "Waiting longest",
+      "oldestNone": "Nothing waiting",
+      "work": "Work waiting on these",
+      "workNote": "Agents carry on once you answer"
+    },
+    "filters": {
+      "label": "Filters",
+      "person": "Whose decisions",
+      "me": "Me",
+      "personNote": "You see someone else's list only in companies you own.",
+      "company": "Company",
+      "allCompanies": "All",
+      "view": "View",
+      "byCompany": "By company",
+      "byUrgency": "By urgency",
+      "byCompanyNote": "The company with the most pressing decision first.",
+      "byUrgencyNote": "One list: past due and due today first, then the longest waiting."
+    },
+    "group": {
+      "meta_one": "{{count}} decision waiting · oldest {{age}}",
+      "meta_other": "{{count}} decisions waiting · oldest {{age}}",
+      "allCompanies": "All companies",
+      "urgencyMeta_one": "{{count}} decision · due first, then the longest waiting",
+      "urgencyMeta_other": "{{count}} decisions · due first, then the longest waiting",
+      "openCenter": "Open the company's decision center"
+    },
+    "age": {
+      "minute_one": "{{count}} minute",
+      "minute_other": "{{count}} minutes",
+      "hour_one": "{{count}} hour",
+      "hour_other": "{{count}} hours",
+      "day_one": "{{count}} day",
+      "day_other": "{{count}} days"
+    },
+    "waited": {
+      "minute_one": "Waiting {{count}} minute",
+      "minute_other": "Waiting {{count}} minutes",
+      "hour_one": "Waiting {{count}} hour",
+      "hour_other": "Waiting {{count}} hours",
+      "day_one": "Waiting {{count}} day",
+      "day_other": "Waiting {{count}} days"
+    },
+    "row": {
+      "waitingTasks_one": "{{count}} task waits on it",
+      "waitingTasks_other": "{{count}} tasks wait on it",
+      "open": "Open",
+      "close": "Close",
+      "openCard": "Open card",
+      "openFull": "Open the full card in the company's decision center",
+      "savesTo": "Your answer is recorded in {{company}}.",
+      "savedTo": "Recorded in {{company}}",
+      "needsFull": "This decision has steps, items or needs a note; answer it on the full card.",
+      "readOnly": "This decision isn't yours; open the card to answer it."
+    },
+    "other": {
+      "title_one": "Waiting for {{name}} · {{count}} decision",
+      "title_other": "Waiting for {{name}} · {{count}} decisions",
+      "note": "These decisions aren't yours. To answer one as the owner, open its card in the company's decision center.",
+      "someone": "This person"
+    },
+    "rail": {
+      "label": "Companies and rules",
+      "companies": "Company by company",
+      "companySub": "oldest {{age}}",
+      "companySubUrgent_one": "oldest {{age}} · {{count}} urgent",
+      "companySubUrgent_other": "oldest {{age}} · {{count}} urgent",
+      "companyNone": "No decisions waiting",
+      "sameCounts": "The same counts show in the company menu and on the phone.",
+      "how": "How it works",
+      "rule1": "Only companies you belong to show. Each company's own privacy rules apply here too.",
+      "rule2": "Your answer is recorded in the company the decision belongs to; its activity log stays there.",
+      "rule3": "No need to switch company. Decisions with steps, items or a note open their full card in the company's decision center.",
+      "rule4": "Order: past due and due today first, then the longest waiting.",
+      "rule5": "The counts are the same in the company menu, the side menu and on the phone; they refresh every minute."
+    },
+    "empty": {
+      "allDoneTitle": "All done",
+      "allDoneText": "No decisions wait for you in any company.",
+      "companyDoneText": "No decisions wait for you in this company.",
+      "otherDoneText": "No decisions wait for {{name}}."
+    },
+    "menu": {
+      "allRowSub_one": "Decisions waiting in {{count}} company",
+      "allRowSub_other": "Decisions waiting in {{count}} companies",
+      "allRowNone": "No decisions waiting",
+      "companyLine_one": "{{count}} decision",
+      "companyLine_other": "{{count}} decisions",
+      "companyLineUrgent_one": "{{count}} decision · {{urgent}} urgent",
+      "companyLineUrgent_other": "{{count}} decisions · {{urgent}} urgent",
+      "badgeNoun_one": "decision waiting",
+      "badgeNoun_other": "decisions waiting"
+    },
+    "toast": {
+      "answered": "{{outcome}} · recorded in {{company}}"
+    }
+  }
+}

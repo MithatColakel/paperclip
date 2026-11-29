@@ -12,6 +12,7 @@ import type {
   DepartmentSummary,
   DepartmentsResponse,
 } from "@paperclipai/shared";
+import { ApiError } from "../../../api/client";
 import { i18n } from "../../../i18n";
 import { DecisionCenter } from "../../../pages/departments/DecisionCenter";
 
@@ -46,6 +47,9 @@ vi.mock("@/context/CompanyContext", () => ({
 vi.mock("./DecisionInteractionAnswer", () => ({
   DecisionInteractionAnswer: () => <p>resolver</p>,
 }));
+// Fork (finance): a finance card asks for its money block; here every card has none (404 draws nothing).
+const financeApi = vi.hoisted(() => ({ decisionLink: vi.fn() }));
+vi.mock("@/api/business-finance", () => ({ businessFinanceApi: financeApi }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -229,6 +233,7 @@ describe("DecisionCenter page", () => {
     departmentsApi.list.mockReset().mockResolvedValue(departments);
     departmentsApi.decisionCenter.mockReset().mockResolvedValue(center);
     issuesApi.acceptInteraction.mockReset().mockResolvedValue({});
+    financeApi.decisionLink.mockReset().mockRejectedValue(new ApiError("Not found", 404, { error: "Not found" }));
     pushToast.mockReset();
   });
 
@@ -253,6 +258,50 @@ describe("DecisionCenter page", () => {
     expect(questions()).toEqual(["Soru a?", "Soru b?", "Soru c?"]);
     // The owner answering a marketing card sees the note.
     expect(container.textContent).toContain("Sahip olarak cevaplıyorsun");
+  });
+
+  // Fork (finance, decision 6 of the phase-2 integration).
+  it("groups the finance cards that go to the owners under 'Sahip kararları' in the list, the rail and the room filter", async () => {
+    const ownerCard = (id: string, category: "budget" | "access_security", hours: number) =>
+      decision(id, {
+        department: null,
+        category,
+        deciders: [{ userId: "owner-1", name: "Sahip" }],
+        deadlineAt: new Date(Date.now() + hours * 60 * 60 * 1000).toISOString(),
+      });
+    departmentsApi.decisionCenter.mockResolvedValue({
+      ...center,
+      items: [
+        ...items,
+        ownerCard("butce", "budget", 2),
+        ownerCard("baglanti", "access_security", 4),
+        decision("serbest", { routeId: null, department: null, category: null }),
+      ],
+      counts: { mine: 5, all: 6, byDepartment: { teknoloji: 2, pazarlama: 1 }, unrouted: 3 },
+    });
+    await renderPage(`/decision-center?room=_owners`);
+    expect(questions()).toEqual(["Soru butce?", "Soru baglanti?"]);
+    // Each card names the owner, never "Odaya yönlenmemiş".
+    for (const card of container.querySelectorAll("article")) {
+      expect(card.textContent).toContain("Şirket sahibi");
+      expect(card.textContent).not.toContain("Odaya yönlenmemiş");
+    }
+    const railRows = () => [...(container.querySelector("aside")?.querySelectorAll("button[aria-pressed]") ?? [])].map((entry) => entry.textContent);
+    await waitFor(() => expect(railRows()).toContain("Sahip kararlarıŞirket sahibi2"));
+    expect(railRows()).toContain("Odaya yönlenmemiş1");
+    const roomSelect = [...container.querySelectorAll("select")].find((entry) => [...entry.options].some((option) => option.value === "teknoloji"));
+    expect(roomSelect?.value).toBe("_owners");
+    expect([...(roomSelect?.options ?? [])].map((option) => option.textContent)).toEqual([
+      "Tümü",
+      "Teknoloji",
+      "Pazarlama",
+      "Sahip kararları",
+      "Odaya yönlenmemiş",
+    ]);
+    // The card that no room got stays under "Odaya yönlenmemiş".
+    await act(async () => buttonText("Odaya yönlenmemiş").click());
+    expect(location).toBe("/decision-center?room=_none&tab=all");
+    expect(questions()).toEqual(["Soru serbest?"]);
   });
 
   it("opens filtered from a room page link, with the room's powers", async () => {

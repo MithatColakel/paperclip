@@ -1,0 +1,1193 @@
+{
+ "_fixture": "synthetic: hand-written variants of the Adapty answer shapes that the provider must refuse or read (doc/business-finance.md §8.8.4). Made-up numbers; not an Adapty response and not from any real app.",
+ "timeZone": "Europe/Istanbul",
+ "window": {
+  "from": "2026-11-26",
+  "to": "2026-11-26"
+ },
+ "countryRevenue": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 100
+       }
+      ]
+     }
+    ],
+    "value": 100,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 85
+       }
+      ]
+     }
+    ],
+    "value": 85,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 80
+       }
+      ]
+     }
+    ],
+    "value": 80,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "legacySegments": {
+  "data": {
+   "revenue": {
+    "value": 100,
+    "data": [
+     {
+      "segment": "renewal",
+      "data": [
+       {
+        "date": "2026-11-26",
+        "value": 100
+       }
+      ]
+     }
+    ]
+   },
+   "proceeds": {
+    "value": 85,
+    "data": [
+     {
+      "segment": "renewal",
+      "data": [
+       {
+        "date": "2026-11-26",
+        "value": 85
+       }
+      ]
+     }
+    ]
+   },
+   "net_revenue": {
+    "value": 80,
+    "data": [
+     {
+      "segment": "renewal",
+      "data": [
+       {
+        "date": "2026-11-26",
+        "value": 80
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "utcDayStart": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0000",
+        "y": 100
+       }
+      ]
+     }
+    ],
+    "value": 100,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0000",
+        "y": 85
+       }
+      ]
+     }
+    ],
+    "value": 85,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0000",
+        "y": 80
+       }
+      ]
+     }
+    ],
+    "value": 80,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "noonStamp": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T12:00:00+0300",
+        "y": 100
+       }
+      ]
+     }
+    ],
+    "value": 100,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T12:00:00+0300",
+        "y": 85
+       }
+      ]
+     }
+    ],
+    "value": 85,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T12:00:00+0300",
+        "y": 80
+       }
+      ]
+     }
+    ],
+    "value": 80,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "pointWithoutNumber": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300"
+       }
+      ]
+     }
+    ],
+    "value": 100,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300"
+       }
+      ]
+     }
+    ],
+    "value": 85,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300"
+       }
+      ]
+     }
+    ],
+    "value": 80,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "pointOutsideWindow": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-25T00:00:00+0300",
+        "y": 100
+       }
+      ]
+     }
+    ],
+    "value": 100,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-25T00:00:00+0300",
+        "y": 85
+       }
+      ]
+     }
+    ],
+    "value": 85,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-25T00:00:00+0300",
+        "y": 80
+       }
+      ]
+     }
+    ],
+    "value": 80,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "pointWithValueKey": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "value": 100
+       }
+      ]
+     }
+    ],
+    "value": 100,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "value": 85
+       }
+      ]
+     }
+    ],
+    "value": 85,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "value": 80
+       }
+      ]
+     }
+    ],
+    "value": 80,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "netAboveProceeds": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 100
+       }
+      ]
+     }
+    ],
+    "value": 100,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 85
+       }
+      ]
+     }
+    ],
+    "value": 85,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 90
+       }
+      ]
+     }
+    ],
+    "value": 90,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "proceedsAboveRevenue": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 100
+       }
+      ]
+     }
+    ],
+    "value": 100,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 120
+       }
+      ]
+     }
+    ],
+    "value": 120,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "US",
+      "title": "United States",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 100
+       }
+      ]
+     }
+    ],
+    "value": 100,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "twoTotals": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 1
+       }
+      ]
+     },
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 1
+       }
+      ]
+     }
+    ],
+    "value": 2,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 1
+       }
+      ]
+     },
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 1
+       }
+      ]
+     }
+    ],
+    "value": 2,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 1
+       }
+      ]
+     },
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 1
+       }
+      ]
+     }
+    ],
+    "value": 2,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "countsNotUnderCommon": {
+  "data": {
+   "subscriptions_active": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 1240
+       }
+      ]
+     }
+    ],
+    "value": 1240,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "common",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Count",
+    "is_json": true,
+    "unit": null,
+    "recommended_period": null
+   }
+  }
+ },
+ "activeValueIsNotLastDay": {
+  "data": {
+   "common": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": 1240
+       }
+      ]
+     }
+    ],
+    "value": 1239,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "common",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Count",
+    "is_json": true,
+    "unit": null,
+    "recommended_period": null
+   }
+  }
+ },
+ "negativeRefund": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": 1,
+      "title": "Activation",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": -5
+       }
+      ]
+     },
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": -5
+       }
+      ]
+     }
+    ],
+    "value": -5,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": 1,
+      "title": "Activation",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": -5
+       }
+      ]
+     },
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": -5
+       }
+      ]
+     }
+    ],
+    "value": -5,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": 1,
+      "title": "Activation",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": -5
+       }
+      ]
+     },
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-26T00:00:00+0300",
+        "y": -5
+       }
+      ]
+     }
+    ],
+    "value": -5,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "dayRevenue": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-27T00:00:00+0300",
+        "y": 350
+       }
+      ]
+     }
+    ],
+    "value": 350,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-27T00:00:00+0300",
+        "y": 297.5
+       }
+      ]
+     }
+    ],
+    "value": 297.5,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-27T00:00:00+0300",
+        "y": 245
+       }
+      ]
+     }
+    ],
+    "value": 245,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ },
+ "dayRefunds": {
+  "data": {
+   "revenue": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-27T00:00:00+0300",
+        "y": 15
+       }
+      ]
+     }
+    ],
+    "value": 15,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "proceeds": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-27T00:00:00+0300",
+        "y": 12.75
+       }
+      ]
+     }
+    ],
+    "value": 12.75,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "proceeds",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Proceeds",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   },
+   "net_revenue": {
+    "data": [
+     {
+      "type": "total",
+      "title": "Total",
+      "values": [
+       {
+        "x": "2026-11-27T00:00:00+0300",
+        "y": 10.5
+       }
+      ]
+     }
+    ],
+    "value": 10.5,
+    "value_from": null,
+    "value_to": null,
+    "compare_value_from": null,
+    "compare_value_to": null,
+    "title": "net_revenue",
+    "type": "multi",
+    "default_aggregation": "sum",
+    "description": "<div>synthetic description</div>",
+    "metric_name": "Net revenue",
+    "is_json": true,
+    "unit": "USD",
+    "recommended_period": null
+   }
+  }
+ }
+}

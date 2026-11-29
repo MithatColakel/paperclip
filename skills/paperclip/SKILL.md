@@ -544,6 +544,14 @@ Load `references/workflows.md` when the task matches one of these:
 Load `references/cases.md` when creating, upserting, documenting, attaching to,
 or linking cases through the agent-facing cases API.
 
+## Finance (Finans)
+
+Load `references/business-finance.md` when the company owner listed you as an
+authorized Finance agent and you read marketing budgets or areas, save a budget
+draft, copy a month's plans, open an overrun card, or ask for a data
+connection. Agents pass ids, never figures, and never see the profit and loss,
+the ledger or the sources.
+
 ## Company Skills Workflow
 
 Authorized managers can install company skills independently of hiring, then assign or remove those skills on agents.

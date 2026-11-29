@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Check,
+  CheckCheck,
   ChevronsUpDown,
   GripVertical,
   LogOut,
@@ -20,7 +21,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { hidesCompanyPage, type Company } from "@paperclipai/shared";
+import { hidesCompanyPage, type Company, type MyDecisionCompanyCount } from "@paperclipai/shared";
 import { Link, useLocation, useNavigate } from "@/lib/router";
 import { authApi } from "@/api/auth";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,11 @@ import { FlyoutHeader, FlyoutOptions } from "./ui/flyout";
 import { PluginOrganizationSwitcher } from "./PluginOrganizationSwitcher";
 // Fork (UI tour A1): switching company opens Bina inside the fork shell.
 import { useForkHomePath } from "@/lib/fork-home";
+// Fork (Kararlarım): inside the fork shell, each company shows the decisions waiting for the person there,
+// and a first row opens every company's decisions together.
+import { useMyDecisionCounts } from "@/hooks/useMyDecisionCounts";
+import { useForkTranslation } from "@/i18n";
+import { MY_DECISIONS_PATH } from "./departments/decisions/my-decisions-model";
 
 interface SidebarCompanyMenuProps {
   open?: boolean;
@@ -77,12 +83,16 @@ function SortableCompanyItem({
   isEditing,
   isSelected,
   onSelect,
+  pending = null,
 }: {
   company: Company;
   isEditing: boolean;
   isSelected: boolean;
   onSelect: (company: Company) => void;
+  /** Fork (Kararlarım): the decisions waiting for the person in this company; null outside the fork shell. */
+  pending?: MyDecisionCompanyCount | null;
 }) {
+  const { t } = useForkTranslation();
   const {
     attributes,
     listeners,
@@ -122,10 +132,25 @@ function SortableCompanyItem({
         </TruncatedText>
         {isEditing ? null : (
           <TruncatedText className="block truncate text-(length:--text-nano) leading-(--organization-popover-prefix-line-height) text-muted-foreground">
-            {company.issuePrefix}
+            {pending && pending.mine > 0
+              ? `${company.issuePrefix} · ${
+                  pending.urgent > 0
+                    ? t("myDecisions.menu.companyLineUrgent", { count: pending.mine, urgent: pending.urgent })
+                    : t("myDecisions.menu.companyLine", { count: pending.mine })
+                }`
+              : company.issuePrefix}
           </TruncatedText>
         )}
       </span>
+      {!isEditing && pending && pending.mine > 0 ? (
+        <span
+          aria-hidden="true"
+          data-slot="company-pending-count"
+          className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-muted px-1.5 text-(length:--text-nano) font-semibold text-foreground"
+        >
+          {pending.mine}
+        </span>
+      ) : null}
       {isEditing ? (
         <button
           type="button"
@@ -170,6 +195,8 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange, showChevron = 
   const navigate = useNavigate();
   // Fork (UI tour A1): "/dashboard" outside the fork shell, Bina inside it.
   const forkHomePath = useForkHomePath();
+  const { t } = useForkTranslation();
+  const myDecisions = useMyDecisionCounts();
   const open = controlledOpen ?? internalOpen;
   const setOpen = onOpenChange ?? setInternalOpen;
   const sensors = useSensors(
@@ -321,6 +348,48 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange, showChevron = 
             {isEditingOrder ? "Done" : "Edit"}
           </button>
         </FlyoutHeader>
+        {myDecisions.active ? (
+          <FlyoutOptions className="flex flex-col gap-0.5 border-b border-border px-2.5 pb-2 pt-1">
+            <DropdownMenuItem
+              asChild
+              disabled={isEditingOrder}
+              // Taller than a company row when the name needs two lines, instead of cutting it.
+              className={cn(ORGANIZATION_ROW_CLASS, "h-auto min-h-(--organization-popover-company-row-height) py-1.5")}
+            >
+              <Link
+                to={MY_DECISIONS_PATH}
+                data-slot="company-menu-my-decisions"
+                onClick={(event) => {
+                  if (isEditingOrder) {
+                    event.preventDefault();
+                    return;
+                  }
+                  closeNavigationChrome();
+                }}
+              >
+                <span className="flex size-(--organization-popover-avatar-size) shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                  <CheckCheck className="size-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block line-clamp-2 whitespace-normal break-words font-medium leading-(--organization-popover-name-line-height)">
+                    {t("myDecisions.navLabel")}
+                  </span>
+                  <TruncatedText className="block truncate text-(length:--text-nano) leading-(--organization-popover-prefix-line-height) text-muted-foreground">
+                    {myDecisions.companiesWithWork > 0
+                      ? t("myDecisions.menu.allRowSub", { count: myDecisions.companiesWithWork })
+                      : t("myDecisions.menu.allRowNone")}
+                  </TruncatedText>
+                </span>
+                {myDecisions.total > 0 ? (
+                  <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-foreground px-1.5 text-(length:--text-nano) font-semibold text-background">
+                    <span aria-hidden="true">{myDecisions.total}</span>
+                    <span className="sr-only">{`${myDecisions.total} ${t("myDecisions.menu.badgeNoun", { count: myDecisions.total })}`}</span>
+                  </span>
+                ) : null}
+              </Link>
+            </DropdownMenuItem>
+          </FlyoutOptions>
+        ) : null}
         <FlyoutOptions className="flex max-h-96 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2 pt-1">
           <DndContext
             sensors={sensors}
@@ -338,6 +407,7 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange, showChevron = 
                   isEditing={isEditingOrder}
                   isSelected={company.id === selectedCompany?.id}
                   onSelect={selectCompany}
+                  pending={myDecisions.active ? myDecisions.byCompany[company.id] ?? null : null}
                 />
               ))}
             </SortableContext>

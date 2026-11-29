@@ -4,6 +4,8 @@ import {
   type DecisionCenterItem,
   type DepartmentSummary,
 } from "@paperclipai/shared";
+// Fork (finance): finance cards that go to the company's owners form a group of their own (decision 6, phase 2).
+import { financeCardForOwners } from "../finance/history-model";
 
 /**
  * Karar merkezi list (fork, UI tour B3): tabs, filters and order, kept in the
@@ -29,6 +31,29 @@ export type DecisionSort = (typeof DECISION_SORTS)[number];
 
 /** Filter value for cards no room got (`room=_none`) or that have no type (`type=_none`); room keys never start with "_". */
 export const NO_VALUE = "_none";
+
+/**
+ * Fork (finance, decision 6 of the phase-2 integration): the room filter's value (`room=_owners`) for the finance cards
+ * that go to the company's owners: budget, overrun and connection cards, and a stop card while no room decides
+ * marketing. Their route names no room, so without this group they would read "Odaya yönlenmemiş"; they read
+ * "Sahip kararları" in the list, the rail and the room filter.
+ */
+export const OWNERS_VALUE = "_owners";
+
+/** The room filter's key of a card: its room, the owners' group for a finance card sent to the owners, else NO_VALUE. */
+export function decisionRoomKey(item: DecisionCenterItem): string {
+  if (item.department) return item.department.key;
+  // Fork (finance, decision 6): the owners' finance cards are not "no room".
+  return financeCardForOwners(item) ? OWNERS_VALUE : NO_VALUE;
+}
+
+/**
+ * Fork (finance, decision 6): how many cards of the whole list are finance cards for the owners. The server counts them
+ * in `counts.unrouted` (no room); the rail lists them as "Sahip kararları" and leaves the rest as "Odaya yönlenmemiş".
+ */
+export function ownerFinanceCardCount(items: readonly DecisionCenterItem[]): number {
+  return items.filter((item) => decisionRoomKey(item) === OWNERS_VALUE).length;
+}
 
 export interface DecisionListQuery {
   tab: DecisionListTab;
@@ -104,7 +129,8 @@ export function filterDecisions(
 ): DecisionCenterItem[] {
   return items.filter((item) => {
     if (query.room !== null) {
-      const roomKey = item.department?.key ?? NO_VALUE;
+      // Fork (finance, decision 6): the owners' finance cards answer to OWNERS_VALUE, not NO_VALUE.
+      const roomKey = decisionRoomKey(item);
       if (roomKey !== query.room) return false;
     }
     if (query.type !== null && (item.category ?? NO_VALUE) !== query.type) return false;
@@ -170,14 +196,15 @@ export function todayCounts(items: readonly DecisionCenterItem[], now: Date): De
 
 export interface DecisionRoomOption {
   value: string;
-  /** A room's name; null for NO_VALUE ("Odaya yönlenmemiş"). */
+  /** A room's name; null for NO_VALUE ("Odaya yönlenmemiş") and, fork (finance), OWNERS_VALUE ("Sahip kararları"). */
   name: string | null;
 }
 
 /**
  * The room filter's choices: the company's open rooms in their order, then
- * "no room" when a card has none, and a room the address names that is no
- * longer listed (so a stale link still shows what is filtered).
+ * the owners' finance cards (fork, finance decision 6), then "no room" when a
+ * card has none, and a room the address names that is no longer listed (so a
+ * stale link still shows what is filtered).
  */
 export function roomOptions(
   departments: readonly Pick<DepartmentSummary, "key" | "name" | "archivedAt">[],
@@ -194,7 +221,12 @@ export function roomOptions(
       options.push({ value: item.department.key, name: item.department.name });
     }
   }
-  if (items.some((item) => !item.department) || selected === NO_VALUE) {
+  // Fork (finance, decision 6): finance cards that go to the owners are a choice of their own, not "no room".
+  if (items.some((item) => decisionRoomKey(item) === OWNERS_VALUE) || selected === OWNERS_VALUE) {
+    options.push({ value: OWNERS_VALUE, name: null });
+    known.add(OWNERS_VALUE);
+  }
+  if (items.some((item) => decisionRoomKey(item) === NO_VALUE) || selected === NO_VALUE) {
     options.push({ value: NO_VALUE, name: null });
     known.add(NO_VALUE);
   }
@@ -228,7 +260,8 @@ export function roomPowersFor(
   departments: readonly Pick<DepartmentSummary, "key" | "name" | "categories" | "standingRules" | "archivedAt">[],
   room: string | null,
 ): RoomPowers | null {
-  if (room === null || room === NO_VALUE) return null;
+  // Fork (finance, decision 6): the owners' group is not a room and has no powers to show.
+  if (room === null || room === NO_VALUE || room === OWNERS_VALUE) return null;
   const department = departments.find((entry) => entry.key === room);
   if (!department) return null;
   return {

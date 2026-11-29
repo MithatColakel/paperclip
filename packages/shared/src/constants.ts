@@ -366,6 +366,11 @@ export const ISSUE_ORIGIN_KINDS = [
   TASK_WATCHDOG_PRODUCT_BUG_ORIGIN_KIND,
   ONBOARDING_FIRST_TASK_ORIGIN_KIND,
   "chat_channel",
+  // Fork (finance): Finans › Kaynaklar device setup and re-check tasks (origin id = the setup id).
+  "business_finance_device_setup",
+  "business_finance_device_recheck",
+  // Fork (finance): the unassigned host task of a finance decision card (origin id = the decision link id).
+  "business_finance_card",
 ] as const;
 export type BuiltInIssueOriginKind = (typeof ISSUE_ORIGIN_KINDS)[number];
 export type PluginIssueOriginKind = `plugin:${string}`;

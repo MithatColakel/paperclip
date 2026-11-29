@@ -1,6 +1,9 @@
 import { loginCleanupSchedule } from "./services/login-cleanup-state.js";
 import { decisionRoutingService } from "./services/departments/index.js";
 import { registerLoginCleanupWork } from "./services/login-cleanup-work.js";
+// Fork (finance): the daily server pull of finance data sources (doc/business-finance.md §8.3).
+import { businessFinancePullService } from "./services/business-finance/pull-service.js";
+import { registerBusinessFinancePullWork } from "./services/business-finance/pull-work.js";
 import { timeStartupRecovery } from "./startup-recovery-timing.js";
 import { skillSourceSyncService } from "./services/skill-source-sync.js";
 import {
@@ -1377,6 +1380,8 @@ async function startServerWithDatabaseTeardown(
   const accountingWorker = registerCostAccountingWork(db, deliveryWork, accountingHeartbeat.reconcileCostAccounting);
   server.on("close", accountingWorker.stop);
   skillSourceSync.start(deliveryWork);
+  // Fork (finance): each connected server-pull source is pulled at its own stored deadline; not awaited (§8.3).
+  registerBusinessFinancePullWork(deliveryWork, businessFinancePullService(db as any));
   const caseHandoffDeliveries = caseHandoffDeliveryService(db as any, { heartbeat: environmentLeaseCleanupHeartbeat });
   deliveryWork.register(DELIVERY_QUEUES.caseHandoffs, {
     retryMs: 5_000,

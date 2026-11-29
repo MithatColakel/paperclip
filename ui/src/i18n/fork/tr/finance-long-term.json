@@ -1,0 +1,103 @@
+{
+  "financeLongTerm": {
+    "title": "60 günden sonrası",
+    "crumb": "60 günden sonrası",
+    "intro": "60 günlük hüküm kısa vadeyi gösterir. Yıllık yenilemeler ve uzun süren abonelikler sonradan gelir. Bu sayfadaki 12 ay rakamları ve ölçülmemiş her rakam tahmindir.",
+    "reads": {
+      "title": "Bazı kaynakların 60 günden sonraki okumaları eksik",
+      "source": {
+        "plain": "Adapty",
+        "named": "Adapty · {{name}}",
+        "hidden": "Adapty · görme iznin olmayan bir ürün"
+      },
+      "unverified": "{{source}}: doğrulanmadı. 60 günden sonrası bu kaynaktan henüz başarıyla okunmadı; 4, 6, 9 ve 12 ay değerleri eksik olabilir.",
+      "failedOn": "{{source}}: okunamadı. Son deneme {{day}} tarihinde başarısız oldu. {{reason}}",
+      "failed": "{{source}}: okunamadı. {{reason}}",
+      "lastRead": "4–12 ay değerleri {{day}} tarihindeki son başarılı okumaya dayanıyor.",
+      "neverRead": "Bu kaynaktan henüz başarılı bir okuma yok; 4–12 ay değerleri eksik olabilir.",
+      "scope": "Bu durum yalnız bu sayfayı etkiler: günlük rakamlar, kaynağın Kaynaklar'daki durumu ve sonraki çekim değişmez."
+    },
+    "back": "Getiri'ye dön",
+    "loadError": "60 günden sonrası okunamadı",
+    "link": "60 günden sonrası",
+    "table": {
+      "title": "Her 1 $, zamanla",
+      "sub": "Bir satırı seç; ayrıntısı aşağıda açılır. Her rakam, harcanan 1 $ için o süreye dek gelen geliri gösterir.",
+      "campaign": "Reklam kampanyası",
+      "d60": "60 gün (ölçülen)",
+      "m6": "6 ay",
+      "m12": "12 ay (tahmini)",
+      "verdict60": "60 günlük hüküm",
+      "expected12": "12 ayda beklenen",
+      "select": "{{name}} kampanyasını seç",
+      "measured": "ölçülen",
+      "estimated": "tahmini",
+      "historyShort": "En az {{months}} aylık geçmiş gerekir",
+      "legendSolid": "Dolu etiket: 60 günlük ölçümle verilen hüküm",
+      "legendDashed": "Kesik çizgili etiket: tahmine dayanan beklenti",
+      "emptyTitle": "Bu ay 60 günden sonrası gösterilecek reklam kampanyası yok",
+      "emptyText": "Uzun vade, reklam kampanyalarının 60 günlük ölçümüyle başlar; ölçülecek kampanya olunca burada görünür.",
+      "noRatio60": "60 günlük değer yok",
+      "noMultiplier": "12 aya varan kuşak yok"
+    },
+    "expected": {
+      "noForecast": "Tahmin yok",
+      "changed": {
+        "profitable": "Kârlı olması bekleniyor",
+        "borderline": "Sınırda olması bekleniyor",
+        "losing": "Zararda olması bekleniyor",
+        "early": "Erken"
+      }
+    },
+    "detail": {
+      "label": "Seçili reklam kampanyası",
+      "verdict60": "60 günlük hüküm",
+      "expected12": "12 ayda beklenen",
+      "chartTitle": "Her 1 $ zamanla ne kadar geri geliyor?",
+      "legendMeasured": "ölçülen",
+      "legendEstimated": "tahmini",
+      "legendLine": "Hedef: {{line}} (harcama geri döndü)",
+      "chartLabel": "{{name}}, harcanan her 1 $ için gelen: {{values}}. Hedef {{line}}.",
+      "chartPoint": "{{age}} {{value}} ({{kind}})",
+      "measured": "ölçülen",
+      "estimated": "tahmini",
+      "noForecast": "tahmin yok",
+      "notMeasured": "ölçülmedi",
+      "age60": "60 gün",
+      "ageMonths": "{{months}} ay",
+      "earlyTitle": "Henüz erken: tahmin yapılmaz",
+      "earlyText": "Kampanya yeni; 60 günlük ölçümü henüz yok. En az {{months}} aylık geçmişi olmayan kampanyada tahmin yapılmaz.",
+      "no60Title": "60 günlük ölçüm henüz yok",
+      "no60Text": "Bu kampanyanın harcaması henüz 60 günlük değere ulaşmadı; uzun vade 60 günlük ölçümle başlar. En az {{months}} aylık geçmişi olmayan kampanyada tahmin yapılmaz.",
+      "historyShortTitle": "Tahmin yapılmaz",
+      "historyShortText": "Bu kampanyanın en eski kuşağı {{days}} günden genç. En az {{months}} aylık geçmişi olmayan kampanyada tahmin yapılmaz; burada yalnız ölçülen rakamlar var.",
+      "story": {
+        "back60": "Harcama 60 günde dönüyor.",
+        "backLaterEstimated": "Harcama 60 günde dönmüyor ama tahmine göre {{months}}. ayda dönüyor.",
+        "backLaterMeasured": "Harcama 60 günde dönmedi ama {{months}}. ayda döndü.",
+        "neverEstimated": "Harcama 60 günde dönmüyor; tahmine göre 12 ayda da dönmüyor.",
+        "neverMeasured": "Harcama 60 günde dönmedi; 12 ayda da dönmedi.",
+        "notBack60": "Harcama 60 günde dönmüyor.",
+        "sixMonths": "6 ayda her 1 $ {{ratio}} getirdi.",
+        "twelveMeasured": "12 ayda her 1 $ {{ratio}} getirdi.",
+        "twelveEstimated": "Tahmine göre 12 ayda her 1 $ {{ratio}} getiriyor.",
+        "twelveEstimatedShort": "12 ayda her 1 $ {{ratio}} getiriyor.",
+        "brand": "Dikkat: bu abonelerin bir kısmı reklam olmasa da gelirdi.",
+        "expectedAfterMeasured": "Bugünkü 60 günlük değerle 12 ayda her 1 $ için {{ratio}} bekleniyor."
+      },
+      "historyDays": "Kampanyanın ilk harcaması {{history}} gün önceydi.",
+      "noMultiplierTitle": "Tahmin yapılamadı",
+      "noMultiplierText": "Bu kampanyanın da ürününün de 12 aya varmış kuşağı yok; burada yalnız ölçülen rakamlar var.",
+      "fromProduct": "Bu kampanyanın o yaşa varmış kuşağı olmadığından tahmin, ürünün bütün kuşaklarına dayanıyor."
+    },
+    "method": {
+      "title": "Tahmin nasıl yapılır",
+      "history": "Aynı kampanyanın eski kuşaklarının 60 günden sonraki gelirine bakılır. En az {{months}} aylık geçmişi olmayan kampanyada tahmin yapılmaz.",
+      "fallback": "Kampanyanın o yaşa varmış eski kuşağı yoksa aynı ürünün bütün kuşaklarına bakılır. Yıllık yenilemeler ayrıca hesaplanmaz; 12 ay tahmini, eski kuşakların 12 ayda getirdiğine dayanır.",
+      "decision": "Tahmini rakamlar kararı tek başına belirlemez; hüküm 60 günlük ölçümle verilir."
+    },
+    "phase3": {
+      "openCash": "Nakit görünümünü aç"
+    }
+  }
+}

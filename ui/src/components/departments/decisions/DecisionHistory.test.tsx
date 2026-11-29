@@ -184,6 +184,26 @@ describe("DecisionHistory", () => {
     expect(askButtons[0]).toBe("Oda yöneticisine sor Teknoloji Yöneticisi");
   });
 
+  // Fork (finance, decision 6 of the phase-2 integration).
+  it("names the company owner on a finance decision that went to the owners, not 'Odaya yönlenmemiş'", async () => {
+    departmentsApi.decisionHistory.mockResolvedValue(
+      response([
+        row("budget", { room: null, category: "budget", roomLead: null }),
+        row("plain", { room: null, category: null, roomLead: null }),
+      ]),
+    );
+    await render();
+    await waitFor(() => expect(container.textContent).toContain("Soru budget?"));
+    const items = [...container.querySelectorAll(`[aria-label="Verdiğim kararlar"] li`)].filter((entry) => entry.querySelector("time"));
+    const budgetRow = items.find((entry) => entry.textContent?.includes("Soru budget?"));
+    const plainRow = items.find((entry) => entry.textContent?.includes("Soru plain?"));
+    expect(budgetRow?.textContent).toContain("Şirket sahibi");
+    expect(budgetRow?.textContent).toContain("Bütçe ve para");
+    expect(budgetRow?.textContent).not.toContain("Odaya yönlenmemiş");
+    // A decision that was not routed keeps its word.
+    expect(plainRow?.textContent).toContain("Odaya yönlenmemiş");
+  });
+
   it("follows up the default 30 days whatever window the list shows", async () => {
     departmentsApi.decisionHistory.mockImplementation(async (_companyId: string, days: number) =>
       days === 7

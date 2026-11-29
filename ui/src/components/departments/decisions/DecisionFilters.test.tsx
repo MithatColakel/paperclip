@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../../../i18n";
 import { DecisionFilters } from "./DecisionFilters";
-import { NO_VALUE, parseDecisionListQuery, type DecisionListQuery } from "./decision-list-model";
+import { NO_VALUE, OWNERS_VALUE, parseDecisionListQuery, type DecisionListQuery } from "./decision-list-model";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -89,6 +89,36 @@ describe("DecisionFilters", () => {
     const sort = selectLabelled(container, "Sırala");
     expect([...sort.options].map((option) => option.textContent)).toEqual(["Önce acil", "Önce eski"]);
     expect(sort.value).toBe("oldest");
+  });
+
+  // Fork (finance, decision 6 of the phase-2 integration).
+  it("names the owners' finance cards as their own room choice", async () => {
+    const onChange = vi.fn();
+    await act(async () => {
+      root.render(
+        <DecisionFilters
+          query={parseDecisionListQuery(new URLSearchParams(`room=${OWNERS_VALUE}`))}
+          rooms={[{ value: "pazarlama", name: "Pazarlama" }, { value: OWNERS_VALUE, name: null }, { value: NO_VALUE, name: null }]}
+          types={["budget"]}
+          onChange={onChange}
+        />,
+      );
+    });
+    const room = selectLabelled(container, "Oda");
+    expect([...room.options].map((option) => option.textContent)).toEqual(["Tümü", "Pazarlama", "Sahip kararları", "Odaya yönlenmemiş"]);
+    expect(room.value).toBe(OWNERS_VALUE);
+    await choose(room, NO_VALUE);
+    expect(onChange).toHaveBeenLastCalledWith({ room: NO_VALUE });
+    try {
+      await act(async () => {
+        await i18n.changeLanguage("en");
+      });
+      expect([...selectLabelled(container, "Room").options].map((option) => option.textContent)).toContain("Owner decisions");
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage("tr");
+      });
+    }
   });
 
   it("reports each change and clears all three filters at once", async () => {

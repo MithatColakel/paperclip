@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Sidebar } from "@/components/Sidebar";
 import { i18n } from "../../../i18n";
 import { ForkShellProvider } from "../../../lib/fork-home";
+import { financeAccess } from "../finance/finance-test-fixtures";
 import { ForkMenuModeRow } from "./ForkMenuModeRow";
 import { MENU_MODE_STORAGE_KEY } from "./menu-mode-store";
 
@@ -21,15 +22,21 @@ import { MENU_MODE_STORAGE_KEY } from "./menu-mode-store";
 const mocks = vi.hoisted(() => ({
   departmentsList: vi.fn(),
   decisionCenter: vi.fn(),
+  // Fork (Kararlarım): the cross-company count and the person's companies.
+  myDecisionCounts: vi.fn(),
+  companies: undefined as Array<{ id: string; issuePrefix: string; name: string; status: string }> | undefined,
   access: vi.fn(),
+  // Fork (finance): the menu's Finans access read (its rows are covered in finance/FinanceNav.test.tsx).
+  financeAccess: vi.fn(),
   experimental: vi.fn(),
   inboxBadge: { inbox: 3, failedRuns: 0 },
   sidebar: { isMobile: false, collapsed: false, peeking: false, setSidebarOpen: () => {} },
 }));
 
 vi.mock("@/api/departments", () => ({
-  departmentsApi: { list: mocks.departmentsList, decisionCenter: mocks.decisionCenter },
+  departmentsApi: { list: mocks.departmentsList, decisionCenter: mocks.decisionCenter, myDecisionCounts: mocks.myDecisionCounts },
 }));
+vi.mock("@/api/business-finance", () => ({ businessFinanceApi: { access: mocks.financeAccess } }));
 vi.mock("@/api/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/access")>()),
   accessApi: { getCurrentBoardAccess: mocks.access },
@@ -42,6 +49,7 @@ vi.mock("@/context/CompanyContext", () => ({
   useCompany: () => ({
     selectedCompanyId: "company-1",
     selectedCompany: { id: "company-1", issuePrefix: "TES", name: "Test" },
+    companies: mocks.companies,
   }),
 }));
 vi.mock("@/context/DialogContext", () => ({ useDialogActions: () => ({ openNewIssue: vi.fn() }) }));
@@ -89,6 +97,15 @@ vi.mock("@/components/SidebarRecentTasks", () => ({ SidebarRecentTasks: () => <d
 
 type Role = "owner" | "admin" | "decider" | "member";
 const USER: Record<Role, string> = { owner: "owner-1", admin: "admin-1", decider: "decider-1", member: "member-1" };
+
+/** Finans is off and the viewer has no Finans role: the menu shows none of its rows. */
+const FINANCE_OFF = financeAccess({
+  enabled: false,
+  role: "none",
+  tabs: [],
+  can: { setBudget: false, requestBudget: false, draftBudget: false, mapCampaigns: false, openOverrunCard: false, openStopCard: false },
+  counts: null,
+});
 
 function room(key: string, name: string, members: DepartmentSummary["members"]): DepartmentSummary {
   return {
@@ -192,6 +209,8 @@ describe("the fork's left menu", () => {
     mocks.departmentsList.mockReset();
     mocks.decisionCenter.mockReset();
     mocks.access.mockReset();
+    mocks.financeAccess.mockReset();
+    mocks.financeAccess.mockResolvedValue(FINANCE_OFF);
     mocks.experimental.mockReset();
     mocks.experimental.mockResolvedValue({ enableAgentChat: true });
     mocks.decisionCenter.mockResolvedValue({
@@ -202,6 +221,8 @@ describe("the fork's left menu", () => {
     });
     mocks.inboxBadge = { inbox: 3, failedRuns: 0 };
     mocks.sidebar = { isMobile: false, collapsed: false, peeking: false, setSidebarOpen: () => {} };
+    mocks.myDecisionCounts.mockReset();
+    mocks.companies = undefined;
     window.localStorage.removeItem(MENU_MODE_STORAGE_KEY);
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -310,9 +331,16 @@ describe("the fork's left menu", () => {
           <ForkMenuModeRow />
         </ForkShellProvider>,
       );
-      const full = [...container.querySelectorAll<HTMLButtonElement>('[data-testid="fork-menu-mode-row"] button')].find(
-        (button) => button.textContent === "Tam",
-      )!;
+      // The account menu row has its own observer of the access read, which can answer a tick after the menu's:
+      // wait for the row instead of reading it at once.
+      const modeButton = (label: string) =>
+        [...container.querySelectorAll<HTMLButtonElement>('[data-testid="fork-menu-mode-row"] button')].find(
+          (button) => button.textContent === label,
+        );
+      await act(async () => {
+        await vi.waitFor(() => expect(modeButton("Tam")).toBeDefined());
+      });
+      const full = modeButton("Tam")!;
       expect(full.getAttribute("aria-pressed")).toBe("false");
       await act(async () => full.click());
       expect(JSON.parse(window.localStorage.getItem(MENU_MODE_STORAGE_KEY) ?? "{}")).toEqual({ "member-1": "full" });
@@ -320,9 +348,7 @@ describe("the fork's left menu", () => {
       expect(roomLinks()).toHaveLength(4);
       expect(moreButton()).toBeUndefined();
       // Back to the role's own default forgets the choice.
-      const simple = [...container.querySelectorAll<HTMLButtonElement>('[data-testid="fork-menu-mode-row"] button')].find(
-        (button) => button.textContent === "Sade",
-      )!;
+      const simple = modeButton("Sade")!;
       await act(async () => simple.click());
       expect(JSON.parse(window.localStorage.getItem(MENU_MODE_STORAGE_KEY) ?? "{}")).toEqual({});
       expect(roomLinks()).toEqual(["/rooms/pazarlama"]);
@@ -424,6 +450,53 @@ describe("the fork's left menu", () => {
       expect(moreButton()).toBeUndefined();
       // Nobody decides in a room, so a plain member and a would-be decider both get the member's menu.
       expect(mainLinks()).toEqual(["/decision-center", "/building", "/inbox", "/roadmap"]);
+    });
+  });
+
+  describe("Kararlarım: every company's decisions", () => {
+    beforeEach(() => {
+      setRooms(true);
+      setRole("owner");
+    });
+
+    it("shows the all-companies row with every company's count to a person in more than one company", async () => {
+      mocks.companies = [
+        { id: "company-1", issuePrefix: "TES", name: "Test", status: "active" },
+        { id: "company-2", issuePrefix: "IKI", name: "İkinci örnek", status: "active" },
+      ];
+      mocks.myDecisionCounts.mockResolvedValue({
+        total: 7,
+        companies: [
+          { companyId: "company-1", mine: 5, urgent: 1, oldestAt: "2026-11-27T08:00:00.000Z" },
+          { companyId: "company-2", mine: 2, urgent: 0, oldestAt: "2026-11-28T08:00:00.000Z" },
+        ],
+      });
+      await render(
+        <ForkShellProvider>
+          <Sidebar />
+        </ForkShellProvider>,
+      );
+      await act(async () => {
+        await vi.waitFor(() => expect(link("/my-decisions")).not.toBeNull());
+      });
+      expect(link("/my-decisions")?.textContent).toBe("Kararlarım: tüm şirketler7");
+      // The selected company's own Karar merkezi keeps its own count.
+      expect(link("/decision-center")?.textContent).toBe("Karar merkezi5");
+      expect(mocks.myDecisionCounts).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows no such row and reads nothing for a person in one company", async () => {
+      mocks.companies = [
+        { id: "company-1", issuePrefix: "TES", name: "Test", status: "active" },
+        { id: "company-3", issuePrefix: "ARS", name: "Arşivli örnek", status: "archived" },
+      ];
+      await render(
+        <ForkShellProvider>
+          <Sidebar />
+        </ForkShellProvider>,
+      );
+      expect(link("/my-decisions")).toBeNull();
+      expect(mocks.myDecisionCounts).not.toHaveBeenCalled();
     });
   });
 

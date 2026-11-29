@@ -658,6 +658,64 @@ export const queryKeys = {
     list: (companyId: string) => ["departments", companyId] as const,
     decisionCenter: (companyId: string, view: string) =>
       ["departments", companyId, "decision-center", view] as const,
+    // Fork (Kararlarım): under "departments", so an answered card (which refreshes ["departments"])
+    // refreshes the cross-company count and list too. "my-decisions" is never a company id.
+    myDecisionCounts: ["departments", "my-decisions", "counts"] as const,
+    myDecisions: (person: string | null) => ["departments", "my-decisions", "list", person ?? "self"] as const,
+  },
+  // Fork (finance): Finans (doc/business-finance.md §11). Every key starts with the company, so one
+  // `all(companyId)` invalidation refreshes the module after a mutation. Key values are never cached.
+  businessFinance: {
+    all: (companyId: string) => ["business-finance", companyId] as const,
+    access: (companyId: string) => ["business-finance", companyId, "access"] as const,
+    settings: (companyId: string) => ["business-finance", companyId, "settings"] as const,
+    sources: (companyId: string, month: string | null) =>
+      ["business-finance", companyId, "sources", month ?? "current"] as const,
+    sourceSetup: (companyId: string, sourceId: string) =>
+      ["business-finance", companyId, "source-setup", sourceId] as const,
+    secretOptions: (companyId: string, sourceId: string) =>
+      ["business-finance", companyId, "secret-options", sourceId] as const,
+    deviceCandidates: (companyId: string, sourceId: string) =>
+      ["business-finance", companyId, "device-candidates", sourceId] as const,
+    // Fork (finance, phase 1b): areas, the ledger (Kayıtlar) and exchange rates (Kurlar).
+    areas: (companyId: string, includeArchived = false) =>
+      ["business-finance", companyId, "areas", includeArchived ? "with-archived" : "live"] as const,
+    entries: (companyId: string, query: Readonly<Record<string, unknown>>) =>
+      ["business-finance", companyId, "entries", query] as const,
+    entry: (companyId: string, entryId: string) => ["business-finance", companyId, "entry", entryId] as const,
+    fxRates: (companyId: string, query: Readonly<Record<string, unknown>>) =>
+      ["business-finance", companyId, "fx-rates", query] as const,
+    // Fork (finance, phase 1b): Bütçe by month (null = the current finance month) and a card's money block.
+    budgets: (companyId: string, month: string | null) =>
+      ["business-finance", companyId, "budgets", month ?? "current"] as const,
+    decisionLink: (companyId: string, interactionId: string) =>
+      ["business-finance", companyId, "decision-link", interactionId] as const,
+    // Fork (finance, phase 1b): Genel bakış by month (null = the current finance month) and Tüm şirketler (per person,
+    // not per company: under "me", so a prefix invalidation of "business-finance" reaches it too).
+    summary: (companyId: string, month: string | null) =>
+      ["business-finance", companyId, "summary", month ?? "current"] as const,
+    companiesSummary: (month: string | null) => ["business-finance", "me", "summary", month ?? "current"] as const,
+    // Fork (finance, phase 3): Nakit by month (null = the current finance month) and scenario; `cashAll` invalidates
+    // every month and scenario after the balance or the payout days change.
+    cashAll: (companyId: string) => ["business-finance", companyId, "cash"] as const,
+    cash: (companyId: string, month: string | null, scenario: string) =>
+      ["business-finance", companyId, "cash", month ?? "current", scenario] as const,
+    // Fork (finance, phase 2): Getiri by month (null = the current finance month) and product (null = every product).
+    returns: (companyId: string, month: string | null, projectId: string | null = null) =>
+      ["business-finance", companyId, "returns", month ?? "current", projectId ?? "all"] as const,
+    // Fork (finance, phase 2): Getiri's selected campaign by month, and the campaigns with their mapping.
+    returnDetail: (companyId: string, campaignId: string, month: string | null) =>
+      ["business-finance", companyId, "return-detail", campaignId, month ?? "current"] as const,
+    // Fork (finance, phase 3): Getiri's "60 günden sonrası" by month (null = the current finance month).
+    longTermReturns: (companyId: string, month: string | null) =>
+      ["business-finance", companyId, "long-term-returns", month ?? "current"] as const,
+    campaigns: (companyId: string, query: Readonly<Record<string, unknown>> = {}) =>
+      ["business-finance", companyId, "campaigns", query] as const,
+    // Fork (finance, phase 2): a campaign's "Para" tab (`GET /roadmap-items/:id/money`).
+    campaignMoney: (companyId: string, roadmapItemId: string) =>
+      ["business-finance", companyId, "campaign-money", roadmapItemId] as const,
+    // Fork (finance, phase 3): Ay kapanışı of one month (`GET /month-closes/:month`).
+    monthClose: (companyId: string, month: string) => ["business-finance", companyId, "month-close", month] as const,
   },
   decisionQueues: {
     list: (companyId: string) => ["decision-queues", companyId] as const,

@@ -1,0 +1,365 @@
+/**
+ * Fork (finance): response types of the phase 1a routes (doc §6.2: access, settings, sources, key entry, device
+ * setup and the device router) and the batch writer's normalized shape (§6.6). Phase 1b–3 responses are in
+ * `types-views.ts`. Public through `../business-finance.ts`.
+ */
+import type {
+  BusinessAcquisition, BusinessCents, BusinessCohortScope, BusinessDay, BusinessFinanceFeatures, BusinessFinanceRole,
+  BusinessFinanceTab, BusinessLedgerCategory, BusinessMeasureMetric, BusinessMonth, BusinessRatio,
+  BusinessSecretOptionBlockedReason, BusinessSecretOrigin, BusinessSourceConnectionState, BusinessSourceDisplayStatus,
+  BusinessSourceErrorCode, BusinessSourceMode, BusinessSourceService, BusinessSubscriptionKind,
+} from "./constants.js";
+import type {
+  BUSINESS_DEVICE_BACKFILL_DAYS, BUSINESS_DEVICE_SCHEDULE_UTC, BusinessDeviceAvailability,
+  BusinessDeviceCandidateBlockedReason, BusinessDeviceCheckCode, BusinessDeviceSetupState, BusinessDeviceSetupStep,
+  BusinessDeviceStepNote, BusinessDeviceStepState, BusinessSourceKeyState,
+} from "./device.js";
+import type { BusinessCashSettings } from "./schemas.js";
+import type { BUSINESS_REPORTING_CURRENCY, BusinessIncomeBasis, BusinessVerdictDays } from "./settings.js";
+
+// ---------------------------------------------------------------------------
+// §6.2 Responses: module, settings, sources, key entry and the device channel
+// ---------------------------------------------------------------------------
+
+/** `GET /access` (§6.2.1). */
+export interface BusinessFinanceAccess {
+  enabled: boolean;
+  role: BusinessFinanceRole;
+  /** Owner: every built tab; marketing decider: budget (+ returns); others: []. */
+  tabs: BusinessFinanceTab[];
+  can: { setBudget: boolean; requestBudget: boolean; draftBudget: boolean; mapCampaigns: boolean; openOverrunCard: boolean; openStopCard: boolean };
+  /** Null for role `none` and for agents. */
+  counts: { areasOver: number; sourcesNeedingAttention: number; openStopCards: number } | null;
+  features: BusinessFinanceFeatures;
+}
+
+/** `GET /settings` (§6.2.2): every column of `business_finance_settings` in camelCase plus the setup state. */
+export interface BusinessFinanceSettings {
+  companyId: string;
+  enabledAt: string | null;
+  enabledByUserId: string | null;
+  reportingCurrency: typeof BUSINESS_REPORTING_CURRENCY;
+  timeZone: string;
+  incomeBasis: BusinessIncomeBasis;
+  includeSalaries: boolean;
+  includeFixedCosts: boolean;
+  verdictDays: BusinessVerdictDays;
+  verdictProfitableMin: BusinessRatio;
+  verdictBorderlineMin: BusinessRatio;
+  earlyAgeDays: number;
+  earlySpendMinCents: BusinessCents;
+  budgetWarnPercent: number;
+  budgetWarnEnabled: boolean;
+  overrunCardsEnabled: boolean;
+  lateSourceWarningEnabled: boolean;
+  stopCardSuggestionsEnabled: boolean;
+  agentReaderIds: string[];
+  targetConfirmedAt: string | null;
+  cashSettings: BusinessCashSettings;
+  cashBalanceCents: BusinessCents | null;
+  cashBalanceDay: BusinessDay | null;
+  cashBalanceEnteredByUserId: string | null;
+  /** The device kit the owner expects; a setup report that differs shows a warning (never a block). */
+  deviceKitVersion: string | null;
+  deviceKitSha256: string | null;
+  /** Null while the company has no row yet (it reads as the defaults). */
+  createdAt: string | null;
+  updatedAt: string | null;
+  setup: { areas: boolean; sourcesConnected: number; sourcesTotal: number; budget: boolean; target: boolean };
+  agentReaders: Array<{ id: string; name: string; status: string }>;
+}
+
+export type BusinessSourceSchedule =
+  | { kind: "server_daily"; localTime: string; timeZone: string }
+  | { kind: "device_daily"; utcTime: typeof BUSINESS_DEVICE_SCHEDULE_UTC }
+  | { kind: "manual_monthly" }
+  | { kind: "continuous" };
+
+/** One source card (`GET /sources`, §6.2.4). Never carries a secret value. */
+export interface BusinessSourceView {
+  id: string;
+  key: string;
+  name: string;
+  mode: BusinessSourceMode;
+  service: BusinessSourceService;
+  projectId: string | null;
+  projectName: string | null;
+  /**
+   * Computed at read time (§7.2). A device source a failed re-check stopped reads `error` with the check's code in
+   * `statusCode` (`scope_too_broad`, `account_count`, or `read_failed` as the latest code of a stopped key); a
+   * connected device source with a `read_failed` warning stays `connected` (or late, expiring) with that code.
+   */
+  displayStatus: BusinessSourceDisplayStatus;
+  statusCode: string | null;
+  message: string | null;
+  /**
+   * Server-pull sources only. Fork (finance, review 1a D7) `testedVersionMatches`: true while the stored passing "Dene"
+   * (`lastTestOkAt`) read the key's current vault version, false once the key was rotated on the vault page after it
+   * (test again before "Geçmişi doldur", which refuses with `source_not_tested`), null without a stored pass. Always
+   * sent (required since review 1a decision 9).
+   */
+  secret: {
+    configured: boolean;
+    origin: BusinessSecretOrigin | null;
+    latestVersion: number | null;
+    lastRotatedAt: string | null;
+    testedVersionMatches: boolean | null;
+  } | null;
+  expiresAt: string | null;
+  expiresInDays: number | null;
+  schedule: BusinessSourceSchedule;
+  lastSuccessAt: string | null;
+  lastDataDay: BusinessDay | null;
+  nextPullAt: string | null;
+  failureCount: number;
+  coverage: { daysSoFar: number; daysWithData: number; missingDays: BusinessDay[] } | null;
+  /** "183 günün 41'i tamam". */
+  backfill: { from: BusinessDay; cursor: BusinessDay | null; doneDays: number; totalDays: number } | null;
+  /** Hours without new data before "Gecikti" (the source's own `late_after_hours`, §7.2). */
+  lateAfterHours: number;
+  /**
+   * Last passing "Dene" since the key was saved (server pull); "Geçmişi doldur" needs it with
+   * `secret.testedVersionMatches` true. Null for other sources.
+   */
+  lastTestOkAt: string | null;
+  /**
+   * "Şu günden yeniden çek" in progress (server pull and device): `from` is the asked day, `doneDays` the days re-read
+   * so far (it grows claim by claim for a server pull and chunk by chunk for a device: each accepted chunk that covers
+   * the cursor moves it to the day after the chunk, §6.6.8), `totalDays` the days from `from` to yesterday. Null when
+   * nothing is waiting.
+   */
+  resend: { from: BusinessDay; doneDays: number; totalDays: number } | null;
+  /**
+   * Device sources only. `keyState` and `keyFingerprint` are the active key's, else the newest pending key's.
+   * Fork (finance, review 1a D8) `lastCheck`: the last check of the setup that holds that key (`passed` false with the
+   * check's code after a failed one: `read_failed`, `account_count`, `scope_too_broad`), null without a key or before
+   * any check of it. Always sent (required since review 1a decision 9).
+   */
+  device: {
+    agentId: string | null;
+    agentName: string | null;
+    deviceName: string | null;
+    keyState: BusinessSourceKeyState | null;
+    keyFingerprint: string | null;
+    lastCheck: { at: string; passed: boolean; code: string | null } | null;
+  } | null;
+  providerLocks: { currency: string | null; timeZone: string | null; timeZoneDiffersFromFinance: boolean };
+  /** Manual and internal sources. */
+  monthTotals: { entryCount: number; usdCents: BusinessCents } | null;
+  /** `manual_expenses` only. */
+  reminders: Array<{ recurringKey: string; vendor: string; category: string; lastEnteredDay: BusinessDay }>;
+  openSetupId: string | null;
+  openConnectionRequest: { interactionId: string } | null;
+}
+export interface BusinessSourcesResponse {
+  month: BusinessMonth;
+  asOfDay: BusinessDay;
+  financeTimeZone: string;
+  sources: BusinessSourceView[];
+}
+export interface BusinessSecretOption {
+  secretId: string;
+  name: string;
+  key: string;
+  latestVersion: number;
+  lastRotatedAt: string | null;
+  createdAt: string;
+  designatedForFinance: boolean;
+  usedByAgents: number;
+  usedElsewhere: number;
+  selectable: boolean;
+  reason: BusinessSecretOptionBlockedReason | null;
+}
+export interface BusinessSecretOptionsResponse {
+  options: BusinessSecretOption[];
+}
+/** `POST /sources/:id/test` ("Dene", §8.8.7): yesterday's three figures, or a mapped code. */
+export type BusinessSourceTestResult =
+  | { ok: true; day: BusinessDay; customersPaidCents: BusinessCents; proceedsCents: BusinessCents; netCents: BusinessCents }
+  | { ok: false; code: BusinessSourceErrorCode; message: string };
+export interface BusinessDeviceCandidate {
+  agentId: string;
+  agentName: string;
+  environmentId: string;
+  environmentName: string;
+  deviceId: string | null;
+  deviceName: string | null;
+  availability: BusinessDeviceAvailability;
+  availabilityMessage: string | null;
+  allowed: boolean;
+  blockedReason: BusinessDeviceCandidateBlockedReason | null;
+}
+export interface BusinessDeviceCandidatesResponse {
+  candidates: BusinessDeviceCandidate[];
+}
+/**
+ * `BusinessDeviceSetupView` (§6.2.6): a setup that has not activated reads `expired` past `expiresAt`; an `active`
+ * setup never expires.
+ */
+export interface BusinessDeviceSetupView {
+  id: string;
+  status: BusinessDeviceSetupState;
+  startedAt: string;
+  startedByName: string;
+  expiresAt: string;
+  agent: { id: string; name: string } | null;
+  environment: { id: string; name: string } | null;
+  device: { id: string; name: string } | null;
+  task: { issueId: string; identifier: string; status: string } | null;
+  /**
+   * Fork (finance, review 1a D8): the setup's latest "Tekrar kontrol et" task, linked like `task` (kept after it
+   * closes); null before the first. Always sent (required since review 1a decision 9).
+   */
+  recheckTask: { issueId: string; identifier: string; status: string } | null;
+  run: { state: "queued" | "running" | "waiting" | "failed" | "succeeded" | null; waitReason: string | null };
+  providerKey: { publicKeyPem: string; fingerprint: string; reused: boolean } | null;
+  deviceKey: { keyId: string; fingerprint: string; state: BusinessSourceKeyState } | null;
+  check: {
+    at: string;
+    passed: boolean;
+    code: string | null;
+    roles: string[];
+    accountCount: number;
+    readOk: boolean;
+    campaignsSeen: number;
+    currency: string | null;
+    timeZone: string | null;
+    credentialExpiresAt: string | null;
+  } | null;
+  failureCode: string | null;
+  /** `${BUSINESS_DEVICE_KIT_COMMAND} configure --source <sourceKey>`. */
+  configureCommand: string;
+  schedule: { utcTime: typeof BUSINESS_DEVICE_SCHEDULE_UTC };
+  backfillDays: typeof BUSINESS_DEVICE_BACKFILL_DAYS;
+  /**
+   * Kit drift (§9.3, phase0-facts item 3): the setup report's kit version and SHA-256 against the expected kit in
+   * Ayarlar (`deviceKitVersion`, `deviceKitSha256`). A warning only, never a block or a proof. Null until the kit
+   * reported or while Ayarlar names no expected kit; an expected value left empty is not compared.
+   */
+  kitDrift: {
+    expectedVersion: string | null;
+    expectedSha256: string | null;
+    reportedVersion: string;
+    reportedSha256: string;
+    matches: boolean;
+  } | null;
+  /**
+   * `note: "reused"` marks steps 3–5 done because this device already had the provider key and ids (§9.12: the
+   * provider key was reused and the check passed): "Bu cihazda daha önce yapıldı".
+   */
+  steps: Array<{ key: BusinessDeviceSetupStep; state: BusinessDeviceStepState; at: string | null; detail: string | null; note: BusinessDeviceStepNote | null }>;
+}
+export interface BusinessSourceSetupResponse {
+  source: BusinessSourceView;
+  setup: BusinessDeviceSetupView | null;
+}
+/** §9.3 report response (an identical repeat gets the same answer). */
+export interface BusinessDeviceReportResponse {
+  setupId: string;
+  companyId: string;
+  sourceId: string;
+  sourceKey: string;
+  deviceKeyId: string;
+  deviceKeyFingerprint: string;
+  providerKeyFingerprint: string;
+  publicBaseUrl: string;
+  routes: { check: string; ingest: string; rotate: string; status: string };
+  expectedAccountCount: number;
+  allowedRoles: string[];
+  next: "configure";
+}
+/**
+ * §9.5 check response. The kit needs `activated: true`, `keyState: "active"` and `sourceId` on a pass (a re-check of
+ * an active key passes the same way). A fail carries the key's state after the check: `"active"` after `read_failed`
+ * on an activated key (a warning; pushes go on), else `"pending"`.
+ */
+export type BusinessDeviceCheckResponse =
+  | {
+      activated: true;
+      keyState: "active";
+      sourceId: string;
+      schedule: { utcTime: typeof BUSINESS_DEVICE_SCHEDULE_UTC };
+      backfillDays: number;
+      resendDays: number;
+      windowMaxDays: number;
+      currencyLocked: string | null;
+      timeZoneLocked: string | null;
+    }
+  | { activated: false; code: BusinessDeviceCheckCode; keyState: Extract<BusinessSourceKeyState, "pending" | "active"> };
+/** §9.6 ingest response: counts only (the key reads nothing). */
+export interface BusinessDeviceIngestResponse extends Omit<BusinessIngestResult, "cohorts"> {
+  resumeFromDay: BusinessDay;
+}
+export interface BusinessDeviceRotateResponse {
+  keyId: string;
+  fingerprint: string;
+}
+/**
+ * §9.8 status: `resumeFromDay` is the earlier of `resend_from` and `last_data_day + 1` (whichever exists), else
+ * `yesterday − 87`, and never before `yesterday − 87` (days of the report zone; Apple keeps 88 days). `keyState` other
+ * than `"active"` stops the kit's push.
+ */
+export interface BusinessDeviceStatusResponse {
+  sourceId: string;
+  keyState: BusinessSourceKeyState;
+  connectionStatus: BusinessSourceConnectionState;
+  schedule: { utcTime: typeof BUSINESS_DEVICE_SCHEDULE_UTC };
+  resumeFromDay: BusinessDay;
+  resendDays: number;
+  backfillDays: number;
+  windowMaxDays: number;
+  currencyLocked: string | null;
+  timeZoneLocked: string | null;
+  serverTime: string;
+}
+
+// ---------------------------------------------------------------------------
+// §6.6 The internal batch writer's normalized shape (device ingest and the Adapty pull)
+// ---------------------------------------------------------------------------
+
+export interface NormalizedBusinessBatch {
+  /** Device: the kit's UUID for this request; pull: `pull:<sourceId>:<from>:<to>:<attemptIso>`. */
+  batchKey: string;
+  /** Whole days; the batch is authoritative for this window (§6.6.4). */
+  window: { from: BusinessDay; to: BusinessDay };
+  /** ISO 4217 of every ledger amount in the batch (Adapty: "USD"). */
+  currency: string;
+  /** Apple account time zone; null for Adapty (requested in the finance zone). */
+  providerTimeZone: string | null;
+  ledger: Array<{
+    day: BusinessDay;
+    category: BusinessLedgerCategory;
+    amountCents: BusinessCents;
+    subscriptionKind?: BusinessSubscriptionKind;
+    acquisition?: BusinessAcquisition;
+    country?: string;
+    campaignExternalId?: string;
+  }>;
+  /** `value`: a whole number for counts, cents for usd_cents. */
+  measures: Array<{ day: BusinessDay; metric: BusinessMeasureMetric; value: string; campaignExternalId?: string; country?: string; acquisition?: BusinessAcquisition }>;
+  campaigns: Array<{ externalId: string; name: string; providerStatus?: string }>;
+  cohorts: Array<{
+    scope: BusinessCohortScope;
+    campaignKey?: string;
+    installDay: BusinessDay;
+    ageDays: number;
+    grossCents: BusinessCents;
+    proceedsCents: BusinessCents;
+    netCents: BusinessCents;
+    paidSubscribers?: number;
+    installs?: number;
+  }>;
+  /** Install days covered by `cohorts` (upsert only, never zeroed). */
+  cohortWindow?: { from: BusinessDay; to: BusinessDay };
+  /** Phase 3. */
+  storeReport?: { month: BusinessMonth; lines: Array<{ category: "customers_paid" | "store_tax" | "refunds" | "store_commission"; amountCents: BusinessCents; country?: string }> };
+}
+export type BusinessIngestWriter = { kind: "device"; keyId: string; keyFingerprint: string } | { kind: "pull"; leaseToken: string };
+export interface BusinessIngestResult {
+  batchKey: string;
+  window: { from: BusinessDay; to: BusinessDay };
+  ledger: { inserted: number; updated: number; unchanged: number; zeroed: number; skippedVoided: number; adjusted: number };
+  measures: { inserted: number; updated: number; unchanged: number; zeroed: number };
+  campaigns: { inserted: number; updated: number };
+  cohorts: { inserted: number; updated: number; unchanged: number };
+}

@@ -3,6 +3,8 @@ import type { DecisionCenterResponse, DepartmentsResponse, IssueThreadInteractio
 import type { DecisionDetail, DecisionSubjectKind } from "@paperclipai/shared";
 // Fork (UI tour B5): the decisions a person gave and what happened since.
 import type { DecisionHistoryResponse } from "@paperclipai/shared";
+// Fork (Kararlarım): one person's decisions in every company they belong to.
+import type { MyDecisionCountsResponse, MyDecisionsResponse } from "@paperclipai/shared";
 import { api } from "./client";
 
 export type DecisionCenterView = "mine" | "all";
@@ -12,6 +14,11 @@ export type DecisionCenterView = "mine" | "all";
  * `server/src/routes/departments.ts`.
  */
 export const departmentsApi = {
+  // Fork (Kararlarım), server routes in `server/src/routes/my-decisions.ts`: the light count the menus read
+  // once a minute, and the whole list (another person's, read-only, for owners: `forUserId`).
+  myDecisionCounts: () => api.get<MyDecisionCountsResponse>("/me/decisions/counts"),
+  myDecisions: (forUserId?: string | null) =>
+    api.get<MyDecisionsResponse>(`/me/decisions${forUserId ? `?for=${encodeURIComponent(forUserId)}` : ""}`),
   list: (companyId: string) =>
     api.get<DepartmentsResponse>(`/companies/${encodeURIComponent(companyId)}/departments`),
   // Fork (final review): `issueId` reads one task's open questions only (the task page's notice).

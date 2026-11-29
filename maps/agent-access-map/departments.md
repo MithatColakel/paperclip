@@ -4,7 +4,7 @@ Product map: [Rooms and the Decision Center](../feature-map/departments.md).
 
 Feature ID: `departments`.
 
-Review date: 2026-11-27 (room setup added). Source: the uncommitted working tree of the fork branch
+Review date: 2026-11-28 (Kararlarım added; room setup 2026-11-27). Source: the uncommitted working tree of the fork branch
 `feat/departments-roadmap` (base `285ea240b3`).
 
 This is a source-reviewed baseline of representative operations and known gaps.
@@ -184,6 +184,47 @@ agent read `changes_requested` from the outcomes route; assert the agent's own a
 refused, and that `GET /api/companies/{companyId}/decision-center?view=history` answers 403 to the agent.
 
 Gaps: none for the people-only boundary, which is intended.
+
+## `my-decisions`
+
+Capability ID: `departments/my-decisions`.
+
+Review: `baseline`.
+
+API: `present` — representative operation IDs:
+
+- `GET /api/me/decisions/counts` (every company's waiting count, urgent count and oldest).
+- `GET /api/me/decisions` (the whole list; `for=<userId>` for another member's list, owners only).
+- Answers keep the Decision Center's routes (see [`decision-center`](#decision-center)).
+
+Agent access: `restricted` — Kararlarım is for people: both routes are board-only (a signed-in
+user; agents and board actors without a user get 403). Agents keep reading how their decisions
+ended through `GET /api/issues/{id}/decision-outcomes`.
+
+Policy: a read across companies only (AGENTS.md §5.1, explicit exception). The companies are the
+caller's active memberships (archived companies left out; the local board reads every live company);
+nothing outside them is read, and nothing is written. Each company is read by its own Decision Center
+rule with the caller's task (`issueReadSqlCondition`) and approval (`approvalReadSqlCondition`)
+privacy, so the count equals each company's "for me" count; each item's `viewerCanAnswer` follows the
+answer routes of the item's company, and an answer goes through those routes (recorded and logged in
+that company). `waitingTaskCount` counts only open tasks the caller may read. `for` is for owners
+only (403 `my_decisions_owner_only` for a caller who owns no company), covers only the companies the
+caller owns where that member is active (404 `not_found` when there is none, 400 `invalid_query` for a
+malformed id), is read-only (`viewerCanAnswer` false) and leaves out what either of them may not read;
+`people` (owners only) counts other members the same way.
+
+Evidence: `source-only` — [routes](../../server/src/routes/my-decisions.ts), the
+[service](../../server/src/services/departments/my-decisions.ts) and the
+[Kararlarım suite](../../server/src/__tests__/departments-my-decisions.test.ts) (counts equal to each
+company's center, archived and non-member companies left out, private task left out, read-only
+member, owner-only `for` with 403/404/400, agents 403, the local board).
+
+Verification: `not-run` — with a standard agent key, call `GET /api/me/decisions/counts` and
+`GET /api/me/decisions` and assert 403; as a person in two companies, compare each company's `mine`
+with that company's `GET /api/companies/{companyId}/decision-center?view=mine` count.
+
+Gaps: none for the people-only boundary, which is intended; a reminder to another person
+("Hatırlat") is not built (no notification system yet).
 
 ## `standing-rules`
 

@@ -55,6 +55,8 @@ import { SystemAlertsNavItem } from "./departments/decisions/links/SystemAlerts"
 import { useForkShell } from "./departments/nav/useForkShell";
 import { ForkSidebar } from "./departments/nav/ForkSidebar";
 import { useForkTranslation } from "../i18n";
+// Fork (finance): the costs row's label while Finans is on.
+import { useAgentCostsLabel } from "../hooks/useBusinessFinanceAccess";
 import { useStreamlinedUiEnabled } from "../hooks/useStreamlinedUiEnabled";
 import { usePublishSharedQueryData, useSharedPollingQuery } from "../hooks/useSharedPolling";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -82,6 +84,9 @@ export function Sidebar({ children }: { children?: ReactNode }) {
   // Fork (UI tour A2): role, rooms and decision counts for the fork's menu; reads nothing outside the fork shell.
   const forkShell = useForkShell(selectedCompanyId, streamlinedUiEnabled);
   const { t: forkT } = useForkTranslation();
+  // Fork (finance): with Finans on the costs row reads "Ajan maliyeti" (doc/business-finance.md §11.2); only the
+  // legacy nav below has that row, so the access is read for it alone.
+  const agentCostsLabel = useAgentCostsLabel(selectedCompanyId, { enabled: !forkShell.active && !streamlinedUiEnabled });
   const { data: experimentalSettings } = useQuery({
     queryKey: queryKeys.instance.experimentalSettings,
     queryFn: () => instanceSettingsApi.getExperimental(),
@@ -370,7 +375,8 @@ export function Sidebar({ children }: { children?: ReactNode }) {
               <SidebarNavItem to="/org" label={forkT("nav.orgChart")} icon={Network} />
               <SidebarNavItem to="/apps" label={forkT("nav.connectors")} icon={Unplug} />
               <SidebarNavItem to="/timeline" label={forkT("nav.timeline")} icon={GanttChartSquare} />
-              <SidebarNavItem to="/costs" label={forkT("nav.costs")} icon={DollarSign} />
+              {/* Fork (finance): "Ajan maliyeti" while Finans is on. */}
+              <SidebarNavItem to="/costs" label={agentCostsLabel ?? forkT("nav.costs")} icon={DollarSign} />
               <SidebarNavItem to="/activity" label={forkT("nav.activity")} icon={History} />
               <SidebarNavItem to="/activity/commentary" label={forkT("nav.commentary")} icon={History} />
               <SidebarNavItem to="/company/settings" label={forkT("nav.settings")} icon={Settings} />

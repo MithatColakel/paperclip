@@ -29,6 +29,8 @@ import type { IssueAssignmentWakeupDeps } from "../services/issue-assignment-wak
 import { createRunSecretRedactionRegistry } from "../services/run-secret-redaction.js";
 import { notifySecretProposalResolution } from "../services/secret-proposal-notifications.js";
 import { assertCanResolveProposal } from "../services/secret-proposal-authorization.js";
+// Fork (finance): Finance's source keys stay out of the agent-readable catalog (doc/business-finance.md §12.3).
+import { isFinanceDesignatedSecret } from "../services/business-finance/source-credentials.js";
 
 type SecretRoutesDeps = {
   heartbeat?: IssueAssignmentWakeupDeps;
@@ -587,7 +589,8 @@ export function secretRoutes(db: Db, deps: SecretRoutesDeps = {}) {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
     await assertSecretCatalogReadAllowed(req, companyId);
-    const secrets = await svc.list(companyId);
+    // Fork (finance): leave out Finance-designated secrets, so agents never learn their id or name.
+    const secrets = (await svc.list(companyId)).filter((secret) => !isFinanceDesignatedSecret(secret));
     res.json(secrets.map(({ id, name, key, status }) => ({ id, name, key, status })));
   });
 

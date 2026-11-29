@@ -125,6 +125,24 @@ for it; and a run's use, limit and sign-in failure in the run's own company.
 See
 [AI Connections](doc/connections/AI-CONNECTIONS.md#claude-account-pool-fork).
 
+Explicit exception (fork): Kararlarım (`GET /api/me/decisions`,
+`GET /api/me/decisions/counts`) reads one person's open decisions in every
+company where they are an active member, on one page. It is a read only, and
+nothing is written across companies. Archived companies stay out. Each company
+is read with that company's own Decision Center rules and the caller's task and
+approval privacy. Answers still go through each company's own routes, which
+check access and record and log the answer in the decision's company. A company
+owner may read another active member's list, read-only, only in the companies
+the owner owns and only what both of them may read. See
+[Rooms and the Decision Center](doc/departments.md#kararlarım-one-persons-decisions-in-every-company).
+
+Explicit exception (fork): the Finance all-companies summary
+(`GET /api/me/business-finance/summary`) reads one person's profit and loss in
+every company where that person is an active owner, on one page. It is a read
+only; nothing is written across companies. Archived companies stay out. Each
+company is read with that company's own owner check. See
+[Finance](doc/business-finance.md).
+
 2. Keep contracts synchronized.
 If you change schema/API behavior, update all impacted layers:
 - `packages/db` schema and exports
@@ -150,6 +168,9 @@ If you change schema/API behavior, update all impacted layers:
   device, or a Codex login other than the device's own, and the device's Codex
   login never leaves the device. See
   [Codex fallback](doc/connections/AI-CONNECTIONS.md#codex-fallback-on-a-device-fork).
+- Fork: marketing budgets (`business_budgets`) never stop agents, runs or ad
+  spending; upstream `budget_policies` and its hard stop are unchanged. See
+  [Finance](doc/business-finance.md).
 
 4. Do not replace strategic docs wholesale unless asked.
 Prefer additive updates. Keep `doc/SPEC.md` and `doc/SPEC-implementation.md` aligned.

@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { DepartmentSummary } from "@paperclipai/shared";
 import { i18n } from "../../../i18n";
 import { DecisionTodayRail } from "./DecisionTodayRail";
-import { NO_VALUE } from "./decision-list-model";
+import { NO_VALUE, OWNERS_VALUE } from "./decision-list-model";
 
 vi.mock("@/context/CompanyContext", () => ({
   useCompany: () => ({ selectedCompanyId: "company-1", selectedCompany: { id: "company-1", issuePrefix: "TES" } }),
@@ -109,6 +109,32 @@ describe("DecisionTodayRail", () => {
     expect(onPickRoom).toHaveBeenLastCalledWith(NO_VALUE);
     expect(container.textContent).toContain("Neden bana geldi?");
     expect(container.textContent).toContain("Süre kuralları");
+  });
+
+  // Fork (finance, decision 6 of the phase-2 integration).
+  it("lists finance cards that go to the company's owners as their own group, out of the cards no room got", async () => {
+    const { onPickRoom } = await render({
+      counts: { mine: 4, all: 9, byDepartment: { teknoloji: 3, pazarlama: 2 }, unrouted: 4 },
+      ownersCount: 3,
+      selectedRoom: OWNERS_VALUE,
+    });
+    const roomButtons = [...container.querySelectorAll("button[aria-pressed]")];
+    expect(roomButtons.map((entry) => entry.textContent)).toEqual([
+      "TeknolojiAyşe3",
+      "PazarlamaŞirket sahibi2",
+      "Sahip kararlarıŞirket sahibi3",
+      "Odaya yönlenmemiş1",
+    ]);
+    expect(roomButtons[2]!.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => (roomButtons[2] as HTMLButtonElement).click());
+    expect(onPickRoom).toHaveBeenLastCalledWith(null);
+
+    // Only owners' finance cards without a room: no "Odaya yönlenmemiş" row.
+    const second = await render({ counts: { mine: 2, all: 7, byDepartment: { teknoloji: 3, pazarlama: 2 }, unrouted: 2 }, ownersCount: 2 });
+    const rows = [...container.querySelectorAll("button[aria-pressed]")];
+    expect(rows.map((entry) => entry.textContent)).toEqual(["TeknolojiAyşe3", "PazarlamaŞirket sahibi2", "Sahip kararlarıŞirket sahibi2"]);
+    await act(async () => (rows[2] as HTMLButtonElement).click());
+    expect(second.onPickRoom).toHaveBeenLastCalledWith(OWNERS_VALUE);
   });
 
   it("names each open room with the decision types it takes, from the room list", async () => {

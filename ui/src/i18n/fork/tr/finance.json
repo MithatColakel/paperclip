@@ -1,0 +1,718 @@
+{
+  "finance": {
+    "nav": {
+      "menuRow": "Finans",
+      "setup": "Finans'ı kur"
+    },
+    "issueOrigin": {
+      "business_finance_device_setup": "Finans kurulumu",
+      "business_finance_device_recheck": "Finans kontrolü",
+      "business_finance_card": "Finans kararı",
+      "title": "Bu görev Finans › Kaynaklar ekranından sahibin isteğiyle açıldı.",
+      "cardTitle": "Bu görev bir Finans karar kartını taşır; kart Karar merkezinde cevaplanır."
+    },
+    "header": {
+      "title": "Finans",
+      "currency": "Para birimi: ABD doları ($)",
+      "period": "Dönem: {{period}}",
+      "periodMenu": "Dönem seç",
+      "sections": "Finans bölümleri",
+      "counts": {
+        "sources_one": "{{count}} kaynak dikkat istiyor",
+        "sources_other": "{{count}} kaynak dikkat istiyor",
+        "budget_one": "{{count}} alan bütçeyi aşacak",
+        "budget_other": "{{count}} alan bütçeyi aşacak",
+        "returns_one": "{{count}} açık durdurma kartı",
+        "returns_other": "{{count}} açık durdurma kartı"
+      }
+    },
+    "tabs": {
+      "overview": { "label": "Genel bakış", "subtitle": "Şirketin bu ayki geliri, gideri ve kârı" },
+      "budget": { "label": "Bütçe", "subtitle": "Hangi alana ne kadar ayrıldı, ne kadarı harcandı" },
+      "returns": { "label": "Getiri", "subtitle": "Her kampanya ve kanal harcadığını geri getiriyor mu" },
+      "cash": { "label": "Nakit", "subtitle": "Hesaba ne girecek, ne çıkacak" },
+      "entries": { "label": "Kayıtlar", "subtitle": "Para defteri: giren ve çıkan her kayıt" },
+      "sources": { "label": "Kaynaklar", "subtitle": "Rakamlar nereden ve ne zaman geldi" },
+      "settings": { "label": "Ayarlar", "subtitle": "Alanlar, hedefler ve kimin neyi göreceği" }
+    },
+    "route": {
+      "loadError": "Finans açılamadı.",
+      "noAccessTitle": "Bu sayfayı görme iznin yok",
+      "noAccessText": "Finans'ı şirketin sahipleri ve pazarlama kararlarını verenler görür.",
+      "offTitle": "Finans bu şirkette kapalı",
+      "offText": "Şirketin sahibi açınca burada görünür.",
+      "noPageTitle": "Sana açık Finans bölümü henüz hazır değil",
+      "noPageText": "Sonraki sürümle gelecek."
+    },
+    "common": {
+      "retry": "Tekrar dene",
+      "backToSources": "Kaynaklara dön",
+      "copy": "Kopyala",
+      "copied": "Kopyalandı",
+      "copyFailed": "Kopyalanamadı. Metni seçip elle kopyala.",
+      "today": "bugün {{time}}",
+      "yesterday": "dün {{time}}",
+      "dayTime": "{{day}} {{time}}",
+      "close": "Kapat"
+    },
+    "off": {
+      "title": "Finans bu şirkette kapalı",
+      "setup": "Finans'ı kur",
+      "sources": "Kaynakları şimdiden bağlayabilirsin. Finans kapalıyken Paperclip rakam çekmez, cihazların gönderdiği rakamlar da kabul edilmez. Açınca menüde Finans satırı görünür.",
+      "key": "Anahtarı şimdiden kaydedip deneyebilirsin. Finans kapalıyken Paperclip rakam çekmez; geçmişi doldurma da Finans açılınca başlar.",
+      "device": "Kurulumu şimdiden tamamlayabilirsin; cihazın kontrolü de çalışır. Finans kapalıyken cihazın gönderdiği rakamlar kabul edilmez; Finans açılınca cihaz sıradaki gönderiminde eksik günleri de yollar."
+    },
+    "errors": {
+      "network": "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.",
+      "server": "İstek tamamlanamadı (hata {{status}}). Biraz sonra tekrar dene.",
+      "validation": "Gönderilen bilgilerden bazıları geçersiz.",
+      "rateLimited": "Kısa sürede çok deneme yapıldı. Bir dakika bekleyip tekrar dene.",
+      "signedOut": "Oturumun kapandı. Yeniden giriş yap.",
+      "reasons": {
+        "cash_balance_missing": {
+          "balance_after_month": "Banka bakiyesi bu aydan sonraki bir güne girildi; bu ay o bakiyeden hesaplanamaz. Bakiyenin girildiği ayı ya da sonrasını aç."
+        }
+      },
+      "codes": {
+        "invalid_query": "Adres geçersiz: ay ya da gün yanlış yazılmış.",
+        "invalid_body": "Gönderilen bilgilerden bazıları bu işlem için geçersiz.",
+        "cash_balance_day_out_of_range": "Bakiyenin günü izin verilen aralıkta değil: bugünden sonraki ya da çok eski bir gün girilemez.",
+        "agent_run_required": "Bu işlem bir ajan çalışmasının içinden yapılır.",
+        "device_signature_missing": "Cihaz isteği imzasız geldi.",
+        "device_key_unknown": "Cihazın anahtarı tanınmıyor.",
+        "device_key_revoked": "Cihazın anahtarı iptal edildi.",
+        "device_timestamp_skew": "Cihazın saati sunucunun saatiyle uyuşmuyor.",
+        "device_signature_invalid": "Cihaz isteğinin imzası geçersiz.",
+        "device_nonce_reused": "Cihaz aynı isteği iki kez gönderdi.",
+        "business_finance_owner_required": "Bunu yalnız şirketin sahibi yapabilir.",
+        "business_finance_forbidden": "Finans'ta bunu yapma iznin yok.",
+        "business_finance_agent_forbidden": "Ajanlar bunu yapamaz.",
+        "setup_agent_required": "Bu bildirimi yalnız kurulum görevini çalıştıran ajan gönderebilir.",
+        "device_key_pending": "Cihazın anahtarı henüz kontrolden geçmedi.",
+        "device_key_wrong_company": "Cihazın anahtarı başka bir şirkete ait.",
+        "device_sole_credential": "Bu, kaynağın tek anahtarı; önce yenisini kur.",
+        "source_scope": "Bu anahtar yalnız kendi kaynağına yazabilir.",
+        "not_found": "Aranan kayıt bulunamadı.",
+        "business_finance_disabled": "Finans bu şirkette kapalı.",
+        "source_exists": "Bu ürün için bu kaynak zaten var.",
+        "source_wrong_mode": "Bu işlem bu tür kaynakta yapılamaz.",
+        "source_not_tested": "Önce Dene ile anahtarı dene; deneme geçmeden kaynak bağlanmaz.",
+        "source_not_connected": "Kaynak bağlı değil.",
+        "secret_missing": "Kayıtlı anahtar yok; önce anahtarı kaydet.",
+        "source_pull_running": "Bir çekim zaten sürüyor; bitince tekrar dene.",
+        "source_not_accepting": "Kaynak şu an rakam kabul etmiyor.",
+        "business_finance_secret_shared": "Bu anahtar bir ajana ya da başka bir işe bağlı; Finans için ayrı bir anahtar aç.",
+        "device_setup_open": "Bu kaynak için açık bir kurulum var.",
+        "device_setup_closed": "Bu kurulum kapandı.",
+        "device_setup_wrong_state": "Kurulum bu adıma henüz gelmedi.",
+        "device_keys_already_reported": "Cihaz anahtarları zaten bildirildi.",
+        "device_key_in_use": "Bu cihaz anahtarı başka bir kaynakta kullanılıyor.",
+        "device_provider_key_in_use": "Bu Apple anahtarı bu şirkette başka bir kaynakta kullanılıyor. Bir Mac yalnız bir Apple Ads kaynağına bağlanır.",
+        "device_recheck_open": "Kontrol görevi zaten açık; cihazın ajanı çalıştırınca sonuç gelir.",
+        "area_key_taken": "Bu alan anahtarı kullanılıyor.",
+        "area_channel_product_taken": "Bu kanal ve ürün için etkin bir alan zaten var.",
+        "area_product_required": "Bu reklam kanalının alanı tek bir ürüne ait olur; iki ürünün ortak alanı bu kanalın harcamasını almaz. Bir ürün seç.",
+        "attribution_key_invalid": "Adapty bu ilişkilendirme anahtarını okuyamaz; kampanyanın Adapty'deki numarasını yaz. Hiçbir kaydın bağı değişmedi.",
+        "area_archived": "Bu alan arşivlendi.",
+        "area_has_open_request": "Bu alanda açık bir bütçe isteği var.",
+        "area_in_use": "Bu alan kullanılıyor.",
+        "budget_request_open": "Bu alan için açık bir bütçe isteği zaten var.",
+        "overrun_card_exists": "Bu aşım için kart zaten açık.",
+        "overrun_cards_off": "Aşım kartları Ayarlar'da kapalı.",
+        "no_overrun": "Bu alanda aşım beklenmiyor.",
+        "stop_card_exists": "Bu kampanya için durdurma kartı zaten açık.",
+        "stop_cards_off": "Durdurma kartları Ayarlar'da kapalı.",
+        "stop_card_too_soon": "Bu kampanyada devam kararının 14 günlük bekleme süresi sürüyor; yeni kart süre bitince açılabilir.",
+        "not_losing": "Bu kampanya zararda değil.",
+        "connection_request_open": "Bu bağlantı için açık bir istek zaten var.",
+        "source_already_connected": "Bu kaynak zaten bağlı.",
+        "entry_already_voided": "Bu kayıt zaten iptal edildi.",
+        "month_closed": "Bu ay kapatıldı.",
+        "month_not_ready": "Ay kapanışa hazır değil.",
+        "previous_month_open": "Önce önceki ayı kapat.",
+        "next_month_closed": "Sonraki ay kapalı; önce onu yeniden aç.",
+        "currency_changed": "Sağlayıcının para birimi değişti.",
+        "timezone_changed": "Sağlayıcının saat dilimi değişti.",
+        "cash_balance_missing": "Önce banka bakiyesini gir.",
+        "device_body_too_large": "Cihaz bir seferde çok fazla veri gönderdi.",
+        "link_not_in_company": "Seçilen kayıt başka bir şirkete ait.",
+        "invalid_time_zone": "Saat dilimi geçersiz.",
+        "reporting_currency_fixed": "Raporlama para birimi ABD dolarıdır; değiştirilemez.",
+        "thresholds_invalid": "Sınır değerleri birbiriyle uyuşmuyor.",
+        "agent_not_in_company": "Ajan bu şirkette değil.",
+        "agent_not_pinned": "Ajan bu cihaza sabitlenmemiş.",
+        "agent_inactive": "Ajan şu an çalışmıyor.",
+        "environment_not_allowed": "Bu cihaz bu şirkete açık değil.",
+        "apple_device_in_use": "Bu cihaz başka bir ürünün Apple Ads kaynağına bağlı.",
+        "secret_not_selectable": "Bu anahtar seçilemez.",
+        "service_not_available": "Bu kaynak bu sürümde eklenemez.",
+        "vendor_required": "Satıcının adını yaz.",
+        "category_not_manual": "Bu tür kayıt elle girilemez.",
+        "area_required": "Bir alan seç.",
+        "area_not_allowed": "Bu kayıt bu alana yazılamaz.",
+        "area_channel_mismatch": "Alanın kanalı bu kayıtla uyuşmuyor.",
+        "campaign_not_in_area": "Kampanya bu alanda değil.",
+        "budget_month_past": "Geçmiş bir ayın bütçesi değiştirilemez.",
+        "reason_has_numbers": "Gerekçe rakam içeremez.",
+        "fx_rate_missing": "Bu para birimi için kur yok; önce kuru gir.",
+        "fx_recompute_too_large": "Çok fazla kayıt etkileniyor; aralığı böl.",
+        "ingest_rows_invalid": "Gönderilen satırlar geçersiz.",
+        "device_report_invalid": "Cihazın bildirimi geçersiz.",
+        "decision_card_invalid": "Karar kartı oluşturulamadı.",
+        "month_not_past": "Ay henüz bitmedi.",
+        "source_name_invalid": "Bu ad yalnız izin verilmeyen işaretlerden oluşuyor. Harf ya da rakam içeren bir ad yaz ya da alanı boş bırak."
+      }
+    },
+    "sourceErrors": {
+      "unknown": "Kaynak bir sorun bildirdi.",
+      "auth_rejected": "Sağlayıcı anahtarı reddetti. Anahtarı kontrol edip yeniden gir.",
+      "secret_missing": "Kasadaki anahtar bulunamadı; anahtarı yeniden gir.",
+      "secret_inactive": "Kasadaki anahtar etkin değil; anahtarı yeniden gir.",
+      "binding_missing": "Anahtar bu kaynağa bağlı değil; anahtarı yeniden kaydet.",
+      "secret_shared": "Anahtar başka bir işe de bağlı; Finans için ayrı bir anahtar gir.",
+      "key_read_failed": "Anahtar kasadan okunamadı.",
+      "fx_rate_missing": "Bir para biriminin kuru eksik; kur girilince eksik günler kendiliğinden dolar.",
+      "rate_limited": "Sağlayıcının istek sınırına takıldı; Paperclip sonra yeniden dener.",
+      "provider_unavailable": "Sağlayıcıya ulaşılamadı; Paperclip sonra yeniden dener.",
+      "bad_request": "Sağlayıcı isteği kabul etmedi.",
+      "response_shape": "Sağlayıcının cevabı beklenen biçimde değil.",
+      "response_too_large": "Sağlayıcının cevabı çok büyük.",
+      "currency_changed": "Sağlayıcı hesabının para birimi değişti; kaynağı yeniden kur.",
+      "timezone_changed": "Sağlayıcı hesabının saat dilimi değişti; kaynağı yeniden kur.",
+      "credential_expired": "Anahtarın süresi doldu; yeni anahtar gir.",
+      "scope_too_broad": "Erişim beklenenden geniş: kullanıcının rolü yalnız okuma olmalı.",
+      "account_count": "Anahtar beklenenden farklı sayıda hesap görüyor.",
+      "read_failed": "Okuma başarısız oldu.",
+      "key_revoked": "Cihazın gönderme anahtarı iptal edildi; kurulumu yeniden yap."
+    },
+    "kitFailures": {
+      "node_missing": "Cihazda Node.js yok.",
+      "permission": "Cihazda bir dosya izni eksik.",
+      "key_unreadable": "Cihazdaki anahtar dosyası okunamadı.",
+      "kit_mismatch": "Cihazdaki betik beklenen sürüm değil.",
+      "network": "Cihaz Paperclip'e ulaşamadı.",
+      "other": "Kurulum bilinmeyen bir hatayla durdu."
+    },
+    "status": {
+      "not_connected": "Bağlı değil",
+      "setting_up": "Kuruluyor",
+      "connected": "Bağlı",
+      "late": "Gecikti",
+      "error": "Hata",
+      "expiring": "Süresi doluyor"
+    },
+    "ways": {
+      "server_pull": "Paperclip çeker",
+      "device_push": "Cihaz gönderir",
+      "manual": "Elle girilir",
+      "internal": "Paperclip'in kaydı",
+      "deviceNamed": "Cihaz gönderir · {{device}}"
+    },
+    "flows": {
+      "key": "Anahtar girişi",
+      "device": "Cihazda kurulum",
+      "way": "Yol: {{way}} · Akış: {{flow}}"
+    },
+    "steps": {
+      "done": "tamam",
+      "current": "sıradaki adım",
+      "waiting": "sırada",
+      "blocked": "takıldı"
+    },
+    "sources": {
+      "loadError": "Kaynaklar yüklenemedi.",
+      "errorBanner": {
+        "label": "Hatalı kaynak",
+        "title_one": "Bir kaynakta hata var: {{names}}",
+        "title_other": "{{count}} kaynakta hata var: {{names}}",
+        "text": "Hata giderilene kadar bu kaynaktan rakam gelmez. Ne yapılacağını görmek için kaynağı aç."
+      },
+      "lateBanner": {
+        "label": "Geciken kaynak",
+        "title_one": "Bir kaynak gecikti: {{names}}",
+        "title_other": "{{count}} kaynak gecikti: {{names}}",
+        "detail": "{{name}}: {{text}}.",
+        "openTask": "Görev aç",
+        "taskTitle_one": "Finans: {{names}} veri göndermiyor",
+        "taskTitle_other": "Finans: {{count}} kaynak veri göndermiyor",
+        "taskDevice": "Bu kaynağı gönderen cihazı ({{device}}) aç. Cihaz açılınca eksik günler kendiliğinden gönderilir.",
+        "taskServer": "Paperclip çekmeyi sürdürür ve eksik günleri kendisi doldurur; kaynak gecikmeye devam ederse kaynağı kontrol et."
+      },
+      "tiles": {
+        "label": "Özet",
+        "connected": "Bağlı",
+        "late": "Gecikti",
+        "off": "Bağlı değil",
+        "manual": "Elle girilen",
+        "byPull_one": "{{count}} Paperclip çeker",
+        "byPull_other": "{{count}} Paperclip çeker",
+        "byDevice_one": "{{count}} cihaz gönderir",
+        "byDevice_other": "{{count}} cihaz gönderir",
+        "byInternal_one": "{{count}} Paperclip'in kaydı",
+        "byInternal_other": "{{count}} Paperclip'in kaydı",
+        "noneAlive": "Henüz bağlı kaynak yok",
+        "lateOne": "Bağlı kaynaklardan biri: {{name}} · {{missing}} eksik",
+        "lateOneNoDays": "Bağlı kaynaklardan biri: {{name}}",
+        "lateNone": "Geciken kaynak yok",
+        "offNone": "Bütün kaynaklar bağlı",
+        "offEmpty": "Henüz kaynak eklenmedi",
+        "manualNone": "Elle girilen kaynak yok"
+      },
+      "list": {
+        "title": "Rakamlar nereden geliyor",
+        "full": "veri tam",
+        "missing": "veri eksik",
+        "before": "kaynak henüz yoktu",
+        "perDay": "her kutu ayın bir günü",
+        "add": "Kaynak ekle"
+      },
+      "empty": {
+        "title": "Henüz kaynak yok",
+        "text": "Adapty ya da Apple Ads için bir kaynak ekle; Finans rakamları oradan alır.",
+        "action": "Kaynak ekle"
+      },
+      "howTo": {
+        "title": "Bir kaynak nasıl bağlanır",
+        "intro": "Bağlantı gereken her kaynak iki akıştan biriyle bağlanır. Meta, Google Ads ve TikTok sonraki aşamada eklenecek.",
+        "keyTitle": "Anahtar girişi",
+        "keyText": "Anahtarı bir kez yazarsın, kasada durur, Paperclip her gün kendisi çeker.",
+        "keyWay": "Yol: Paperclip çeker · örnek: Adapty",
+        "deviceTitle": "Cihazda kurulum",
+        "deviceText": "Ekran adımları gösterir, cihazın ajanı kurulumu o cihazda yapar, anahtar cihazda kalır.",
+        "deviceWay": "Yol: Cihaz gönderir · örnek: Apple Ads",
+        "open": "Akışı aç",
+        "footer": "Ajanlar bu rakamları Finans'tan okur; sağlayıcının anahtarını görmez."
+      },
+      "rules": {
+        "title": "Kurallar",
+        "apple": "Apple Ads rakamı her uygulamanın kendi Mac'inden gelir; Paperclip sunucusu Apple'a bağlanmaz.",
+        "noAgents": "Rakamları ajan yazmaz: Adapty'yi Paperclip çeker, Apple Ads rakamını uygulamanın kendi Mac'i gönderir.",
+        "keys": "Anahtar kasada ya da cihazda durur; hiçbir ajan görmez.",
+        "resend": "Son 7 gün her sabah yeniden çekilir ya da gönderilir; sağlayıcının sonradan düzelttiği rakamlar kendiliğinden güncellenir.",
+        "ledger": "Kayıtlar silinmez; düzeltme yeni bir kayıtla yapılır, eskisi görünür kalır.",
+        "openEntries": "Kayıtları aç"
+      },
+      "who": {
+        "title": "Kim ne yapar",
+        "server": "Paperclip sunucusu",
+        "serverText": "Adapty'yi her sabah kendisi çeker (varsayılan saat 07:00). Anahtarı kasadan alır.",
+        "devices": "Uygulamaların kendi Mac'leri",
+        "devicesText": "Cihazdaki zamanlayıcı Apple Ads rakamını her sabah 05:00 UTC'de gönderir. Gönderme anahtarı yalnız kendi kaynağına rakam yazabilir; hiçbir şeyi okuyamaz.",
+        "owner": "Sen (sahip)",
+        "ownerText": "Anahtarı yalnız sen girersin. Cihazda kurulumun bir adımı sende. Elle girilen gelir ve giderleri yazar, faturayı eklersin.",
+        "agents": "Ajanlar",
+        "agentsText": "Rakamları Finans'tan okur. Anahtar isteyemez; yalnız bağlantı ister."
+      },
+      "lateRule": {
+        "title": "Gecikme uyarısı",
+        "text": "Bir kaynaktan {{hours}} saat veri gelmezse uyarı gelir ve kaynak bu sayfada \"Gecikti\" olarak görünür.",
+        "textRange": "Bir kaynaktan kendi süresi içinde veri gelmezse (kaynağa göre {{min}} ile {{max}} saat arası) uyarı gelir ve kaynak bu sayfada \"Gecikti\" olarak görünür.",
+        "openSettings": "Uyarı ayarlarını aç"
+      }
+    },
+    "card": {
+      "key": {
+        "vault": "Anahtar kasada; hiçbir ajan görmez",
+        "missing": "Anahtar henüz girilmedi",
+        "device": "Anahtar cihazda",
+        "deviceMissing": "Cihazda kurulum henüz yapılmadı",
+        "none": "Anahtar gerekmez",
+        "internal": "Otomatik; anahtar gerekmez"
+      },
+      "schedule": {
+        "server": "Her sabah {{time}}",
+        "device": "Her sabah {{time}} UTC",
+        "manualIncome": "Ay sonunda bir kez",
+        "manualExpenses": "Ayda bir, fatura gelince",
+        "continuous": "Sürekli güncel"
+      },
+      "lastData": "son veri {{when}}",
+      "lastDataDay": "son veri günü {{day}} · geldi {{when}}",
+      "lastDataDayOnly": "son veri günü {{day}}",
+      "noData": "henüz veri gelmedi",
+      "coverage": "{{done}}/{{total}} gün",
+      "missing": "{{days}} eksik",
+      "expiresIn_one": "{{count}} gün sonra süresi doluyor",
+      "expiresIn_other": "{{count}} gün sonra süresi doluyor",
+      "settingUpServer": "Anahtar kaydedildi; denenip etkinleştirilmesi bekleniyor",
+      "settingUpDevice": "Cihazda kurulum sürüyor",
+      "checkFailed": "Kontrol geçmedi · {{reason}}",
+      "checkStopped": "Gönderim durdu · {{reason}}",
+      "notConnected": "Bağlantı yok",
+      "disconnectedServer": "Bağlantı kesildi · çekim o an durdu",
+      "disconnectedDevice": "Bağlantı kesildi · gönderme anahtarı iptal edildi",
+      "reminders_one": "{{count}} fatura girilmedi ({{vendors}})",
+      "reminders_other": "{{count}} fatura girilmedi ({{vendors}})",
+      "brings": {
+        "adapty": "Gelir, vergi, iade ve mağaza payı; yeni abonelik ve yenileme ayrı; yeni ve ayrılan abone.",
+        "apple_ads": "Reklam harcaması, dokunma ve indirme; gün, reklam kampanyası ve ülke kırılımıyla.",
+        "manual_income": "Uygulama içi reklamdan gelen gelir.",
+        "manual_expenses": "Ayda bir, fatura gelince girilir.",
+        "paperclip_costs": "Ajanların çalışma maliyeti.",
+        "app_store_payouts": "Ay kapanışı için mağazanın ödeme raporu.",
+        "meta_ads": "Meta reklam harcaması.",
+        "google_ads": "Google Ads reklam harcaması.",
+        "tiktok_ads": "TikTok reklam harcaması."
+      },
+      "monthEntries_one": "Bu dönemde {{entries}} kayıt var.",
+      "monthEntries_other": "Bu dönemde {{entries}} kayıt var.",
+      "monthTotal": "Bu dönem: {{amount}}.",
+      "warn": {
+        "lateDevice": "Cihaz açılınca eksik günler kendiliğinden gönderilir.",
+        "lateServer": "Paperclip sıradaki çekimde eksik günleri tamamlar.",
+        "failures_one": "Son çekim başarısız oldu; Paperclip yeniden deneyecek.",
+        "failures_other": "Son {{count}} çekim başarısız oldu; Paperclip yeniden deneyecek.",
+        "expiringServer": "Anahtarın süresi {{day}} tarihinde doluyor. Yeni anahtarı şimdiden gir.",
+        "expiringDevice": "Cihazdaki erişim bilgisinin süresi {{day}} tarihinde doluyor; cihazda yenile.",
+        "timeZone": "Gün sınırı farklı: sağlayıcı hesabı {{timeZone}} saat dilimini kullanıyor.",
+        "revokeServer": "Anahtarı sağlayıcıda iptal etmek senin işindir.",
+        "revokeDevice": "Sağlayıcıdaki API kullanıcısını kaldırmak senin işindir; o kaldırılana dek cihazdaki anahtar orada geçerli kalır.",
+        "revokeDeviceApple": "Apple Ads'te bu kaynağın API kullanıcısını kaldırmak senin işindir; kaldırılana dek cihazdaki anahtar Apple Ads'te geçerli kalır.",
+        "checkReadFailedApple": "Son kontrol Apple'ı okuyamadı; kaynak çalışmaya devam ediyor.",
+        "checkReadFailed": "Son kontrol sağlayıcıyı okuyamadı; kaynak çalışmaya devam ediyor.",
+        "checkStoppedApple": "Apple Ads'te kullanıcının erişimini düzeltip Tekrar kontrol et; kontrol geçince gönderim yeniden başlar.",
+        "checkStopped": "Sağlayıcıda kullanıcının erişimini düzeltip Tekrar kontrol et; kontrol geçince gönderim yeniden başlar."
+      },
+      "actions": {
+        "openKey": "Bağlantıyı aç",
+        "openDevice": "Kurulumu aç",
+        "connect": "Bağla",
+        "recheck": "Tekrar kontrol et",
+        "rechecking": "Görev açılıyor…",
+        "resend": "Şu günden yeniden çek",
+        "disconnect": "Bağlantıyı kes",
+        "disconnecting": "Kesiliyor…",
+        "income": "Gelir gir",
+        "expense": "Gider gir"
+      },
+      "resend": {
+        "requestedServer": "{{day}} gününden itibaren yeniden çekme istendi; sıradaki çekimde başlar.",
+        "requestedDevice": "{{day}} gününden itibaren yeniden gönderme istendi; cihaz sıradaki gönderiminde başlar.",
+        "progress": "Yeniden çekiliyor ({{day}} gününden itibaren): {{total}} günün {{done}} günü tamam",
+        "progressDevice": "Yeniden gönderiliyor ({{day}} gününden itibaren): {{total}} günün {{done}} günü tamam; kalanını cihaz sıradaki gönderiminde yollar.",
+        "waitingServer": "Yeniden çekme sırada: {{day}} gününden düne kadar.",
+        "waitingDevice": "Yeniden gönderme bekleniyor: {{day}} gününden itibaren; cihaz sıradaki gönderiminde başlar."
+      },
+      "recheck": {
+        "asked": "Kontrol görevi açıldı; cihazın ajanı çalıştırınca sonuç bu kartta ve kurulum ekranında görünür.",
+        "noSetup": "Bu kaynağın kurulumu bulunamadı; kurulumu açıp yeniden başlat."
+      },
+      "resetup": {
+        "text": "Yeni bir kurulum sürüyor; yeni anahtarın kontrolü kurulum ekranında yapılır.",
+        "keepsSending": "Yeni bir kurulum sürüyor; yeni anahtarın kontrolü kurulum ekranında yapılır. Şu anki bağlantı, yeni anahtar kontrolü geçene dek göndermeye devam ediyor.",
+        "open": "Kurulum ekranını aç",
+        "loadError": "Kurulumun durumu okunamadı: {{reason}}"
+      },
+      "lastCheck": {
+        "passed": "Son kontrol: {{when}} · geçti",
+        "failed": "Son kontrol: {{when}} · geçmedi"
+      },
+      "strip": {
+        "label": "{{month}}: {{total}} günün {{done}} günü tam",
+        "labelMissing": "{{month}}: {{total}} günün {{done}} günü tam; {{missing}} eksik"
+      }
+    },
+    "add": {
+      "title": "Kaynak ekle",
+      "text": "Her uygulamanın Adapty ve Apple Ads kaynağı ayrıdır; her kaynağın kendi anahtarı olur.",
+      "service": "Kaynak",
+      "adapty": { "title": "Adapty", "text": "Gelir ve aboneler · Paperclip çeker · anahtar girişi" },
+      "apple_ads": { "title": "Apple Ads", "text": "Reklam harcaması · cihaz gönderir · cihazda kurulum" },
+      "product": "Ürün",
+      "productNone": "Ürün seç",
+      "productTaken": "{{name}} (zaten ekli)",
+      "noProducts": "Bu şirkette henüz proje yok. Önce ürün için bir proje aç.",
+      "projectsError": "Ürünler yüklenemedi.",
+      "name": "Ad",
+      "nameOptional": "(isteğe bağlı)",
+      "namePlaceholder": "{{service}} · {{product}}",
+      "cancel": "Vazgeç",
+      "submit": "Ekle ve bağla",
+      "submitting": "Ekleniyor…"
+    },
+    "resend": {
+      "title": "Şu günden yeniden çek",
+      "source": "Kaynak: {{name}}",
+      "server": "Paperclip seçtiğin günden düne kadar her günü yeniden okur. Uzun bir aralık sıradaki çekimlerde parça parça okunur.",
+      "device": "Cihaz sıradaki gönderiminde (her sabah {{time}} UTC) seçtiğin günden düne kadar her günü yeniden gönderir.",
+      "whenAdapty": "Ne zaman kullanılır: Adapty geçmiş rakamları düzelttiyse, örneğin mağaza payı oranı sonradan değiştiyse.",
+      "whenOther": "Ne zaman kullanılır: sağlayıcı geçmiş günlerin rakamlarını sonradan düzelttiyse.",
+      "ledger": "Değişen rakamlar kaydın yerinde güncellenir; eski değer kaydın geçmişinde kalır, hiçbir kayıt silinmez.",
+      "day": "Başlangıç günü",
+      "hint": "Seçtiğin gün ile dün ({{day}}) arasındaki her gün yeniden okunur.",
+      "problems": {
+        "empty": "Bir gün seç.",
+        "invalid": "Geçerli bir gün yaz.",
+        "future": "Gün en geç dün ({{day}}) olabilir.",
+        "tooOldDevice": "Cihaz en çok son {{days}} günü yeniden gönderebilir; daha yakın bir gün seç.",
+        "tooOldServer": "En çok {{days}} gün geriye gidilebilir; daha yakın bir gün seç."
+      },
+      "cancel": "Vazgeç",
+      "submit": "Yeniden çek",
+      "submitting": "İsteniyor…"
+    },
+    "key": {
+      "title": "{{name}} bağlantısı",
+      "steps": "Bağlantı adımları",
+      "s1": {
+        "title": "Adımlar",
+        "summary": "3 adım okundu",
+        "a1": "Adapty panelinde {{product}} için ayarları (App settings) aç ve API keys bölümüne geç.",
+        "a1Generic": "Adapty panelinde uygulamanın ayarlarını (App settings) aç ve API keys bölümüne geç.",
+        "a2": "Finans için ayrı bir anahtar oluştur ve değerini kopyala. Bir uygulamanın bütün anahtarları aynı hız sınırını (saniyede 2 istek) paylaşır.",
+        "a3": "Bu anahtar yalnız okuma değildir. Bu yüzden yalnız bu ekrana yazılır; hiçbir ajana verilmez."
+      },
+      "s2": {
+        "title": "Anahtar",
+        "summaryVault": "Kasadaki kayıt seçildi",
+        "summaryVaultNamed": "Kasadaki kayıt seçildi: {{name}}",
+        "summaryNew": "Yeni anahtar kaydedildi",
+        "vault": "Kasada kayıtlı değeri kullan",
+        "vaultSaved": "Değer gösterilmez · {{day}} tarihinde kaydedildi",
+        "vaultNone": "Kasada Finans'ın kullanabileceği bir anahtar yok.",
+        "vaultPick": "Kullanacağın kaydı seç; hiçbiri kendiliğinden seçilmez.",
+        "reasons": {
+          "bound_to_agent": "Ajana bağlı — Finans için ayrı anahtar aç",
+          "in_use": "Başka bir yerde kullanılıyor — Finans için ayrı anahtar aç"
+        },
+        "fresh": "Yeni anahtar yaz",
+        "freshPlaceholder": "Anahtarı buraya yapıştır",
+        "freshHelp": "Yazdığın değer kasaya kaydedilir ve bir daha gösterilmez.",
+        "timeZone": "Saat dilimi",
+        "timeZoneValue": "{{timeZone}} (Finans'ın saat dilimi)",
+        "expiry": "Bitiş tarihi",
+        "expiryOptional": "(varsa)",
+        "expiryPast": "Bitiş tarihi bugünden sonra olmalı.",
+        "save": "Kaydet ve devam et",
+        "saving": "Kaydediliyor…"
+      },
+      "s3": {
+        "title": "Dene",
+        "summary": "Bağlantı çalışıyor",
+        "intro": "Paperclip tek bir küçük okuma yapar; hiçbir şeyi değiştirmez.",
+        "run": "Dene",
+        "running": "Deneniyor…",
+        "okTitle": "Bağlantı çalışıyor",
+        "okDay": "Dün ({{day}})",
+        "gross": "Müşterilerin ödediği",
+        "proceeds": "Mağaza payı düşülünce",
+        "net": "Elinize geçen",
+        "okNote": "Yalnız analiz okuma uçları kullanıldı.",
+        "held": "Bu anahtar denendi ve çalıştı ({{when}}).",
+        "failTitle": "Bağlantı çalışmadı",
+        "keyChanged": "Anahtar Dene'den sonra değişti; yeniden dene."
+      },
+      "s4": {
+        "title": "Geçmişi doldur",
+        "sixMonths": "Son 6 ay (öneri): {{range}}",
+        "twelveMonths": "Son 12 ay: {{range}}",
+        "month": "Yalnız {{month}}",
+        "start": "Bağla ve doldurmaya başla",
+        "starting": "Bağlanıyor…",
+        "connected": "Bağlı · her sabah {{time}} çekilir",
+        "progress": "Geçmiş dolduruluyor: {{total}} günün {{done}} günü tamam",
+        "progressDone": "Geçmiş dolduruldu: {{total}} gün",
+        "progressWaiting": "İlk çekim sırada."
+      },
+      "done": {
+        "changeKey": "Anahtarı değiştir",
+        "changeKeyNote": "Yeni anahtar kaydedilince çekim durur; Dene ve etkinleştirme bitince yeniden başlar."
+      },
+      "nav": {
+        "back": "Geri",
+        "next": "Devam"
+      },
+      "side": {
+        "bringsTitle": "Bu kaynak ne getirir",
+        "b1": "Gelir (müşterilerin ödediği, vergi, iade, mağaza payı)",
+        "b2": "Yeni abonelik ve yenileme ayrımı",
+        "b3": "Yeni, aktif ve ayrılan abone sayıları",
+        "b4": "Reklamla ve reklamsız gelen ayrımı",
+        "schedule": "Her sabah {{time}} · son 7 gün her seferinde yeniden çekilir.",
+        "whereTitle": "Anahtar nerede durur",
+        "whereStrong": "Kasada.",
+        "whereText": "Paperclip sunucusu kullanır; hiçbir ajan göremez. Ajanlar rakamları Finans'tan okur.",
+        "rulesTitle": "Kurallar",
+        "r1": "Anahtarı yalnız sen girersin.",
+        "r2": "Sohbete, göreve ya da yoruma yazılmaz.",
+        "r3": "\"Bağlantıyı kes\" tek adımdır; çekim o an durur.",
+        "r4": "Anahtarı sağlayıcıda iptal etmek senin işindir; ekran hatırlatır."
+      },
+      "notFound": {
+        "title": "Kaynak bulunamadı",
+        "text": "Kaynak kaldırılmış ya da başka bir şirkete ait."
+      }
+    },
+    "device": {
+      "title": "{{name}} bağlantısı",
+      "steps": "Kurulum adımları",
+      "loadError": "Kurulum yüklenemedi.",
+      "choose_device": {
+        "title": "Cihazı seç",
+        "summary": "{{device}} seçildi",
+        "start": "Bu cihazda başlat",
+        "starting": "Başlatılıyor…",
+        "none": "Kurulum için bu ürünün cihazına sabitlenmiş bir ajan gerekir. Önce bir ajanı uygulamanın Mac'ine sabitle.",
+        "agentLine": "{{agent}} · {{availability}}",
+        "loadError": "Cihazlar yüklenemedi.",
+        "availability": {
+          "available": "çevrimiçi",
+          "unavailable": "çevrimdışı",
+          "retired": "kullanımdan kalktı",
+          "unknown": "durumu bilinmiyor"
+        },
+        "blocked": {
+          "agent_not_pinned": "Ajan bu cihaza sabitlenmemiş.",
+          "agent_inactive": "Ajan şu an çalışmıyor (duraklatılmış ya da kapalı).",
+          "environment_not_allowed": "Bu cihaz bu şirkete açık değil.",
+          "apple_device_in_use": "Apple kuralı: bu cihaz başka bir ürünün Apple Ads kaynağına bağlı; bir ürün için Apple'a yalnız o ürünün kendi cihazı bağlanır."
+        }
+      },
+      "device_setup": {
+        "title": "Cihaz kurulumu çalıştırıyor",
+        "summary": "Kurulum tamam",
+        "task": "Kurulum görevi: {{identifier}}",
+        "run": {
+          "queued": "Görev sırada; cihazın ajanı başlayınca kurulum çalışır.",
+          "running": "Ajan kurulumu çalıştırıyor.",
+          "waiting": "Bekliyor: {{reason}}",
+          "waitingNoReason": "Görev bekliyor.",
+          "failed": "Kurulum işi başarısız oldu.",
+          "succeeded": "Kurulum işi bitti.",
+          "none": "Görev henüz başlamadı."
+        },
+        "c1": "Betik kuruldu; özeti doğrulandı",
+        "c2": "Anahtar çifti cihazda üretildi",
+        "c3": "Özel anahtar cihazda kaldı; Paperclip'e gelmedi",
+        "runner": "Çalıştıran: {{agent}} · kurulum işi"
+      },
+      "public_key": {
+        "title": "Açık anahtar",
+        "summary": "Açık anahtar hazır",
+        "label": "Açık anahtar (PEM)",
+        "next": "Bunu sıradaki adımda Apple Ads'e yapıştıracaksın.",
+        "reused": "Cihaz daha önce ürettiği anahtarı yeniden kullandı.",
+        "show": "Anahtarı göster",
+        "hide": "Anahtarı gizle"
+      },
+      "provider_user": {
+        "title": "Apple Ads'te okuma kullanıcısını aç",
+        "yours": "(senin adımın)",
+        "summary": "Okuma kullanıcısı açıldı",
+        "i1": "Bu adımı {{device}} cihazından yap.",
+        "i1Generic": "Bu adımı bu ürünün kendi cihazından yap.",
+        "i2": "Apple Ads'te Hesap Ayarları › Kullanıcı Yönetimi'ni aç ve 'API Account Read Only' rolünde bir kullanıcı ekle.",
+        "i3": "API sekmesinde açık anahtarı yapıştır.",
+        "i4": "Apple'ın gösterdiği üç kimliği (Client ID, Team ID, Key ID) bir sonraki adım için açık tut.",
+        "note": "Daha geniş bir rol seçme. Yazma yetkisi çıkarsa kontrol adımı kaynağı bağlamaz.",
+        "done": "Yaptım",
+        "doneHelp": "Kullanıcıyı açıp açık anahtarı yapıştırdıktan sonra bas; adım tamamlandı olarak kaydedilir.",
+        "doneAnnounce": "Kaydedildi: okuma kullanıcısı açıldı. Sıradaki adım: kimlikleri cihazda yaz.",
+        "saving": "Kaydediliyor…"
+      },
+      "device_ids": {
+        "title": "Kimlikleri cihazda yaz",
+        "summary": "Kimlikler cihazda kaydedildi",
+        "text": "{{device}} cihazında Terminal'i aç ve şu komutu çalıştır. Komut üç kimliği sorar ve kontrolü kendisi başlatır.",
+        "textGeneric": "Bu ürünün cihazında Terminal'i aç ve şu komutu çalıştır. Komut üç kimliği sorar ve kontrolü kendisi başlatır.",
+        "note": "Bu değerler Paperclip'e girmez.",
+        "command": "Komut",
+        "waiting": "Cihaz bekliyor…"
+      },
+      "check": {
+        "title": "Kontrol et",
+        "summary": "Kapsam kanıtı tamam",
+        "summaryAt": "Kapsam kanıtı tamam · son kontrol {{when}}",
+        "read_one": "Okuma: başarılı · {{count}} reklam kampanyası görüldü",
+        "read_other": "Okuma: başarılı · {{count}} reklam kampanyası görüldü",
+        "readFail": "Okuma başarısız",
+        "noWrite": "Yazma yetkisi: yok (beklenen)",
+        "roles": "Rol: {{roles}}",
+        "rolesNotChecked": "Rol: {{roles}} · kontrol edilmedi",
+        "accounts_one": "{{count}} hesap görüldü",
+        "accounts_other": "{{count}} hesap görüldü",
+        "accountsNotChecked": "Hesap sayısı · kontrol edilmedi",
+        "rule": {
+          "passed": "geçti",
+          "failed": "geçmedi"
+        },
+        "passed": "Erişim beklenenden geniş çıksaydı kaynak bağlanmazdı.",
+        "failed": "Kontrol geçmedi: {{reason}}",
+        "recheck": "Tekrar kontrol et",
+        "rechecking": "Görev açılıyor…",
+        "waiting": "Kontrol bekleniyor…",
+        "show": "Sonuçları göster",
+        "hide": "Sonuçları gizle"
+      },
+      "schedule": {
+        "title": "Gönderme anahtarı ve zamanlayıcı",
+        "summary": "Zamanlayıcı kuruldu",
+        "key": "Cihazda üretilen gönderme anahtarı etkinleştirildi; yalnız bu kaynağa rakam yazabilir, hiçbir şeyi okuyamaz.",
+        "timer": "Zamanlayıcı: her sabah {{time}} UTC.",
+        "backfill_one": "İlk çalışma son {{count}} günü gönderir.",
+        "backfill_other": "İlk çalışma son {{count}} günü gönderir.",
+        "waiting": "İlk gönderim bekleniyor…"
+      },
+      "linked": "Bağlı · gönderim her sabah {{time}} UTC",
+      "liveDuringSetup": "Şu anki bağlantı çalışmaya devam ediyor: yeni kurulumun anahtarı kontrolü geçene dek cihaz önceki anahtarla gönderir.",
+      "lastCheck": {
+        "readFailedApple": "Son kontrol ({{when}}) Apple'ı okuyamadı; kaynak çalışmaya devam ediyor.",
+        "readFailed": "Son kontrol ({{when}}) sağlayıcıyı okuyamadı; kaynak çalışmaya devam ediyor.",
+        "stopped": "Gönderim durdu: son kontrol ({{when}}) geçmedi. {{reason}}",
+        "stoppedNoTime": "Gönderim durdu: son kontrol geçmedi. {{reason}}",
+        "fixApple": "Apple Ads'te kullanıcının erişimini düzeltip Tekrar kontrol et; kontrol geçince gönderim yeniden başlar.",
+        "fix": "Sağlayıcıda kullanıcının erişimini düzeltip Tekrar kontrol et; kontrol geçince gönderim yeniden başlar."
+      },
+      "recheck": {
+        "asked": "Kontrol görevi açıldı; cihazın ajanı çalıştırınca sonuç burada görünür.",
+        "running": "Cihazın ajanı kontrolü çalıştırıyor.",
+        "waiting": "Kontrol görevi bekliyor: {{reason}}",
+        "waitingNoReason": "Kontrol görevi bekliyor.",
+        "runFailed": "Kontrol işi başarısız oldu; Tekrar kontrol et ile yeniden dene.",
+        "noResult": "Kontrol görevi bitti ama sonuç gelmedi; cihazın yazdığı kod görevin yorumunda.",
+        "passed": "Kontrol geçti ({{when}}).",
+        "task": "Kontrol görevi: {{identifier}}"
+      },
+      "closed": {
+        "cancelled": "Kurulum iptal edildi.",
+        "expired": "Kurulum 7 gün içinde bitmediği için süresi doldu.",
+        "superseded": "Bu kurulumun yerine yenisi başlatıldı.",
+        "failed": "Kurulum başarısız oldu: {{reason}}",
+        "disconnected": "Bağlantı kesildi; cihazın gönderme anahtarı iptal edildi.",
+        "keepsSending": "Cihaz bu kurulumun etkinleştirdiği anahtarla göndermeye devam ediyor; durdurmak için Bağlantıyı kes.",
+        "again": "Cihazı seçip yeniden başlat."
+      },
+      "providerReminder": {
+        "apple_ads": "Apple Ads'te bu kaynak için açtığın API kullanıcısını kaldırmak senin işindir; kaldırılana dek cihazdaki anahtar Apple Ads'te geçerli kalır.",
+        "other": "Sağlayıcıda bu kaynak için açtığın API kullanıcısını kaldırmak senin işindir; kaldırılana dek cihazdaki anahtar orada geçerli kalır."
+      },
+      "reused": "Bu cihazda daha önce yapıldı",
+      "kitDrift": {
+        "title": "Cihazdaki araç beklenen sürüm değil",
+        "expected": "Beklenen: {{kit}}",
+        "reported": "Cihazın bildirdiği: {{kit}}",
+        "note": "Bu yalnız bir uyarıdır; kurulumu durdurmaz.",
+        "kit": "{{version}} · SHA-256 {{sha}}",
+        "kitSha": "SHA-256 {{sha}}",
+        "unset": "belirtilmedi"
+      },
+      "actions": {
+        "restart": "Baştan başlat",
+        "cancel": "Kurulumu iptal et",
+        "cancelling": "İptal ediliyor…",
+        "keep": "Şimdiki kurulumla devam et"
+      },
+      "cancelActivated": "Kurulum zaten etkin; durdurmak için Bağlantıyı kes.",
+      "side": {
+        "bringsTitle": "Bu kaynak ne getirir",
+        "brings": "Gün, reklam kampanyası, ülke kırılımıyla: harcama, dokunma, indirme.",
+        "schedule": "Her sabah {{time}} UTC · son 7 gün her seferinde yeniden gönderilir.",
+        "whereTitle": "Anahtar nerede durur",
+        "whereStrong": "Apple Ads anahtarı cihazda.",
+        "whereText": "Paperclip'te yalnız açık anahtar ve kontrol sonucu var. Paperclip sunucusu Apple'a bağlanmaz.",
+        "offTitle": "Cihaz kapalıysa",
+        "offText": "Kaynak \"Gecikti\" olur. Cihaz açılınca eksik günler kendiliğinden gönderilir."
+      }
+    }
+  }
+}

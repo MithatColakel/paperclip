@@ -298,3 +298,19 @@ export {
 } from "./roadmap.js";
 export { agentIntegrationGrants, companyIntegrationDefinitions } from "./agent_integrations.js";
 export { issueWaitReasons } from "./issue_wait_reasons.js";
+// Fork (finance): budgets, ledger, returns and company P&L (doc/business-finance.md §2).
+export {
+  businessFinanceSettings,
+  businessAreas,
+  businessBudgets,
+  businessCampaigns,
+  businessLedgerEntries,
+  businessMeasures,
+  businessCohortReturns,
+  businessDataSources,
+  businessSourceKeys,
+  businessDeviceSetups,
+  businessDecisionLinks,
+  businessFxRates,
+  businessMonthCloses,
+} from "./business_finance.js";

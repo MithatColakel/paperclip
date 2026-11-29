@@ -33,6 +33,8 @@ const BOARD_ROUTE_ROOTS = new Set([
   "timeline",
   // Fork screens (rooms, decisions, roadmap, creative, agent work).
   "decision-center",
+  // Fork (Kararlarım): one person's decisions in every company, opened inside any company.
+  "my-decisions",
   "building",
   "rooms",
   "roadmap",
@@ -40,6 +42,8 @@ const BOARD_ROUTE_ROOTS = new Set([
   "agent-work",
   // Fork (design revisions): a product's screens, their chats and revisions.
   "designs",
+  // Fork (finance): Finans (doc/business-finance.md §11.1).
+  "finance",
 ]);
 
 const GLOBAL_ROUTE_ROOTS = new Set(["auth", "invite", "reset-password", "board-claim", "cli-auth", "mcp-connect", "dot-connect", "assistant-connections", "docs", "instance"]);

@@ -848,4 +848,73 @@ describe("HTTP logger redaction", () => {
       });
     },
   );
+
+  // Fork (finance): doc/business-finance.md §12.3.
+  it.each([200, 401, 500])("redacts the finance device signature headers from HTTP %i logs", async (status) => {
+    const headers = {
+      "X-Paperclip-Source-Key": "finance-source-key-canary",
+      "X-Paperclip-Timestamp": "finance-timestamp-canary",
+      "X-Paperclip-Nonce": "finance-nonce-canary",
+      "X-Paperclip-Signature": "finance-signature-canary",
+    };
+    const chunks: string[] = [];
+    const stream = new Writable({ write(chunk, _encoding, callback) { chunks.push(chunk.toString()); callback(); } });
+    const app = express();
+    app.use(createHttpLogger(pino({ redact: [...HTTP_LOG_REDACT_PATHS] }, stream)));
+    app.get("/api/companies/:companyId/business-finance/device/status", (_req, res, next) => {
+      if (status === 500) { next(new Error("Synthetic device failure")); return; }
+      res.status(status).json({ status });
+    });
+    app.use(errorHandler);
+    await request(app).get("/api/companies/company-1/business-finance/device/status").set(headers).expect(status);
+    const output = chunks.join("");
+    const log = JSON.parse(output.trim());
+    for (const [header, canary] of Object.entries(headers)) {
+      expect(HTTP_LOG_REDACT_PATHS).toContain(`req.headers["${header.toLowerCase()}"]`);
+      expect(output).not.toContain(canary);
+      expect(log.req.headers[header.toLowerCase()]).toBe("[Redacted]");
+    }
+    expect(log.res.statusCode).toBe(status);
+  });
+
+  it.each([
+    { method: "post", path: "/api/companies/company-1/business-finance/device/ingest", status: 422 },
+    { method: "post", path: "/api/companies/company-1/business-finance/device-setups/setup-1/report", status: 400 },
+    { method: "post", path: "/api/companies/company-1/business-finance/sources/source-1/connect", status: 500 },
+    { method: "put", path: "/API/COMPANIES/company-1/BUSINESS-FINANCE/settings", status: 409 },
+    { method: "post", path: "/api/companies/company-1/business-finance/unknown-route", status: 404 },
+    { method: "post", path: "/api/me/business-finance/summary", status: 500 },
+  ] as const)("keeps finance figures out of the $status log of $method $path", async ({ method, path, status }) => {
+    const figure = "48213.77"; // a made-up amount that the failing handler also echoes
+    const chunks: string[] = [];
+    const stream = new Writable({ write(chunk, _encoding, callback) { chunks.push(chunk.toString()); callback(); } });
+    const app = express();
+    app.use(express.json());
+    app.use(createHttpLogger(pino({ redact: [...HTTP_LOG_REDACT_PATHS] }, stream)));
+    app.use((_req, _res, next) => {
+      // Drizzle lists the query parameters in its message; a validation error can quote a value.
+      next(status === 500
+        ? new Error(`Failed query: insert into "business_ledger_entries" params: ${figure}`)
+        : new HttpError(status, `rejected ${figure}`, { code: "finance_canary" }));
+    });
+    app.use(errorHandler);
+    const response = await request(app)[method](path)
+      .send({ rows: [{ day: "2026-11-27", spend: figure }], credentials: { value: "finance-key-canary" } });
+    expect(response.status).toBe(status);
+    const output = chunks.join("");
+    expect(output).not.toContain(figure);
+    expect(output).not.toContain("finance-key-canary");
+    const log = JSON.parse(output.trim());
+    expect(log.reqBody).toBe("[REDACTED]");
+    expect(log.reqParams).toBeUndefined();
+    if (status === 500) {
+      expect(log.msg).toMatch(/ 500 — request failed$/);
+      expect(log.err.message).toBe("Business finance request failed");
+      expect(log.errorContext).toEqual({ name: "Error" });
+      expect(response.body).toEqual({ error: "Internal server error" });
+    } else {
+      expect(log.errorContext).toBeUndefined();
+      expect(response.body.code).toBe("finance_canary");
+    }
+  });
 });

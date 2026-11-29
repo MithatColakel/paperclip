@@ -6,9 +6,6 @@ import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { approvalsApi } from "../../api/approvals";
-import { departmentsApi } from "../../api/departments";
-import { issuesApi } from "../../api/issues";
 import { useCompany } from "../../context/CompanyContext";
 import { useToastActions } from "../../context/ToastContext";
 import { useForkTranslation } from "../../i18n";
@@ -35,14 +32,15 @@ import { ConfirmationDetails } from "./decisions/ConfirmationDetails";
 import { DecisionInteractionAnswer, type InteractionAnswerOutcome } from "./decisions/DecisionInteractionAnswer";
 import { DecisionMedia } from "./decisions/DecisionMedia";
 import { RoomChip } from "./RoomChip";
+// Fork (Kararlarım): the answer itself is sent by `sendDecisionAnswer`, shared with the cross-company list.
+import { sendDecisionAnswer, type DecisionAction } from "./decisions/decision-answer";
+// Fork (finance): a finance card's money block (doc/business-finance.md §10.7).
+import { FinanceDecisionBlock } from "./finance/FinanceDecisionBlock";
+import { financeDecisionInteractionId } from "./finance/budget-model";
+import { financeCardForOwners } from "./finance/history-model";
 
 export { canAnswerInPlace };
 
-/**
- * `reject` is a plain no ("Reddet"), with a note only when the card asks for
- * a reason; `change` is "no, change it and ask again" ("Değiştir…") with a note.
- */
-type DecisionAction = { type: "approve" } | { type: "reject"; note?: string } | { type: "change"; note: string };
 
 /** Which note box is open: the reason a card requires for "Reddet", or the "Değiştir…" note. */
 type NoteMode = "reject" | "change";
@@ -234,6 +232,8 @@ export function DecisionCenterCard({
   const mode = answerModeOf(item);
   const confirmationExtras = mode === "resolver" ? null : confirmationExtrasOf(item, question);
   const media = item.media ?? [];
+  // Fork (finance): budget and connection cards (and, from phase 2, stop cards) may carry a money block.
+  const financeInteractionId = financeDecisionInteractionId(item);
   const preview = card ? null : summaryPreview(item, question, showDetailLink ? undefined : Number.POSITIVE_INFINITY);
   const overdue = item.deadlineAt ? new Date(item.deadlineAt).getTime() < Date.now() : false;
   const deciderNames = item.deciders.map((person) => person.name ?? "—").join(", ");
@@ -256,21 +256,7 @@ export function DecisionCenterCard({
   };
 
   const answer = useMutation({
-    mutationFn: async (action: DecisionAction) => {
-      if (item.subjectKind === "approval") {
-        if (action.type === "approve") return approvalsApi.approve(item.subjectId);
-        if (action.type === "reject") return approvalsApi.reject(item.subjectId);
-        return approvalsApi.requestRevision(item.subjectId, action.note);
-      }
-      const issueId = item.issue?.id;
-      if (!issueId) throw new Error("missing task");
-      if (action.type === "approve") return issuesApi.acceptInteraction(issueId, item.subjectId);
-      // "Değiştir…" carries the marker, so the server keeps it apart from a plain "Reddet".
-      return departmentsApi.rejectDecision(issueId, item.subjectId, {
-        reason: action.note ?? null,
-        changesRequested: action.type === "change",
-      });
-    },
+    mutationFn: (action: DecisionAction) => sendDecisionAnswer(item, action),
     onSuccess: async (_result, action) => {
       await finish(outcomeOfAction(action));
     },
@@ -359,6 +345,14 @@ export function DecisionCenterCard({
               {t(`categories.${item.category}`)}
             </span>
           ) : null
+        ) : financeCardForOwners(item) ? (
+          // Fork (finance): a finance card routed to the company's owners names them, not "Odaya yönlenmemiş".
+          <RoomChip
+            name={t("financeHistory.card.owners")}
+            color={null}
+            suffix={item.category ? t(`categories.${item.category}`) : null}
+            className="font-medium"
+          />
         ) : (
           <span className="rounded-full bg-muted px-2 py-0.5 font-medium">{t("decisionCenter.unrouted")}</span>
         )}
@@ -421,6 +415,11 @@ export function DecisionCenterCard({
           <DecisionMedia media={media} question={question} />
         </>
       )}
+
+      {/* Fork (finance): the numbers frozen when the card opened; nothing when the card has no finance link (404). */}
+      {financeInteractionId && selectedCompanyId ? (
+        <FinanceDecisionBlock companyId={selectedCompanyId} interactionId={financeInteractionId} />
+      ) : null}
 
       {/* Final review: what a plain confirmation says beyond the card, above its buttons (Paperclip's card shows it in resolver mode). */}
       {confirmationExtras ? <ConfirmationDetails extras={confirmationExtras} /> : null}

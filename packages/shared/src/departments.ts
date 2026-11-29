@@ -634,6 +634,65 @@ export interface DecisionCenterResponse {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Fork (Kararlarım): one person's open decisions in every company they belong to.
+// A read across companies only; each company is read with its own rules, and an
+// answer goes through that company's routes and is recorded there.
+// ---------------------------------------------------------------------------
+
+/** One company in the light count (`GET /me/decisions/counts`). */
+export interface MyDecisionCompanyCount {
+  companyId: string;
+  /** Decisions waiting for the person here (the company's Karar merkezi "Bana gelenler" count). */
+  mine: number;
+  /** Of those, the urgent ones. */
+  urgent: number;
+  /** When the oldest of them was asked; null when none wait. */
+  oldestAt: string | null;
+}
+
+/**
+ * The light count every menu reads once a minute: every company where the
+ * person is an active member (archived companies left out), with zero rows too.
+ */
+export interface MyDecisionCountsResponse {
+  total: number;
+  companies: MyDecisionCompanyCount[];
+}
+
+/** A waiting decision with the company it belongs to. */
+export interface MyDecisionItem extends DecisionCenterItem {
+  companyId: string;
+  /**
+   * Open tasks that wait for this decision, counting only tasks the viewer may
+   * read: the question's own task (an approval's linked tasks) and the tasks
+   * those block directly.
+   */
+  waitingTaskCount: number;
+}
+
+/** Someone else with decisions waiting in companies the viewer owns (owners only). */
+export interface MyDecisionsPerson {
+  userId: string;
+  name: string | null;
+  count: number;
+}
+
+/** `GET /me/decisions?for=` */
+export interface MyDecisionsResponse {
+  /** Whose list this is: the viewer's own, or (owners only) another person's, read-only. */
+  person: { userId: string; name: string | null; self: boolean };
+  /**
+   * The companies the list covers, with their counts: the viewer's active
+   * memberships, or for another person the companies the viewer owns where
+   * that person is an active member.
+   */
+  companies: MyDecisionCompanyCount[];
+  items: MyDecisionItem[];
+  /** Owners: other people with decisions waiting in the companies the viewer owns. Empty otherwise. */
+  people: MyDecisionsPerson[];
+}
+
 export interface RoadmapChecklistItem {
   key: string;
   label: string;

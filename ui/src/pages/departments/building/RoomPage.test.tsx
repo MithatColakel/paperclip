@@ -10,6 +10,7 @@ import { ToastProvider } from "../../../context/ToastContext";
 import { ToastViewport } from "../../../components/ToastViewport";
 import { i18n } from "../../../i18n";
 import { makeDecision, makeItem, makeRoom } from "../../../components/departments/rooms/test-fixtures";
+import { financeAccess } from "../../../components/departments/finance/finance-test-fixtures";
 import { RoomPage } from "../RoomPage";
 
 const mocks = vi.hoisted(() => ({
@@ -24,6 +25,9 @@ const mocks = vi.hoisted(() => ({
   instanceSettings: { getExperimental: vi.fn() },
   auth: { getSession: vi.fn() },
   openChat: vi.fn(),
+  // Fork (finance): the room that decides marketing reads Finans access for its money tab (RoomMoneyTab.page.test.tsx
+  // covers the tab); here the viewer has no finance role, so the page keeps its own tabs.
+  finance: { access: vi.fn() },
 }));
 
 vi.mock("../../../api/departments", () => ({ departmentsApi: mocks.departments }));
@@ -44,6 +48,7 @@ vi.mock("../../../api/access", () => ({ accessApi: mocks.access }));
 vi.mock("../../../api/issues", () => ({ issuesApi: mocks.issues }));
 vi.mock("../../../api/instanceSettings", () => ({ instanceSettingsApi: mocks.instanceSettings }));
 vi.mock("../../../api/auth", () => ({ authApi: mocks.auth }));
+vi.mock("../../../api/business-finance", () => ({ businessFinanceApi: mocks.finance }));
 vi.mock("../../../hooks/useAgentChatNavigation", () => ({ useOpenAgentChat: () => mocks.openChat }));
 vi.mock("../../../api/rooms", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../api/rooms")>()),
@@ -235,6 +240,7 @@ function seedApis() {
   mocks.issues.acceptInteraction.mockResolvedValue({});
   // Fork (chat lane): Agent Chat stays off unless a test turns it on.
   mocks.instanceSettings.getExperimental.mockResolvedValue({ enableAgentChat: false });
+  mocks.finance.access.mockResolvedValue(financeAccess({ role: "none", tabs: [], counts: null }));
   mocks.auth.getSession.mockResolvedValue({ session: { id: "s", userId: "local-board" }, user: { id: "local-board", name: "Owner" } });
   mocks.openChat.mockResolvedValue(undefined);
   mocks.departments.rejectDecision.mockResolvedValue({});
@@ -450,6 +456,24 @@ describe("Room page", () => {
     expect(assigned?.textContent).toContain("Tanıtım videosuIdea");
     expect(assigned?.textContent).toContain("Campaign · Starts: Dec 1");
     expect(assigned?.textContent).not.toContain("Ones outside the products above.");
+  });
+
+  // Fork (finance): only the room that decides marketing asks for Finans access; without a finance role it adds no tab.
+  it("reads Finans access only for the room that decides marketing and adds no money tab without a finance role", async () => {
+    await render("/TES/rooms/teknoloji", "Teknoloji");
+    expect(mocks.finance.access).not.toHaveBeenCalled();
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    await render("/TES/rooms/pazarlama?tab=money", "Black Friday");
+    await act(async () => {
+      await vi.waitFor(() => expect(mocks.finance.access).toHaveBeenCalledWith("company-1"));
+    });
+    const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Room sections"] button')].map((entry) =>
+      entry.textContent?.replace(/\d+$/, "").trim(),
+    );
+    expect(tabs).not.toContain("Money");
+    expect(container.querySelector("[data-finance-room-money]")).toBeNull();
   });
 
   // Fork (UI tour B6): with rooms the decisions are short rows to the Karar merkezi.

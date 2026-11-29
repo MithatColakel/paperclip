@@ -1,0 +1,117 @@
+{
+  "myDecisions": {
+    "title": "Kararlarım",
+    "navLabel": "Kararlarım: tüm şirketler",
+    "subtitle": "Üyesi olduğun bütün şirketlerde senden cevap bekleyen kararlar tek listede. Basit olanları şirket değiştirmeden cevaplarsın; cevabın, kararın ait olduğu şirkete kaydedilir.",
+    "refreshNote": "Her dakika yenilenir",
+    "loadError": "Kararlar yüklenemedi.",
+    "refreshError": "Liste yenilenemedi; gösterilen, son okunan hâli.",
+    "backToMine": "Kendi listeme dön",
+    "tiles": {
+      "label": "Özet",
+      "waiting": "Bekleyen karar",
+      "waitingNote_one": "{{count}} şirkette",
+      "waitingNote_other": "{{count}} şirkette",
+      "waitingNone": "Hiçbir şirkette bekleyen yok",
+      "due": "Süresi bugün dolan ya da geçmiş",
+      "dueOverdue_one": "{{count}} kararın süresi geçti",
+      "dueOverdue_other": "{{count}} kararın süresi geçti",
+      "dueToday": "Bugün cevap bekliyor",
+      "dueNone": "Süresi dolan yok",
+      "oldest": "En uzun bekleyen",
+      "oldestNone": "Bekleyen yok",
+      "work": "Bu kararları bekleyen iş",
+      "workNote": "Cevap gelince ajanlar devam eder"
+    },
+    "filters": {
+      "label": "Süzgeçler",
+      "person": "Kimin kararları",
+      "me": "Ben",
+      "personNote": "Başkasının listesini yalnız sahibi olduğun şirketlerde görürsün.",
+      "company": "Şirket",
+      "allCompanies": "Tümü",
+      "view": "Görünüm",
+      "byCompany": "Şirkete göre",
+      "byUrgency": "Aciliyete göre",
+      "byCompanyNote": "En acil kararı olan şirket en üstte.",
+      "byUrgencyNote": "Tek liste: önce süresi geçen ve bugün dolan, sonra en uzun bekleyen."
+    },
+    "group": {
+      "meta_one": "{{count}} karar bekliyor · en eskisi {{age}}",
+      "meta_other": "{{count}} karar bekliyor · en eskisi {{age}}",
+      "allCompanies": "Tüm şirketler",
+      "urgencyMeta_one": "{{count}} karar · önce süresi dolan, sonra en uzun bekleyen",
+      "urgencyMeta_other": "{{count}} karar · önce süresi dolan, sonra en uzun bekleyen",
+      "openCenter": "Şirketin karar merkezini aç"
+    },
+    "age": {
+      "minute_one": "{{count}} dakika",
+      "minute_other": "{{count}} dakika",
+      "hour_one": "{{count}} saat",
+      "hour_other": "{{count}} saat",
+      "day_one": "{{count}} gün",
+      "day_other": "{{count}} gün"
+    },
+    "waited": {
+      "minute_one": "{{count}} dakikadır bekliyor",
+      "minute_other": "{{count}} dakikadır bekliyor",
+      "hour_one": "{{count}} saattir bekliyor",
+      "hour_other": "{{count}} saattir bekliyor",
+      "day_one": "{{count}} gündür bekliyor",
+      "day_other": "{{count}} gündür bekliyor"
+    },
+    "row": {
+      "waitingTasks_one": "{{count}} iş bunu bekliyor",
+      "waitingTasks_other": "{{count}} iş bunu bekliyor",
+      "open": "Aç",
+      "close": "Kapat",
+      "openCard": "Kartı aç",
+      "openFull": "Tam kartı şirketin karar merkezinde aç",
+      "savesTo": "Cevabın {{company}} şirketine kaydedilir.",
+      "savedTo": "{{company}} şirketine kaydedildi",
+      "needsFull": "Bu kararın adımları, maddeleri ya da notu var; tam kartta cevaplanır.",
+      "readOnly": "Bu karar senin değil; cevaplamak için kartı aç."
+    },
+    "other": {
+      "title_one": "{{name}} için bekleyenler · {{count}} karar",
+      "title_other": "{{name}} için bekleyenler · {{count}} karar",
+      "note": "Bu kararlar senin değil. Sahip olarak cevaplamak istersen kartı şirketin karar merkezinde aç.",
+      "someone": "Bu kişi"
+    },
+    "rail": {
+      "label": "Şirketler ve kurallar",
+      "companies": "Şirket şirket",
+      "companySub": "en eskisi {{age}}",
+      "companySubUrgent_one": "en eskisi {{age}} · {{count}} acil",
+      "companySubUrgent_other": "en eskisi {{age}} · {{count}} acil",
+      "companyNone": "Bekleyen karar yok",
+      "sameCounts": "Aynı sayılar şirket menüsünde ve telefonda da görünür.",
+      "how": "Nasıl çalışır",
+      "rule1": "Yalnız üyesi olduğun şirketler görünür. Her şirketin kendi gizlilik kuralları burada da geçerlidir.",
+      "rule2": "Cevabın, kararın ait olduğu şirkete kaydedilir; etkinlik kaydı o şirkette tutulur.",
+      "rule3": "Şirket değiştirmen gerekmez. Adımı, maddeleri ya da notu olan kararlarda tam kart şirketin karar merkezinde açılır.",
+      "rule4": "Sıra: önce süresi geçen ve bugün dolan, sonra en uzun bekleyen.",
+      "rule5": "Sayılar şirket menüsünde, kenar menüde ve telefonda aynıdır; her dakika yenilenir."
+    },
+    "empty": {
+      "allDoneTitle": "Hepsi tamam",
+      "allDoneText": "Hiçbir şirkette bekleyen kararın yok.",
+      "companyDoneText": "Bu şirkette bekleyen kararın yok.",
+      "otherDoneText": "{{name}} için bekleyen karar yok."
+    },
+    "menu": {
+      "allRowSub_one": "{{count}} şirkette karar bekliyor",
+      "allRowSub_other": "{{count}} şirkette karar bekliyor",
+      "allRowNone": "Bekleyen karar yok",
+      "companyLine_one": "{{count}} karar",
+      "companyLine_other": "{{count}} karar",
+      "companyLineUrgent_one": "{{count}} karar · {{urgent}} acil",
+      "companyLineUrgent_other": "{{count}} karar · {{urgent}} acil",
+      "badgeNoun_one": "karar bekliyor",
+      "badgeNoun_other": "karar bekliyor"
+    },
+    "toast": {
+      "answered": "{{outcome}} · {{company}} şirketine kaydedildi"
+    }
+  }
+}

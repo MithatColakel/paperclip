@@ -1,0 +1,416 @@
+{
+ "_fixture": "synthetic: made-up numbers in the funnel answer shape (one series per attribution_campaign title plus type total; steps Install, Paywall displayed, Trial, Paid, 2 Period). Not an Adapty response and not from any real app.",
+ "request": {
+  "installFrom": "2026-11-20",
+  "installTo": "2026-11-20"
+ },
+ "response": {
+  "data": [
+   {
+    "title": "Total",
+    "type": "total",
+    "values": [
+     {
+      "period": -2,
+      "title": "Install",
+      "value": 640,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": -1,
+      "title": "Paywall displayed",
+      "value": 500,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 0,
+      "title": "Trial",
+      "value": 60,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 1,
+      "title": "Paid",
+      "value": 12,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 2,
+      "title": "2 Period",
+      "value": 2,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     }
+    ]
+   },
+   {
+    "title": "1500000002",
+    "type": "1500000002",
+    "values": [
+     {
+      "period": -2,
+      "title": "Install",
+      "value": 210,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": -1,
+      "title": "Paywall displayed",
+      "value": 170,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 0,
+      "title": "Trial",
+      "value": 21,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 1,
+      "title": "Paid",
+      "value": 5,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 2,
+      "title": "2 Period",
+      "value": 1,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     }
+    ]
+   },
+   {
+    "title": "1500000001",
+    "type": "1500000001",
+    "values": [
+     {
+      "period": -2,
+      "title": "Install",
+      "value": 300,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": -1,
+      "title": "Paywall displayed",
+      "value": 230,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 0,
+      "title": "Trial",
+      "value": 28,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 1,
+      "title": "Paid",
+      "value": 6,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 2,
+      "title": "2 Period",
+      "value": 1,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     }
+    ]
+   },
+   {
+    "title": "1234567890",
+    "type": "1234567890",
+    "values": [
+     {
+      "period": -2,
+      "title": "Install",
+      "value": 30,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": -1,
+      "title": "Paywall displayed",
+      "value": 20,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 0,
+      "title": "Trial",
+      "value": 0,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 1,
+      "title": "Paid",
+      "value": 0,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 2,
+      "title": "2 Period",
+      "value": 0,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     }
+    ]
+   },
+   {
+    "title": "No Data",
+    "type": "No Data",
+    "values": [
+     {
+      "period": -2,
+      "title": "Install",
+      "value": 100,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": -1,
+      "title": "Paywall displayed",
+      "value": 80,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 0,
+      "title": "Trial",
+      "value": 11,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 1,
+      "title": "Paid",
+      "value": 1,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     },
+     {
+      "period": 2,
+      "title": "2 Period",
+      "value": 0,
+      "value_relative": 0,
+      "relative_changes": 0,
+      "following_changes": {
+       "title": "Drop off",
+       "value": 0,
+       "value_relative": 0
+      },
+      "churn_reason_title": "",
+      "churn_reasons": [],
+      "values": []
+     }
+    ]
+   }
+  ]
+ }
+}

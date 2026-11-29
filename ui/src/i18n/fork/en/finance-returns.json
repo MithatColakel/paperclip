@@ -1,0 +1,400 @@
+{
+  "financeReturns": {
+    "loadError": "Could not read returns",
+    "off": "While Finance is off, Paperclip pulls no new figures and refuses what devices send; figures that arrived earlier stay on this page.",
+    "dismiss": "Dismiss the notice",
+    "openInReturns": "Open in Returns",
+    "verdicts": {
+      "profitable": "Profitable",
+      "borderline": "Borderline",
+      "losing": "Losing",
+      "early": "Early"
+    },
+    "verdictCount": {
+      "profitable": "{{count}} profitable",
+      "borderline": "{{count}} borderline",
+      "losing": "{{count}} losing",
+      "early": "{{count}} early"
+    },
+    "decision": {
+      "open": "Waiting for a decision",
+      "stopped": "Stopped (decision)",
+      "kept": "Kept running (decision)"
+    },
+    "brand": {
+      "flag": "Caution: some would have come anyway",
+      "short": "Caution mark",
+      "warnTitle": "Caution: this figure looks better than it is",
+      "warnText": "Some of the people who search for the app by name would have come without the ad; the ad only makes them count as “from ads”. To see the real effect, switch the ad off in one country for 7 days and watch the total number of new subscribers. Read this campaign's verdict together with the total ratio."
+    },
+    "wait": {
+      "dayShort_one": "verdict in {{count}} day",
+      "dayShort_other": "verdict in {{count}} days",
+      "dayLong_one": "The verdict comes on {{day}} (in {{count}} day).",
+      "dayLong_other": "The verdict comes on {{day}} (in {{count}} days).",
+      "alsoSpend": "It also needs {{amount}} more spend for a verdict.",
+      "spendShort": "needs {{amount}} more spend",
+      "spendLong": "The campaign is old enough but has spent too little: it needs {{amount}} more spend for a verdict.",
+      "measuringShort": "waiting for the measurement",
+      "measuringLong": "The campaign is old enough and has spent enough, but its value at the measurement age has not arrived yet; the verdict comes once it does.",
+      "noSpendShort": "no spend",
+      "noSpendLong": "The campaign has no spend yet; it is measured once spending starts."
+    },
+    "budget": {
+      "area": {
+        "line": "Returns: {{text}}",
+        "total": "total method, estimated",
+        "notMeasured": "measured in the campaigns it works for",
+        "noSpend": "no spend"
+      }
+    },
+    "entries": {
+      "openCampaign": "{{name}}: open in Returns"
+    },
+    "dialog": {
+      "verdictHelp": "The verdict next to each comes from the Returns page.",
+      "weakPick": "{{name}} is {{verdict}} right now; the card says so plainly.",
+      "systemVerdict": "verdict: {{verdict}}",
+      "pickSuggestion": "Ticking at least one campaign is suggested: the card takes the verdicts and the expected effect from the ticked campaigns. You can still send it without one."
+    },
+    "tiles": {
+      "label": "Returns summary",
+      "adSpend": "Campaign-linked ad spend · {{month}}",
+      "adSpendUnlinked": "{{amount}} of ad spend not linked to a campaign is not in this figure; the total picture below counts it too.",
+      "adCampaigns_one": "{{count}} ad campaign",
+      "adCampaigns_other": "{{count}} ad campaigns",
+      "adReturn30": "Each $1 spent (within 30 days)",
+      "brought": "brought {{ratio}}",
+      "adReturn30Note": "All ads together",
+      "adReturn30None": "No 30-day measurement yet",
+      "loss": "Spend standing at a loss",
+      "lossNone": "No losing campaign",
+      "lossMany_one": "{{names}} and {{count}} more campaign",
+      "lossMany_other": "{{names}} and {{count}} more campaigns",
+      "lossWaiting": "waiting for a decision",
+      "verdicts_one": "Verdicts ({{count}} item)",
+      "verdicts_other": "Verdicts ({{count}} items)",
+      "target": "Target: each $1 brings back at least {{ratio}} within {{days}} days"
+    },
+    "products": {
+      "label": "Product",
+      "all": "All",
+      "note": "The choice filters the total picture and the campaign table below together"
+    },
+    "product": {
+      "all": "Every product",
+      "several_one": "{{count}} product",
+      "several_other": "{{count}} products",
+      "hidden": "A product you may not see"
+    },
+    "channel": {
+      "paperclip": "Paperclip campaign (no ads)"
+    },
+    "channels": {
+      "apple_ads": "Apple Ads",
+      "meta": "Meta",
+      "google_ads": "Google Ads",
+      "tiktok": "TikTok",
+      "creative": "Creative production",
+      "store_page": "Store page",
+      "content": "Content and influencers",
+      "other": "Other channel",
+      "adapty": "Adapty screen"
+    },
+    "picture": {
+      "title": "The total picture: from ads and without ads",
+      "scope": "{{scope}} · {{period}}: subscribers who paid for the first time in the month",
+      "scopeAll": "Every product together",
+      "noDays": "the month's first day is not over yet",
+      "barPart": {
+        "ad": "From ads {{share}}",
+        "organic": "Without ads {{share}}",
+        "unknown": "Unknown {{share}}"
+      },
+      "barEmpty": "No new subscribers in this period",
+      "from": "Where they came from",
+      "subscribers": "New subscribers",
+      "share": "Share",
+      "income": "Income so far",
+      "origin": {
+        "ad": "From ads",
+        "organic": "Without ads",
+        "unknown": "Unknown",
+        "total": "Total"
+      },
+      "originNote": {
+        "ad": "People who tapped an ad",
+        "organic": "People who found the app in the store or by word of mouth",
+        "unknown": "Where they came from is not known",
+        "total": "Every new subscriber"
+      },
+      "ratioLabel": "Total ratio · each $1 spent on marketing",
+      "brought": "brought {{ratio}}",
+      "ratioText": "{{spend}} was spent on marketing; every new subscriber together has brought {{income}} so far.",
+      "ratioNone": "No marketing spend in this period.",
+      "adRatioLabel": "Counting only the people from ads",
+      "adRatioText": "{{spend}} was spent on ads; the people from ads have brought {{income}} so far.",
+      "adRatioNone": "No ad spend in this period.",
+      "monthOpen": "The month is not over; these subscribers' income keeps growing for up to 60 days.",
+      "explain": "The campaign table counts only people from ads and can mislead both ways: someone who saw the ad and searched the store later shows as “without ads”; someone who searched for the app by name and tapped the ad shows as “from ads”, although some of them would have come anyway. The total ratio is not affected by either. If the campaigns look good one by one while the total ratio falls, the campaign figures look better than they are."
+    },
+    "table": {
+      "title": "Campaign by campaign: does it earn back what it spent?",
+      "sub": "Pick a row; its detail opens below. Order: what waits for a decision first, then ads by spend, then work without ads.",
+      "campaign": "Campaign",
+      "spend": "{{month}} spend",
+      "subscribers": "Paid subscribers",
+      "ratios": "What each $1 brought back",
+      "ratioAges": "7 days · 30 days · 60 days",
+      "payback": "Payback",
+      "verdict": "Verdict",
+      "advice": "Advice",
+      "select": "Select {{name}}",
+      "ratioAge": "{{days}} days:",
+      "flat": "Each $1 → {{ratio}}",
+      "totalMethod": "Estimated · total method",
+      "revenue": "revenue {{amount}}",
+      "fromScreens": "from the campaign screens",
+      "notOneByOne": "not measured one by one",
+      "tooEarly": "too early",
+      "perSubscriber": "{{amount}} per subscriber",
+      "estimated": "estimated",
+      "campaignCost": "the campaign's total cost",
+      "emptyTitle": "No campaign to measure this month",
+      "emptyText": "Rows show here as ad spend or campaign revenue arrives.",
+      "footnote": "A full bar means the spend came back ({{line}}). The “each $1” figures come from spend that has reached that age: the 60-day column looks at spend made at least 60 days ago.",
+      "areaTargetsFailed": "The areas' own targets could not be read; the bars are coloured against the company target ({{ratio}}). The verdicts used each area's target."
+    },
+    "payback": {
+      "day_one": "pays back in {{count}} day",
+      "day_other": "pays back in {{count}} days",
+      "notBack": "does not pay back in 60 days",
+      "live_one": "live for {{count}} day",
+      "live_other": "live for {{count}} days",
+      "campaignDay": "paid back on day {{day}}",
+      "campaignNotYet": "not paid back yet"
+    },
+    "advice": {
+      "decide": {
+        "label": "Waiting for a decision",
+        "note": "A stop card is open"
+      },
+      "stopped": {
+        "label": "Stop it in the ad panel",
+        "note": "The decision was to stop"
+      },
+      "kept": {
+        "label": "Keep running",
+        "note": "Measured again in 14 days",
+        "noteUntil": "Until {{day}}; measured again that day"
+      },
+      "stop": {
+        "label": "Stop",
+        "note": "A stop card can be opened"
+      },
+      "stopCardsOff": {
+        "label": "Review",
+        "note": "Stop cards are off"
+      },
+      "review": {
+        "label": "Review",
+        "note": "Does not earn back its spend"
+      },
+      "watch": {
+        "label": "Watch",
+        "note": "Consider a lower bid"
+      },
+      "watchWork": {
+        "label": "Watch",
+        "note": "A little below the target"
+      },
+      "test": {
+        "label": "Switch off and test",
+        "note": "In one country for 7 days"
+      },
+      "keep": {
+        "label": "Keep going",
+        "note": "or grow it"
+      },
+      "wait": {
+        "label": "Wait"
+      }
+    },
+    "adviceText": {
+      "decide": "The stop card waits for an answer in the Decision Center; the first answer counts.",
+      "stopped": "The decision was to stop. A person or the app's agent stops the campaign in the ad panel; Paperclip changes nothing there. The verdict keeps being computed.",
+      "kept": "The decision was to keep it: the campaign stays live and is measured again in 14 days.",
+      "keptUntil": "The decision was to keep it: the campaign stays live until {{day}}. It is measured again that day; if it is still losing, a new stop card can be opened.",
+      "stop": "The campaign does not earn back its spend: each $1 brings back {{ratio}}. A stop card goes to the marketing deciders; the first answer counts.",
+      "stopCardsOff": "The campaign does not earn back its spend: each $1 brings back {{ratio}}. Stop cards are off in Settings; review the campaign in the ad panel.",
+      "review": "This work does not earn back its spend: each $1 brings back {{ratio}}. Review the spend.",
+      "watch": "The campaign is a little below the target: each $1 brings back {{ratio}}. Lowering the bid and watching it for two weeks is a marketing decision within the budget.",
+      "watchWork": "This work is a little below the target: each $1 brings back {{ratio}}. Watch its spend for two weeks; review it if it stays there.",
+      "test": "The return looks high, but some of these people would have come without the ad. Switch the ad off in one country for 7 days and watch the total number of new subscribers; if it does not drop, this money can move to another campaign.",
+      "keep": "The campaign is above the target: each $1 brings back {{ratio}}. It can keep going as it is; spending more needs a budget increase."
+    },
+    "curve": {
+      "title": "How much of each $1 spent came back, day by day?",
+      "legend": "{{line}}: the spend came back",
+      "label": "What came back for each $1, by age: {{values}}. The {{line}} line is where the spend came back.",
+      "point": "day {{days}} {{value}}",
+      "notMeasured": "not measured",
+      "age": "Day {{days}}",
+      "noteBack": "The spend comes back on day {{day}}.",
+      "noteBackWith60": "The spend comes back on day {{day}}; by day 60 each $1 has brought {{ratio}}.",
+      "noteNotBack": "By day 60 each $1 spent has brought back {{ratio}}; it never reaches the line: the campaign does not earn back its spend within 60 days.",
+      "noteSoFar": "So far each $1 has brought {{ratio}} by day {{days}}; later ages are measured once the spend reaches them.",
+      "noteNone": "No age has been measured yet.",
+      "incomplete": "Some days arrived incomplete, so they were left out."
+    },
+    "funnel": {
+      "title": "Step by step: from the ad to a paid subscriber",
+      "sub": "People who tapped the ad in {{month}} · how many stayed at each step",
+      "empty": "No step figures this month.",
+      "steps": {
+        "tap": "Tapped the ad",
+        "download": "Downloaded",
+        "trial": "Started a trial",
+        "paid": "Became paid"
+      },
+      "firstStep": "first step",
+      "rate": {
+        "tap": "first step",
+        "download": "download rate {{percent}}",
+        "trial": "to trial {{percent}}",
+        "paid": "to paid {{percent}}"
+      },
+      "cost": {
+        "tap": "{{amount}} per tap",
+        "download": "{{amount}} per download",
+        "trial": "{{amount}} per trial",
+        "paid": "{{amount}} per subscriber"
+      },
+      "pendingRate": "trials still running",
+      "pendingCost": "not known yet",
+      "weakMark": "weak step",
+      "noteWeak": "Weak step: {{steps}}.",
+      "noteNone": "No weak step.",
+      "rule": "A step is weak when it is worse than every other campaign of the same channel.",
+      "notePending": "Trials are still running, so the last step is not known yet."
+    },
+    "countries": {
+      "title": "Country by country",
+      "empty": "No country figures this month.",
+      "country": "Country",
+      "spend": "Spend",
+      "taps": "Taps",
+      "installs": "Installs",
+      "paid": "Paid subscribers",
+      "ratio60": "Each $1 in 60 days",
+      "verdict": "Verdict",
+      "notSplit": "Paid subscribers and the 60-day return are not measured per country; per country only spend, taps and installs show."
+    },
+    "rule": {
+      "title": "How is the verdict given?",
+      "profitable": "Each $1 brought back at least {{profitable}} within {{days}} days. Advice: keep going or grow it.",
+      "borderline": "Between {{borderline}} and {{profitable}} within {{days}} days. Advice: watch it, lower the bid.",
+      "losing": "Below {{borderline}} within {{days}} days. A stop card can go to the marketing deciders.",
+      "losingCardsOff": "Below {{borderline}} within {{days}} days. Stop cards are off in Settings; the campaign is reviewed in the ad panel.",
+      "early": "No verdict while the campaign is younger than {{early}} days or has spent less than {{spend}}. It also stays Early until its {{days}}-day value exists: the first verdict comes on day {{first}}, with no projected verdict before.",
+      "campaignOnly": "Revenue per campaign is measured only where the ad channel reports the campaign.",
+      "totalMethod": "For work without ads (store page, content) total spend is compared with total new income and marked estimated.",
+      "basisNet": "Income is what you keep after the store's tax, refunds and the store's commission.",
+      "basisGross": "Income is gross sales: tax, refunds and the store's commission are not taken off, so returns look higher than they are.",
+      "brand": "Campaigns that collect people searching for the app by name get the “Caution” mark; read their verdicts with the total ratio.",
+      "areaTarget": "When an area has a target of its own, its campaigns are measured against it.",
+      "settings": "The target and thresholds are changed in Settings."
+    },
+    "mapping": {
+      "title": "Campaign settings",
+      "loading": "Reading the campaign settings…",
+      "loadError": "Could not read the campaign settings. {{reason}}",
+      "notFound": "This campaign's settings were not found.",
+      "brandLabel": "Caution mark: it collects people searching for the app by name",
+      "brandHelp": "A brand search's verdict is read with the total ratio; the mark shows on Returns and on budget cards.",
+      "areaLabel": "Area its spend counts in",
+      "areaUnknown": "An area (its name could not be read)",
+      "areaNone": "It reaches no area: there is no live area for this channel and product.",
+      "areaOwnerHint": "Add an area for this channel and product in Settings",
+      "areaOtherHint": "The company's owner adds the area in Settings.",
+      "saving": "Saving…",
+      "saved": "Caution mark saved.",
+      "saveError": "Could not save. {{reason}}",
+      "unmappedTitle": "Campaigns without an area",
+      "unmappedText_one": "{{count}} campaign's spend reaches no area; it shows in Budget's “Not linked to an area” row. Once an area exists for its channel and product, the spend goes there.",
+      "unmappedText_other": "{{count}} campaigns' spend reaches no area; it shows in Budget's “Not linked to an area” row. Once an area exists for their channel and product, the spend goes there.",
+      "unmappedSub": "{{channel}} · {{amount}} this month",
+      "unmappedNone": "No campaign is without an area right now. If Budget still shows spend in its “Not linked to an area” row, that spend belongs to no campaign: once an area exists for its channel and product, it goes there."
+    },
+    "detail": {
+      "loading": "Reading the campaign's detail…",
+      "loadError": "Could not read the campaign's detail. {{reason}}",
+      "fresh": "Last data day {{day}}",
+      "freshLate": "Last data day {{day}} · late",
+      "freshNone": "No figures have arrived for this campaign yet.",
+      "sub": "{{sub}} · {{month}} spend {{amount}}",
+      "subCampaign": "{{sub}} · the campaign's total cost {{amount}}",
+      "openCampaign": "Open the campaign",
+      "openBudget": "Open this area's budget",
+      "earlyTitle_one": "Too early: the campaign has been live for {{count}} day",
+      "earlyTitle_other": "Too early: the campaign has been live for {{count}} days",
+      "earlyText": "Subscription income comes in late, so no verdict is given before the measurement age.",
+      "campaignTitle": "A campaign without ads: its revenue is measured from the campaign screens",
+      "campaignText": "The campaign's total cost so far is {{cost}}: expenses entered by hand, the agent cost of the campaign's tasks and the spend of linked ad campaigns on the campaign's days. The campaign screens brought {{revenue}}; each $1 brought {{ratio}}. Revenue and cost day by day are on the campaign's page.",
+      "nonAdTitle": "Not measured one by one: estimated with the total method",
+      "nonAdText": "This area's spend cannot be tied to single sales. The row carries the product's total ratio and is marked estimated; its verdict uses the area's own age and spend.",
+      "side": "The campaign's decision and figures",
+      "advice": "Advice: {{advice}}",
+      "growOwner": "Change this area's budget",
+      "growRequest": "Ask for a budget increase for this campaign"
+    },
+    "decisionBox": {
+      "category": "Marketing · stop or continue",
+      "openTitle": "The stop card waits for an answer",
+      "openText": "The marketing deciders say in the Decision Center whether the campaign is stopped in the ad panel; the first answer counts. The company's owner may answer too.",
+      "stoppedTitle": "Stopped (decision)",
+      "stoppedText": "The campaign is stopped in the ad panel; Paperclip changes nothing there. The verdict keeps being computed.",
+      "keptTitle": "Kept running (decision)",
+      "keptText": "The campaign stays live and is measured again in 14 days.",
+      "keptTextUntil": "The campaign stays live; it is measured again on {{day}}. A new stop card can be opened that day.",
+      "open": "Open in the Decision Center"
+    },
+    "stop": {
+      "title": "This campaign is losing",
+      "text": "A stop card goes to the marketing deciders; Paperclip writes the card's figures. Once answered, it shows on this row.",
+      "open": "Open a stop card",
+      "opening": "Opening the card…",
+      "failed": "Could not open the card. {{reason}}",
+      "tooSoon": "The decision to keep it holds until {{day}}; a new card can be opened that day.",
+      "opened": "A stop card for {{name}} was opened; the marketing deciders will answer.",
+      "openCard": "Open the card"
+    },
+    "stats": {
+      "spend": "{{month}} spend",
+      "lifetime": "{{amount}} in total",
+      "paid": "Paid subscribers",
+      "ratio60": "Each $1 in 60 days",
+      "payback": "Payback",
+      "paybackDays_one": "{{count}} day",
+      "paybackDays_other": "{{count}} days",
+      "paybackNone": "None",
+      "age_one": "live for {{count}} day",
+      "age_other": "live for {{count}} days",
+      "trialsRunning": "trials still running",
+      "ratio7": "Each $1 in 7 days",
+      "earlyData": "early figure",
+      "verdictDay": "Verdict date",
+      "cost": "Cost",
+      "costNote": "total: preparation, agent work and linked ads",
+      "revenue": "Revenue",
+      "flat": "Each $1",
+      "paybackCampaignDay": "Day {{day}}",
+      "totalRatio": "Total ratio"
+    },
+    "sources": {
+      "label": "Where the figures come from",
+      "lastDay": "last data day {{day}}",
+      "noData": "no data yet"
+    }
+  }
+}

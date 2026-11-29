@@ -38,6 +38,8 @@ import {
 import { Identity } from "./Identity";
 // Fork (UI tour A6): the fork's pages and the old dashboard's name inside the fork shell.
 import { ForkCommandPages, useForkDashboardLabel } from "./departments/nav/ForkCommandPages";
+// Fork (finance): the costs page's label while Finans is on.
+import { useAgentCostsLabel } from "../hooks/useBusinessFinanceAccess";
 import { agentUrl, projectUrl } from "../lib/utils";
 import {
   SEARCH_OPERATOR_QUICK_FILTERS,
@@ -110,6 +112,8 @@ export function CommandPalette() {
   const fileViewerEnabled = experimentalSettings?.enableExperimentalFileViewer === true;
   // Fork (UI tour A6): "Eski pano" inside the fork shell, null elsewhere.
   const forkDashboardLabel = useForkDashboardLabel();
+  // Fork (finance): "Ajan maliyeti" for the costs page while Finans is on, null otherwise.
+  const agentCostsLabel = useAgentCostsLabel(selectedCompanyId, { enabled: open });
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -389,7 +393,8 @@ export function CommandPalette() {
           </CommandItem>
           <CommandItem onSelect={() => go("/costs")}>
             <DollarSign className="mr-2 h-4 w-4" />
-            Costs
+            {/* Fork (finance): "Ajan maliyeti" while Finans is on. */}
+            {agentCostsLabel ?? "Costs"}
           </CommandItem>
           <CommandItem onSelect={() => go("/activity")}>
             <History className="mr-2 h-4 w-4" />

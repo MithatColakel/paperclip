@@ -29,6 +29,17 @@ const COMMAND_ENV_SECRET_ASSIGNMENT_RE = new RegExp(
 );
 const COMMAND_AUTHORIZATION_BEARER_RE =
   /(\bAuthorization\s*:\s*Bearer\s+)[^\s"'`]+/gi;
+// Fork (finance): PEM private keys (doc/business-finance.md §12.3), so a key that a kit or an agent prints
+// never stays in a stored run log. Run logs are redacted chunk by chunk, so a key cut by one chunk boundary is
+// covered too: its head (the BEGIN line and the base64 lines after it) and its tail (a text that starts inside
+// the key and holds its END line). A key cut into three or more chunks is not. Real and JSON-escaped newlines
+// both count; each pattern runs in time linear in the text (no nested ambiguous repetition).
+const COMMAND_PEM_PRIVATE_KEY_RE =
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY-----/g;
+const COMMAND_PEM_PRIVATE_KEY_HEAD_RE =
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?:\r?\n|(?:\\r)?\\n)[A-Za-z0-9+/=]*)+/g;
+const COMMAND_PEM_PRIVATE_KEY_TAIL_RE =
+  /^(?:[A-Z -]*-)?(?:[A-Za-z0-9+/=]*(?:\r?\n|(?:\\r)?\\n))*[A-Za-z0-9+/=]*-----END [A-Z ]*PRIVATE KEY-----/;
 const COMMAND_OPENAI_KEY_RE = /\bsk-[A-Za-z0-9_-]{12,}\b/g;
 const COMMAND_GITHUB_TOKEN_RE = /\bgh[pousr]_[A-Za-z0-9_]{20,}\b/g;
 const COMMAND_JWT_RE =
@@ -70,6 +81,8 @@ const COMMAND_SECRET_HINTS = [
   "ghu_",
   "ghs_",
   "ghr_",
+  // Fork (finance): the PEM private-key rules' hint; every head or tail they redact holds it.
+  "private key-----",
 ] as const;
 
 function maybeContainsSecretText(command: string) {
@@ -86,6 +99,10 @@ export function redactCommandText(
 ): string {
   if (!maybeContainsSecretText(command)) return command;
   return command
+    // Fork (finance): whole PEM private keys first, before any other rule can split one.
+    .replace(COMMAND_PEM_PRIVATE_KEY_RE, redactedValue)
+    .replace(COMMAND_PEM_PRIVATE_KEY_HEAD_RE, redactedValue)
+    .replace(COMMAND_PEM_PRIVATE_KEY_TAIL_RE, redactedValue)
     .replace(COMMAND_AUTHORIZATION_BEARER_RE, `$1${redactedValue}`)
     .replace(COMMAND_CLI_SECRET_OPTION_RE, `$1${redactedValue}$3`)
     .replace(

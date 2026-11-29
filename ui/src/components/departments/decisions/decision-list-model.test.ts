@@ -4,12 +4,15 @@ import enCore from "../../../i18n/fork/en/core.json";
 import trCore from "../../../i18n/fork/tr/core.json";
 import {
   NO_VALUE,
+  OWNERS_VALUE,
   activeFilterCount,
   cardsOfTab,
   decisionDetailPath,
   decisionKey,
+  decisionRoomKey,
   filterDecisions,
   isOverdue,
+  ownerFinanceCardCount,
   parseDecisionListQuery,
   roomOptions,
   roomPowersFor,
@@ -214,6 +217,58 @@ describe("filter choices and room powers", () => {
   it("names a decision's page and its key", () => {
     expect(decisionDetailPath({ subjectKind: "approval", subjectId: "a1" })).toBe("/decision-center/approval/a1");
     expect(decisionKey({ subjectKind: "interaction", subjectId: "i1" })).toBe("interaction:i1");
+  });
+});
+
+// Fork (finance, decision 6 of the phase-2 integration): finance cards that go to the company's owners.
+describe("the owners' finance cards", () => {
+  // A budget request (owners decide), a stop card while no room decides marketing, a connection request.
+  const budget = item("budget", { department: null, category: "budget" });
+  const stop = item("stop", { department: null, category: "marketing" });
+  const connection = item("connection", { department: null, category: "access_security" });
+  // Cards with no room that are not owners' finance cards: no route, another type, an approval.
+  const unrouted = item("unrouted", { routeId: null, department: null, category: null });
+  const unroutedBudget = item("unrouted-budget", { routeId: null, department: null, category: "budget" });
+  const other = item("other", { department: null, category: "technical" });
+  const approval = item("approval", { subjectKind: "approval", kind: "hire_agent", department: null, category: "budget" });
+  // A finance category inside a room stays that room's card.
+  const inRoom = item("in-room", { department: marketing, category: "marketing" });
+
+  it("gives each card its room's key, the owners' group or no room", () => {
+    expect([budget, stop, connection].map(decisionRoomKey)).toEqual([OWNERS_VALUE, OWNERS_VALUE, OWNERS_VALUE]);
+    expect([unrouted, unroutedBudget, other, approval].map(decisionRoomKey)).toEqual([NO_VALUE, NO_VALUE, NO_VALUE, NO_VALUE]);
+    expect(decisionRoomKey(inRoom)).toBe("pazarlama");
+    expect(decisionRoomKey(item("tech"))).toBe("teknoloji");
+  });
+
+  it("filters the owners' group apart from the cards no room got", () => {
+    const cards = [budget, unrouted, inRoom, stop, other];
+    const ids = (list: DecisionCenterItem[]) => list.map((card) => card.subjectId);
+    expect(ids(filterDecisions(cards, { room: OWNERS_VALUE, type: null, urgency: null }, NOW))).toEqual(["budget", "stop"]);
+    expect(ids(filterDecisions(cards, { room: NO_VALUE, type: null, urgency: null }, NOW))).toEqual(["unrouted", "other"]);
+    expect(ids(filterDecisions(cards, { room: "pazarlama", type: null, urgency: null }, NOW))).toEqual(["in-room"]);
+    // The address keeps the group like a room key.
+    expect(parseDecisionListQuery(new URLSearchParams(`room=${OWNERS_VALUE}`))).toMatchObject({ tab: "all", room: OWNERS_VALUE });
+  });
+
+  it("offers the owners' group after the rooms and before no room, only when it has cards or is picked", () => {
+    const rooms = [room("teknoloji"), room("pazarlama")];
+    expect(roomOptions(rooms, [item("a"), budget, unrouted], null)).toEqual([
+      { value: "teknoloji", name: "TEKNOLOJI" },
+      { value: "pazarlama", name: "PAZARLAMA" },
+      { value: OWNERS_VALUE, name: null },
+      { value: NO_VALUE, name: null },
+    ]);
+    // Only owners' finance cards: no "Odaya yönlenmemiş" choice.
+    expect(roomOptions(rooms, [budget, connection], null).map((option) => option.value)).toEqual(["teknoloji", "pazarlama", OWNERS_VALUE]);
+    expect(roomOptions(rooms, [item("a")], null).map((option) => option.value)).toEqual(["teknoloji", "pazarlama"]);
+    expect(roomOptions(rooms, [item("a")], OWNERS_VALUE).map((option) => option.value)).toEqual(["teknoloji", "pazarlama", OWNERS_VALUE]);
+    expect(roomPowersFor(rooms, OWNERS_VALUE)).toBeNull();
+  });
+
+  it("counts the owners' finance cards of the whole list", () => {
+    expect(ownerFinanceCardCount([budget, stop, connection, unrouted, unroutedBudget, other, approval, inRoom])).toBe(3);
+    expect(ownerFinanceCardCount([])).toBe(0);
   });
 });
 

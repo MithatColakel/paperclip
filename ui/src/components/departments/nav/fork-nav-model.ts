@@ -69,8 +69,8 @@ export function roomsOfPerson<R extends RoomPeople>(rooms: readonly R[], userId:
   return rooms.filter((room) => room.members.some((member) => member.userId === userId));
 }
 
-/** Rows of the menu's first group, in order. */
-export type ForkMenuRow = "decisionCenter" | "building" | "roadmap" | "agentWork" | "inbox" | "chat" | "plugins";
+/** Rows of the menu's first group, in order. Fork (finance): "finance" follows "roadmap" (doc/business-finance.md §11.2). */
+export type ForkMenuRow = "decisionCenter" | "building" | "roadmap" | "finance" | "agentWork" | "inbox" | "chat" | "plugins";
 
 export type ForkMenuRooms<R> =
   /** Each room with its pending decisions. */
@@ -97,6 +97,12 @@ export interface ForkMenuInput<R extends RoomPeople> {
    * menu draws it as "Görevler", where that flag puts the inbox and its count.
    */
   showInbox: boolean;
+  /**
+   * Fork (finance): the "Finans" row, right after "Yol haritası" in both menus. The caller decides it from
+   * `GET /business-finance/access` (`financeMenuTarget`): the module is on and the person is an owner or a marketing
+   * decider with a page to open. Unknown access means no row, so nothing appears and then disappears.
+   */
+  showFinance?: boolean;
 }
 
 export interface ForkMenuPlan<R> {
@@ -130,9 +136,11 @@ export function forkMenuPlan<R extends RoomPeople>(input: ForkMenuInput<R>): For
   const ownerOrAdmin = isOwnerOrAdminRole(role);
   const chat: ForkMenuRow[] = input.agentChatEnabled && (ownerOrAdmin || role === "decider") ? ["chat"] : [];
   const full = input.mode === "full";
+  // Fork (finance): the "Finans" row after "Yol haritası" (doc/business-finance.md §11.2).
+  const finance: ForkMenuRow[] = input.showFinance ? ["finance"] : [];
   const rows: ForkMenuRow[] = full
-    ? ["decisionCenter", "building", "roadmap", "agentWork", ...inbox, ...chat, "plugins"]
-    : ["decisionCenter", "building", ...inbox, "roadmap", ...chat];
+    ? ["decisionCenter", "building", "roadmap", ...finance, "agentWork", ...inbox, ...chat, "plugins"]
+    : ["decisionCenter", "building", ...inbox, "roadmap", ...finance, ...chat];
   let rooms: ForkMenuRooms<R>;
   if (input.hasRooms === false) {
     rooms = ownerOrAdmin ? { kind: "setup" } : { kind: "notSetUp" };
@@ -174,9 +182,25 @@ const MORE_ROUTE_ROOTS = new Set([
   "dashboard",
 ]);
 
+/**
+ * Fork (finance): the rows Finans puts under "Daha fazla" for this person (doc/business-finance.md §11.2). While the
+ * module is on, Paperclip's costs page sits there as "Ajan maliyeti"; while it is off, its owners find "Finans'ı kur"
+ * there and the "Finans" row itself is hidden. Unknown access means neither row.
+ */
+export interface MoreRouteFinanceRows {
+  /** The `/costs` row ("Ajan maliyeti") is under "Daha fazla". */
+  agentCosts?: boolean;
+  /** The "Finans'ı kur" row (a `/finance/…` page) is under "Daha fazla". */
+  financeSetup?: boolean;
+}
+
 /** True when the company-relative path is one of the pages under "Daha fazla". */
-export function isMoreRoute(companyRelativePath: string): boolean {
+export function isMoreRoute(companyRelativePath: string, finance: MoreRouteFinanceRows = {}): boolean {
   const root = companyRelativePath.split(/[?#]/)[0]?.split("/").filter(Boolean)[0]?.toLowerCase() ?? "";
+  // Fork (finance): these two pages open the group only while their row is in it (with the module on, Finans is a
+  // row of the main group, and the costs page has no row in the fork menu while it is off).
+  if (root === "costs") return finance.agentCosts === true;
+  if (root === "finance") return finance.financeSetup === true;
   return MORE_ROUTE_ROOTS.has(root);
 }
 

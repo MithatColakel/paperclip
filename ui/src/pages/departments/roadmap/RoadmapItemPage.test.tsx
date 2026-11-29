@@ -17,6 +17,7 @@ import type {
 import { ApiError } from "../../../api/client";
 import { i18n } from "../../../i18n";
 import { RoadmapItemPage } from "../RoadmapItemPage";
+import { financeAccess } from "../../../components/departments/finance/finance-test-fixtures";
 
 const companyState = vi.hoisted(() => ({
   selectedCompanyId: "company-1" as string | null,
@@ -78,6 +79,10 @@ vi.mock("@/api/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/access")>()),
   accessApi: forkAccessApi,
 }));
+// Fork (finance): a campaign reads Finans access for its money tab (RoadmapItemMoneyTab.test.tsx covers the tab); here
+// the viewer has no finance role, so the page keeps its own tabs.
+const financeApi = vi.hoisted(() => ({ access: vi.fn() }));
+vi.mock("@/api/business-finance", () => ({ businessFinanceApi: financeApi }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -349,6 +354,7 @@ describe("RoadmapItemPage", () => {
       categoryRoutes: {},
     });
     departmentsApi.decisionCenter.mockReset();
+    financeApi.access.mockReset().mockResolvedValue(financeAccess({ role: "none", tabs: [], counts: null }));
     roadmapApi.get.mockReset().mockResolvedValue(detail());
     roadmapApi.update.mockReset().mockImplementation(async (_id: string, patch: Record<string, unknown>) => ({
       ...detail(),
@@ -889,6 +895,9 @@ describe("RoadmapItemPage", () => {
     expect(releasesApi.notes).not.toHaveBeenCalled();
     // The tasks tab opens instead.
     expect(container.querySelector("tbody")).not.toBeNull();
+    // Fork (finance): a campaign reads Finans access (mocked above); a member without a finance role gets no money tab.
+    await waitFor(() => expect(financeApi.access).toHaveBeenCalledWith("company-1"));
+    expect([...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).not.toContain("Money");
   });
 
   it("reopens finished work the device test rejected, with a note why", async () => {

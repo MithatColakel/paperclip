@@ -25,6 +25,8 @@ import {
   taskHref,
 } from "./decision-history-model";
 import { FollowUpList, FollowUpListError, FollowUpStatus } from "./FollowUpList";
+// Fork (finance, decision 6): a finance decision that went to the company's owners names them.
+import { financeHistoryForOwners } from "../finance/history-model";
 
 interface DecisionHistoryProps {
   companyId: string;
@@ -149,6 +151,13 @@ export function DecisionHistoryRow({ item }: { item: DecisionHistoryItem }) {
             <RoomChip
               name={item.room.name}
               color={item.room.color}
+              suffix={item.category ? t(`categories.${item.category}`) : null}
+            />
+          ) : financeHistoryForOwners(item) ? (
+            // Fork (finance, decision 6): a finance card routed to the company's owners, not "Odaya yönlenmemiş".
+            <RoomChip
+              name={t("financeHistory.card.owners")}
+              color={null}
               suffix={item.category ? t(`categories.${item.category}`) : null}
             />
           ) : (

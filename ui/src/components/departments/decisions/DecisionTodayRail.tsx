@@ -3,12 +3,17 @@ import { Link } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useForkTranslation } from "../../../i18n";
 import { RoomChip } from "../RoomChip";
-import { NO_VALUE, type DecisionTodayCounts, type DecisionUrgencyFilter, type RoomPowers } from "./decision-list-model";
+import { NO_VALUE, OWNERS_VALUE, type DecisionTodayCounts, type DecisionUrgencyFilter, type RoomPowers } from "./decision-list-model";
 
 interface DecisionTodayRailProps {
   today: DecisionTodayCounts;
   departments: readonly DepartmentSummary[];
   counts: DecisionCenterResponse["counts"] | undefined;
+  /**
+   * Fork (finance, decision 6): finance cards of the whole list that go to the company's owners. They have a row of
+   * their own ("Sahip kararları") and are counted out of "Odaya yönlenmemiş", where the server counts them.
+   */
+  ownersCount?: number;
   /** The room filter (a room key, NO_VALUE or null). */
   selectedRoom: string | null;
   /** The filtered room's powers; null when no single room is filtered. */
@@ -50,12 +55,15 @@ export function DecisionTodayRail({
   today,
   departments,
   counts,
+  ownersCount = 0,
   selectedRoom,
   roomPowers,
   onShowMine,
   onPickRoom,
 }: DecisionTodayRailProps) {
   const { t } = useForkTranslation();
+  // Fork (finance, decision 6): what is left of the server's "no room" count once the owners' finance cards have a row.
+  const unroutedCount = counts ? Math.max(0, counts.unrouted - ownersCount) : 0;
   const tiles = [
     { key: "waiting", value: today.waiting, urgency: null, label: t("decisionCenter.today.waiting"), tone: "" },
     {
@@ -127,7 +135,27 @@ export function DecisionTodayRail({
               </li>
             );
           })}
-          {counts && counts.unrouted > 0 ? (
+          {/* Fork (finance, decision 6): finance cards that go to the company's owners, apart from cards with no room. */}
+          {ownersCount > 0 ? (
+            <li className="border-t border-border first:border-t-0">
+              <button
+                type="button"
+                aria-pressed={selectedRoom === OWNERS_VALUE}
+                onClick={() => onPickRoom(selectedRoom === OWNERS_VALUE ? null : OWNERS_VALUE)}
+                className={cn(
+                  "flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-1 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+                  selectedRoom === OWNERS_VALUE && "bg-accent",
+                )}
+              >
+                <span className="flex min-w-0 flex-col gap-1">
+                  <RoomChip name={t("financeHistory.card.ownersGroup")} color={null} className="self-start" />
+                  <span className="truncate text-xs text-muted-foreground">{t("financeHistory.card.owners")}</span>
+                </span>
+                <span className="text-sm font-semibold text-foreground">{ownersCount}</span>
+              </button>
+            </li>
+          ) : null}
+          {counts && unroutedCount > 0 ? (
             <li className="border-t border-border">
               <button
                 type="button"
@@ -139,7 +167,7 @@ export function DecisionTodayRail({
                 )}
               >
                 <span className="text-xs text-muted-foreground">{t("decisionCenter.unrouted")}</span>
-                <span className="text-sm font-semibold text-foreground">{counts.unrouted}</span>
+                <span className="text-sm font-semibold text-foreground">{unroutedCount}</span>
               </button>
             </li>
           ) : null}

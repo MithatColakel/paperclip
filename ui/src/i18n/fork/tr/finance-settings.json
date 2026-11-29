@@ -1,0 +1,465 @@
+{
+  "financeSettings": {
+    "loadError": "Ayarlar açılamadı.",
+    "off": "Ayarları şimdiden değiştirebilirsin; Finans açılınca bütün sayfalar bu ayarlarla hesaplanır.",
+    "channels": {
+      "apple_ads": "Apple Ads",
+      "meta": "Meta",
+      "google_ads": "Google Ads",
+      "tiktok": "TikTok",
+      "creative": "Üretim (kanal yok)",
+      "store_page": "App Store",
+      "content": "İçerik",
+      "other": "Diğer"
+    },
+    "areaStatus": {
+      "draft": "Taslak",
+      "active": "Etkin",
+      "archived": "Arşivlendi"
+    },
+    "areas": {
+      "title": "Alanlar",
+      "intro": "Alan, bir kanal ile bir ürünün kesişimidir. Bütçe alan alan ayrılır; getiri alan alan izlenir.",
+      "count": "{{active}} alan · {{drafts}} taslak",
+      "loading": "Alanlar yükleniyor…",
+      "productsError": "Ürünler yüklenemedi: {{reason}}",
+      "roomsError": "Odalar yüklenemedi; karar verenler eksik görünebilir: {{reason}}",
+      "empty": "Henüz alan yok. Kurulum'daki hazır şablonla ya da Alan ekle ile başla.",
+      "columns": {
+        "area": "Alan",
+        "channel": "Kanal",
+        "product": "Ürün",
+        "deciders": "Karar veren",
+        "target": "Getiri hedefi",
+        "status": "Durum",
+        "actions": "İşlemler"
+      },
+      "allProducts": "Bütün ürünler",
+      "productMissing": "Ürün listede yok",
+      "plan": "{{month}} bütçesi {{amount}}",
+      "planCarried": "{{month}} bütçesi {{amount}} · önceki ayın bütçesi",
+      "noPlan": "Bütçe girilmedi",
+      "budgetDeciders": "Bütçe: şirket sahibi",
+      "marketingDeciders": "Pazarlama: {{names}}",
+      "marketingOwners": "Pazarlama: şirket sahibi",
+      "or": "veya",
+      "target": {
+        "value": "{{days}} günde {{ratio}}",
+        "campaign": "kampanya kampanya ölçülür",
+        "own": "bu alana özel hedef",
+        "total": "Toplam yöntemle tahmini",
+        "totalSub": "tek tek ölçülemez",
+        "notMeasured": "Ayrı ölçülmez",
+        "notMeasuredSub": "harcaması toplam getiri oranına girer"
+      },
+      "edit": "Düzenle",
+      "editLabel": "{{name}} alanını düzenle",
+      "delete": "Sil",
+      "deleteLabel": "{{name}} alanını sil",
+      "archive": "Arşivle",
+      "archiveLabel": "{{name}} alanını arşivle",
+      "confirm": {
+        "delete": "{{name}} silinsin mi? Taslak bütçeleri de silinir. Bu geri alınmaz.",
+        "deleteTitle": "{{name}} alanını silmeyi onayla",
+        "archive": "{{name}} arşivlensin mi? Kayıtları ve geçmiş bütçeleri kalır; alan bir daha değiştirilemez. Bu geri alınmaz.",
+        "archiveTitle": "{{name}} alanını arşivlemeyi onayla"
+      },
+      "add": "Alan ekle",
+      "addNote": "Yeni alan taslak olarak eklenir; ilk bütçesi onaylanınca etkin olur.",
+      "showArchived_one": "Arşivlenmiş alanı göster ({{count}})",
+      "showArchived_other": "Arşivlenmiş alanları göster ({{count}})",
+      "hideArchived": "Arşivlenmiş alanları gizle",
+      "added": "{{name}} taslak olarak eklendi.",
+      "saved": "{{name}} kaydedildi.",
+      "archived": "{{name}} arşivlendi.",
+      "deleted": "{{name}} silindi.",
+      "form": {
+        "name": "Alan adı",
+        "namePlaceholder": "Örnek: TikTok · Örnek uygulama A",
+        "nameEmpty": "Alan adı yaz.",
+        "channel": "Kanal",
+        "product": "Ürün",
+        "room": "Pazarlama kararlarını veren oda",
+        "roomDefault": "Pazarlama kararlarını veren oda ({{name}})",
+        "roomDefaultOwners": "Pazarlama odası yok; şirket sahibi karar verir",
+        "target": "Bu alana özel getiri hedefi (her 1 $ için en az)",
+        "targetHelp": "Boş bırakırsan Ayarlar'daki hedef geçerli olur: {{value}}.",
+        "targetInvalid": "Sıfırdan büyük bir oran yaz, örneğin 1,20.",
+        "cancel": "Vazgeç",
+        "add": "Taslak olarak ekle",
+        "adding": "Ekleniyor…",
+        "save": "Kaydet",
+        "saving": "Kaydediliyor…"
+      },
+      "errors": {
+        "area_in_use": "Bu alanın kaydı ya da onaylanmış bütçesi var; silinemez. İstersen arşivle.",
+        "inUse": {
+          "not_draft": "Yalnız hiç kullanılmamış taslak alan silinir. Bu alanı arşivleyebilirsin.",
+          "ledger_rows": "Bu alana bağlı kayıtlar var (iptal edilenler de sayılır); silinemez. İstersen arşivle.",
+          "budgets": "Bu alanın taslaktan öte bir bütçesi var (istenen, onaylanan ya da reddedilen); silinemez. İstersen arşivle.",
+          "decision_links": "Bu alan için bir karar kartı açıldı; silinemez. İstersen arşivle.",
+          "campaigns": "Bu alana eşlenmiş kampanyalar var; silinemez. İstersen arşivle."
+        },
+        "area_has_open_request": "Bu alanda cevap bekleyen bir bütçe isteği var; önce kartı cevapla, sonra arşivle.",
+        "area_channel_mismatch": "Alanın kayıtları ya da kampanyaları yeni kanala uymuyor; kanalı değiştirmeden kaydet.",
+        "area_archived": "Bu alan arşivlendi; artık değiştirilemez.",
+        "area_key_taken": "Bu adla bir alan var ya da vardı; arşivlenen alanların adı da yeniden kullanılmaz. Başka bir ad yaz.",
+        "area_channel_product_taken": "Bu kanal ve ürün için etkin bir alan zaten var; aynı yere ikinci alan açılmaz. Var olan alanı düzenle ya da önce onu arşivle."
+      }
+    },
+    "target": {
+      "title": "Getiri hedefi ve hüküm",
+      "intro": "Bir kampanyanın harcadığını geri getirip getirmediği bu hedefe göre söylenir.",
+      "days": "Ölçüm süresi",
+      "dayOption": "{{days}} gün",
+      "dayUnit": "gün",
+      "profitable": "Her 1 $ için en az (Kârlı)",
+      "borderline": "Sınırda alt sınırı",
+      "earlyAge": "Erken: kampanya yaşı",
+      "earlySpend": "Erken: en az harcama",
+      "line": "Hedef: {{days}} günde her 1 $ en az {{ratio}} geri gelsin."
+    },
+    "verdicts": {
+      "labels": {
+        "profitable": "Kârlı",
+        "borderline": "Sınırda",
+        "losing": "Zararda",
+        "early": "Erken"
+      },
+      "profitable": "{{days}} günde her 1 $ için {{profitable}} ve üstü geri geldiyse.",
+      "borderline": "{{days}} günde {{borderline}} ile {{profitable}} arası geri geldiyse.",
+      "losing": "{{days}} günde {{borderline}} altında kaldıysa.",
+      "early": "Kampanya {{days}} günü doldurmadıysa ya da toplam harcaması {{spend}} altındaysa; henüz hüküm verilmez."
+    },
+    "costs": {
+      "title": "Kâr-zarara giren giderler",
+      "intro": "İşaretli kalemler Genel bakış'taki gider toplamına girer.",
+      "ownerOnly": "yalnız sahip",
+      "note": "İşaretli kalemler kâr-zararda gider olarak toplanır. Yalnız maaşlar ve diğer sabit giderler açılıp kapanır.",
+      "changed": "Seçim değişti. Kaydedince Genel bakış bu seçime göre yeniden hesaplanır.",
+      "lines": {
+        "marketing": {
+          "label": "Reklam ve pazarlama",
+          "hint": "Her zaman girer: reklam, kreatif üretim, mağaza sayfası ve içerik."
+        },
+        "servers": {
+          "label": "Sunucular",
+          "hint": "Her zaman girer."
+        },
+        "ai": {
+          "label": "Yapay zekâ ve ajanlar",
+          "hint": "Her zaman girer · Paperclip kendi kaydından okur."
+        },
+        "tools": {
+          "label": "Araçlar ve abonelikler",
+          "hint": "Her zaman girer."
+        },
+        "other": {
+          "label": "Diğer giderler",
+          "hint": "Her zaman girer."
+        },
+        "salaries": {
+          "label": "Maaşlar",
+          "on": "Açık. Maaşları yalnız sahip görür; pazarlama karar verenleri ve ajanlar görmez.",
+          "off": "Kapalı. Açarsan yalnız sahip görür."
+        },
+        "fixed": {
+          "label": "Diğer sabit giderler",
+          "on": "Açık. Elle girilen sabit giderler kâr-zarara eklenir.",
+          "off": "Kapalı. Kira ve muhasebe gibi sabit giderler."
+        }
+      }
+    },
+    "viewers": {
+      "title": "Kim görür",
+      "intro": "Finans rakamlarını herkes görmez. Şirketin toplam kâr-zararı yalnız sahibe açıktır.",
+      "columns": {
+        "who": "Kim",
+        "overview": "Genel bakış (kâr-zarar)",
+        "budget": "Bütçe",
+        "returns": "Getiri",
+        "entries": "Kayıtlar ve kaynaklar",
+        "does": "Ne yapar"
+      },
+      "cells": {
+        "see": "Görür",
+        "approve": "Görür ve onaylar",
+        "read": "Okur",
+        "none": "Görmez",
+        "write": "Yalnız kendi kaynağına yazar"
+      },
+      "and": "ve",
+      "owner": {
+        "who": "Şirket sahibi",
+        "sub": "Sahip",
+        "does": "Her şeyi görür ve bütçeyi onaylar."
+      },
+      "decider": {
+        "who": "Pazarlama karar verenleri",
+        "sub": "Pazarlama karar vericileri",
+        "does": "Pazarlama kararlarını verir; şirketin toplam kâr-zararını görmez."
+      },
+      "reader": {
+        "who": "Yetkili ajanlar",
+        "sub": "Ajan",
+        "does": "Bütçeyi okur; bütçe isteği taslağı yazar.",
+        "doesReturns": "Bütçe ve getiriyi okur; bütçe isteği taslağı yazar."
+      },
+      "agents": {
+        "who": "Diğer ajanlar",
+        "sub": "Ajan",
+        "does": "Finans rakamlarını görmez."
+      },
+      "device": {
+        "who": "Cihaz kaynağı",
+        "sub": "Gönderme anahtarı",
+        "does": "Yalnız kendi kaynağına yazar."
+      },
+      "note": "Pazarlama karar verenleri menüde Finans'ı açınca yalnız Bütçe sekmesini görür. Pazarlama kararlarında ilk verilen cevap geçerlidir.",
+      "noteReturns": "Pazarlama karar verenleri menüde Finans'ı açınca yalnız Bütçe ve Getiri sekmelerini görür. Pazarlama kararlarında ilk verilen cevap geçerlidir."
+    },
+    "readers": {
+      "title": "Yetkili ajanlar",
+      "intro": "Buradaki ajanlar Bütçe'yi okur, bütçe isteği taslağı yazar ve bütçe aşacaksa kart açabilir. Kâr-zarar, kayıtlar ve kaynaklar hiçbir ajana açılmaz.",
+      "empty": "Henüz yetkili ajan yok.",
+      "unknown": "Bilinmeyen ajan",
+      "terminated": "Bu ajan artık çalışmıyor; kaydetmeden önce listeden çıkar.",
+      "remove": "Çıkar",
+      "removeLabel": "{{name}} yetkisini kaldır",
+      "add": "Ajan ekle",
+      "choose": "Ajan seç",
+      "loading": "Ajanlar yükleniyor…",
+      "noneToAdd": "Eklenecek ajan yok",
+      "addButton": "Ekle",
+      "full": "En çok {{max}} ajan eklenebilir."
+    },
+    "money": {
+      "title": "Para birimi ve gelir tanımı",
+      "intro": "Bütün Finans sayfaları bu para birimi ve bu gelir tanımıyla hesaplanır.",
+      "currency": "Raporlama para birimi",
+      "currencyValue": "ABD doları ($)",
+      "fixed": "Sabit",
+      "currencyHelp": "Başka para birimiyle girilen tutarlar o günün kuruyla dolara çevrilir; asıl tutar saklanır. Kurlar aşağıdaki Kurlar bölümünden girilir.",
+      "timeZone": "Finans saat dilimi",
+      "timeZoneHelp": "Günler ve aylar bu saat dilimine göre sayılır, örneğin Europe/Istanbul. Değişince bekleyen günlük çekimler yeni saat dilimine göre kayar.",
+      "income": "Gelir derken ne sayılsın?",
+      "net": {
+        "title": "Elinize geçen gelir",
+        "text": "Mağazanın kestiği vergi, iadeler ve mağaza payı düşülmüş."
+      },
+      "gross": {
+        "title": "Brüt satış",
+        "text": "Müşterilerin ödediği tutar; vergi, iadeler ve mağaza payı düşülmeden."
+      },
+      "netNote": "Kâr-zarar ve getiri elinize geçen gelirle hesaplanır: müşterilerin ödediği − mağazanın kestiği vergi − iadeler − mağaza payı.",
+      "grossNote": "Brüt satış seçilirse kâr ve getiri olduğundan yüksek görünür; vergi, iadeler ve mağaza payı düşülmez."
+    },
+    "alerts": {
+      "title": "Uyarılar",
+      "intro": "Para ile ilgili ne zaman haber verilsin, ne zaman karar kartı açılsın.",
+      "on": "Açık",
+      "off": "Kapalı",
+      "budgetWarn": {
+        "title": "Bütçe dolmaya yaklaşınca uyar",
+        "detail": "Harcama bütçenin bu payına gelince Bütçe ve Genel bakış'ta uyarı görünür; hiçbir harcama durdurulmaz.",
+        "percent": "Uyarı eşiği"
+      },
+      "overrun": {
+        "title": "Ay sonu tahmini bütçeyi aşacaksa kart aç",
+        "detail": "Bütçe ve para kartı şirket sahibine gider. Kartı sahip ya da yetkili ajan açar; rakamları Paperclip hesaplar."
+      },
+      "late": {
+        "title": "Kaynak geç kalırsa Genel bakış'ta uyar",
+        "detail": "Kendi süresinde (varsayılan 36 saat) veri göndermeyen kaynak dikkat listesine girer. Kaynaklar sayfasındaki \"Gecikti\" durumu her zaman görünür."
+      },
+      "cardsNote": "Bütçe ve para kartları şirket sahibine, pazarlama kartları pazarlama karar verenlerine gider. Kartların göründüğü yer:",
+      "decisionCenter": "Karar merkezi"
+    },
+    "kit": {
+      "title": "Cihaz aracı: sürüm ve SHA-256",
+      "intro": "Cihazlara kurulan aracın beklenen sürümü ve dosyasının SHA-256 özeti.",
+      "version": "Sürüm",
+      "sha": "SHA-256",
+      "help": "Kurulum raporundaki araç bu sürümden ya da bu özetten farklıysa kurulum ekranında uyarı görünür. Uyarı kurulumu durdurmaz ve bir kanıt değildir. Boş bırakılan alan karşılaştırılmaz."
+    },
+    "problems": {
+      "timeZone": "Geçerli bir saat dilimi yaz, örneğin Europe/Istanbul.",
+      "ratio": "Sıfırdan büyük bir oran yaz, örneğin 1,00.",
+      "order": "Sınırda alt sınırı, Kârlı eşiğinden küçük olmalı.",
+      "days": "1 ile 365 arasında bir gün sayısı yaz.",
+      "amount": "Geçerli bir tutar yaz, örneğin 200.",
+      "percent": "1 ile 100 arasında bir yüzde yaz.",
+      "kitVersion": "Sürüm en çok 40 karakter olabilir.",
+      "kitSha": "SHA-256, 64 karakterlik onaltılık bir değerdir (0-9 ve a-f)."
+    },
+    "footer": {
+      "cancel": "Vazgeç",
+      "save": "Kaydet",
+      "saving": "Kaydediliyor…",
+      "saved": "Ayarlar kaydedildi",
+      "dirty": "Kaydedilmemiş değişiklik var",
+      "problems": "Kaydedilemedi: işaretli alanları düzelt."
+    },
+    "setupReminder": {
+      "title": "Kurulum tamamlanmadı · {{done}} / {{total}} adım tamam",
+      "text": "Sıradaki: {{number}}. adım · {{title}}. Eksik adımları Kurulum sayfasında tamamlayabilirsin.",
+      "action": "Kurulumu aç"
+    },
+    "setup": {
+      "crumb": "Kurulum",
+      "loadError": "Kurulum açılamadı.",
+      "progress": "{{done}} / {{total}} adım tamam",
+      "intro": {
+        "title": "Bu şirkette Finans henüz kurulmadı",
+        "text": "Dört adımda kurulur. Kurulunca şirketin kâr-zararını ve pazarlama bütçesini burada görürsün.",
+        "textReturns": "Dört adımda kurulur. Kurulunca şirketin kâr-zararını, pazarlama bütçesini ve her kampanyanın harcadığını geri getirip getirmediğini burada görürsün.",
+        "progressLabel": "Kurulum",
+        "next": "Sıradaki: {{number}}. adım · {{title}}",
+        "allDone": "Bütün adımlar tamam"
+      },
+      "started": {
+        "title": "Kurulum başladı",
+        "allDone": "Dört adım da tamam. İlk rakamlar ertesi sabah gelir.",
+        "some": "{{done}} / {{total}} adım tamam. Eksik adımları bu sayfadan tamamlayabilirsin. İlk rakamlar, kaynaklar bağlandıktan sonraki sabah gelir."
+      },
+      "pill": {
+        "done": "Tamam",
+        "current": "Sıradaki adım",
+        "waiting": "Sırada"
+      },
+      "steps": {
+        "areas": {
+          "title": "Alanları tanımla",
+          "summary": "Hazır şablon \"Uygulama şirketi\": ürün başına Apple Ads, Kreatif üretim, Mağaza sayfası çalışması, İçerik ve influencer",
+          "done_one": "{{count}} alan tanımlı",
+          "done_other": "{{count}} alan tanımlı"
+        },
+        "sources": {
+          "title": "Kaynakları bağla",
+          "summary": "Adapty · her uygulamanın kendi Mac'inden Apple Ads · elle giderler · {{connected}} / {{total}} kaynak bağlı"
+        },
+        "budget": {
+          "title": "Bu ayın bütçesini gir",
+          "summary": "Alan alan bu ayın bütçesi · sahibin girdiği bütçe hemen geçerli olur",
+          "done": "{{month}} bütçesi geçerli"
+        },
+        "target": {
+          "title": "Getiri hedefini seç",
+          "summary": "{{days}} gün · {{ratio}} $: her 1 $, {{days}} günde en az {{ratio}} $ geri getirsin",
+          "done": "Hedef kaydedildi: {{days}} gün · {{ratio}} $"
+        }
+      },
+      "areas": {
+        "template": "Hazır şablon: Uygulama şirketi",
+        "suggested": "Önerilen",
+        "willAdd_one": "{{count}} alan açılacak",
+        "willAdd_other": "{{count}} alan açılacak",
+        "templateText": "Alan, bir kanal ile bir ürünün kesişimidir; bütçe ve getiri alan alan izlenir. Şablon ürün başına bir Apple Ads alanı ve üç ortak alan açar.",
+        "meta": "Kanal: {{channel}} · Ürün: {{product}}",
+        "metaShared": "Ortak alan · bütün ürünler",
+        "apply": "Şablonu uygula",
+        "applying": "Uygulanıyor…",
+        "manual": "Alanları kendim tanımlarım",
+        "applied_one": "Şablon uygulandı · {{count}} alan açıldı.",
+        "applied_other": "Şablon uygulandı · {{count}} alan açıldı.",
+        "change": "Alanları sonra şu sayfada değiştirebilirsin:",
+        "settingsLink": "Finans › Ayarlar"
+      },
+      "sources": {
+        "none": "Henüz Adapty ya da Apple Ads kaynağı yok. Her uygulama için Kaynak ekle ile başla.",
+        "metaPull": "Gelir, vergi, iade, yeni ve ayrılan abone · her sabah {{time}} · Paperclip çeker; anahtar kasada",
+        "metaDevice": "Reklam harcaması, kampanya ve ülke kırılımı · uygulamanın kendi Mac'inden · her sabah {{time}} UTC",
+        "metaDeviceNamed": "Reklam harcaması, kampanya ve ülke kırılımı · {{device}} gönderir · her sabah {{time}} UTC",
+        "metaManual": "Elle girilir · bağlantı gerekmez",
+        "metaInternal": "Paperclip kendi kaydından okur · bağlantı gerekmez",
+        "ready": "Hazır",
+        "addExpense": "Gider gir",
+        "addIncome": "Gelir gir",
+        "defaultsLater": "Elle girilen giderler, uygulama içi reklam geliri ve ajan maliyeti kurulumu başlatınca hazır olur.",
+        "add": "Kaynak ekle",
+        "action": {
+          "connect": "Bağla",
+          "continue": "Devam et",
+          "fix": "Düzelt",
+          "open": "Aç"
+        },
+        "actionLabel": {
+          "connect": "{{name}}: bağla",
+          "continue": "{{name}}: kuruluma devam et",
+          "fix": "{{name}}: hatayı düzelt",
+          "open": "{{name}}: bağlantıyı aç"
+        }
+      },
+      "budget": {
+        "noAreas": "Bütçe alan alan girilir. Önce 1. adımda alanları tanımla.",
+        "goToAreas": "1. adıma git",
+        "area": "Alan",
+        "amount": "{{month}} bütçesi",
+        "fieldLabel": "{{name}}: {{month}} bütçesi, dolar",
+        "total": "Toplam",
+        "direct": "Sahip olarak girdiğin bütçe hemen geçerli olur; kart açılmaz. Pazarlama karar verenleri bütçe değişikliğini Bütçe sayfasından kartla ister.",
+        "save": "Bütçeyi kaydet",
+        "saving": "Kaydediliyor…",
+        "saved": "Bütçe kaydedildi · toplam {{total}}.",
+        "fix": "İşaretli tutarları düzelt.",
+        "nothing": "Değişen bir tutar yok."
+      },
+      "target": {
+        "days": "Kaç günde geri dönsün",
+        "ratio": "Her 1 $ en az kaç $ getirsin",
+        "suggested": "Önerilen: {{days}} gün · {{ratio}}",
+        "line": "Hedef: reklama harcanan her 1 $, {{days}} günde en az {{ratio}} geri getirsin.",
+        "rulesTitle": "Bu hedefle hüküm nasıl verilir",
+        "save": "Hedefi kaydet",
+        "saving": "Kaydediliyor…",
+        "saved": "Hedef kaydedildi · {{days}} gün · {{ratio}}"
+      },
+      "hint": "{{done}} / {{total}} adım tamam · eksik adımlar başlattıktan sonra da tamamlanır",
+      "hintAll": "Dört adım da tamam",
+      "start": "Kurulumu başlat",
+      "starting": "Başlatılıyor…",
+      "later": "Sonra",
+      "openFinance": "Finans'ı aç",
+      "off": {
+        "action": "Finans'ı kapat",
+        "confirmTitle": "Finans'ı kapatmayı onayla",
+        "confirm": "Finans kapanınca Paperclip rakam çekmez, cihazların gönderdiği rakamlar kabul edilmez ve pazarlama karar verenleri Finans'ı görmez. Alanlar, bütçeler, kayıtlar ve kaynaklar silinmez; Kurulumu başlat ile yeniden açabilirsin.",
+        "keep": "Vazgeç",
+        "turnOff": "Kapat",
+        "turningOff": "Kapatılıyor…"
+      },
+      "aside": {
+        "label": "Kurulum hakkında",
+        "seeTitle": "Kurulunca ne göreceksin",
+        "seeText_one": "{{count}} sayfa. Aşağıdakiler örnek çizimdir; rakam yoktur.",
+        "seeText_other": "{{count}} sayfa. Aşağıdakiler örnek çizimdir; rakam yoktur.",
+        "pages": {
+          "pnl": {
+            "title": "Kâr-zarar",
+            "text": "Şirketin bu ayki geliri, gideri ve kârı"
+          },
+          "budget": {
+            "title": "Bütçe",
+            "text": "Hangi alana ne kadar ayrıldı, ne kadarı harcandı"
+          },
+          "returns": {
+            "title": "Getiri",
+            "text": "Her kampanya harcadığını geri getiriyor mu"
+          }
+        },
+        "timeTitle": "Ne kadar sürer",
+        "timeText": "İlk rakamlar ertesi sabah gelir.",
+        "today": "Bugün",
+        "todayText": "Dört adımlık kurulum",
+        "nextMorning": "Ertesi sabah",
+        "nextMorningText": "İlk gelir ve harcama rakamları",
+        "verdict": "{{days}} gün sonra",
+        "verdictText": "Kampanyalara ilk hüküm; o güne kadar hepsi Erken görünür",
+        "whoTitle": "Kim görecek",
+        "whoText": "Şirketin sahibi her şeyi görür ve bütçeyi onaylar. Pazarlama karar verenleri yalnız Bütçe'yi görür ve pazarlama kararlarını verir; şirketin toplam kâr-zararını görmez.",
+        "whoTextReturns": "Şirketin sahibi her şeyi görür ve bütçeyi onaylar. Pazarlama karar verenleri yalnız Bütçe ve Getiri'yi görür ve pazarlama kararlarını verir; şirketin toplam kâr-zararını görmez.",
+        "whoLink": "Kurulumdan sonra Finans › Ayarlar'da değiştirilir"
+      }
+    }
+  }
+}

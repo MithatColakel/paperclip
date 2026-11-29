@@ -1,0 +1,465 @@
+{
+  "financeSettings": {
+    "loadError": "The settings could not be opened.",
+    "off": "You can change the settings already; once Finance is on, every page is calculated with them.",
+    "channels": {
+      "apple_ads": "Apple Ads",
+      "meta": "Meta",
+      "google_ads": "Google Ads",
+      "tiktok": "TikTok",
+      "creative": "Production (no channel)",
+      "store_page": "App Store",
+      "content": "Content",
+      "other": "Other"
+    },
+    "areaStatus": {
+      "draft": "Draft",
+      "active": "Active",
+      "archived": "Archived"
+    },
+    "areas": {
+      "title": "Areas",
+      "intro": "An area is where a channel meets a product. Budgets are set area by area, and returns are tracked area by area.",
+      "count": "Areas: {{active}} · drafts: {{drafts}}",
+      "loading": "Loading the areas…",
+      "productsError": "The products could not be loaded: {{reason}}",
+      "roomsError": "The rooms could not be loaded; deciders may be missing: {{reason}}",
+      "empty": "No areas yet. Start with the template in Setup, or with Add area.",
+      "columns": {
+        "area": "Area",
+        "channel": "Channel",
+        "product": "Product",
+        "deciders": "Decided by",
+        "target": "Return target",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "allProducts": "All products",
+      "productMissing": "Product no longer listed",
+      "plan": "{{month}} budget {{amount}}",
+      "planCarried": "{{month}} budget {{amount}} · last month's budget",
+      "noPlan": "No budget entered",
+      "budgetDeciders": "Budget: company owner",
+      "marketingDeciders": "Marketing: {{names}}",
+      "marketingOwners": "Marketing: company owner",
+      "or": "or",
+      "target": {
+        "value": "{{ratio}} within {{days}} days",
+        "campaign": "measured campaign by campaign",
+        "own": "this area's own target",
+        "total": "Estimated with the total method",
+        "totalSub": "can't be measured item by item",
+        "notMeasured": "Not measured on its own",
+        "notMeasuredSub": "its spend counts in the total return ratio"
+      },
+      "edit": "Edit",
+      "editLabel": "Edit the area {{name}}",
+      "delete": "Delete",
+      "deleteLabel": "Delete the area {{name}}",
+      "archive": "Archive",
+      "archiveLabel": "Archive the area {{name}}",
+      "confirm": {
+        "delete": "Delete {{name}}? Its draft budgets are deleted too. This can't be undone.",
+        "deleteTitle": "Confirm deleting the area {{name}}",
+        "archive": "Archive {{name}}? Its entries and past budgets stay; the area can't be changed again. This can't be undone.",
+        "archiveTitle": "Confirm archiving the area {{name}}"
+      },
+      "add": "Add area",
+      "addNote": "A new area starts as a draft and becomes active once its first budget is approved.",
+      "showArchived_one": "Show the archived area ({{count}})",
+      "showArchived_other": "Show archived areas ({{count}})",
+      "hideArchived": "Hide archived areas",
+      "added": "{{name}} was added as a draft.",
+      "saved": "{{name}} was saved.",
+      "archived": "{{name}} was archived.",
+      "deleted": "{{name}} was deleted.",
+      "form": {
+        "name": "Area name",
+        "namePlaceholder": "Example: TikTok · Example app A",
+        "nameEmpty": "Enter an area name.",
+        "channel": "Channel",
+        "product": "Product",
+        "room": "Room that makes the marketing decisions",
+        "roomDefault": "The room that decides marketing ({{name}})",
+        "roomDefaultOwners": "No marketing room; the company owner decides",
+        "target": "This area's own return target (at least, per $1)",
+        "targetHelp": "Leave it empty to use the target in Settings: {{value}}.",
+        "targetInvalid": "Enter a ratio above zero, for example 1.20.",
+        "cancel": "Cancel",
+        "add": "Add as draft",
+        "adding": "Adding…",
+        "save": "Save",
+        "saving": "Saving…"
+      },
+      "errors": {
+        "area_in_use": "This area has entries or an approved budget, so it can't be deleted. You can archive it.",
+        "inUse": {
+          "not_draft": "Only an unused draft area can be deleted. You can archive this area.",
+          "ledger_rows": "Entries are booked on this area (voided ones count too), so it can't be deleted. You can archive it.",
+          "budgets": "This area has a budget beyond a draft (requested, approved or rejected), so it can't be deleted. You can archive it.",
+          "decision_links": "A decision card was opened for this area, so it can't be deleted. You can archive it.",
+          "campaigns": "Campaigns are mapped to this area, so it can't be deleted. You can archive it."
+        },
+        "area_has_open_request": "This area has a budget request waiting for an answer; answer the card first, then archive.",
+        "area_channel_mismatch": "The area's entries or campaigns don't fit the new channel; save without changing the channel.",
+        "area_archived": "This area is archived and can no longer be changed.",
+        "area_key_taken": "An area with this name exists or existed; names of archived areas aren't reused either. Enter another name.",
+        "area_channel_product_taken": "A live area already exists for this channel and product, so a second one can't be opened. Edit the existing area or archive it first."
+      }
+    },
+    "target": {
+      "title": "Return target and verdict",
+      "intro": "Whether a campaign earns back what it spent is judged against this target.",
+      "days": "Measurement age",
+      "dayOption": "{{days}} days",
+      "dayUnit": "days",
+      "profitable": "At least, per $1 (Profitable)",
+      "borderline": "Borderline lower limit",
+      "earlyAge": "Early: campaign age",
+      "earlySpend": "Early: minimum spend",
+      "line": "Target: every $1 brings back at least {{ratio}} within {{days}} days."
+    },
+    "verdicts": {
+      "labels": {
+        "profitable": "Profitable",
+        "borderline": "Borderline",
+        "losing": "Losing",
+        "early": "Early"
+      },
+      "profitable": "{{profitable}} or more came back per $1 within {{days}} days.",
+      "borderline": "Between {{borderline}} and {{profitable}} came back within {{days}} days.",
+      "losing": "Less than {{borderline}} came back within {{days}} days.",
+      "early": "The campaign hasn't reached {{days}} days yet, or its total spend is below {{spend}}; no verdict yet."
+    },
+    "costs": {
+      "title": "Costs in the P&L",
+      "intro": "The checked lines count in the expense total on Overview.",
+      "ownerOnly": "owner only",
+      "note": "The checked lines are added up as expenses in the P&L. Only salaries and other fixed costs can be switched.",
+      "changed": "The selection changed. Once saved, Overview is recalculated with it.",
+      "lines": {
+        "marketing": {
+          "label": "Advertising and marketing",
+          "hint": "Always counted: ads, creative production, store page and content."
+        },
+        "servers": {
+          "label": "Servers",
+          "hint": "Always counted."
+        },
+        "ai": {
+          "label": "AI and agents",
+          "hint": "Always counted · Paperclip reads its own records."
+        },
+        "tools": {
+          "label": "Tools and subscriptions",
+          "hint": "Always counted."
+        },
+        "other": {
+          "label": "Other expenses",
+          "hint": "Always counted."
+        },
+        "salaries": {
+          "label": "Salaries",
+          "on": "On. Only the owner sees salaries; marketing deciders and agents don't.",
+          "off": "Off. If you turn it on, only the owner sees them."
+        },
+        "fixed": {
+          "label": "Other fixed costs",
+          "on": "On. Fixed costs entered by hand are added to the P&L.",
+          "off": "Off. Fixed costs such as rent and accounting."
+        }
+      }
+    },
+    "viewers": {
+      "title": "Who sees what",
+      "intro": "Not everyone sees the Finance figures. The company's total P&L is open to the owner only.",
+      "columns": {
+        "who": "Who",
+        "overview": "Overview (P&L)",
+        "budget": "Budget",
+        "returns": "Returns",
+        "entries": "Entries and sources",
+        "does": "What they do"
+      },
+      "cells": {
+        "see": "Sees",
+        "approve": "Sees and approves",
+        "read": "Reads",
+        "none": "Doesn't see",
+        "write": "Writes to its own source only"
+      },
+      "and": "and",
+      "owner": {
+        "who": "Company owner",
+        "sub": "Owner",
+        "does": "Sees everything and approves budgets."
+      },
+      "decider": {
+        "who": "Marketing deciders",
+        "sub": "Marketing deciders",
+        "does": "Makes the marketing decisions; doesn't see the company's total P&L."
+      },
+      "reader": {
+        "who": "Authorized agents",
+        "sub": "Agent",
+        "does": "Reads the budget; writes budget request drafts.",
+        "doesReturns": "Reads the budget and returns; writes budget request drafts."
+      },
+      "agents": {
+        "who": "Other agents",
+        "sub": "Agent",
+        "does": "Doesn't see the Finance figures."
+      },
+      "device": {
+        "who": "Device source",
+        "sub": "Sending key",
+        "does": "Writes to its own source only."
+      },
+      "note": "Marketing deciders see only the Budget tab when they open Finance in the menu. In marketing decisions the first answer counts.",
+      "noteReturns": "Marketing deciders see only the Budget and Returns tabs when they open Finance in the menu. In marketing decisions the first answer counts."
+    },
+    "readers": {
+      "title": "Authorized agents",
+      "intro": "The agents listed here read Budget, write budget request drafts and can open a card when a budget will be exceeded. P&L, entries and sources are never open to any agent.",
+      "empty": "No authorized agents yet.",
+      "unknown": "Unknown agent",
+      "terminated": "This agent no longer works; remove it from the list before saving.",
+      "remove": "Remove",
+      "removeLabel": "Remove access for {{name}}",
+      "add": "Add an agent",
+      "choose": "Choose an agent",
+      "loading": "Loading the agents…",
+      "noneToAdd": "No agent to add",
+      "addButton": "Add",
+      "full": "You can add up to {{max}} agents."
+    },
+    "money": {
+      "title": "Currency and income",
+      "intro": "Every Finance page is calculated with this currency and this definition of income.",
+      "currency": "Reporting currency",
+      "currencyValue": "US dollar ($)",
+      "fixed": "Fixed",
+      "currencyHelp": "Amounts entered in another currency are converted to dollars at that day's rate; the original amount is kept. Rates are entered in the Rates section below.",
+      "timeZone": "Finance time zone",
+      "timeZoneHelp": "Days and months are counted in this time zone, for example Europe/Istanbul. When it changes, waiting daily pulls move to the new time zone.",
+      "income": "What counts as income?",
+      "net": {
+        "title": "Income you receive",
+        "text": "After the tax the store keeps, refunds and the store's commission."
+      },
+      "gross": {
+        "title": "Gross sales",
+        "text": "What customers paid, before tax, refunds and the store's commission."
+      },
+      "netNote": "The P&L and returns use the income you receive: what customers paid − the tax the store keeps − refunds − the store's commission.",
+      "grossNote": "With gross sales, profit and returns look higher than they are; tax, refunds and the store's commission are not subtracted."
+    },
+    "alerts": {
+      "title": "Warnings",
+      "intro": "When to warn about money, and when to open a decision card.",
+      "on": "On",
+      "off": "Off",
+      "budgetWarn": {
+        "title": "Warn when a budget is nearly used up",
+        "detail": "When spend reaches this share of the budget, Budget and Overview show a warning; no spend is stopped.",
+        "percent": "Warning threshold"
+      },
+      "overrun": {
+        "title": "Open a card when the month-end forecast exceeds the budget",
+        "detail": "The budget and money card goes to the company owner. The owner or an authorized agent opens it; Paperclip calculates the figures."
+      },
+      "late": {
+        "title": "Warn on Overview when a source is late",
+        "detail": "A source that sends no data within its own limit (36 hours by default) joins the attention list. The \"Late\" status on Sources always shows."
+      },
+      "cardsNote": "Budget and money cards go to the company owner, marketing cards to the marketing deciders. Where the cards show:",
+      "decisionCenter": "Decision Center"
+    },
+    "kit": {
+      "title": "Device kit: version and SHA-256",
+      "intro": "The expected version of the kit installed on devices, and the SHA-256 digest of its file.",
+      "version": "Version",
+      "sha": "SHA-256",
+      "help": "If the kit in a setup report differs from this version or digest, the setup screen shows a warning. The warning never stops the setup and is not a proof. An empty field is not compared."
+    },
+    "problems": {
+      "timeZone": "Enter a valid time zone, for example Europe/Istanbul.",
+      "ratio": "Enter a ratio above zero, for example 1.00.",
+      "order": "The borderline lower limit must be below the profitable threshold.",
+      "days": "Enter a number of days from 1 to 365.",
+      "amount": "Enter a valid amount, for example 200.",
+      "percent": "Enter a percent from 1 to 100.",
+      "kitVersion": "The version can be at most 40 characters.",
+      "kitSha": "A SHA-256 is 64 hexadecimal characters (0-9 and a-f)."
+    },
+    "footer": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Settings saved",
+      "dirty": "There are unsaved changes",
+      "problems": "Not saved: fix the marked fields."
+    },
+    "setupReminder": {
+      "title": "Setup isn't finished · {{done}} / {{total}} steps done",
+      "text": "Next: step {{number}} · {{title}}. You can finish the missing steps on the Setup page.",
+      "action": "Open setup"
+    },
+    "setup": {
+      "crumb": "Setup",
+      "loadError": "Setup could not be opened.",
+      "progress": "{{done}} / {{total}} steps done",
+      "intro": {
+        "title": "Finance isn't set up in this company yet",
+        "text": "It takes four steps. Once it's set up, you see the company's P&L and marketing budget here.",
+        "textReturns": "It takes four steps. Once it's set up, you see the company's P&L, the marketing budget and whether each campaign earns back what it spent here.",
+        "progressLabel": "Setup",
+        "next": "Next: step {{number}} · {{title}}",
+        "allDone": "All steps are done"
+      },
+      "started": {
+        "title": "Setup started",
+        "allDone": "All four steps are done. The first figures arrive the next morning.",
+        "some": "{{done}} / {{total}} steps done. You can finish the missing steps on this page. The first figures arrive the morning after the sources are connected."
+      },
+      "pill": {
+        "done": "Done",
+        "current": "Next step",
+        "waiting": "Waiting"
+      },
+      "steps": {
+        "areas": {
+          "title": "Define the areas",
+          "summary": "Template \"App company\": Apple Ads per product, Creative production, Store page work, Content and influencers",
+          "done_one": "{{count}} area defined",
+          "done_other": "{{count}} areas defined"
+        },
+        "sources": {
+          "title": "Connect the sources",
+          "summary": "Adapty · Apple Ads from each app's own Mac · costs entered by hand · {{connected}} / {{total}} sources connected"
+        },
+        "budget": {
+          "title": "Enter this month's budget",
+          "summary": "This month's budget, area by area · the owner's budget applies at once",
+          "done": "{{month}} budget in effect"
+        },
+        "target": {
+          "title": "Choose the return target",
+          "summary": "{{days}} days · ${{ratio}}: every $1 brings back at least ${{ratio}} within {{days}} days",
+          "done": "Target saved: {{days}} days · ${{ratio}}"
+        }
+      },
+      "areas": {
+        "template": "Template: App company",
+        "suggested": "Suggested",
+        "willAdd_one": "{{count}} area will be added",
+        "willAdd_other": "{{count}} areas will be added",
+        "templateText": "An area is where a channel meets a product; budgets and returns are tracked area by area. The template adds one Apple Ads area per product and three shared areas.",
+        "meta": "Channel: {{channel}} · Product: {{product}}",
+        "metaShared": "Shared area · all products",
+        "apply": "Apply the template",
+        "applying": "Applying…",
+        "manual": "I'll define the areas myself",
+        "applied_one": "Template applied · {{count}} area added.",
+        "applied_other": "Template applied · {{count}} areas added.",
+        "change": "You can change the areas later on this page:",
+        "settingsLink": "Finance › Settings"
+      },
+      "sources": {
+        "none": "No Adapty or Apple Ads source yet. Start with Add source for each app.",
+        "metaPull": "Income, tax, refunds, new and lost subscribers · every morning at {{time}} · Paperclip pulls; the key is in the vault",
+        "metaDevice": "Ad spend by campaign and country · from the app's own Mac · every morning at {{time}} UTC",
+        "metaDeviceNamed": "Ad spend by campaign and country · sent by {{device}} · every morning at {{time}} UTC",
+        "metaManual": "Entered by hand · no connection needed",
+        "metaInternal": "Paperclip reads its own records · no connection needed",
+        "ready": "Ready",
+        "addExpense": "Enter expense",
+        "addIncome": "Enter income",
+        "defaultsLater": "Costs entered by hand, in-app ad income and agent cost become ready when you start the setup.",
+        "add": "Add source",
+        "action": {
+          "connect": "Connect",
+          "continue": "Continue",
+          "fix": "Fix",
+          "open": "Open"
+        },
+        "actionLabel": {
+          "connect": "{{name}}: connect",
+          "continue": "{{name}}: continue the setup",
+          "fix": "{{name}}: fix the error",
+          "open": "{{name}}: open the connection"
+        }
+      },
+      "budget": {
+        "noAreas": "Budgets are entered area by area. Define the areas in step 1 first.",
+        "goToAreas": "Go to step 1",
+        "area": "Area",
+        "amount": "{{month}} budget",
+        "fieldLabel": "{{name}}: {{month}} budget, dollars",
+        "total": "Total",
+        "direct": "A budget you enter as the owner applies at once; no card is opened. Marketing deciders ask for budget changes with a card from the Budget page.",
+        "save": "Save the budget",
+        "saving": "Saving…",
+        "saved": "Budget saved · total {{total}}.",
+        "fix": "Fix the marked amounts.",
+        "nothing": "No amount changed."
+      },
+      "target": {
+        "days": "Within how many days",
+        "ratio": "At least how many $ per $1",
+        "suggested": "Suggested: {{days}} days · {{ratio}}",
+        "line": "Target: every $1 spent on ads brings back at least {{ratio}} within {{days}} days.",
+        "rulesTitle": "How the verdict follows from this target",
+        "save": "Save the target",
+        "saving": "Saving…",
+        "saved": "Target saved · {{days}} days · {{ratio}}"
+      },
+      "hint": "{{done}} / {{total}} steps done · missing steps can be finished after the start too",
+      "hintAll": "All four steps are done",
+      "start": "Start the setup",
+      "starting": "Starting…",
+      "later": "Later",
+      "openFinance": "Open Finance",
+      "off": {
+        "action": "Turn Finance off",
+        "confirmTitle": "Confirm turning Finance off",
+        "confirm": "With Finance off, Paperclip pulls nothing, numbers sent by devices are not accepted and marketing deciders don't see Finance. Areas, budgets, entries and sources are not deleted; you can turn it on again with Start the setup.",
+        "keep": "Cancel",
+        "turnOff": "Turn off",
+        "turningOff": "Turning off…"
+      },
+      "aside": {
+        "label": "About the setup",
+        "seeTitle": "What you'll see once it's set up",
+        "seeText_one": "{{count}} page. The pictures below are sketches; they hold no figures.",
+        "seeText_other": "{{count}} pages. The pictures below are sketches; they hold no figures.",
+        "pages": {
+          "pnl": {
+            "title": "P&L",
+            "text": "The company's income, expenses and profit this month"
+          },
+          "budget": {
+            "title": "Budget",
+            "text": "How much each area got, and how much of it was spent"
+          },
+          "returns": {
+            "title": "Returns",
+            "text": "Whether each campaign earns back what it spent"
+          }
+        },
+        "timeTitle": "How long it takes",
+        "timeText": "The first figures arrive the next morning.",
+        "today": "Today",
+        "todayText": "The four-step setup",
+        "nextMorning": "Next morning",
+        "nextMorningText": "The first income and spend figures",
+        "verdict": "After {{days}} days",
+        "verdictText": "The first verdicts on campaigns; until then they all show as Early",
+        "whoTitle": "Who will see it",
+        "whoText": "The company owner sees everything and approves budgets. Marketing deciders see only Budget and make the marketing decisions; they don't see the company's total P&L.",
+        "whoTextReturns": "The company owner sees everything and approves budgets. Marketing deciders see only Budget and Returns and make the marketing decisions; they don't see the company's total P&L.",
+        "whoLink": "Changed in Finance › Settings after the setup"
+      }
+    }
+  }
+}
