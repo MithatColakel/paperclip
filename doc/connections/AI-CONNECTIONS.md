@@ -1401,6 +1401,74 @@ and the device user's own login and user-level settings can never back a pool
 run. Local pool runs keep today's config directory. Without the marker nothing
 changes.
 
+### First-run check of a pool-bound agent
+
+A new agent, and an agent that is resumed before it ever became ready, must pass
+a "hello" check on its execution target before it reaches `ready`
+(`server/src/services/agent-harness-verification.ts`). The check now takes the
+account the agent's runs will take:
+
+- **The binding wins, as it does for a run.** A `claude_local` agent's
+  `pool_account` or `device_login` binding is read first. A saved upstream AI
+  connection is ignored for such an agent. Before this, the check ignored the
+  binding: a pool-bound agent was tested with whatever its environment or device
+  held (and failed with "Authentication failed" when that was nothing), or, with
+  an upstream connection saved, with that other account.
+- **Only the bound account.** The check never chooses, rotates or falls back to
+  another account or to the device's own login.
+- **The plan rules, as a dry run.** The account must be usable for the agent in
+  the check's environment: not limited, not signed out, not withdrawn or
+  reserved elsewhere, its owner an active member, the device known and accepting
+  its credential type. Otherwise the check fails with a fixed reason and runs no
+  probe and reads no credential. Nothing is created and no account probe is
+  claimed.
+- **The device cap.** A new account does not start on a device whose running
+  accounts are at `min(max_accounts, 3)`. A check is not a run: it holds no run
+  slot while it runs, so a run that starts during a check does not see it.
+- **The routing guard.** The guard a pool run passes also guards the check
+  (`findRoutingConflict`): no routing override in the agent's or the
+  environment's env layers, no authentication argument, and no helper or routing
+  key in the project's `.claude/settings*.json` (scanned on the target for a
+  remote one). A remote scan that could not run counts as an unreachable device.
+- **The credential last.** It is decrypted after every other check passed and
+  goes only into the probe's env, with the same hygiene as a pool run: the three
+  auth keys blanked and the account's own set, the carriers deleted, the marker
+  `PAPERCLIP_AI_CREDENTIAL_REF` set.
+- **The config directory on the target.** On a sandbox the probe uses the
+  account's `config-<ref>` directory, as before. On SSH it uses a directory of
+  its own next to the account's run directory,
+  `<remote workspace>/.paperclip-runtime/claude/config-<ref>-probe`, which is
+  removed and made again before every check, and the probe unsets the same
+  profile exports a pool run unsets. The host user's settings, stored login and
+  profile exports therefore never back the check, and a run that uses the same
+  account at the same time keeps its settings and sessions.
+- **No account state changes.** The check records no limit, no sign-in strike
+  and no "signed out". Runs keep doing that.
+
+The fixed reasons a failed check shows on the agent:
+
+| Reason | Shown when |
+| --- | --- |
+| `harness_ai_account_limited` | The account is at its usage limit or out of credit |
+| `harness_ai_account_signed_out` | The account is marked signed out |
+| `harness_ai_account_auth_failed` | The probe reported that the account must sign in |
+| `harness_ai_account_probe_failed` | The probe with the account's credential failed for a reason it could not classify (a token the provider rejects outright shows this) |
+| `harness_ai_account_unavailable` | Any other reason the account cannot serve the agent on this device now |
+| `harness_ai_account_routing` | The routing guard found an override |
+| `test_environment_unavailable` | The device could not be reached |
+
+**Retry.** A failed setup step (`preparing`, `verifying`, `resuming`) is tried
+again after 1 minute, then 2, 4, 8 … up to 6 hours, counted per operation
+(`lifecycleOperation.failures`). A manual retry or a configuration change starts
+again from 1 minute. A step that only waits is still tried again after 2 s, and
+a failed stop step (`pausing`, `terminating`, `cleaning_up`) after 60 s. Before
+this, every failed step ran again every 60 s for as long as it failed: an agent
+whose check could not pass ran it about 1,400 times a day on its device.
+
+**Not covered.** The manual Test in an agent's Configuration still runs without
+the pool account. Changing an agent's binding does not start a waiting check at
+once: press Retry on the agent, or wait for the next attempt.
+
 ### Known residuals
 
 - **Local trust (pre-existing).** The Paperclip server (Local) is a pool device,
@@ -1445,6 +1513,7 @@ pnpm --filter @paperclipai/plugin-sdk ensure-build-deps
 pnpm exec vitest run packages/shared/src/ai-account-pool.test.ts server/src/__tests__/ai-account-pool.test.ts server/src/__tests__/ai-account-pool-routes.test.ts server/src/__tests__/ai-account-pool-migration.test.ts server/src/__tests__/ai-account-pool-migration-job.test.ts server/src/__tests__/execution-devices.test.ts server/src/__tests__/heartbeat-ai-accounts.test.ts server/src/__tests__/heartbeat-ai-account-pool.test.ts server/src/__tests__/heartbeat-resource-waits.test.ts server/src/__tests__/resource-waits-hold.test.ts server/src/__tests__/resource-waits-notify.test.ts server/src/__tests__/resource-waits-classify.test.ts server/src/__tests__/plugin-environment-targets.test.ts server/src/__tests__/app-ai-account-pool.test.ts server/src/__tests__/openapi-routes.test.ts
 pnpm exec vitest run server/src/__tests__/execution-devices-routes.test.ts server/src/__tests__/ai-account-hosts.test.ts server/src/__tests__/attention-resource-waits.test.ts server/src/__tests__/issue-comment-resource-wait.test.ts server/src/__tests__/recovery-resource-wait-refusal.test.ts server/src/services/recovery/resource-wait-refusal-next-action.test.ts server/src/__tests__/ai-connection-pool-pinned.test.ts server/src/__tests__/ai-account-pool-rehearsal.test.ts
 pnpm exec vitest run packages/plugins/sdk/src/environment-availability.test.ts packages/adapter-utils/src/ssh-secret-staging.test.ts packages/adapters/claude-local/src/server/execute.pool-config.test.ts
+pnpm exec vitest run server/src/__tests__/pool-account-probe.test.ts server/src/modules/agent-lifecycle/__tests__/retry-backoff.test.ts packages/adapters/claude-local/src/server/test.pool-probe.test.ts
 ```
 
 The server resolves the SDK through its build output, so build it after an SDK

@@ -8,6 +8,8 @@ import { agentEnvironmentTestService } from "./agent-environment-test.js";
 import { aiConnectionRouterService } from "./ai-connection-router.js";
 import { withManagedAiProbe, stripAiAuthBindings } from "./ai-connection-runtime.js";
 import { environmentService } from "./environments.js";
+import { readBinding } from "./heartbeat-ai-accounts.js";
+import { planPoolAccountProbe, poolAccountProbeFailure, preparePoolAccountProbe, type PlanPoolAccountProbeInput } from "./pool-account-probe.js";
 import { secretService } from "./secrets.js";
 import { museRunnerBroker } from "./muse-runner-broker.js";
 import { dotRunnerBroker } from "./dot-runner-broker.js";
@@ -52,7 +54,16 @@ export function agentHarnessVerificationService(db: Db, manager: PluginWorkerMan
     const responsibleUserId = agent.lifecycleOperation?.responsibleUserId ?? company.defaultResponsibleUserId;
     const context = { consumerType: "agent" as const, consumerId: agent.id, actorType: "system" as const,
       actorId: "agent-lifecycle", responsibleUserId };
-    let binding = agent.runtimeConfig.aiConnection ? aiRuntimeConnectionBindingSchema.parse(agent.runtimeConfig.aiConnection) : undefined;
+    // Fork: hook H1 of the run path (spec 4.1). A claude_local agent's
+    // pool_account or device_login binding wins over its upstream AI
+    // connection, so the check tests the credential the agent's runs will use
+    // and never another account. Before this the check ignored the binding:
+    // a pool-bound agent was tested with its environment's token or, with an
+    // upstream connection saved, with that other account.
+    const accountBinding = await readBinding(db, { agent });
+    const usesPoolAccount = accountBinding.source === "pool";
+    let binding = accountBinding.source !== "none" ? undefined
+      : agent.runtimeConfig.aiConnection ? aiRuntimeConnectionBindingSchema.parse(agent.runtimeConfig.aiConnection) : undefined;
     let config = agent.adapterConfig;
     if (binding?.mode === "router") {
       const selected = await aiConnectionRouterService(db, manager).resolve({ companyId: agent.companyId,
@@ -64,25 +75,62 @@ export function agentHarnessVerificationService(db: Db, manager: PluginWorkerMan
     if (binding) config = { ...config, env: stripAiAuthBindings(config.env) };
     config = (await secrets.resolveAdapterConfigForRuntime(agent.companyId, config, context, { adapterType: agent.adapterType })).config;
     const environmentId = await tests.resolveAdapterTestEnvironmentId(agent.companyId, agent.defaultEnvironmentId, agent.adapterType === "paperclip_runner" && config.provider === "acpx" && config.acpxAgent === "copilot", agent.adapterType);
+    // Fork: the raw env layers the routing guard reads before any auth key is blanked.
+    const envLayers: unknown[] = [agent.adapterConfig.env];
+    let poolEnvironment: Awaited<ReturnType<typeof environments.getById>> = null;
     if (environmentId) {
       await tests.assertAdapterTestEnvironmentForCompany(agent.companyId, environmentId, agent.adapterType);
       const environment = await environments.getById(environmentId);
+      poolEnvironment = environment;
+      envLayers.push(environment?.envVars);
       const env = Object.fromEntries(Object.entries(binding ? stripAiAuthBindings(environment?.envVars) : parseObject(environment?.envVars))
         .filter(([key]) => !isForbiddenConfigEnvKey(key)));
       const resolved = await secrets.resolveEnvBindings(agent.companyId, env,
         { ...context, consumerType: "environment", consumerId: environmentId });
       config = { ...config, env: { ...resolved.env, ...parseObject(config.env) } };
     }
+    // Fork: a pool-bound agent's check runs with its account's credential,
+    // under the rules a pool run starts with (`pool-account-probe.ts`). What
+    // needs only the database is decided here, before the check reaches (and,
+    // for a sandbox, leases) its execution target.
+    const poolProbe: PlanPoolAccountProbeInput | null = usesPoolAccount ? {
+      agent,
+      binding: accountBinding,
+      environment: poolEnvironment ? {
+        id: poolEnvironment.id, name: poolEnvironment.name, driver: poolEnvironment.driver,
+        config: poolEnvironment.config, companyId: poolEnvironment.companyId,
+      } : null,
+      config,
+      envLayers,
+    } : null;
+    const poolPlan = poolProbe ? await planPoolAccountProbe(db, poolProbe) : null;
     const target = await tests.resolveAdapterTestExecutionContext({ agentId: agent.id, companyId: agent.companyId, adapterType: agent.adapterType, environmentId });
     let status: "released" | "failed" = "failed";
     try {
       if (target.fallbackChecks.length) throw Object.assign(new Error("The test environment is unavailable"), { code: "test_environment_unavailable" });
+      // Fork: the project's Claude settings are checked on the target, and the
+      // account's credential is read last and put into the probe's env only.
+      if (poolProbe && poolPlan) {
+        config = await preparePoolAccountProbe(db, { ...poolProbe, plan: poolPlan, target: target.executionTarget });
+      }
       const input = { companyId: agent.companyId, adapterType: agent.adapterType, config,
         executionTarget: target.executionTarget, environmentName: target.environmentName };
       const result = binding ? await withManagedAiProbe(db, { ...input, agentId: agent.id, responsibleUserId, binding },
         managed => tests.testManagedEnvironment(agent.adapterType, { ...input, config: managed.config }, binding!, managed, agent.id))
         : await requireServerAdapter(agent.adapterType).testEnvironment(input);
-      assertHarnessTestPassed(result);
+      try {
+        assertHarnessTestPassed(result);
+      } catch (error) {
+        // Fork: the probe ran with the account's own credential, so a refusal
+        // is about the account, not the device's sign-in, and the manual Test
+        // in Configuration (which does not use the account) would not show it.
+        // A provider that rejects a token outright fails the probe without the
+        // "login required" marker, so the unclassified failure is named too.
+        const code = (error as { code?: unknown }).code;
+        if (usesPoolAccount && code === "harness_auth_failed") throw poolAccountProbeFailure("harness_ai_account_auth_failed");
+        if (usesPoolAccount && code === "harness_test_failed") throw poolAccountProbeFailure("harness_ai_account_probe_failed");
+        throw error;
+      }
       status = "released";
       return "complete";
     } finally { await target.release(status); }

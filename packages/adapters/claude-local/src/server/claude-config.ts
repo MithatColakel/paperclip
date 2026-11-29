@@ -17,7 +17,7 @@ import {
 } from "@paperclipai/adapter-utils/execution-target";
 import { resolvePaperclipInstanceRootForAdapter } from "@paperclipai/adapter-utils/server-utils";
 import { shellQuote } from "@paperclipai/adapter-utils/ssh";
-import { managedClaudeConfigDirName, readAiCredentialRef } from "./ai-credential-ref.js";
+import { managedClaudeConfigDirName, readAiCredentialRef, sshPoolClaudeProbeConfigDir } from "./ai-credential-ref.js";
 import { classifyThrownErrorClass, logSandboxProbeDiagnostic } from "./probe-diagnostics.js";
 
 const SEEDED_SHARED_FILES = ["settings.json", "CLAUDE.md"] as const;
@@ -299,6 +299,18 @@ export const POOL_CLAUDE_CONFIG_MATERIALIZATION: Required<RemoteClaudeConfigMate
   sanitizeSettings: true,
 };
 
+/**
+ * Fork: the command that gives a pool account's first-run check on an SSH host
+ * a fresh, empty, private Claude config directory. The directory is removed
+ * first, so settings a past process left there (an `env` block that routes
+ * requests elsewhere, a stored login) can never reach the check. `rm -rf` on a
+ * symbolic link removes the link, not what it points to.
+ */
+export function buildRemoteClaudeProbeConfigCommand(remoteClaudeConfigDir: string): string {
+  const configDir = shellQuote(remoteClaudeConfigDir);
+  return `rm -rf ${configDir} && mkdir -p ${configDir} && chmod 700 ${configDir}`;
+}
+
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
@@ -343,6 +355,51 @@ export async function prepareSandboxClaudeProbeRuntime(input: {
   const hasExplicitClaudeConfigDir = isNonEmptyString(input.env.CLAUDE_CONFIG_DIR);
   // Fork: a pool-account probe always uses the account's own managed config.
   const credentialRef = readAiCredentialRef(input.env);
+  // Fork: on an SSH host that is the account's own probe directory, made empty
+  // first. With the marker it wins over an explicit `CLAUDE_CONFIG_DIR`, as the
+  // account's directory does for a run, so the host user's settings and stored
+  // login never back the check.
+  if (credentialRef && input.target?.kind === "remote" && input.target.transport === "ssh") {
+    const remoteClaudeConfigDir = sshPoolClaudeProbeConfigDir({
+      remoteWorkspacePath: input.target.spec.remoteWorkspacePath,
+      credentialRef,
+    });
+    try {
+      await runAdapterExecutionTargetShellCommand(
+        input.runId,
+        input.target,
+        buildRemoteClaudeProbeConfigCommand(remoteClaudeConfigDir),
+        {
+          cwd: input.cwd,
+          // The command reads no env, so the token stays out of it.
+          env: {},
+          timeoutSec: Math.max(15, input.helloProbeTimeoutSec),
+          graceSec: 5,
+          onLog: async () => {},
+        },
+      );
+      input.env.CLAUDE_CONFIG_DIR = remoteClaudeConfigDir;
+      checks.push({
+        code: "claude_managed_config_dir",
+        level: "info",
+        message: "The environment probe is using Paperclip-managed Claude config materialization.",
+        detail: remoteClaudeConfigDir,
+      });
+    } catch (err) {
+      logSandboxProbeDiagnostic(
+        "Could not prepare the Claude config directory of a pool account for the environment probe",
+        "spawn_error",
+        { errorClass: classifyThrownErrorClass(err) },
+      );
+      checks.push({
+        code: "claude_managed_config_dir_failed",
+        level: "error",
+        message: "Could not materialize Paperclip-managed Claude config for the environment probe.",
+        hint: "Retry the Test. If the failure repeats, check the server log for the redacted diagnostic.",
+      });
+    }
+    return checks;
+  }
   if (
     input.targetIsRemote &&
     adapterExecutionTargetUsesManagedHome(input.target) &&

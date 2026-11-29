@@ -43,6 +43,11 @@ import {
   logSandboxProbeDiagnostic,
 } from "./probe-diagnostics.js";
 import { buildLocalAdapterTestProbeEnv } from "./probe-env.js";
+import {
+  POOL_RUN_SSH_UNSET_ENV_KEYS,
+  POOL_RUN_SSH_UNSET_ENV_PATTERNS,
+  readAiCredentialRef,
+} from "./ai-credential-ref.js";
 
 function summarizeStatus(checks: AdapterEnvironmentCheck[]): AdapterEnvironmentTestResult["status"] {
   if (checks.some((check) => check.level === "error")) return "fail";
@@ -390,6 +395,12 @@ export async function testEnvironment(
       // env, because the remote transport owns its own env sanitization.
       const probeCommand = localProbe?.command ?? command;
       const probeEnv = localProbe ? localProbe.env : env;
+      // Fork: a pool-account probe on an SSH host drops what the login
+      // profiles export for routing, proxies and other credentials, as a pool
+      // run does, so a profile can neither send the account's token elsewhere
+      // nor hand the probe another credential.
+      const poolProbeOnSsh =
+        target?.kind === "remote" && target.transport === "ssh" && readAiCredentialRef(env) !== null;
       const probe = await runAdapterExecutionTargetProcess(
         runId,
         target,
@@ -402,6 +413,14 @@ export async function testEnvironment(
           graceSec: 5,
           stdin: "Respond with hello.",
           onLog: async () => {},
+          ...(poolProbeOnSsh
+            ? {
+                remoteEnvOptions: {
+                  unsetEnvKeys: POOL_RUN_SSH_UNSET_ENV_KEYS,
+                  unsetEnvPatterns: POOL_RUN_SSH_UNSET_ENV_PATTERNS,
+                },
+              }
+            : {}),
         },
       );
 
