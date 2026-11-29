@@ -133,6 +133,45 @@ provider; restart recovery preserves files until retirement is proven.
    owner's files. On session retirement, collect any later writes and remove
    the private directory. No per-run file versions or conflict copies accumulate.
 
+### Stopped runs on an SSH host
+
+A run that is stopped keeps its agent-folder edits like any other run. Stop
+includes the ordinary end of a turn in a hand-off workflow: a run that reassigns
+its own task is cancelled with `issue_reassigned`. On an SSH host the stop proof
+needs one more step, because Stop, a timeout and a lost connection all end the
+SSH client, not the process on the host. That process has no PTY and runs on
+until it ends by itself or the run guard stops it, and it may still write.
+
+1. The provider command leaves its process id on the host when it starts
+   (`.paperclip-runtime/run-stop/<run>`, see "SSH run stop record" in
+   `doc/DEVELOPING.md`).
+2. When the adapter is done and gave no stop receipt, the run's teardown asks
+   the host whether that process has ended, and waits for it for up to
+   `PAPERCLIP_SSH_RUN_STOP_WAIT_SEC` seconds (default 45). The workspace
+   copy-back has run by then; it also ends what still runs from the run's
+   scratch directory.
+3. A yes is the same fact a clean exit proves. The stopped collection runs: the
+   edits are saved, the copy leaves the host, the server's mirror is removed and
+   the run shows its save receipt.
+4. Without a yes nothing is read or removed. The run reports
+   `INSTRUCTION_COLLECTION_UNAVAILABLE` as before and the copy stays on the host.
+   This is what happens when the host cannot be reached, the process outlives
+   the wait, the record is missing, or the server itself is shutting down (it
+   does not wait then). No later step collects such a copy: an SSH host is never
+   destroyed, so recovery never gets its receipt. Clean such copies on the host
+   by age.
+
+A stopped run is terminal at once, so the agent's next queued run can start
+while that save is still owed. Restoring its copy then would start it from the
+folder without the stopped run's edits, and the two saves would replace each
+other's files in either order. So a run waits before it restores: for the saves
+that already ended runs of the same agent still owe in this server process, at
+most `PAPERCLIP_AGENT_FILE_SAVE_WAIT_MS` (default 90 s). After that it restores
+the last saved folder and says so with an `AGENT_FILES_EARLIER_SAVE_PENDING`
+warning. Runs of the agent that are still running are concurrent work and are
+never waited for; their saves keep the last-sync-wins rule. The wait is
+process-local: two controllers do not order each other's runs.
+
 These are validated **per-file checkpoints**, not an atomic snapshot of arbitrary
 background writers across an entire directory. Writes after a checkpoint remain
 pending until the next checkpoint or verified session retirement. A save receipt
@@ -282,7 +321,11 @@ claimed for the pending case, and stale prior-run leases cannot authorize cleanu
 `agent-directory-working-copies.test.ts` exercises nested/binary files, directory
 isolation, last-sync-wins edits and deletions, terminal cleanup, link rejection, old-head
 adoption, stable prompt digests, warm ownership transfer, concurrent stale claims,
-and stop-proved recovery. `agent-directory-probe.test.ts` covers stable snapshots,
+and stop-proved recovery. `heartbeat-ssh-cancelled-agent-files.test.ts` runs the
+assembled heartbeat against a real sshd: a run cancelled with `issue_reassigned`
+saves its edits (including one written after Stop), its copy leaves the host, and
+the agent's next run, queued right behind it, starts from those edits. It needs
+`PAPERCLIP_ENABLE_DARWIN_SSH_ENV_LAB=1` on macOS. `agent-directory-probe.test.ts` covers stable snapshots,
 unsafe paths, mutation races and bounded child failures; composed native executor
 tests cover retained roots and retirement before collection. The legacy
 working-copy and native-tool suites exercise compatibility. Workspace merge tests exercise preflight and

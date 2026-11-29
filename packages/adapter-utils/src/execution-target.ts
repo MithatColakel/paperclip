@@ -79,6 +79,7 @@ import {
   parseSshRemoteExecutionSpec,
   runSshCommand,
   shellQuote,
+  sshRunStopRecordPath,
   type SshRemoteEnvOptions,
   type SshTransferProcessRegistrar,
 } from "./ssh.js";
@@ -302,7 +303,11 @@ export interface AdapterExecutionTargetProcessOptions {
   onRuntimeProgress?: RuntimeStatusSink;
   onSpawn?: (meta: { pid: number; processGroupId: number | null; startedAt: string }) => Promise<void>;
   /** Trusted invocation observation, not a turn completion callback. Called only
-   * after local child close or a remotely observed exit, including nonzero exits. */
+   * after local child close or a remotely observed exit, including nonzero exits.
+   * An SSH client that was killed, timed out or lost its connection observes
+   * nothing and gives no receipt. The command leaves its process id on the host
+   * (`sshRunStopRecordPath`), so the run's owner can ask the host later whether
+   * it has ended (`confirmSshRunStopped`). */
   onProcessStopped?: () => void;
   terminalResultCleanup?: TerminalResultCleanupOptions;
   /**
@@ -934,10 +939,12 @@ export async function runAdapterExecutionTargetProcess(
     }
   }
 
-  const env =
-    target?.kind === "remote" && target.transport === "ssh"
-      ? sanitizeRemoteExecutionEnv(options.env)
-      : options.env;
+  const sshTarget = target?.kind === "remote" && target.transport === "ssh" ? target : null;
+  const env = sshTarget ? sanitizeRemoteExecutionEnv(options.env) : options.env;
+  // Only a caller that acts on the stop needs the record that can prove it later.
+  const stopRecordPath = sshTarget && options.onProcessStopped
+    ? sshRunStopRecordPath(sshTarget.spec, runId)
+    : null;
 
   const result = await runChildProcess(runId, command, args, {
     cwd: options.cwd,
@@ -951,6 +958,7 @@ export async function runAdapterExecutionTargetProcess(
     localProcessSandbox: target?.kind === "local" || !target ? options.localProcessSandbox : null,
     remoteExecution: adapterExecutionTargetToRemoteSpec(target),
     ...(options.remoteEnvOptions ? { remoteEnvOptions: options.remoteEnvOptions } : {}),
+    ...(stopRecordPath ? { remoteStopRecordPath: stopRecordPath } : {}),
   });
   // Closing an SSH client on timeout/disconnect does not prove the remote
   // provider exited. SSH status 255 is transport failure, never a stop receipt.

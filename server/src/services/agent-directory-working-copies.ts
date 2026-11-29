@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { agents, environmentLeases, environments, agentInstructionWorkingCopies as copies, type Db } from "@paperclipai/db";
-import { syncDirectoryToSsh, restoreWorkspaceFromSshExecution } from "@paperclipai/adapter-utils/ssh";
+import { confirmSshRunStopped, syncDirectoryToSsh, restoreWorkspaceFromSshExecution, sshRunStopRecordPath, SSH_RUN_STOP_DEFAULT_WAIT_SECONDS } from "@paperclipai/adapter-utils/ssh";
 import { prepareAdapterExecutionTargetRuntime, runAdapterExecutionTargetShellCommand, type AdapterExecutionTarget, type PreparedAdapterExecutionTargetRuntime } from "@paperclipai/adapter-utils/execution-target";
 import { withDirectoryMergeLock, directorySnapshotSha256, parseDirectorySnapshot, serializeDirectorySnapshot, type DirectoryMergeLockOperation } from "@paperclipai/adapter-utils/workspace-restore-merge";
 import { AGENT_FILES_CONTRACT, AgentFileLimitError, agentFileStore, agentStorageWarning, inspectAgentDirectory } from "./agent-file-store.js";
@@ -23,6 +23,11 @@ export class AgentDirectoryReuseInvalidatedError extends Error {}
 const completed = new Set(["saved", "unchanged", "resolved", "unavailable"]);
 const transports = new Map<string, PreparedAdapterExecutionTargetRuntime>();
 const key = (row: Pick<Copy, "companyId" | "runId">) => `${row.companyId}:${row.runId}`;
+/** Seconds an SSH host gets to end a run's process once the run's connection is gone. */
+function sshRunStopWaitSeconds(): number {
+  const configured = Number(process.env.PAPERCLIP_SSH_RUN_STOP_WAIT_SEC);
+  return Number.isFinite(configured) && configured >= 0 ? configured : SSH_RUN_STOP_DEFAULT_WAIT_SECONDS;
+}
 function sandboxTransferRoot(row: Copy, remoteCwd: string): string {
   const origin = typeof row.receipt?.materializationRunId === "string" ? row.receipt.materializationRunId : String(row.receipt?.directoryRunId ?? row.runId);
   return path.posix.join(remoteCwd, ".paperclip-runtime", "paperclip-runner", "agent-file-transfers", row.agentId, origin);
@@ -355,6 +360,25 @@ export function agentDirectoryWorkingCopyService(db: Db, get: (companyId: string
       errorMessage: rejection ? `Agent-file save rejected: ${rejection} Changes were not saved.` : "Agent-file synchronization failed after provider stop. No successful save is claimed.", nextAttemptAt: null,
       receipt: { ...row.receipt, storageWarning: storageLimit ? agentStorageWarning(failure instanceof AgentFileLimitError ? failure.message : "Agent folder exceeds a storage limit") : null } });
   }
+  /**
+   * Stop proof for a copy on an SSH host whose provider gave none. A killed or
+   * dropped SSH client (Stop, a timeout, a lost connection) says nothing about
+   * the process it started, so the adapter issues no receipt and the copy stays
+   * uncollected. An SSH host is never destroyed, so no later receipt arrives
+   * either: without this the run's edits are lost and its copy stays on the
+   * host for good. The process recorded its id when it started; the host is
+   * asked whether that process has ended, and only its yes counts. Bounded, one
+   * SSH call, nothing is signalled. Only the run that started the process may
+   * ask: a warm or adopted copy has another owner.
+   */
+  async function confirmRemoteStop(row: Copy, target?: AdapterExecutionTarget | null): Promise<boolean> {
+    if (completed.has(row.state) || row.state === "superseded" || row.processStoppedAt || row.receipt?.retainedByRunId || row.receipt?.warm === true) return false;
+    if (typeof row.receipt?.materializationRunId === "string" && row.receipt.materializationRunId !== row.runId) return false;
+    if (!target || target.kind !== "remote" || target.transport !== "ssh" || row.location !== `remote:${target.environmentId ?? ""}`) return false;
+    const recordPath = sshRunStopRecordPath(target.spec, row.runId);
+    if (!recordPath) return false;
+    return await confirmSshRunStopped(target.spec, { recordPath, waitSeconds: sshRunStopWaitSeconds() }) === "stopped";
+  }
   async function collectStopped(row: Copy, target?: AdapterExecutionTarget | null) {
     if (row.receipt?.retainedByRunId) return row;
     if (!await owns(row) || row.state === "superseded") return row;
@@ -545,7 +569,7 @@ export function agentDirectoryWorkingCopyService(db: Db, get: (companyId: string
       return fn(current);
     }, process.env, operation);
   }
-  return { prepare: (input: Parameters<typeof prepareCopy>[0]) => prepareCopy(input), hasChanges, adopt, canReuse, recoverUnavailable,
+  return { prepare: (input: Parameters<typeof prepareCopy>[0]) => prepareCopy(input), hasChanges, adopt, canReuse, recoverUnavailable, confirmRemoteStop,
     recoverStoppedRemote: (row: Copy) => serial(row, current => current.receipt?.retainedByRunId ? Promise.resolve(current) : recoverStoppedRemote(current), "agent_directory_collect"),
     checkpointWarm: (row: Copy, target?: AdapterExecutionTarget | null) => serial(row, current => current.receipt?.warm === true ? checkpoint(current, target) : Promise.resolve(current), "agent_directory_checkpoint"),
     collectStopped: (row: Copy, target?: AdapterExecutionTarget | null) => serial(row, current => collectStopped(current, target), "agent_directory_collect"),

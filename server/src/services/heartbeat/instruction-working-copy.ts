@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { heartbeatRuns, type Db } from "@paperclipai/db";
 import { adapterExecutionTargetEnablesSandboxDuplexBridge } from "@paperclipai/adapter-utils/execution-target";
 import { parseObject } from "../../adapters/utils.js";
@@ -20,6 +20,78 @@ type AppendRunEvent = ReturnType<typeof createHeartbeatLifecycle>["appendRunEven
 
 function readNonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+/**
+ * Agent-file saves that a stopped run still owes, by agent.
+ *
+ * A run that is stopped (for example cancelled because it handed its task on)
+ * is terminal at once, and the agent's next queued run starts right away. The
+ * stopped run's agent files are read later: only once its provider process has
+ * provably ended, which on a remote target takes a while. A next run that
+ * restored its copy in between would start from the folder without those
+ * edits, and the two saves would then replace each other's files (the last
+ * sync wins), in either order. So before a run restores its copy it waits, for
+ * a bounded time, for the saves that earlier, already ended runs of the same
+ * agent still owe.
+ *
+ * The wait is a promise the owing run settles, not a poll, and it is
+ * process-local on purpose: it orders two executors of one controller and
+ * grants nothing. A run that stops waiting restores the last saved folder,
+ * which is what every run did before. Runs that are still running are
+ * concurrent work, not earlier work, and are never waited for.
+ */
+type RunRef = { companyId: string; agentId: string; id: string };
+type OwedAgentFileSave = { settled: Promise<void>; settle: () => void };
+const owedAgentFileSaves = new Map<string, Map<string, OwedAgentFileSave>>();
+const agentFilesKey = (run: Pick<RunRef, "companyId" | "agentId">) => `${run.companyId}:${run.agentId}`;
+const ENDED_RUN_STATUSES = ["succeeded", "failed", "cancelled", "timed_out", "interrupted"];
+/** Covers the wait for a remote process to end (45 s by default) and the transfer that follows. */
+const OWED_AGENT_FILE_SAVE_WAIT_MS = 90_000;
+
+function owedAgentFileSaveWaitMs(): number {
+  const configured = Number(process.env.PAPERCLIP_AGENT_FILE_SAVE_WAIT_MS);
+  return Number.isFinite(configured) && configured >= 0 ? configured : OWED_AGENT_FILE_SAVE_WAIT_MS;
+}
+
+function oweAgentFileSave(run: RunRef) {
+  const key = agentFilesKey(run);
+  const owed = owedAgentFileSaves.get(key) ?? new Map<string, OwedAgentFileSave>();
+  if (owed.has(run.id)) return;
+  let settle!: () => void;
+  const settled = new Promise<void>((resolve) => { settle = resolve; });
+  owed.set(run.id, { settled, settle });
+  owedAgentFileSaves.set(key, owed);
+}
+
+/** The run's copy is settled one way or the other: saved, reported lost, or left to recovery. Safe to repeat. */
+export function settleOwedAgentFileSave(run: RunRef) {
+  const key = agentFilesKey(run);
+  const owed = owedAgentFileSaves.get(key);
+  const entry = owed?.get(run.id);
+  if (!owed || !entry) return;
+  owed.delete(run.id);
+  if (owed.size === 0) owedAgentFileSaves.delete(key);
+  entry.settle();
+}
+
+/** Waits for the saves that ended runs of this agent still owe. Returns the runs waited for and whether the wait gave up. */
+export async function awaitOwedAgentFileSaves(db: Db, run: RunRef, timeoutMs = owedAgentFileSaveWaitMs()) {
+  const owed = [...(owedAgentFileSaves.get(agentFilesKey(run)) ?? [])].filter(([runId]) => runId !== run.id);
+  if (owed.length === 0) return { runIds: [] as string[], timedOut: false };
+  const ended = new Set((await db.select({ id: heartbeatRuns.id }).from(heartbeatRuns).where(and(
+    eq(heartbeatRuns.companyId, run.companyId), eq(heartbeatRuns.agentId, run.agentId),
+    inArray(heartbeatRuns.id, owed.map(([runId]) => runId)), inArray(heartbeatRuns.status, ENDED_RUN_STATUSES),
+  ))).map((row) => row.id));
+  const waited = owed.filter(([runId]) => ended.has(runId));
+  if (waited.length === 0) return { runIds: [] as string[], timedOut: false };
+  let timer: NodeJS.Timeout | undefined;
+  const timedOut = await Promise.race([
+    Promise.all(waited.map(([, entry]) => entry.settled)).then(() => false),
+    new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(true), timeoutMs); }),
+  ]);
+  if (timer) clearTimeout(timer);
+  return { runIds: waited.map(([runId]) => runId), timedOut };
 }
 
 /** A failed cleanup is deferred once per run; it cannot replace the run result. */
@@ -104,11 +176,45 @@ export function createHeartbeatInstructionWorkingCopy(input: InstructionWorkingC
   };
   const collectStoppedInstructions = async () => {
     if (!instructionCopy) return;
-    const saved = await collectStoppedInstructionCopyWithRetries(() => instructionCopies.collectStopped({
-      companyId: agent.companyId, runId: readRun().id, target: executionTarget,
-    }));
-    if (!saved) return;
-    if (saved.state !== "superseded") await recordInstructionSave(saved);
+    try {
+      const saved = await collectStoppedInstructionCopyWithRetries(() => instructionCopies.collectStopped({
+        companyId: agent.companyId, runId: readRun().id, target: executionTarget,
+      }));
+      if (!saved) return;
+      if (saved.state !== "superseded") await recordInstructionSave(saved);
+    } finally {
+      // Saved, unchanged or failed: the folder now holds what this run can give.
+      settleOwedAgentFileSave(readRun());
+    }
+  };
+  /**
+   * Teardown step for a provider that ended without a stop receipt on an SSH
+   * host: its client was killed (Stop, a timeout) or lost the connection, so
+   * the adapter could not collect. The adapter is done by now, and with it the
+   * workspace copy-back that also ends what still runs from the run's scratch
+   * directory. If the host confirms that the provider's process has ended, the
+   * ordinary stopped collection runs: the edits are saved and the copy leaves
+   * the host. Without that yes nothing changes and the loss report follows.
+   */
+  const collectAfterRemoteStop = async (settledRun: { status: string; errorCode: string | null } | null) => {
+    try {
+      if (!instructionCopy || !isAgentDirectoryCopy(instructionCopy)) return;
+      if (executionTarget?.kind !== "remote" || executionTarget.transport !== "ssh") return;
+      // A server that is shutting down cannot wait for the host.
+      if (settledRun?.status === "interrupted" && settledRun.errorCode === "server_shutdown_interrupted") return;
+      const current = await instructionCopies.get(agent.companyId, readRun().id);
+      if (!current || current.processStoppedAt || !["prepared", "pending_collection"].includes(current.state)) return;
+      if (!await instructionCopies.confirmRemoteStop({ companyId: agent.companyId, runId: readRun().id, target: executionTarget })) return;
+      await collectStoppedInstructions();
+      // The adapter's result is already settled; keep the receipt on the run.
+      if (instructionSave) {
+        await db.update(heartbeatRuns).set({ resultJson: sql`coalesce(${heartbeatRuns.resultJson}, '{}'::jsonb) || ${JSON.stringify({ instructionSave })}::jsonb` }).where(eq(heartbeatRuns.id, readRun().id));
+      }
+    } finally {
+      // This was the executor's last chance to read the copy, on any target.
+      // A later run of the agent has nothing left to wait for.
+      settleOwedAgentFileSave(readRun());
+    }
   };
   const nativeInstructionWorkingCopy = () => instructionCopy ? {
     ...(isAgentDirectoryCopy(instructionCopy) ? { runId: readRun().id, preparationKey: instructionPreparationKey } : {}),
@@ -130,6 +236,21 @@ export function createHeartbeatInstructionWorkingCopy(input: InstructionWorkingC
   }) {
     if (hasInstructionFilesystem && !task) {
       try {
+        // An ended run of this agent may still owe its save. Restore after it,
+        // so this run starts from those edits instead of racing them. The
+        // order is a courtesy between runs: failing to wait never fails a run.
+        const owed = await awaitOwedAgentFileSaves(db, readRun()).catch((error) => {
+          logger.warn({ runId: readRun().id, agentId: agent.id, err: error }, "Could not wait for an earlier run's agent-file save");
+          return { runIds: [] as string[], timedOut: false };
+        });
+        if (owed.timedOut) {
+          logger.warn({ runId: readRun().id, agentId: agent.id, waitedForRunIds: owed.runIds }, "An earlier run's agent files were not saved in time; restoring the last saved agent folder");
+          await appendRunEvent(readRun(), { eventType: "instruction_save", stream: "system", level: "warn",
+            message: "An earlier run's agent-file changes were not saved in time. This run starts from the last saved agent folder.",
+            payload: { state: "prepared", code: "AGENT_FILES_EARLIER_SAVE_PENDING", runIds: owed.runIds } }).catch((error) => {
+            logger.warn({ runId: readRun().id, err: error }, "Could not record the agent-file save wait");
+          });
+        }
         // Missing contract fields on a restored session mean the deployed
         // legacy format. New sessions opt into whole-directory persistence.
         const priorFileRun = taskSession?.lastRunId
@@ -222,6 +343,11 @@ export function createHeartbeatInstructionWorkingCopy(input: InstructionWorkingC
         for (const key of ["paperclipTaskMarkdown", "paperclipTaskMarkdownCompact"]) {
           context[key] = [readNonEmptyString(context[key]), guidance].filter(Boolean).join("\n\n");
         }
+        // A stopped-provider copy is saved by this executor, at the provider's
+        // stop or in its teardown, which can be after the run's terminal
+        // status. A native session owns its copy across runs and settles it
+        // through its own lifecycle.
+        if (isAgentDirectoryCopy(instructionCopy) && nativeRuntimeResolution.kind !== "native") oweAgentFileSave(readRun());
       }
     }
     return runtimeConfig;
@@ -230,6 +356,7 @@ export function createHeartbeatInstructionWorkingCopy(input: InstructionWorkingC
   return {
     prepare,
     collectStoppedInstructions,
+    collectAfterRemoteStop,
     nativeInstructionWorkingCopy,
     get instructionCopy() { return instructionCopy; },
     getInstructionSave: () => instructionSave,

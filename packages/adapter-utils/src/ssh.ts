@@ -1567,6 +1567,127 @@ export const SSH_RUN_GUARD_STEP = [
   "true",
 ].join("; ");
 
+// A killed, timed-out or dropped SSH client says nothing about the command it
+// started: that command has no PTY, so it runs on until it ends by itself or the
+// run guard stops it. The caller then has no proof that the run's process is
+// gone, and without that proof nothing may read or remove what the process still
+// writes (its agent files). The stop record closes that gap: the command leaves
+// its process id on the host when it starts, and after an unclean client exit
+// `confirmSshRunStopped` asks the host whether that process has ended.
+//
+// Only this process counts, as for a clean exit, where the client returns once
+// the command itself has ended. A process the command left behind is not waited
+// for in either case.
+const SSH_RUN_STOP_RECORD_DIR = "run-stop";
+// A record is read within about a minute of the client's exit. Records of runs
+// that ended cleanly are never read; a later start removes them at this age.
+const SSH_RUN_STOP_RECORD_RETENTION_DAYS = 2;
+const SSH_RUN_STOP_MARKER = "PAPERCLIP_RUN_STOP=";
+/** How long the host is given to end a run's process after the client is gone. */
+export const SSH_RUN_STOP_DEFAULT_WAIT_SECONDS = 45;
+const SSH_RUN_STOP_MAX_WAIT_SECONDS = 600;
+
+/** `stopped`: the recorded process has ended. `running`: it outlived the wait. `unknown`: no usable record or no answer. */
+export type SshRunStopState = "stopped" | "running" | "unknown";
+
+/**
+ * Where a run's command records its process id on the host, or null when the
+ * run id cannot name a file. One record per run: a later start of the same run
+ * replaces it, and only the latest start can still be running.
+ */
+export function sshRunStopRecordPath(
+  config: Pick<SshConnectionConfig, "remoteWorkspacePath">,
+  runId: string,
+): string | null {
+  const base = typeof config.remoteWorkspacePath === "string" ? config.remoteWorkspacePath.trim() : "";
+  if (!base || !/^[A-Za-z0-9_-]{1,128}$/.test(runId)) return null;
+  return path.posix.join(base, ".paperclip-runtime", SSH_RUN_STOP_RECORD_DIR, runId);
+}
+
+/**
+ * The script step that writes the record. It runs in the shell that later
+ * becomes the command (the script ends in `exec`), so `$$` is the command's own
+ * process id, also inside the subshell. A host that cannot write the record
+ * still starts the command: the caller then gets no proof, as before. `>`
+ * empties an earlier record of the same run first, so a write that fails
+ * leaves an unusable record, never the process id of an earlier start. Only
+ * the record directory and its files are private; the runtime directory above
+ * it keeps the mode its other users gave it.
+ */
+export function buildSshRunStopRecordStep(recordPath: string): string {
+  const dir = path.posix.dirname(recordPath);
+  return `{ ( mkdir -p ${shellQuote(path.posix.dirname(dir))} && umask 077 &&`
+    + ` mkdir -p ${shellQuote(dir)} && printf '%s\\n' "$$" > ${shellQuote(recordPath)};`
+    + ` find ${shellQuote(dir)} -type f -mtime +${SSH_RUN_STOP_RECORD_RETENTION_DAYS} -exec rm -f {} + ) >/dev/null 2>&1 || true; }`;
+}
+
+/**
+ * The host-side check. It never signals anything: it waits until the recorded
+ * process is gone, at most `waitSeconds`, and says what it saw. A record that
+ * is missing, empty or not a plain process id proves nothing. `kill -0` fails
+ * for a process of another user too, which is right here: the run's own process
+ * cannot have become one.
+ */
+export function buildSshRunStopCheckScript(recordPath: string, waitSeconds: number): string {
+  const wait = Math.max(0, Math.min(SSH_RUN_STOP_MAX_WAIT_SECONDS, Math.floor(waitSeconds)));
+  return [
+    `f=${shellQuote(recordPath)}`,
+    `if [ ! -f "$f" ]; then echo ${SSH_RUN_STOP_MARKER}unknown; exit 0; fi`,
+    'pid=$(head -n 1 "$f" 2>/dev/null | tr -d " \\t\\r")',
+    `case "$pid" in ""|*[!0-9]*|0*|??????????*) echo ${SSH_RUN_STOP_MARKER}unknown; exit 0 ;; esac`,
+    `if [ "$pid" -le 1 ]; then echo ${SSH_RUN_STOP_MARKER}unknown; exit 0; fi`,
+    "i=0",
+    'while kill -0 "$pid" 2>/dev/null; do',
+    `  if [ "$i" -ge ${wait} ]; then echo ${SSH_RUN_STOP_MARKER}running; exit 0; fi`,
+    "  sleep 1",
+    "  i=$((i + 1))",
+    "done",
+    'rm -f "$f"',
+    `echo ${SSH_RUN_STOP_MARKER}stopped`,
+  ].join("\n");
+}
+
+/** The check's answer, or `unknown` when its output holds none. */
+export function parseSshRunStopState(stdout: string): SshRunStopState {
+  const lines = stdout.split(/\r?\n/);
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const line = (lines[index] ?? "").trim();
+    if (!line.startsWith(SSH_RUN_STOP_MARKER)) continue;
+    const state = line.slice(SSH_RUN_STOP_MARKER.length);
+    return state === "stopped" || state === "running" ? state : "unknown";
+  }
+  return "unknown";
+}
+
+/**
+ * Asks the host whether the process that `recordPath` names has ended, waiting
+ * up to `waitSeconds` for it. One short SSH call without the login profiles; it
+ * is made only after a client exit that proves nothing by itself. Every failure
+ * (host unreachable, timeout, odd output) is `unknown`, never `stopped`.
+ */
+export async function confirmSshRunStopped(
+  config: SshConnectionConfig,
+  input: { recordPath: string; waitSeconds?: number },
+): Promise<SshRunStopState> {
+  const waitSeconds = Math.max(0, Math.min(SSH_RUN_STOP_MAX_WAIT_SECONDS, Math.floor(input.waitSeconds ?? SSH_RUN_STOP_DEFAULT_WAIT_SECONDS)));
+  let cleanup: () => Promise<void> = () => Promise.resolve();
+  try {
+    const auth = await createSshAuthArgs(config);
+    cleanup = auth.cleanup;
+    const result = await execFileText(
+      "ssh",
+      [...auth.args, ...sshDestinationArgs(config, buildSshRunStopCheckScript(input.recordPath, waitSeconds))],
+      // The connect timeout is 10 s; the rest is the host's own wait.
+      { timeout: (waitSeconds + 20) * 1000, maxBuffer: 64 * 1024 },
+    );
+    return parseSshRunStopState(result.stdout);
+  } catch {
+    return "unknown";
+  } finally {
+    await cleanup().catch(() => undefined);
+  }
+}
+
 const SSH_STAGED_ENV_MARKER = "PAPERCLIP_STAGED_ENV_DIR=";
 // mktemp output under the remote TMPDIR. The path is pasted into the remote
 // script, so quotes, `$`, backquotes and backslashes are refused.
@@ -1863,6 +1984,12 @@ export async function buildSshSpawnTarget(input: {
   command: string;
   args: string[];
   env: Record<string, string>;
+  /**
+   * Where the command records its process id before it starts (see
+   * `sshRunStopRecordPath`). Set by a caller that must later prove the
+   * command has ended even when its SSH client was killed or dropped.
+   */
+  stopRecordPath?: string | null;
 } & SshRemoteEnvOptions): Promise<{
   command: string;
   args: string[];
@@ -1914,6 +2041,7 @@ export async function buildSshSpawnTarget(input: {
   // staged file, loaded after the profiles.
   const remoteScript = stagedEnvExitTrap(stagedDir) + [
     SSH_RUN_GUARD_STEP,
+    ...(input.stopRecordPath ? [buildSshRunStopRecordStep(input.stopRecordPath)] : []),
     ...SSH_LOGIN_PROFILE_STEPS,
     ...buildSshEnvLoadSteps({ stagedDir, unsetEnvKeys: envPlan.unset, unsetEnvPatterns: envPlan.unsetPatterns }),
     `cd ${shellQuote(input.spec.remoteCwd)}`,
