@@ -41,6 +41,7 @@ import {
   nativeRunFinalizations,
 } from "@paperclipai/db";
 import { logger } from "../../middleware/logger.js";
+import { safeErrorCodes } from "../../db-errors.js";
 import {
   claimNativeRestartRecoveries,
   closeIdleWarmNativeSessionsForRestart,
@@ -2552,8 +2553,14 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
 
     await createHeartbeatAgentStatus(db).reconcileStrandedAgentStatuses(() => new Set([
       ...activeRunExecutions, ...runningProcesses.keys(), ...adapterExecutionControls.keys(),
-    ])).catch(() => {
-      logger.error({ errorKind: "agent_status_reconciliation_failed" }, "stranded agent status repair failed");
+    ])).catch((error: unknown) => {
+      // Fork: next to the constant kind, only the failure's fixed-shape codes
+      // (SQLSTATE such as 22P02 or 57014, or a driver/socket code such as
+      // CONNECTION_CLOSED or ECONNRESET), never its message, stack or cause.
+      logger.error(
+        { errorKind: "agent_status_reconciliation_failed", ...safeErrorCodes(error) },
+        "stranded agent status repair failed",
+      );
     });
 
     return { reaped: reaped.length, runIds: reaped };

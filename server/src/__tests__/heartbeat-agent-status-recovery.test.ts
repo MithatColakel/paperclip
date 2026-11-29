@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { agents, companies, createDb, EMBEDDED_POSTGRES_TEST_TIMEOUT_MS, heartbeatRuns, type Db } from "@paperclipai/db";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "./helpers/embedded-postgres.js";
+import { runningProcesses } from "../adapters/index.js";
+import { logger } from "../middleware/logger.js";
 import { heartbeatService } from "../services/heartbeat.js";
 import { readIdleSleepSafety } from "../services/idle-sleep-safety.js";
 
@@ -65,6 +67,54 @@ describePostgres("heartbeat recovery of a stranded agent", () => {
       await db.execute(sql`ALTER TABLE activity_log DROP CONSTRAINT reject_status_repair`);
     }
     expect(await service.reapOrphanedRuns()).toEqual({ reaped: 0, runIds: [] });
+    expect(await db.select().from(agents).where(eq(agents.id, agentId)))
+      .toEqual([expect.objectContaining({ status: "idle" })]);
+  });
+
+  // Fork: a Claude auth probe child shares the process map with runs, under an
+  // id that is not a UUID. While one was alive, every repair pass failed.
+  it("repairs a stranded agent while a probe child process is registered", async () => {
+    const companyId = randomUUID(), agentId = randomUUID();
+    const old = new Date(Date.now() - 60 * 60_000);
+    await db.insert(companies).values({ id: companyId, name: "Probe child", issuePrefix: "PRBC" });
+    await db.insert(agents).values({ id: agentId, companyId, name: "Worker", role: "engineer",
+      status: "running", adapterType: "process", updatedAt: old });
+    const probeId = "claude-acp-authprobe-1795858664000-3fa9c1";
+    runningProcesses.set(probeId, { child: {} as never, graceSec: 0, processGroupId: null });
+    const errors = vi.spyOn(logger, "error");
+    try {
+      expect(await heartbeatService(db).reapOrphanedRuns()).toEqual({ reaped: 0, runIds: [] });
+      expect(errors.mock.calls.filter(([fields]) =>
+        (fields as { errorKind?: string })?.errorKind === "agent_status_reconciliation_failed")).toEqual([]);
+    } finally {
+      runningProcesses.delete(probeId);
+      errors.mockRestore();
+    }
+    expect(await db.select().from(agents).where(eq(agents.id, agentId)))
+      .toEqual([expect.objectContaining({ status: "idle" })]);
+  });
+
+  // Fork: a failed repair logs the Postgres SQLSTATE next to the constant kind,
+  // never the message, whose query parameters Drizzle copies into it.
+  it("logs only the SQLSTATE of a failed repair", async () => {
+    const companyId = randomUUID(), agentId = randomUUID();
+    const old = new Date(Date.now() - 60 * 60_000);
+    await db.insert(companies).values({ id: companyId, name: "Repair failure code", issuePrefix: "RFCD" });
+    await db.insert(agents).values({ id: agentId, companyId, name: "Worker", role: "engineer",
+      status: "running", adapterType: "process", updatedAt: old });
+    await db.execute(sql`ALTER TABLE activity_log ADD CONSTRAINT reject_status_repair CHECK (action <> 'agent.status_reconciled') NOT VALID`);
+    const errors = vi.spyOn(logger, "error");
+    try {
+      expect(await heartbeatService(db).reapOrphanedRuns()).toEqual({ reaped: 0, runIds: [] });
+      expect(errors).toHaveBeenCalledWith(
+        { errorKind: "agent_status_reconciliation_failed", pgCode: "23514" },
+        "stranded agent status repair failed",
+      );
+    } finally {
+      errors.mockRestore();
+      await db.execute(sql`ALTER TABLE activity_log DROP CONSTRAINT reject_status_repair`);
+    }
+    expect(await heartbeatService(db).reapOrphanedRuns()).toEqual({ reaped: 0, runIds: [] });
     expect(await db.select().from(agents).where(eq(agents.id, agentId)))
       .toEqual([expect.objectContaining({ status: "idle" })]);
   });

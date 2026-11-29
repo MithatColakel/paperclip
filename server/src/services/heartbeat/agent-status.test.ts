@@ -118,6 +118,19 @@ describePostgres("heartbeat agent status", () => {
     expect(await reconcile()).toEqual([]);
   });
 
+  // Fork: probe and login child processes register ids such as this one in the
+  // same process map as runs. Casting one to uuid failed the repair with 22P02.
+  it("ignores live process ids that are not run ids", async () => {
+    const stranded = await seed();
+    const busy = await seed();
+    live.add("claude-acp-authprobe-1795858664000-3fa9c1");
+    live.add(busy.runId);
+    expect(await reconcile()).toEqual([stranded.agentId]);
+    expect((await agent(busy.agentId)).status).toBe("running");
+    live.delete(busy.runId);
+    expect(await reconcile()).toEqual([busy.agentId]);
+  });
+
   it("retains an admitted wake even without a run", async () => {
     const { companyId, agentId } = await seed();
     await db.insert(agentWakeupRequests).values({ companyId, agentId, source: "on_demand", status: "queued" });

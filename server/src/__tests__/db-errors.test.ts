@@ -1,5 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { isUniqueViolation } from "../db-errors.js";
+import { isUniqueViolation, safeErrorCodes } from "../db-errors.js";
+
+// Fork: the codes a log may carry instead of the error itself.
+describe("safeErrorCodes", () => {
+  it("reads the SQLSTATE from the driver error Drizzle wraps", () => {
+    const wrapped = new Error("Failed query: select 1 where id = $1\nparams: claude-acp-authprobe-1");
+    (wrapped as { cause?: unknown }).cause = { code: "22P02", message: "invalid input syntax for type uuid" };
+    expect(safeErrorCodes(wrapped)).toEqual({ pgCode: "22P02" });
+  });
+
+  it("names postgres.js and socket failures as errorCode, not pgCode", () => {
+    expect(safeErrorCodes({ code: "CONNECTION_CLOSED" })).toEqual({ errorCode: "CONNECTION_CLOSED" });
+    expect(safeErrorCodes({ code: "EPIPE" })).toEqual({ errorCode: "EPIPE" });
+    expect(safeErrorCodes({ cause: { code: "ECONNRESET" } })).toEqual({ errorCode: "ECONNRESET" });
+    expect(safeErrorCodes({ code: "57014" })).toEqual({ pgCode: "57014" });
+  });
+
+  it("keeps no code of any other shape and never reads the message", () => {
+    expect(safeErrorCodes({ code: "AKIAIOSFODNN7EXAMPLE", message: "secret" })).toEqual({});
+    expect(safeErrorCodes({ code: "sk-live-123", cause: { code: 42 } })).toEqual({});
+    expect(safeErrorCodes(new Error("password=hunter2"))).toEqual({});
+    expect(safeErrorCodes(null)).toEqual({});
+    const hostile = { get code() { throw new Error("boom"); } };
+    expect(safeErrorCodes(hostile)).toEqual({});
+  });
+});
 
 const CONSTRAINT = "issues_open_routine_execution_uq";
 

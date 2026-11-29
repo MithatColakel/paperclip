@@ -1,5 +1,6 @@
 import { agents, heartbeatRuns, type Db } from "@paperclipai/db";
 import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
+import { isUuidLike } from "@paperclipai/shared";
 import { trackAgentFirstHeartbeat } from "@paperclipai/shared/telemetry";
 import { getTelemetryClient } from "../../telemetry.js";
 import { logActivity, publishActivity, type ActivityPublication } from "../activity-log.js";
@@ -37,9 +38,14 @@ function publishStatus(agent: typeof agents.$inferSelect, outcome: string) {
 }
 
 export function settledAgentWorkCondition(liveRunIds: ReadonlySet<string>, now: Date) {
-  const localRuns = liveRunIds.size > 0
+  // Fork: probe and login child processes share the process map with runs, under
+  // ids such as "claude-acp-authprobe-<ms>-<hex>". Such an id never equals a
+  // heartbeat_runs.id, and casting it to uuid failed the whole query (22P02), so
+  // only UUIDs reach SQL, trimmed as isUuidLike tests them.
+  const runIds = [...liveRunIds].filter(id => isUuidLike(id)).map(id => id.trim());
+  const localRuns = runIds.length > 0
     ? sql`AND NOT EXISTS (SELECT 1 FROM heartbeat_runs r
-        WHERE r.id IN (${sql.join([...liveRunIds].map(id => sql`${id}::uuid`), sql`, `)})
+        WHERE r.id IN (${sql.join(runIds.map(id => sql`${id}::uuid`), sql`, `)})
           AND r.company_id = ${agents.companyId} AND r.agent_id = ${agents.id})`
     : sql``;
   return sql`NOT EXISTS (SELECT 1 FROM heartbeat_runs r
