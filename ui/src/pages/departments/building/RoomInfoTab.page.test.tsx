@@ -19,6 +19,7 @@ import { makeCreativeItem, makeItem, makeRoom } from "../../../components/depart
 import { deviceView, financeAccess, sourceView } from "../../../components/departments/finance/finance-test-fixtures";
 import { marketingRoom, sampleReturnsView } from "../../../components/departments/finance/money-tabs-test-fixtures";
 import { sampleSummary } from "../../../components/departments/finance/overview-test-fixtures";
+import { SAMPLE_ATTRIBUTION } from "../../../components/departments/finance/attribution-test-fixtures";
 import { RoomPage } from "../RoomPage";
 
 /** Whether this build lets an owner add an AppsFlyer source (the missing card's text follows it). */
@@ -40,7 +41,7 @@ const mocks = vi.hoisted(() => ({
   issues: { acceptInteraction: vi.fn(), rejectInteraction: vi.fn() },
   instanceSettings: { getExperimental: vi.fn() },
   auth: { getSession: vi.fn() },
-  finance: { access: vi.fn(), sources: vi.fn(), returns: vi.fn(), entries: vi.fn(), summary: vi.fn() },
+  finance: { access: vi.fn(), sources: vi.fn(), returns: vi.fn(), entries: vi.fn(), summary: vi.fn(), attribution: vi.fn() },
   creative: { list: vi.fn(), roadmap: vi.fn() },
   setBreadcrumbs: vi.fn(),
 }));
@@ -336,6 +337,28 @@ describe("Room page info tab", () => {
     expect(panel.textContent).toContain("No version is live yet.");
     expect(panel.textContent).toContain("No release is planned.");
     expect(linkHref("roadmap")).toBe("/TES/roadmap?room=teknoloji");
+  });
+
+  it("shows AppsFlyer's own figures once the company has an AppsFlyer source (2026-11-30)", async () => {
+    const sources = ownerSources();
+    sources.sources.push(
+      sourceView(
+        { id: "src-af", name: "AppsFlyer · Örnek uygulama A", service: "appsflyer", mode: "server_pull" },
+        { lastDataDay: AS_OF },
+      ),
+    );
+    mocks.finance.sources.mockResolvedValue(sources);
+    mocks.finance.attribution.mockResolvedValue(SAMPLE_ATTRIBUTION);
+    await render("/TES/rooms/pazarlama?tab=info");
+    await waitUntil(() => expect(container.querySelector('[data-finance-block="attribution"]')).not.toBeNull());
+    expect(mocks.finance.attribution).toHaveBeenCalledWith("company-1", null);
+  });
+
+  it("shows no AppsFlyer table while the company has no AppsFlyer source", async () => {
+    await render("/TES/rooms/pazarlama?tab=info");
+    await waitUntil(() => expect(card(ADAPTY)?.textContent).toContain("income"));
+    expect(container.querySelector('[data-finance-block="attribution"]')).toBeNull();
+    expect(mocks.finance.attribution).not.toHaveBeenCalled();
   });
 
   it("gives an owner one card per marketing source with its way, status, last day and last 30 days", async () => {

@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { AttributionTable } from "../../finance/AttributionTable";
 import type { BusinessReturnsView } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
 import { businessFinanceApi } from "../../../../api/business-finance";
@@ -110,6 +111,11 @@ function ReturnsTiles({ returns }: { returns: BusinessReturnsView }) {
   );
 }
 
+/** Fork (room info), 2026-11-30: AppsFlyer's own figures show once the company has an AppsFlyer source. */
+function hasAppsflyerSource(cards: readonly RoomSourceCard[]): boolean {
+  return cards.some((card) => card.service === "appsflyer");
+}
+
 function SourceCards({
   cards,
   figuresOf,
@@ -214,6 +220,7 @@ export function RoomConnectionsBlock({ companyId, finance }: { companyId: string
         ) : (
           <SourceCards cards={ownerCards} figuresOf={ownerFigures} range={days ? fmt.dayRange(days.from, days.to) : null} />
         )}
+        {sourcesQuery.data && hasAppsflyerSource(ownerCards) ? <AttributionTable companyId={companyId} /> : null}
         {returnsQuery.isError ? (
           <SectionError title={t("roomInfo.connections.returnsError")} error={financeErrorText(returnsQuery.error, t)} onRetry={() => void returnsQuery.refetch()} />
         ) : returnsQuery.data ? (
@@ -234,9 +241,11 @@ export function RoomConnectionsBlock({ companyId, finance }: { companyId: string
   } else if (!returnsQuery.data) {
     body = <InfoNote note="loading">{t("roomInfo.loading")}</InfoNote>;
   } else {
+    const deciderCards = deciderSourceCards(returnsQuery.data.sources);
     body = (
       <>
-        <SourceCards cards={deciderSourceCards(returnsQuery.data.sources)} figuresOf={() => null} range={null} />
+        <SourceCards cards={deciderCards} figuresOf={() => null} range={null} />
+        {hasAppsflyerSource(deciderCards) ? <AttributionTable companyId={companyId} /> : null}
         <ReturnsTiles returns={returnsQuery.data} />
       </>
     );
