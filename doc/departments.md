@@ -381,6 +381,42 @@ own is not seen (tasks below the root of a tree restore, and any write that logs
 nothing), so such a wait counts from the creation or the last logged change and can
 look longer than it is.
 
+## The room's Bilgiler tab
+
+Owner decision 2026-11-30. Every room page has a "Bilgiler" (Info) tab (`?tab=info`),
+right after the overview and before a room's own tabs (Kreatif hattı, Para), so it sits
+in the same place in every room. Its blocks come from the room's own data
+(`roomInfoBlocks` in `ui/src/components/departments/rooms/info/room-info-model.ts`), so
+the same code serves every company; a room that matches none shows a short empty state.
+Each block reads an existing API under that API's own role rules; the tab adds no route.
+
+- **Bağlantılar ve veriler** (the room that decides `marketing`): one card per automatic
+  Finans source (server pull or device push) with its service, product, how its data
+  arrives ("Sunucudan", or "Mac'ten": the app's own Mac, never a shared server), status
+  and last data day. Owners read `GET /sources` and each source's last 30 complete days
+  from the `GET /entries` totals (income and spend). Marketing deciders read the
+  `sources` list of `GET /returns` (status and last data day; service and product are
+  read back from the server's own "<service> · <product>" names, an owner-typed name
+  stays as it is). An AppsFlyer card says what is missing while the company has no
+  AppsFlyer source; a service Finans adds later shows from the company's own sources.
+  Readers of returns also get Getiri's ad spend and 30-day return tiles. Links: Getiri,
+  Kampanyalar (Getiri's campaign list, `?mapping=1`) and, for owners, Kaynaklar. People
+  without a Finans role get one line saying who sees this; Finans off is said as such
+  (also when `GET /returns` answers 409 `business_finance_disabled`).
+- **Ürün sürümleri** (a room with products): per product the live version (the newest
+  release with status `released`) and the next release (title, status, target day) from
+  `GET /roadmap`, with the platform (`metadata.platform`) and a server release's rollout
+  ("45/45 node" from `metadata.rollout = { done, total, checkedAt }`, read defensively).
+  Links: the room's roadmap, each release and `/roadmap/versions/:projectId`.
+- **Tasarım ve video sırası** (a room that decides `creative` or `design`): the open pieces
+  of the creative pipeline by stage, how many wait for a decision, and the piece that has
+  waited longest since it entered the line (stages brief to final); a link to `/creative`.
+- **Kâr-zarar ve bekleyen kararlar** (the management room: the room that decides
+  `budget`, else the room that decides `strategy`): this month's income, spend and
+  profit from `GET /summary` for owners only (others get one line saying so), and the
+  decisions waiting in the room, in the company and for the viewer, from the Decision
+  Center's counts, each with its link.
+
 ## Who may do what
 
 Company access comes first: read-only viewers never write, and agents never reach

@@ -1,0 +1,319 @@
+import { describe, expect, it } from "vitest";
+import { financeAccess, sourceView, deviceView } from "../../finance/finance-test-fixtures";
+import { makeCreativeItem as creativeItem, makeItem, makeRoom } from "../test-fixtures";
+import {
+  ROOM_INFO_FINANCE_LINKS,
+  blocksReadFinance,
+  connectionLinks,
+  creativeQueue,
+  deciderSourceCards,
+  figureWindow,
+  financeRefusal,
+  liveRelease,
+  managementRoomId,
+  missingSourceCards,
+  nextRelease,
+  ownerSourceCards,
+  productReleases,
+  readSourceName,
+  releaseRollout,
+  roomDecisionCounts,
+  roomFinanceViewer,
+  roomInfoBlocks,
+  sourceFigureLines,
+  sourceFigureQuery,
+  sourceWay,
+} from "./room-info-model";
+
+/** Invented rooms after the `app_company` preset; no real company. */
+const management = makeRoom({ id: "room-mgmt", key: "yonetim", categories: ["budget", "legal_privacy", "access_security", "strategy"] });
+const tech = makeRoom({ id: "room-tech", key: "teknoloji", categories: ["technical"], projects: [{ id: "project-a", name: "Örnek uygulama A" }] });
+const marketing = makeRoom({ id: "room-mkt", key: "pazarlama", categories: ["marketing", "pricing"] });
+const creative = makeRoom({ id: "room-kre", key: "kreatif", categories: ["design", "creative"] });
+const support = makeRoom({ id: "room-dest", key: "destek", categories: [] });
+const ROOMS = [management, tech, marketing, creative, support];
+
+describe("room info blocks", () => {
+  it("picks each room's blocks from its own categories and products", () => {
+    expect(roomInfoBlocks(marketing, ROOMS)).toEqual(["connections"]);
+    expect(roomInfoBlocks(tech, ROOMS)).toEqual(["releases"]);
+    expect(roomInfoBlocks(creative, ROOMS)).toEqual(["creative"]);
+    expect(roomInfoBlocks(management, ROOMS)).toEqual(["management"]);
+    expect(roomInfoBlocks(support, ROOMS)).toEqual([]);
+    // One room that decides everything gets every block, in the same order.
+    const all = makeRoom({ id: "room-all", categories: ["marketing", "design", "budget"], projects: [{ id: "p", name: "P" }] });
+    expect(roomInfoBlocks(all, [all])).toEqual(["connections", "releases", "creative", "management"]);
+  });
+
+  it("finds the management room by money first, then by strategy, never an archived room", () => {
+    expect(managementRoomId(ROOMS)).toBe("room-mgmt");
+    // Money decided elsewhere: that room holds the profit and loss.
+    const money = makeRoom({ id: "room-money", categories: ["budget"] });
+    const strategy = makeRoom({ id: "room-strategy", categories: ["strategy"] });
+    expect(managementRoomId([strategy, money])).toBe("room-money");
+    // No room decides money: the room that decides strategy.
+    expect(managementRoomId([tech, strategy])).toBe("room-strategy");
+    expect(roomInfoBlocks(strategy, [tech, strategy])).toEqual(["management"]);
+    // Neither: no management block anywhere.
+    expect(managementRoomId([tech, marketing])).toBeNull();
+    // An archived room does not count.
+    const archived = makeRoom({ id: "room-old", categories: ["budget"], archivedAt: "2026-11-01T00:00:00.000Z" });
+    expect(managementRoomId([archived, strategy])).toBe("room-strategy");
+  });
+
+  it("reads Finans access only for the blocks that need it", () => {
+    expect(blocksReadFinance(["connections"])).toBe(true);
+    expect(blocksReadFinance(["management"])).toBe(true);
+    expect(blocksReadFinance(["releases", "creative"])).toBe(false);
+    expect(blocksReadFinance([])).toBe(false);
+  });
+});
+
+describe("who reads Finans here", () => {
+  it("follows the server's roles: owners always, deciders while Finans is on, others never", () => {
+    expect(roomFinanceViewer({ role: "owner", enabled: true })).toBe("owner");
+    expect(roomFinanceViewer({ role: "owner", enabled: false })).toBe("owner");
+    expect(roomFinanceViewer({ role: "marketing_decider", enabled: true })).toBe("decider");
+    expect(roomFinanceViewer({ role: "marketing_decider", enabled: false })).toBe("off");
+    expect(roomFinanceViewer({ role: "none", enabled: true })).toBe("noAccess");
+    expect(roomFinanceViewer({ role: "none", enabled: false })).toBe("noAccess");
+    expect(roomFinanceViewer({ role: "agent_reader", enabled: true })).toBe("noAccess");
+  });
+
+  it("reads a refused Finans request as off or no access, and anything else as a failure", () => {
+    expect(financeRefusal("business_finance_disabled")).toBe("off");
+    expect(financeRefusal("business_finance_forbidden")).toBe("noAccess");
+    expect(financeRefusal("business_finance_owner_required")).toBe("noAccess");
+    expect(financeRefusal("invalid_query")).toBeNull();
+    expect(financeRefusal(null)).toBeNull();
+  });
+
+  it("links Getiri and Kampanyalar for readers of returns and Kaynaklar for owners only", () => {
+    expect(connectionLinks(financeAccess())).toEqual(["returns", "campaigns", "sources"]);
+    expect(connectionLinks(financeAccess({ enabled: false }))).toEqual(["returns", "campaigns", "sources"]);
+    const decider = financeAccess({ role: "marketing_decider", tabs: ["budget", "returns"] });
+    expect(connectionLinks(decider)).toEqual(["returns", "campaigns"]);
+    expect(connectionLinks({ ...decider, can: { ...decider.can, mapCampaigns: false } })).toEqual(["returns"]);
+    expect(connectionLinks({ ...decider, enabled: false })).toEqual([]);
+    expect(connectionLinks(financeAccess({ role: "none", tabs: [], counts: null }))).toEqual([]);
+    expect(connectionLinks(financeAccess({ features: { ...financeAccess().features, returns: false } }))).toEqual(["sources"]);
+    expect(ROOM_INFO_FINANCE_LINKS.campaigns).toBe("/finance/returns?mapping=1");
+  });
+});
+
+describe("marketing data sources", () => {
+  const adapty = sourceView(
+    { id: "src-adapty", name: "Adapty · Örnek uygulama A", service: "adapty", mode: "server_pull" },
+    { lastDataDay: "2026-11-28", secret: { configured: true, origin: "created", latestVersion: 1, lastRotatedAt: null, testedVersionMatches: true } },
+  );
+  const appleAds = sourceView(
+    { id: "src-apple", name: "Apple Ads · Örnek uygulama A", service: "apple_ads", mode: "device_push" },
+    { displayStatus: "late", lastDataDay: "2026-11-26", device: deviceView({ deviceName: "Örnek Mac A" }) },
+  );
+  const manual = sourceView({ id: "src-manual", name: "Giderler", service: "manual_expenses", mode: "manual" }, { projectId: null, projectName: null });
+  const internal = sourceView({ id: "src-ai", name: "Ajan maliyeti", service: "paperclip_costs", mode: "internal" });
+
+  it("gives an owner one card per automatic source, with service, product, way, key and device", () => {
+    const cards = ownerSourceCards([appleAds, manual, adapty, internal]);
+    expect(cards.map((card) => card.key)).toEqual(["src-adapty", "src-apple"]);
+    expect(cards[0]).toMatchObject({
+      service: "adapty",
+      title: "Adapty",
+      product: "Örnek uygulama A",
+      way: "server",
+      status: "connected",
+      lastDataDay: "2026-11-28",
+      keyInVault: true,
+      deviceName: null,
+      missing: null,
+    });
+    // Apple Ads only ever comes from the app's own Mac.
+    expect(cards[1]).toMatchObject({ service: "apple_ads", title: "Apple Ads", way: "mac", status: "late", keyInVault: null, deviceName: "Örnek Mac A" });
+  });
+
+  it("shows a source of a service this build does not name under the source's own name, as Finans sends it", () => {
+    const future = sourceView({ id: "src-new", name: "Yeni servis · Örnek uygulama B", service: "adapty", mode: "server_pull" });
+    const unknown = { ...future, service: "new_service" as never };
+    const [card] = ownerSourceCards([unknown]);
+    expect(card).toMatchObject({ key: "src-new", service: "new_service", title: "Yeni servis · Örnek uygulama B", way: "server" });
+    expect(sourceWay("manual")).toBeNull();
+  });
+
+  it("reads a decider's service and product back from the server's own source names only", () => {
+    expect(readSourceName("Adapty · Örnek uygulama A")).toEqual({ service: "adapty", product: "Örnek uygulama A" });
+    expect(readSourceName("Apple Ads · Örnek uygulama B")).toEqual({ service: "apple_ads", product: "Örnek uygulama B" });
+    // A product the viewer may not read: the server sends the service's name alone.
+    expect(readSourceName("Apple Ads")).toEqual({ service: "apple_ads", product: null });
+    // Owner-typed names and typed-in sources tell nothing.
+    expect(readSourceName("Reklam verisi")).toBeNull();
+    expect(readSourceName("Adapty yedek")).toBeNull();
+    expect(readSourceName("Adapty · ")).toBeNull();
+    expect(readSourceName("Sunucu, araç ve abonelik giderleri")).toBeNull();
+  });
+
+  it("gives a decider the returns list as cards, keeping an owner-typed name as it is", () => {
+    const cards = deciderSourceCards([
+      { sourceId: "src-apple", name: "Apple Ads · Örnek uygulama B", displayStatus: "late", lastDataDay: "2026-11-25" },
+      { sourceId: "src-adapty", name: "Adapty · Örnek uygulama A", displayStatus: "connected", lastDataDay: "2026-11-27" },
+      { sourceId: "src-own", name: "Reklam verisi", displayStatus: "error", lastDataDay: null },
+    ]);
+    expect(cards.map((card) => [card.key, card.title, card.product, card.way, card.status])).toEqual([
+      ["src-adapty", "Adapty", "Örnek uygulama A", "server", "connected"],
+      ["src-apple", "Apple Ads", "Örnek uygulama B", "mac", "late"],
+      ["src-own", "Reklam verisi", null, null, "error"],
+    ]);
+    // A decider never gets the owner's key or device details.
+    expect(cards.every((card) => card.keyInVault === null && card.deviceName === null)).toBe(true);
+  });
+
+  it("adds an AppsFlyer card with what is missing while the company has no such source", () => {
+    const owner = ownerSourceCards([adapty, appleAds]);
+    // Finans cannot add AppsFlyer (a build without it): the card says it is not offered yet.
+    expect(missingSourceCards(owner, ["adapty", "apple_ads"])).toEqual([
+      {
+        key: "missing:appsflyer",
+        sourceId: null,
+        service: "appsflyer",
+        title: "AppsFlyer",
+        product: null,
+        way: "server",
+        status: "not_connected",
+        lastDataDay: null,
+        keyInVault: null,
+        deviceName: null,
+        missing: "notOffered",
+      },
+    ]);
+    // Once Finans can add it, the card says nobody has added it yet.
+    expect(missingSourceCards(owner, ["adapty", "apple_ads", "appsflyer"])[0]?.missing).toBe("notAdded");
+    expect(missingSourceCards([])).toHaveLength(1);
+    // Once the company has an AppsFlyer source it shows as its own card instead.
+    const appsflyer = { ...owner[0]!, key: "src-af", sourceId: "src-af", service: "appsflyer", title: "AppsFlyer" };
+    expect(missingSourceCards([...owner, appsflyer])).toEqual([]);
+    // A decider's source whose service cannot be told could be AppsFlyer: nothing is claimed.
+    expect(missingSourceCards(deciderSourceCards([{ sourceId: "src-own", name: "Reklam verisi", displayStatus: "connected", lastDataDay: null }]))).toEqual([]);
+  });
+
+  it("reads the last 30 complete days of a source from the ledger totals", () => {
+    expect(figureWindow("2026-11-29")).toEqual({ from: "2026-10-31", to: "2026-11-29" });
+    expect(figureWindow("2026-03-01", 2)).toEqual({ from: "2026-02-28", to: "2026-03-01" });
+    expect(sourceFigureQuery("src-adapty", figureWindow("2026-11-29"))).toEqual({
+      sourceId: "src-adapty",
+      from: "2026-10-31",
+      to: "2026-11-29",
+      limit: 1,
+      includeAgentCost: "false",
+    });
+    expect(sourceFigureLines({ incomeCents: "1234500.0000000", expenseCents: "0" })).toEqual([{ kind: "income", cents: "1234500.0000000" }]);
+    expect(sourceFigureLines({ incomeCents: "0", expenseCents: "642000.0000000" })).toEqual([{ kind: "expense", cents: "642000.0000000" }]);
+    expect(sourceFigureLines({ incomeCents: "100", expenseCents: "50" }).map((line) => line.kind)).toEqual(["income", "expense"]);
+    expect(sourceFigureLines({ incomeCents: "0", expenseCents: "0.0000000" })).toEqual([]);
+  });
+});
+
+describe("product releases", () => {
+  const ios = [
+    makeItem({ id: "r-100", title: "Örnek 1.0.0", status: "released", projectId: "project-a", completedAt: "2026-10-01T10:00:00.000Z" }),
+    makeItem({ id: "r-101", title: "Örnek 1.0.1", status: "released", projectId: "project-a", completedAt: "2026-11-20T10:00:00.000Z" }),
+    makeItem({ id: "r-102", title: "Örnek 1.0.2", status: "testing", projectId: "project-a", targetDate: "2026-12-10" }),
+    makeItem({ id: "r-103", title: "Örnek 1.1.0", status: "planned", projectId: "project-a", targetDate: "2026-12-04" }),
+    makeItem({ id: "r-old", title: "Örnek 0.9", status: "released", projectId: "project-a", completedAt: "2026-12-01T10:00:00.000Z", archivedAt: "2026-12-02T00:00:00.000Z" }),
+    makeItem({ id: "r-x", title: "İptal", status: "cancelled", projectId: "project-a", targetDate: "2026-12-01" }),
+    makeItem({ id: "c-1", kind: "campaign", title: "Kampanya", status: "live", projectId: "project-a" }),
+    makeItem({ id: "r-b", title: "Başka ürün", status: "released", projectId: "project-b", completedAt: "2026-11-29T10:00:00.000Z" }),
+  ];
+
+  it("takes the newest released version as live and the nearest open release as next", () => {
+    expect(liveRelease(ios.filter((item) => item.projectId === "project-a"))?.id).toBe("r-101");
+    expect(nextRelease(ios.filter((item) => item.projectId === "project-a"))?.id).toBe("r-103");
+    // A release without a completion moment is placed by its target day.
+    const dated = [
+      makeItem({ id: "a", status: "released", targetDate: "2026-11-25" }),
+      makeItem({ id: "b", status: "released", completedAt: "2026-11-20T08:00:00.000Z" }),
+    ];
+    expect(liveRelease(dated)?.id).toBe("a");
+    expect(liveRelease([])).toBeNull();
+    expect(nextRelease([makeItem({ id: "done", status: "released" })])).toBeNull();
+  });
+
+  it("lists every product of the room in its order, with or without releases", () => {
+    const rows = productReleases(
+      [
+        { id: "project-a", name: "Örnek uygulama A" },
+        { id: "project-c", name: "Örnek panel" },
+      ],
+      ios,
+    );
+    expect(rows.map((row) => [row.project.name, row.live?.id ?? null, row.next?.id ?? null])).toEqual([
+      ["Örnek uygulama A", "r-101", "r-103"],
+      ["Örnek panel", null, null],
+    ]);
+  });
+
+  it("reads a server release's rollout defensively", () => {
+    expect(releaseRollout({ platform: "server", rollout: { done: 45, total: 45, checkedAt: "2026-11-29T14:05:00.000Z" } })).toEqual({
+      done: 45,
+      total: 45,
+      checkedAt: "2026-11-29T14:05:00.000Z",
+    });
+    expect(releaseRollout({ rollout: { done: 12, total: 45 } })).toEqual({ done: 12, total: 45, checkedAt: null });
+    expect(releaseRollout({ rollout: { done: 3, total: 2 } })).toBeNull();
+    expect(releaseRollout({ rollout: { done: 0, total: 0 } })).toBeNull();
+    expect(releaseRollout({ rollout: { done: "45", total: 45 } })).toBeNull();
+    expect(releaseRollout({ rollout: { done: 1.5, total: 4 } })).toBeNull();
+    expect(releaseRollout({ rollout: { done: -1, total: 4 } })).toBeNull();
+    expect(releaseRollout({ rollout: [45, 45] })).toBeNull();
+    // The server refuses a time that is not one on write, so such a rollout never reads as one.
+    expect(releaseRollout({ rollout: { done: 1, total: 4, checkedAt: "dün" } })).toBeNull();
+    expect(releaseRollout({ rollout: { done: 1, total: 4, nodes: ["a"] } })).toBeNull();
+    expect(releaseRollout({})).toBeNull();
+    expect(releaseRollout(null)).toBeNull();
+  });
+});
+
+describe("the creative and design queue", () => {
+  const now = new Date("2026-11-30T12:00:00.000Z");
+  const items = [
+    creativeItem({ id: "a", stage: "brief", createdAt: "2026-11-25T09:00:00.000Z" }),
+    creativeItem({ id: "b", stage: "draft", kind: "design", createdAt: "2026-11-18T09:00:00.000Z", latestVersionDecisionPending: true }),
+    creativeItem({ id: "c", stage: "draft", createdAt: "2026-11-28T09:00:00.000Z", latestVersionDecisionPending: true }),
+    // Out already: open, but no longer waiting in the line.
+    creativeItem({ id: "d", stage: "live", createdAt: "2026-10-01T09:00:00.000Z" }),
+    // Closed pieces are not open work.
+    creativeItem({ id: "e", stage: "finished", createdAt: "2026-09-01T09:00:00.000Z" }),
+    creativeItem({ id: "f", stage: "cancelled", createdAt: "2026-09-02T09:00:00.000Z", latestVersionDecisionPending: true }),
+  ];
+
+  it("counts open pieces by stage and kind, the ones waiting for a decision and the oldest in line", () => {
+    const queue = creativeQueue(items, now);
+    expect(queue.openCount).toBe(4);
+    expect(queue.byKind).toEqual({ creative: 3, design: 1 });
+    expect(queue.byStage).toEqual([
+      { stage: "brief", count: 1 },
+      { stage: "draft", count: 2 },
+      { stage: "live", count: 1 },
+    ]);
+    expect(queue.decisionPending).toBe(2);
+    expect(queue.oldestWaiting?.item.id).toBe("b");
+    expect(queue.oldestWaiting?.days).toBe(12);
+  });
+
+  it("has no oldest piece when nothing waits", () => {
+    const queue = creativeQueue([creativeItem({ id: "x", stage: "measuring" })], now);
+    expect(queue.openCount).toBe(1);
+    expect(queue.oldestWaiting).toBeNull();
+    expect(creativeQueue([], now)).toEqual({ openCount: 0, byKind: { creative: 0, design: 0 }, byStage: [], decisionPending: 0, oldestWaiting: null });
+    // A piece that entered the line today has waited 0 days.
+    expect(creativeQueue([creativeItem({ id: "y", stage: "brief", createdAt: "2026-11-30T08:00:00.000Z" })], now).oldestWaiting?.days).toBe(0);
+  });
+});
+
+describe("decisions waiting", () => {
+  it("reads the room's, the company's and the viewer's counts from the Decision Center", () => {
+    const counts = { mine: 2, all: 7, byDepartment: { yonetim: 3, pazarlama: 4 }, unrouted: 0 };
+    expect(roomDecisionCounts(counts, "yonetim")).toEqual({ room: 3, company: 7, mine: 2 });
+    expect(roomDecisionCounts(counts, "kreatif")).toEqual({ room: 0, company: 7, mine: 2 });
+    // A room key that is also an object property name is still just a key.
+    expect(roomDecisionCounts(counts, "constructor")).toEqual({ room: 0, company: 7, mine: 2 });
+  });
+});

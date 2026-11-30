@@ -1,5 +1,6 @@
 /** Test data builders for the Building and room pages (tests only). */
 import type {
+  CreativeItemSummary,
   DecisionCenterItem,
   DepartmentSummary,
   RoadmapItemSummary,
@@ -83,6 +84,42 @@ export function makeDecision(overrides: Partial<DecisionCenterItem> = {}): Decis
     createdByAgent: null,
     createdAt: "2026-11-26T08:00:00.000Z",
     payload: {},
+    ...overrides,
+  };
+}
+
+/** Fork (room info): one piece of the creative pipeline, a draft creative job unless overridden (its title: "Parça <id>"). */
+export function makeCreativeItem(overrides: Partial<CreativeItemSummary> & Pick<CreativeItemSummary, "id">): CreativeItemSummary {
+  return {
+    companyId: "company-1",
+    issueId: `issue-${overrides.id}`,
+    kind: "creative",
+    projectId: null,
+    sourceItemId: null,
+    requestedByDepartmentId: null,
+    brief: {},
+    stage: "draft",
+    format: null,
+    channel: null,
+    dueDate: null,
+    publishedAt: null,
+    notes: null,
+    designScreenId: null,
+    createdAt: "2026-11-20T09:00:00.000Z",
+    updatedAt: "2026-11-20T09:00:00.000Z",
+    buildIssue: null,
+    issue: { id: `issue-${overrides.id}`, identifier: null, title: `Parça ${overrides.id}`, status: "todo", assigneeAgentName: null },
+    project: null,
+    source: null,
+    requestedByDepartment: null,
+    preview: null,
+    latestVersion: null,
+    pendingDecisions: 0,
+    latestVersionVerdict: null,
+    latestVersionDecisionPending: false,
+    latestVersionDecisionInteractionId: null,
+    latestVersionPreview: null,
+    performanceVerdict: null,
     ...overrides,
   };
 }

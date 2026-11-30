@@ -1,0 +1,96 @@
+{
+  "roomInfo": {
+    "tab": "Info",
+    "label": "What this room needs to know",
+    "loading": "Loading…",
+    "accessError": "Could not read your Finance access.",
+    "linksLabel": "{{title}}: pages",
+    "empty": {
+      "title": "Nothing to show for this room",
+      "text": "What shows here comes from what the room decides and owns. The room that decides marketing shows its data connections, a room with products its versions, a room that decides design or video its work queue, and the room that decides money the profit and loss with the decisions waiting."
+    },
+    "connections": {
+      "title": "Connections and data",
+      "subtitle": "Where the marketing data comes from, how it arrives and when it last came.",
+      "returnsLink": "Returns",
+      "campaignsLink": "Campaigns",
+      "sourcesLink": "Sources",
+      "noAccess": "The company's owners and the people who decide marketing see these connections and figures.",
+      "off": "Finance is off in this company. Once an owner turns it on, this shows here.",
+      "offOwner": "You can already connect sources. While Finance is off, Paperclip pulls no figures and does not accept the figures devices send.",
+      "noReturns": "The sources show here once Returns is on in this company.",
+      "loadError": "Could not read the data sources.",
+      "none": "No marketing data is connected in this company yet.",
+      "cardsLabel": "Data sources",
+      "product": "Product",
+      "way": "How it arrives",
+      "lastDay": "Last data day",
+      "noData": "No data has come yet",
+      "ways": {
+        "server": "From the server: Paperclip pulls it every day",
+        "mac": "From the Mac: the app's own Mac sends it, never a shared server",
+        "macNamed": "From the Mac: {{device}} sends it (the app's own Mac, never a shared server)"
+      },
+      "figures": "Last 30 days ({{range}})",
+      "income": "income {{amount}}",
+      "expense": "spend {{amount}}",
+      "figuresNone": "Nothing came from this source in the last 30 days.",
+      "figuresError": "Could not read the last 30 days.",
+      "missing": {
+        "notOffered": "Missing: Finance does not read {{service}} data yet. Once it can, an owner connects it under Finance › Sources.",
+        "notAdded": "Missing: no {{service}} source has been added. An owner adds it under Finance › Sources and enters its key."
+      },
+      "returnsError": "Could not read Returns."
+    },
+    "releases": {
+      "title": "Product versions",
+      "subtitle": "Each product's live version and its next release.",
+      "roadmapLink": "Roadmap",
+      "versionsLink": "Version history",
+      "versionsLinkLabel": "{{product}}: version history",
+      "loadError": "Could not read the releases.",
+      "live": "Live",
+      "next": "Next",
+      "liveNone": "No version is live yet.",
+      "nextNone": "No release is planned.",
+      "releasedOn": "Released {{date}}",
+      "noTarget": "No target day",
+      "rollout": "Rollout: {{done}}/{{total}} servers",
+      "rolloutChecked": "checked {{when}}"
+    },
+    "creative": {
+      "title": "Design and video queue",
+      "subtitle": "The open work of the creative pipeline, by stage.",
+      "pipelineLink": "Open the creative pipeline",
+      "loadError": "Could not read the creative work.",
+      "open_one": "{{count}} open piece",
+      "open_other": "{{count}} open pieces",
+      "kinds": "{{creative}} creative · {{design}} design",
+      "none": "Nothing is open in the queue.",
+      "stagesLabel": "Open work by stage",
+      "decisionPending_one": "{{count}} piece is waiting for a decision",
+      "decisionPending_other": "{{count}} pieces are waiting for a decision",
+      "oldest": "Waiting longest",
+      "waitingDays_one": "in the queue for {{count}} day",
+      "waitingDays_other": "in the queue for {{count}} days",
+      "waitingToday": "joined the queue today"
+    },
+    "management": {
+      "title": "Profit and loss, and decisions waiting",
+      "subtitle": "The company's income, spend and profit this month, and the decisions waiting in this room and the company.",
+      "overviewLink": "Finance overview",
+      "pnlTitle": "This month · {{month}}",
+      "pnlOwnerOnly": "Only the company's owners see the profit and loss figures.",
+      "pnlError": "Could not read the profit and loss.",
+      "offOwner": "While Finance is off, Paperclip pulls no new figures, so this month's profit and loss may be incomplete.",
+      "decisionsTitle": "Decisions waiting",
+      "decisionsError": "Could not read the decisions.",
+      "room": "In this room",
+      "company": "In the company",
+      "mine": "Waiting for you",
+      "roomLink": "Open this room's decisions",
+      "companyLink": "Open all rooms",
+      "mineLink": "Open the ones for me"
+    }
+  }
+}

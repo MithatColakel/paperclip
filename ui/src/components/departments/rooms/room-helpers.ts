@@ -482,11 +482,28 @@ export function orderLiveRuns<T extends { status: string; startedAt?: string | n
 // Room page
 // ---------------------------------------------------------------------------
 
-export const ROOM_TABS = ["overview", "decisions", "agents", "rules"] as const;
+// Fork (room info, owner 2026-11-30): "info" (Bilgiler) is every room's second tab, right after the overview.
+export const ROOM_TABS = ["overview", "info", "decisions", "agents", "rules"] as const;
 export type RoomTab = (typeof ROOM_TABS)[number];
 
 export function parseRoomTab(value: string | null | undefined): RoomTab {
   return (ROOM_TABS as readonly string[]).includes(value ?? "") ? (value as RoomTab) : "overview";
+}
+
+/** The tabs every room shows before its own tabs: the overview, then the room's information. */
+const LEADING_ROOM_TABS: readonly RoomTab[] = ["overview", "info"];
+
+/**
+ * The room page's tab row: the overview and the information first, so both sit in the same place in every room; then
+ * the room's own tabs in the order given (Kreatif hattı, Para); then the rest of `ROOM_TABS` (decisions, agents, rules).
+ */
+export function roomPageTabs<T extends string>(ownTabs: readonly T[]): Array<RoomTab | T> {
+  return [...LEADING_ROOM_TABS, ...ownTabs, ...ROOM_TABS.filter((tab) => !LEADING_ROOM_TABS.includes(tab))];
+}
+
+/** True when the room decides creative or design work (it gets the creative shortcut and the work queue). */
+export function decidesCreativeWork(room: Pick<DepartmentSummary, "categories">): boolean {
+  return room.categories.includes("creative") || room.categories.includes("design");
 }
 
 export type RoomShortcutKey = "creative" | "roadmap" | "decisionCenter";
@@ -494,7 +511,7 @@ export type RoomShortcutKey = "creative" | "roadmap" | "decisionCenter";
 /** Which shortcuts a room gets, from its data: creative work, products or campaigns. */
 export function roomShortcutKeys(room: Pick<DepartmentSummary, "categories" | "projects">): RoomShortcutKey[] {
   const keys: RoomShortcutKey[] = [];
-  if (room.categories.includes("creative") || room.categories.includes("design")) keys.push("creative");
+  if (decidesCreativeWork(room)) keys.push("creative");
   if (room.projects.length > 0 || handlesMarketing(room)) keys.push("roadmap");
   keys.push("decisionCenter");
   return keys;

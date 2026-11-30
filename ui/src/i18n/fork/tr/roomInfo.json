@@ -1,0 +1,96 @@
+{
+  "roomInfo": {
+    "tab": "Bilgiler",
+    "label": "Bu odanın bilmesi gerekenler",
+    "loading": "Yükleniyor…",
+    "accessError": "Finans erişimin okunamadı.",
+    "linksLabel": "{{title}}: sayfalar",
+    "empty": {
+      "title": "Bu oda için gösterilecek bilgi yok",
+      "text": "Buradakiler odanın kendi verisinden gelir: pazarlama kararlarını veren odada veri bağlantıları, ürünü olan odada sürümler, tasarım ya da video kararı veren odada iş sırası, para kararlarını veren odada kâr-zarar ve bekleyen kararlar görünür."
+    },
+    "connections": {
+      "title": "Bağlantılar ve veriler",
+      "subtitle": "Pazarlamanın verisi nereden, nasıl geliyor ve en son ne zaman geldi.",
+      "returnsLink": "Getiri",
+      "campaignsLink": "Kampanyalar",
+      "sourcesLink": "Kaynaklar",
+      "noAccess": "Bu bağlantıları ve rakamları şirketin sahipleri ve pazarlama kararlarını verenler görür.",
+      "off": "Finans bu şirkette kapalı. Şirketin sahibi açınca burada görünür.",
+      "offOwner": "Kaynakları şimdiden bağlayabilirsin. Finans kapalıyken Paperclip rakam çekmez, cihazların gönderdiği rakamlar da kabul edilmez.",
+      "noReturns": "Kaynaklar, Getiri bu şirkette açılınca burada görünür.",
+      "loadError": "Veri kaynakları okunamadı.",
+      "none": "Bu şirkette henüz bağlı bir pazarlama verisi yok.",
+      "cardsLabel": "Veri kaynakları",
+      "product": "Ürün",
+      "way": "Nasıl gelir",
+      "lastDay": "Son veri günü",
+      "noData": "Henüz veri gelmedi",
+      "ways": {
+        "server": "Sunucudan: Paperclip her gün çeker",
+        "mac": "Mac'ten: uygulamanın kendi Mac'i gönderir, ortak bir sunucu değil",
+        "macNamed": "Mac'ten: {{device}} gönderir (uygulamanın kendi Mac'i, ortak bir sunucu değil)"
+      },
+      "figures": "Son 30 gün ({{range}})",
+      "income": "gelir {{amount}}",
+      "expense": "harcama {{amount}}",
+      "figuresNone": "Son 30 günde bu kaynaktan rakam gelmedi.",
+      "figuresError": "Son 30 günün rakamları okunamadı.",
+      "missing": {
+        "notOffered": "Eksik: Finans {{service}} verisini henüz okumuyor. Okumaya başlayınca şirketin sahibi Finans › Kaynaklar'dan bağlar.",
+        "notAdded": "Eksik: {{service}} kaynağı eklenmedi. Şirketin sahibi Finans › Kaynaklar'dan ekler ve anahtarını girer."
+      },
+      "returnsError": "Getiri okunamadı."
+    },
+    "releases": {
+      "title": "Ürün sürümleri",
+      "subtitle": "Her ürünün yayındaki sürümü ve sıradaki sürümü.",
+      "roadmapLink": "Yol haritası",
+      "versionsLink": "Sürüm geçmişi",
+      "versionsLinkLabel": "{{product}}: sürüm geçmişi",
+      "loadError": "Sürümler okunamadı.",
+      "live": "Yayında",
+      "next": "Sıradaki",
+      "liveNone": "Henüz yayında bir sürüm yok.",
+      "nextNone": "Planlanmış sürüm yok.",
+      "releasedOn": "Yayına çıktı: {{date}}",
+      "noTarget": "Hedef günü yok",
+      "rollout": "Dağıtım: {{done}}/{{total}} sunucu",
+      "rolloutChecked": "son kontrol {{when}}"
+    },
+    "creative": {
+      "title": "Tasarım ve video sırası",
+      "subtitle": "Kreatif hattındaki açık işler, aşamalarına göre.",
+      "pipelineLink": "Kreatif hattını aç",
+      "loadError": "Kreatif işler okunamadı.",
+      "open_one": "{{count}} açık iş",
+      "open_other": "{{count}} açık iş",
+      "kinds": "{{creative}} kreatif iş · {{design}} tasarım önerisi",
+      "none": "Sırada açık iş yok.",
+      "stagesLabel": "Aşamalarına göre açık işler",
+      "decisionPending_one": "{{count}} iş karar bekliyor",
+      "decisionPending_other": "{{count}} iş karar bekliyor",
+      "oldest": "En uzun bekleyen",
+      "waitingDays_one": "{{count}} gündür sırada",
+      "waitingDays_other": "{{count}} gündür sırada",
+      "waitingToday": "bugün sıraya girdi"
+    },
+    "management": {
+      "title": "Kâr-zarar ve bekleyen kararlar",
+      "subtitle": "Şirketin bu ayki geliri, harcaması ve kârı; bu odada ve şirkette bekleyen kararlar.",
+      "overviewLink": "Finans genel bakış",
+      "pnlTitle": "Bu ay · {{month}}",
+      "pnlOwnerOnly": "Kâr-zarar rakamlarını yalnız şirketin sahipleri görür.",
+      "pnlError": "Kâr-zarar okunamadı.",
+      "offOwner": "Finans kapalıyken Paperclip yeni rakam çekmez; bu ayın kâr-zararı eksik olabilir.",
+      "decisionsTitle": "Bekleyen kararlar",
+      "decisionsError": "Kararlar okunamadı.",
+      "room": "Bu odada",
+      "company": "Şirkette",
+      "mine": "Senden beklenen",
+      "roomLink": "Bu odanın kararlarını aç",
+      "companyLink": "Tüm odaları aç",
+      "mineLink": "Bana gelenleri aç"
+    }
+  }
+}

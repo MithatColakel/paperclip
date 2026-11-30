@@ -39,6 +39,8 @@ import { CreativePipeline } from "./CreativePipeline";
 import { RoomMoneyTab } from "../../components/departments/finance/RoomMoneyTab";
 import { roomMoneyTabVisible } from "../../components/departments/finance/money-tabs-model";
 import { useBusinessFinanceAccess } from "../../hooks/useBusinessFinanceAccess";
+// Fork (room info, owner 2026-11-30): every room's "Bilgiler" tab, its blocks chosen from the room's own data.
+import { RoomInfoTab } from "../../components/departments/rooms/info/RoomInfoTab";
 import {
   agentDisplayStatus,
   agentHref,
@@ -48,10 +50,10 @@ import {
   membersByRole,
   parseRoomTab,
   roomAgentsWithLead,
+  roomPageTabs,
   roomRunningCount,
   runningAgentIds,
   sortDecisionsByUrgency,
-  ROOM_TABS,
   type RoomTab,
 } from "../../components/departments/rooms/room-helpers";
 
@@ -258,10 +260,12 @@ export function RoomPage() {
   const roomOwnTabs: RoomPageTab[] = [];
   if (creativeRoom) roomOwnTabs.push(CREATIVE_TAB);
   if (moneyTab) roomOwnTabs.push(MONEY_TAB);
-  const pageTabs: RoomPageTab[] = [ROOM_TABS[0], ...roomOwnTabs, ...ROOM_TABS.slice(1)];
+  // Fork (room info): the overview and "Bilgiler" first in every room, then the room's own tabs, then the rest.
+  const pageTabs: RoomPageTab[] = roomPageTabs(roomOwnTabs);
   const decisionCount = decisionsQuery.data ? roomDecisions.length : room.stats.pendingDecisions;
   const tabCounts: Record<RoomPageTab, number | null> = {
     overview: null,
+    info: null,
     creative: null,
     money: null,
     decisions: decisionCount,
@@ -302,12 +306,19 @@ export function RoomPage() {
                 ? t("nav2.creative.tab")
                 : key === MONEY_TAB
                   ? t("financeTabs.room.tab")
-                  : t(`rooms.tabs.${key}`)}
+                  : key === "info"
+                    ? t("roomInfo.tab")
+                    : t(`rooms.tabs.${key}`)}
               {count !== null ? <span className="font-semibold">{count}</span> : null}
             </button>
           );
         })}
       </div>
+
+      {/* Fork (room info): what this room needs to know, from its own data (connections, versions, queue, money). */}
+      {pageTab === "info" ? (
+        <RoomInfoTab companyId={companyId} room={room} rooms={departmentsQuery.data?.departments ?? [room]} />
+      ) : null}
 
       {pageTab === CREATIVE_TAB ? <CreativePipeline embedded /> : null}
 

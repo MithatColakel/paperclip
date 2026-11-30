@@ -32,7 +32,9 @@ import {
   roadmapItemsForRoom,
   roomAgentsWithLead,
   roomItemsOutsideProducts,
+  roomPageTabs,
   roomRunningCount,
+  roomShortcutKeys,
   runningAgentIds,
   sortDecisionsByUrgency,
   sortOpenItemsByNextDate,
@@ -390,8 +392,22 @@ describe("room page", () => {
   it("reads the tab from the address and falls back to the overview", () => {
     expect(parseRoomTab("rules")).toBe("rules");
     expect(parseRoomTab("agents")).toBe("agents");
+    // Fork (room info): every room has the information tab.
+    expect(parseRoomTab("info")).toBe("info");
     expect(parseRoomTab("nope")).toBe("overview");
     expect(parseRoomTab(null)).toBe("overview");
+  });
+
+  // Fork (room info): the overview and the information lead the row in every room; a room's own tabs come next.
+  it("puts the information right after the overview and the room's own tabs before the decisions", () => {
+    expect(roomPageTabs([])).toEqual(["overview", "info", "decisions", "agents", "rules"]);
+    expect(roomPageTabs(["creative", "money"])).toEqual(["overview", "info", "creative", "money", "decisions", "agents", "rules"]);
+  });
+
+  it("gives the creative shortcut to rooms that decide creative or design work", () => {
+    expect(roomShortcutKeys(makeRoom({ categories: ["design"] }))).toEqual(["creative", "decisionCenter"]);
+    expect(roomShortcutKeys(makeRoom({ categories: ["creative"] }))).toEqual(["creative", "decisionCenter"]);
+    expect(roomShortcutKeys(makeRoom({ categories: ["technical"] }))).toEqual(["decisionCenter"]);
   });
 
   it("lets owners, admins, the local board and the room's deciders change rules", () => {

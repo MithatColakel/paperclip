@@ -152,7 +152,8 @@ describe("Room page money tab", () => {
       await vi.waitFor(() => expect(moneyButton()).toBeTruthy());
     });
     expect(mocks.finance.access).toHaveBeenCalledWith("company-1");
-    expect(tabButtons()).toEqual(["Overview", "Money", "Decisions", "Agents", "Rules"]);
+    // Fork (room info): "Info" follows the overview in every room; the room's own Money tab comes after it.
+    expect(tabButtons()).toEqual(["Overview", "Info", "Money", "Decisions", "Agents", "Rules"]);
     await act(async () => {
       moneyButton()!.click();
     });
@@ -183,7 +184,7 @@ describe("Room page money tab", () => {
   it("gives other rooms no money tab and does not ask for the access", async () => {
     await render("/TES/rooms/teknoloji?tab=money");
     await act(async () => {
-      await vi.waitFor(() => expect(tabButtons()).toEqual(["Overview", "Decisions", "Agents", "Rules"]));
+      await vi.waitFor(() => expect(tabButtons()).toEqual(["Overview", "Info", "Decisions", "Agents", "Rules"]));
     });
     expect(mocks.finance.access).not.toHaveBeenCalled();
     expect(container.querySelector("[data-finance-room-money]")).toBeNull();

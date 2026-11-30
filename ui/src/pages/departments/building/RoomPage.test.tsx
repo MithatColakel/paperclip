@@ -695,7 +695,8 @@ describe("Room page", () => {
     await render("/TES/rooms/kreatif?tab=creative", "Open on its own page");
     const tabGroup = container.querySelector('[role="group"][aria-label="Room sections"]')!;
     const tabs = [...tabGroup.querySelectorAll("button")].map((tab) => tab.textContent?.replace(/\d+$/, ""));
-    expect(tabs).toEqual(["Overview", "Creative pipeline", "Decisions", "Agents", "Rules"]);
+    // Fork (room info): "Info" sits right after the overview in every room, before the room's own tabs.
+    expect(tabs).toEqual(["Overview", "Info", "Creative pipeline", "Decisions", "Agents", "Rules"]);
     expect(button("Creative pipeline")?.getAttribute("aria-pressed")).toBe("true");
     // The pipeline sits under the room's own title, as a section; the room keeps its breadcrumbs.
     expect(container.querySelector("h1")?.textContent).toBe("Kreatif stüdyo");
