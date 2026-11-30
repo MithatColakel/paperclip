@@ -6,7 +6,7 @@ import {
   businessConnectionRequestSchema, businessDeviceCheckSchema, businessDeviceIngestSchema, businessDeviceReportSchema,
   businessEntriesQuerySchema, businessEntryCreateSchema, businessEntryVoidSchema, businessFinanceEmptyBodySchema,
   businessFinanceSettingsUpdateSchema, businessFxRatesSetSchema, businessSourceConnectSchema,
-  businessSourceCreateSchema, businessSourceUpdateSchema, majorToCents, resolveAdaptyFieldMapping,
+  businessAttributionQuerySchema, businessSourceCreateSchema, businessSourceUpdateSchema, majorToCents, resolveAdaptyFieldMapping,
 } from "../business-finance.js";
 import { ID_1, ID_2 } from "./test-fixtures.js";
 
@@ -36,6 +36,15 @@ describe("business finance validators", () => {
     expect(businessSourceConnectSchema.safeParse({ credentials: { value: "   " } }).success).toBe(false);
     expect(businessSourceCreateSchema.safeParse({ service: "adapty", projectId: ID_1 }).success).toBe(true);
     expect(businessSourceCreateSchema.safeParse({ service: "stripe", projectId: ID_1 }).success).toBe(false);
+    // Fork (finance) AppsFlyer (doc §8.9): the app id comes with an AppsFlyer source and with no other one.
+    expect(businessSourceCreateSchema.parse({ service: "appsflyer", projectId: ID_1, appId: " id1234567890 " }).appId).toBe("id1234567890");
+    expect(businessSourceCreateSchema.safeParse({ service: "appsflyer", projectId: ID_1 }).success).toBe(false);
+    expect(businessSourceCreateSchema.safeParse({ service: "appsflyer", projectId: ID_1, appId: "1234567890" }).success).toBe(false);
+    expect(businessSourceCreateSchema.safeParse({ service: "adapty", projectId: ID_1, appId: "id1234567890" }).success).toBe(false);
+    expect(businessSourceUpdateSchema.safeParse({ appId: "id1234567890" }).success).toBe(false);
+    expect(businessAttributionQuerySchema.safeParse({ month: "2026-11" }).success).toBe(true);
+    expect(businessAttributionQuerySchema.safeParse({ month: "2026-13" }).success).toBe(false);
+    expect(businessAttributionQuerySchema.safeParse({ month: "2026-11", projectId: ID_1 }).success).toBe(false);
     expect(businessSourceUpdateSchema.safeParse({ pullLocalTime: "07:00" }).success).toBe(true);
     expect(businessSourceUpdateSchema.safeParse({ pullLocalTime: "11:00" }).success).toBe(false);
     expect(businessSourceUpdateSchema.safeParse({ pullLocalTime: "03:59" }).success).toBe(false);

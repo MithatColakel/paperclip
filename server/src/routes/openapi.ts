@@ -55,6 +55,8 @@ import {
   businessCampaignUpdateSchema,
   businessReturnsQuerySchema,
 } from "@paperclipai/shared";
+// Fork (finance) AppsFlyer (doc/business-finance.md §8.9): the attribution read's query and limits.
+import { BUSINESS_APPSFLYER_TESTS_PER_MINUTE, BUSINESS_ATTRIBUTION_TOP_CAMPAIGNS, businessAttributionQuerySchema } from "@paperclipai/shared";
 // Fork (finance): request schemas of the phase 3 Finans routes (month close, cash view; beyond 60 days uses Getiri's query).
 import {
   BUSINESS_CASH_BALANCE_MAX_AGE_DAYS,
@@ -16131,10 +16133,13 @@ registerForkRoute({
   tags: ["business-finance"],
   summary: "Add a Finans data source for a product",
   description:
-    "Company owners only. One source per service and product (`adapty` or `apple_ads` in this phase); the key is " +
-    "`<service>-<product slug>` and the default name `<service> · <product>`. Every stored name, the default and a " +
+    "Company owners only. One source per service and product (`adapty`, `apple_ads` or `appsflyer` in this phase); the " +
+    "key is `<service>-<product slug>` and the default name `<service> · <product>`. Every stored name, the default and a " +
     "typed one, drops backticks, `$`, `;`, `|`, `&`, `<`, `>`, `~`, backslashes, quotes, line breaks and control " +
     "characters and keeps at most 80 characters; a typed name left empty by that answers 422 `source_name_invalid`. " +
+    "An `appsflyer` source needs `appId`, the app as AppsFlyer names it (`id` and the App Store number, at most 32 " +
+    "characters; a missing or malformed one, or one sent for another service, is a 400); it never changes afterwards, " +
+    "and one live source of the company reads an app (409 `source_app_taken`). " +
     "The source starts `not_connected`. Activity: `business_finance.source_created` with ids only.",
   body: businessSourceCreateSchema,
   responses: {
@@ -16143,7 +16148,12 @@ registerForkRoute({
     401: r.unauthorized,
     403: businessFinanceOwnerForbidden,
     404: forkNotFound("a malformed or unknown company id, or an unknown product."),
-    409: codedError("Conflict. `source_exists`: the product already has a source of this service.", ["source_exists"]),
+    409: codedError(
+      "Conflict. `source_exists`: the product already has a source of this service. `source_app_taken`: another live " +
+        "AppsFlyer source of the company reads this app (`details.field: \"appId\"`).",
+      ["source_exists"],
+      ["source_app_taken", z.object({ code: z.literal("source_app_taken"), field: z.literal("appId") })],
+    ),
     422: codedError(
       "Unprocessable. `source_name_invalid`: the typed name holds only characters the cleaning removes (`details.field: " +
         "\"name\"`; checked before any row). `service_not_available`: the service cannot be added in this phase. " +
@@ -16260,8 +16270,9 @@ registerForkRoute({
   description:
     "Company owners only; works while the module is off. The company's active company-scope vault secrets, selectable " +
     "ones first, each with whether it may be picked and why not (`bound_to_agent`, `in_use`) and how many agents and " +
-    "other consumers use it (this source's own binding counts for neither). Names, keys and version numbers only: " +
-    "never a secret value. Read-only.",
+    "other consumers use it (this source's own binding counts for neither). For an AppsFlyer source the key of the " +
+    "company's other AppsFlyer sources may be picked and counts as no other use (one Finance token serves every app); " +
+    "every other sharing is refused. Names, keys and version numbers only: never a secret value. Read-only.",
   responses: {
     200: businessFinanceBody("BusinessSecretOptionsResponse"),
     401: r.unauthorized,
@@ -16279,7 +16290,9 @@ registerForkRoute({
   description:
     "Company owners only. Exactly one of `credentials.value` (a new key: stored in the company vault and bound to the " +
     "source through its system binding; a key Finance made earlier is rotated, or replaced and archived when something " +
-    "else uses it) or `secretId` (an active company secret with no other binding). The value is taken once and never " +
+    "else uses it) or `secretId` (an active company secret with no other binding; for an AppsFlyer source the other " +
+    "AppsFlyer sources of the company may share it, the one exception; a token typed again on the source that created " +
+    "it is rotated in place for both apps). The value is taken once and never " +
     "returned: no response or activity row carries it, or the secret's id or name. The source moves to `setting_up` " +
     "with no passing test, no next pull and no lease; activation needs a passing test. Activity: " +
     "`business_finance.source_key_saved` `{ sourceId, mode, secretVersion }`.",
@@ -16307,13 +16320,19 @@ registerForkRouteOptionalBody({
   method: "post",
   path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/test",
   tags: ["business-finance"],
-  summary: "Test the saved key of an Adapty source (\"Dene\")",
+  summary: "Test the saved key of an Adapty or AppsFlyer source (\"Dene\")",
   description:
     "Company owners only. Reads the saved key through the source's system binding (the vault records the read) and " +
     "makes one small read of yesterday's totals in the finance time zone (two provider requests). Answers 200 `{ ok: true, day, " +
     "customersPaidCents, proceedsCents, netCents }`, or 200 `{ ok: false, code, message }` with a source error code " +
-    "when the provider refused or failed. A pass is recorded (activation needs it) and reconnects a source in error " +
-    "with a pull at once. At most 5 tests per source and minute (per process); the 409 checks come first and do not " +
+    "when the provider refused or failed. An AppsFlyer source reads the account's app list (the typed app id must be in " +
+    "it, else `app_not_found`) and yesterday's UTC report (one day), and answers `{ ok: true, kind: \"attribution\", day, " +
+    "appId, appName, currency, installs, clicks, impressions, costCents }` (`costCents` in the app's currency, null when " +
+    "AppsFlyer sent none); an answer of an unexpected shape is `{ ok: false, code: \"response_shape\", message, seen: " +
+    "{ part, names } }` with only the CSV header or app-list field names it carried, never a value or a URL. A pass is " +
+    "recorded (activation needs it) and reconnects a source in error " +
+    "with a pull at once. At most 5 tests per source and minute (per process), " +
+    `${BUSINESS_APPSFLYER_TESTS_PER_MINUTE} for an AppsFlyer source; the 409 checks come first and do not ` +
     "count. The key never leaves the server. Activity: `business_finance.source_tested` `{ sourceId, ok, code }`.",
   body: businessFinanceEmptyBodySchema,
   responses: {
@@ -16323,16 +16342,16 @@ registerForkRouteOptionalBody({
     403: businessFinanceOwnerForbidden,
     404: businessFinanceSourceNotFound,
     409: codedError(
-      "Conflict. `source_wrong_mode`: only Adapty server-pull sources have a test read. `secret_missing`: no key is " +
-        "saved yet.",
+      "Conflict. `source_wrong_mode`: only Adapty and AppsFlyer server-pull sources have a test read. `secret_missing`: " +
+        "no key is saved yet.",
       ["source_wrong_mode"],
       ["secret_missing"],
     ),
     429: {
       ...because(
         r.tooManyRequests,
-        "a sixth test of this source within a minute; no `code`, and `Retry-After` (also `details.retryAfterSeconds`) " +
-          "says when to try again",
+        "a sixth test of this source within a minute (a second one for an AppsFlyer source); no `code`, and " +
+          "`Retry-After` (also `details.retryAfterSeconds`) says when to try again",
       ),
       headers: businessFinanceRetryAfterHeaders,
     },
@@ -16345,8 +16364,10 @@ registerForkRoute({
   tags: ["business-finance"],
   summary: "Connect a tested server-pull source and choose its history",
   description:
-    "Company owners only. Needs an active designated key, bound to this source only, and a passing test of its " +
-    "current vault version. `backfill`: from the first day of yesterday's month in the finance time zone (`month`), " +
+    "Company owners only. Needs an active designated key, bound to this source only (an AppsFlyer source's key may " +
+    "also be bound to the company's other AppsFlyer sources), and a passing test of its " +
+    "current vault version. `backfill`: from the first day of yesterday's month in the finance time zone (`month`; " +
+    "UTC for an AppsFlyer source, whose days are UTC days), " +
     "or of the month five (`6m`) or eleven (`12m`) months before it. The source becomes `connected`, the pull queue " +
     "is woken and the first pull starts at once; days already pulled are not pulled again. The key value is not read " +
     "here (only its vault status, version and bindings). Activity: `business_finance.source_activated` " +
@@ -18226,6 +18247,40 @@ registerForkRoute({
   responses: {
     200: businessFinanceBody("BusinessLongTermView"),
     400: codedError("Bad request. `invalid_query`: a malformed or repeated `month`, `projectId` or `areaId`.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkCompanyNotFound,
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+// ─── Fork (finance) AppsFlyer: the attribution read ─────────────────────────────────────────────────────────────────
+//
+// routes/business-finance-attribution.ts (doc/business-finance.md §8.9). `authenticated` like GET /returns: owners,
+// marketing deciders and authorized agents (non-owners only while the module is on). Agents never get the AppsFlyer
+// token; they read AppsFlyer's counts here (H2, H3). Not P&L: no ledger row is written for AppsFlyer.
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/attribution",
+  tags: ["business-finance"],
+  summary: "Read what AppsFlyer counted per product and channel (not P&L)",
+  description:
+    `${businessFinanceReturnReaders} Then \`month\` (default: the current month of the finance time zone): for each ` +
+    "product with an AppsFlyer source, AppsFlyer's installs, clicks, impressions and cost on the month's complete UTC " +
+    "days (AppsFlyer's days are UTC days; `asOfDay` is yesterday in UTC), per channel (`apple_ads`, `meta`, " +
+    "`google_ads`, `tiktok`, `other`, then organic as `channel: null`) with the month's totals and the top " +
+    `${BUSINESS_ATTRIBUTION_TOP_CAMPAIGNS} campaigns of each channel (by installs, then cost). A cost is in the app's ` +
+    "currency (`amountCents`, null when AppsFlyer sent none) and in USD at the owner's typed exchange rates " +
+    "(`usdCents`, the currency's rate on or before each day); when a day with cost has no rate, `usdCents` is null and " +
+    "`unconverted` is true. `sources` lists each AppsFlyer source with its status and newest data day. These are " +
+    "AppsFlyer's figures: they never reach the ledger, the P&L, Bütçe or Getiri, and Apple Ads spend stays the device " +
+    `source's, so nothing counts twice. ${businessFinanceReturnsProductNames.replace("`name: null`", "`projectName: null`")} ` +
+    "Read-only: it settles no card and writes no activity row.",
+  query: businessAttributionQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessAttributionView"),
+    400: codedError("Bad request. `invalid_query`: a malformed, repeated or unknown query parameter.", ["invalid_query"]),
     401: r.unauthorized,
     403: businessFinanceReaderForbidden,
     404: forkCompanyNotFound,

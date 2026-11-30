@@ -7,6 +7,7 @@ import {
   Database,
   Download,
   FileText,
+  Globe,
   Hourglass,
   KeyRound,
   Laptop,
@@ -61,6 +62,7 @@ const SERVICE_ICON: Record<BusinessSourceService, LucideIcon> = {
   manual_expenses: FileText,
   paperclip_costs: Bot,
   app_store_payouts: FileText,
+  appsflyer: Megaphone, // Fork (finance) AppsFlyer (doc §8.9).
 };
 
 const WAY_ICON: Record<BusinessSourceView["mode"], LucideIcon> = {
@@ -79,6 +81,8 @@ const WAY_ICON: Record<BusinessSourceView["mode"], LucideIcon> = {
  * durdu"), offers "Tekrar kontrol et": a fixed task for the device's agent that runs the kit's check again (decision
  * 12(a), 2026-11-28). The device's last check shows with its time and result (D8: "Son kontrol: … · geçti"). During a
  * re-setup the card offers no re-check: it says a new setup runs and links to the setup page (decision 2, round 6).
+ * Fork (finance) AppsFlyer (doc §8.9): an AppsFlyer card names its app (the id the owner typed, and its name and
+ * currency once "Dene" read them) and says its days end at midnight UTC.
  */
 export function SourceCard({
   source,
@@ -179,6 +183,22 @@ export function SourceCard({
             <KeyRound aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span className="min-w-0">{sourceKeyText(source, t)}</span>
           </span>
+          {source.providerApp ? (
+            <span data-finance-provider-app="" className="flex items-start gap-1.5 text-muted-foreground">
+              <Globe aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              <span className="flex min-w-0 flex-col">
+                <span className="break-all">{t("financeAttribution.card.appId", { appId: source.providerApp.appId })}</span>
+                {source.providerApp.appName && source.providerApp.currency ? (
+                  <span>{t("financeAttribution.card.appName", { name: source.providerApp.appName, currency: source.providerApp.currency })}</span>
+                ) : source.providerApp.appName ? (
+                  <span>{t("financeAttribution.card.appNameOnly", { name: source.providerApp.appName })}</span>
+                ) : source.providerApp.currency ? (
+                  <span>{t("financeAttribution.card.currencyOnly", { currency: source.providerApp.currency })}</span>
+                ) : null}
+                <span>{t("financeAttribution.card.dayBoundary")}</span>
+              </span>
+            </span>
+          ) : null}
           {sourceShowsPill(source) ? (
             <span
               data-finance-status-line=""

@@ -709,6 +709,9 @@ export const queryKeys = {
     // Fork (finance, phase 3): Getiri's "60 günden sonrası" by month (null = the current finance month).
     longTermReturns: (companyId: string, month: string | null) =>
       ["business-finance", companyId, "long-term-returns", month ?? "current"] as const,
+    // Fork (finance) AppsFlyer (§8.9): what AppsFlyer counted, by month (null = the current finance month).
+    attribution: (companyId: string, month: string | null) =>
+      ["business-finance", companyId, "attribution", month ?? "current"] as const,
     campaigns: (companyId: string, query: Readonly<Record<string, unknown>> = {}) =>
       ["business-finance", companyId, "campaigns", query] as const,
     // Fork (finance, phase 2): a campaign's "Para" tab (`GET /roadmap-items/:id/money`).

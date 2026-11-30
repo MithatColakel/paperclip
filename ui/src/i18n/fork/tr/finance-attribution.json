@@ -1,0 +1,79 @@
+{
+  "financeAttribution": {
+    "add": {
+      "appId": "AppsFlyer uygulama kimliği",
+      "appIdPlaceholder": "id1234567890",
+      "appIdHelp": "AppsFlyer'da uygulamanın kimliği: id ve App Store numarası (örnek: id1234567890). Kaynak eklenince değiştirilemez.",
+      "appIdInvalid": "Kimlik id ile başlar, ardından yalnız rakam gelir (örnek: id1234567890)."
+    },
+    "key": {
+      "s1": {
+        "summary": "5 adım okundu",
+        "a1": "AppsFlyer hesabında yönetici (admin) olan kişiyi bul. API anahtarını yalnız yönetici oluşturabilir.",
+        "a2": "Yönetici Security Center'da \"Paperclip Finans\" adıyla bir API anahtarı (API V2 token) oluşturur.",
+        "a3": "Yönetici anahtarı sana Paperclip dışından iletir. Anahtar hiçbir ajana verilmez; sohbete, göreve ya da yoruma yazılmaz.",
+        "a4": "Hesapta API IP izin listesi açıksa yönetici Paperclip sunucusunun IP adresini listeye ekler.",
+        "a5": "Tek anahtar iki uygulamaya da yeter: ikinci uygulamanın kaynağında \"Kasada kayıtlı değeri kullan\" ile aynı kaydı seç."
+      },
+      "s2": {
+        "timeZoneValue": "UTC (AppsFlyer'ın gün sınırı)"
+      },
+      "s3": {
+        "intro": "Paperclip AppsFlyer'ın uygulama listesini ve dünün (UTC) raporunu okur; hiçbir şeyi değiştirmez.",
+        "okDay": "Dün ({{day}}, UTC)",
+        "app": "Uygulama",
+        "currency": "Para birimi",
+        "installs": "Kurulum",
+        "clicks": "Tıklama",
+        "impressions": "Gösterim",
+        "cost": "Maliyet",
+        "costNone": "Yok (AppsFlyer maliyet göndermedi)",
+        "okNote": "Bunlar AppsFlyer'ın saydıkları; kâr-zarara girmez.",
+        "seenReport": "AppsFlyer raporunda görülen sütunlar",
+        "seenAppList": "AppsFlyer uygulama listesinde görülen alanlar",
+        "seenNote": "Yalnız adlar gösterilir, hiçbir değer gösterilmez. Bu listeyi geliştiriciye ilet; Paperclip bu biçimi okumayı öğrenince yeniden dene.",
+        "once": "AppsFlyer bir uygulama için dakikada bir deneme kabul eder."
+      },
+      "side": {
+        "b1": "Kanala ve kampanyaya göre kurulum, tıklama ve gösterim",
+        "b2": "AppsFlyer'ın saydığı reklam maliyeti, uygulamanın para biriminde",
+        "b3": "Kâr-zarara, Bütçe'ye ve Getiri'ye girmez; Apple Ads harcaması cihazdan gelmeye devam eder",
+        "schedule": "Her sabah {{time}} · günler UTC · son 7 gün her seferinde yeniden çekilir.",
+        "roi": "Apple Ads maliyeti AppsFlyer'da ROI360 aboneliği ister; abonelik yoksa maliyet boş gelir.",
+        "whereText": "Paperclip sunucusu kullanır; hiçbir ajan görmez. Ajanlar AppsFlyer rakamlarını Paperclip'ten okur.",
+        "r4": "Anahtarı AppsFlyer'da iptal etmek yöneticinin işidir; iki uygulama aynı anahtarı kullanıyorsa ikisi birden durur."
+      }
+    },
+    "card": {
+      "appId": "Uygulama kimliği: {{appId}}",
+      "appName": "{{name}} · {{currency}}",
+      "appNameOnly": "{{name}}",
+      "currencyOnly": "Para birimi: {{currency}}",
+      "dayBoundary": "Gün sınırı: UTC"
+    },
+    "table": {
+      "title": "AppsFlyer'ın saydığı · kâr-zarara girmez",
+      "note": "Bu rakamlar AppsFlyer'ın saydıklarıdır. Kâr-zarar, Bütçe ve Getiri Finans'ın kendi kaynaklarından hesaplanır; burada bir şey iki kez sayılmaz. Günler UTC.",
+      "loading": "AppsFlyer rakamları yükleniyor…",
+      "loadError": "AppsFlyer rakamları okunamadı.",
+      "noSource": "Bu şirkette bağlı bir AppsFlyer kaynağı yok.",
+      "noData": "{{month}} için AppsFlyer'dan rakam gelmedi.",
+      "productHidden": "görme iznin olmayan bir ürün",
+      "channel": "Kanal",
+      "installs": "Kurulum",
+      "clicks": "Tıklama",
+      "impressions": "Gösterim",
+      "cost": "Maliyet",
+      "total": "Toplam",
+      "organic": "Reklamsız (organik)",
+      "noCampaign": "kampanya adı yok",
+      "costNone": "—",
+      "costNoneHint": "AppsFlyer maliyet göndermedi",
+      "approxUsd": "≈ {{amount}}",
+      "noRate": "kur yok",
+      "unconvertedNote": "Kuru girilmemiş günlerin maliyeti uygulamanın para biriminde kaldı. Ayarlar'dan kur girilince dolara çevrilir.",
+      "status": "{{status}} · son veri günü {{day}}",
+      "statusNoDay": "{{status}} · henüz veri gelmedi"
+    }
+  }
+}

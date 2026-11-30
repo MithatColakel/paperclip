@@ -27,6 +27,7 @@ import { createApp } from "../app.js";
 import { errorHandler } from "../middleware/index.js";
 import { businessFinanceRoutes } from "../routes/business-finance.js";
 import { businessFinanceAreaRoutes } from "../routes/business-finance-areas.js";
+import { businessFinanceAttributionRoutes } from "../routes/business-finance-attribution.js";
 import { businessFinanceBudgetRoutes } from "../routes/business-finance-budgets.js";
 import { businessFinanceCardRoutes } from "../routes/business-finance-cards.js";
 import { businessFinanceDeviceRoutes } from "../routes/business-finance-device.js";
@@ -295,6 +296,16 @@ describe("each finance router answers no-store on its own refusals", () => {
     await expectNoStoreRefusal(cash, "get", `${elsewhere}/cash`, 404, "not_found");
     await expectNoStoreRefusal(cash, "put", `${elsewhere}/cash/balance`, 404, "not_found");
     await expectNoStoreRefusal(alone(businessFinanceLongTermRoutes(untouchedDb)), "get", `${elsewhere}/returns/long-term`, 404, "not_found");
+  });
+
+  it("the AppsFlyer attribution router", async () => {
+    await expectNoStoreRefusal(
+      alone(businessFinanceAttributionRoutes(untouchedDb)),
+      "get",
+      "/api/companies/not-a-company/business-finance/attribution",
+      404,
+      "not_found",
+    );
   });
 });
 
@@ -924,5 +935,27 @@ describeEmbeddedPostgres("the app wires the finance routers", () => {
     await expectRefusals("marketing decider", (test) => as(deciderId, test), ownerOnly(403, "business_finance_owner_required"));
     await expectRefusals("agent", bearer(agentToken), [...ownerOnly(403, "business_finance_agent_forbidden"), ["get", longTerm, 403, "business_finance_forbidden"]]);
     await expectRefusals("authorized agent", bearer(reader.token), ownerOnly(403, "business_finance_agent_forbidden"));
+  });
+
+  it("answers the AppsFlyer attribution read under /api for owners, marketing deciders and authorized agents", async () => {
+    const attribution = `${financeBase}/attribution`;
+    const view = await as(ownerId, request(server!).get(attribution));
+    expect(view.status, JSON.stringify(view.body)).toBe(200);
+    expect(view.body).toMatchObject({ month: expect.stringMatching(/^\d{4}-\d{2}$/), dayBoundary: "UTC", sources: [], products: [] });
+    const deciderId = await marketingDecider();
+    const decided = await as(deciderId, request(server!).get(attribution));
+    expect(decided.status, JSON.stringify(decided.body)).toBe(200);
+    const reader = await companyAgent(true);
+    const read = await request(server!).get(attribution).set("Authorization", `Bearer ${reader.token}`);
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const unknown = await as(ownerId, request(server!).get(`${attribution}?projectId=${randomUUID()}`));
+    expect([unknown.status, unknown.body.code], JSON.stringify(unknown.body)).toEqual([400, "invalid_query"]);
+    for (const res of [view, decided, read, unknown]) expect(res.headers["cache-control"]).toBe("no-store");
+    expect(probes.moneyEdge).toContain(attribution);
+    const bearer = (token: string) => (test: request.Test) => test.set("Authorization", `Bearer ${token}`);
+    await expectRefusals("non-member", (test) => as(strangerId, test), [["get", attribution, 403, null]]);
+    const memberId = await person([[companyId, "operator"]]);
+    await expectRefusals("member", (test) => as(memberId, test), [["get", attribution, 403, "business_finance_forbidden"]]);
+    await expectRefusals("agent", bearer(agentToken), [["get", attribution, 403, "business_finance_forbidden"]]);
   });
 });

@@ -6,7 +6,8 @@ import {
   BUSINESS_LEDGER_CATEGORY_KEYS, BUSINESS_MANUAL_CATEGORIES, BUSINESS_MARKETING_CATEGORIES, BUSINESS_MEASURE_METRICS,
   BUSINESS_MEASURE_METRIC_KEYS, BUSINESS_NEGATIVE_CATEGORIES, BUSINESS_SOURCE_SERVICES, BUSINESS_SOURCE_SERVICE_KEYS,
   BUSINESS_SUBSCRIPTION_CATEGORIES, buildBusinessAgentCostEntry, buildBusinessDeviceCanonicalString,
-  businessCategoryAllowsChannel, businessRecurringKey, businessSlug, businessSourceProvision, businessVerdictRule,
+  businessCategoryAllowsChannel, businessRecurringKey, businessSlug, businessSourceCarriesMoney, businessSourceNeedsAppId,
+  businessSourceProvision, businessVerdictRule, isAppsflyerAppId,
   businessVerdictThresholdsValid, effectiveCertainty, isBusinessCategoryCounted, isBusinessSourceServiceCreatable,
 } from "../business-finance.js";
 import { usd } from "./test-fixtures.js";
@@ -32,12 +33,33 @@ describe("business finance constants", () => {
     expect(modes).toEqual({
       adapty: "server_pull", apple_ads: "device_push", manual_expenses: "manual", manual_income: "manual", paperclip_costs: "internal",
       app_store_payouts: "device_push", meta_ads: "server_pull", google_ads: "server_pull", tiktok_ads: "server_pull",
+      appsflyer: "server_pull",
     });
     expect(businessSourceProvision("apple_ads")?.ledger).toEqual(["ad_spend"]);
     expect(businessSourceProvision("adapty")?.ledger).not.toContain("ad_spend");
     expect(businessSourceProvision("manual_expenses")).toBeNull();
     expect(isBusinessSourceServiceCreatable("adapty")).toBe(true);
     expect(isBusinessSourceServiceCreatable("meta_ads")).toBe(false);
+  });
+
+  // Fork (finance) AppsFlyer (2026-11-30, doc §8.9): attribution counts per app, never money.
+  it("lets an AppsFlyer source write attribution rows only, and keeps it out of the money sources", () => {
+    expect(isBusinessSourceServiceCreatable("appsflyer")).toBe(true);
+    expect(businessSourceProvision("appsflyer")).toEqual({ ledger: [], measures: [], campaigns: false, cohorts: false, storeReport: false, attribution: true });
+    expect(businessSourceProvision("adapty")?.attribution).toBeUndefined();
+    expect(businessSourceProvision("apple_ads")?.attribution).toBeUndefined();
+    expect(BUSINESS_SOURCE_SERVICE_KEYS.filter((service) => businessSourceCarriesMoney(service)))
+      .toEqual(["adapty", "apple_ads", "app_store_payouts"]);
+    expect(businessSourceCarriesMoney("appsflyer")).toBe(false);
+    expect(BUSINESS_SOURCE_SERVICE_KEYS.filter((service) => businessSourceNeedsAppId(service))).toEqual(["appsflyer"]);
+    expect(BUSINESS_FINANCE_ERROR_CODES.source_app_taken).toBe(409);
+  });
+
+  it("reads an AppsFlyer app id as `id` and digits, at most 32 characters", () => {
+    for (const ok of ["id1", "id1234567890"]) expect(isAppsflyerAppId(ok), ok).toBe(true);
+    for (const bad of ["1234567890", "ID1234567890", "id", "id12a", " id12", "id12 ", `id${"1".repeat(31)}`, 12, null]) {
+      expect(isAppsflyerAppId(bad), String(bad)).toBe(false);
+    }
   });
 
   it("maps error codes to their HTTP status and every attention kind to a severity", () => {

@@ -61,6 +61,13 @@ board and agent callers in OpenAPI and serves authorized agents while the module
 `campaigns`), the `cashSettings` merge (decision 5, `settings`) and the long-term reads that never change a source's
 status (decision 2, `sources`). An authorized agent gained one read (`long-term`); no agent gained a write.
 
+AppsFlyer (reviewed 2026-11-30, branch `feat/roadmap-products-room-info`, uncommitted; doc §8.9) adds `attribution`:
+`GET /attribution` stays open to board and agent callers in OpenAPI and serves authorized agents while the module is on,
+like `GET /returns`. The AppsFlyer changes to existing capabilities are recorded where they apply: an AppsFlyer source
+with its app id and the "carries money" filter (`sources`), and the one Finance token both apps' sources may share, with
+every other sharing still refused (`key-entry`). No agent ever gets the AppsFlyer token. An authorized agent gained one
+read (`attribution`); no agent gained a write.
+
 Finance has three kinds of caller. People and agents arrive through `req.actor` and get a finance role from
 [the role resolver](../../server/src/services/business-finance/access.ts): owner (an active owner membership or the
 local board; admins and instance admins are not owners), marketing decider, authorized agent (listed in the settings'
@@ -154,7 +161,10 @@ codes and days only (no amounts, names or secrets), and no response carries a ke
 closed month's days books its changes as prior-period adjustments in the first open month (the closed month never
 changes), and a server pull's claims also make the long-term cohort reads (older than 120 days); since round 15
 (decision 2) a failed or unrecognized long-term read changes neither the source's status nor its failure count or
-deadline, so it never shows on the card as Hata.
+deadline, so it never shows on the card as Hata. Since 2026-11-30 (AppsFlyer, doc §8.9) `appsflyer` can be created too,
+with its `appId` (required for it, refused for others: 400 from the strict schema; 409 `source_app_taken` when another
+live source of the company reads that app; never changed afterwards), and an AppsFlyer source carries no money: the
+month close's source check and Getiri's source list leave it out (`businessSourceCarriesMoney`).
 
 Evidence: `source-only` — [company routes](../../server/src/routes/business-finance.ts),
 [key-entry routes](../../server/src/routes/business-finance-key-entry.ts),
@@ -170,7 +180,10 @@ re-read row's `requestedAt`), with the
 [returns pull suite](../../server/src/__tests__/business-finance-returns-pull.test.ts) (round 13: an owner's re-read
 reaching cohorts, funnel and screen days, and only the recent days after a restart) and, since phase 3, the
 [long-term pull suite](../../server/src/__tests__/business-finance-long-term-pull.test.ts) (round 15: a failed or
-refused long-term read kept off the source's status and shown in the long-term view only).
+refused long-term read kept off the source's status and shown in the long-term view only), and since 2026-11-30 the
+[AppsFlyer sources suite](../../server/src/__tests__/business-finance-appsflyer-sources.test.ts) (the app id's database
+checks and route rules) and the [AppsFlyer data suite](../../server/src/__tests__/business-finance-appsflyer-data.test.ts)
+(the month close and Getiri without AppsFlyer).
 
 Verification: `not-run` — with an authorized agent's key, call `GET /sources` and `POST /sources/{sourceId}/resend` and
 assert 403 `business_finance_agent_forbidden` with nothing written; as a member who is not an owner assert 403
@@ -215,7 +228,14 @@ secret access is recorded) and a passing test of its current vault version (409 
 key was saved, or the key was rotated on the vault page after its test; the card shows it as
 `secret.testedVersionMatches`); pull-now needs a connected source with no running pull (409
 `source_not_connected`, `source_pull_running`). Writes that change a pull deadline notify the pull queue before the
-write. Activity rows carry the save mode and secret version, never the secret's id, name or value.
+write. Activity rows carry the save mode and secret version, never the secret's id, name or value. One exception since
+2026-11-30 (owner decision, doc §8.9.2): the live AppsFlyer sources of one company may share one vault secret (an
+AppsFlyer admin creates one API token for Finance), so a sibling AppsFlyer source's designating binding is not a foreign
+use for an AppsFlyer source in the vault picker, `connect`, activation and the key read; a token typed again on the source
+that created the secret rotates it in place for both, and disconnecting one keeps it while a sibling reads it. Every other sharing (an agent, another
+consumer, a source of another service, another company) is refused as before, and a token bound to an agent is refused
+for every source (`secret_shared`). "Dene" on an AppsFlyer source reads AppsFlyer's app list and yesterday's UTC report
+(one test a minute), and an answer of an unexpected shape returns only the names it carried, never a value or a URL.
 
 Evidence: `source-only` — [key-entry routes](../../server/src/routes/business-finance-key-entry.ts),
 [source actions](../../server/src/services/business-finance/source-actions.ts),
@@ -227,7 +247,10 @@ Evidence: `source-only` — [key-entry routes](../../server/src/routes/business-
 6: an agent binding added after the test refused with `business_finance_secret_shared`, a removed own binding with
 `binding_missing`, neither notifying the queue, changing the source or reading the value) and the
 [secrets route suite](../../server/src/__tests__/secrets-routes.test.ts) (Finance-designated secrets left out of the
-catalog for board and agent callers).
+catalog for board and agent callers) and, since 2026-11-30, the
+[AppsFlyer sources suite](../../server/src/__tests__/business-finance-appsflyer-sources.test.ts) (one token for both
+AppsFlyer sources; refused for an Adapty source, another company and once an agent is bound; rotation in place; a
+disconnect that keeps the sibling's token; "Dene" naming only an odd answer's names).
 
 Verification: `not-run` — with an agent key assert 403 on `GET …/secret-options` and `POST …/connect`; after the owner
 connects a disposable test key, confirm the agent's `GET /api/companies/{companyId}/secrets/catalog` does not list it
@@ -1587,3 +1610,39 @@ assert 409 for the authorized agent and 200 for the owner.
 Gaps: none for the enumerated read. A low-trust run is refused by the shared `requireBudgetReader` path, as on Getiri;
 since round 15 the [access suite](../../server/src/__tests__/business-finance-access.test.ts) asserts it for this route
 too (403 `business_finance_forbidden`).
+
+## `attribution`
+
+Capability ID: `business-finance/attribution`.
+
+Review: `baseline`.
+
+API: `present` — `GET /api/companies/{companyId}/business-finance/attribution` (`?month=`; any other parameter is 400
+`invalid_query`).
+
+Agent access: `available` — agent REST and native `call_api` for an authorized agent (role `agent_reader`) while the
+module is on; no run is needed. This read is the only way an agent sees AppsFlyer figures: no agent ever gets the
+AppsFlyer token (only the owner types it on Kaynaklar, `key-entry`). The skill reference tells agents these counts are
+not money, never to add them to Apple's or Adapty's figures and never to copy a figure into a card or a task (H2).
+
+Policy: §5.3 order, as `GET /returns`: company access, `requireBudgetReader` (owner, marketing decider, authorized agent;
+every other agent and person 403 `business_finance_forbidden`, a task-scoped or skill-test key and a listed agent's
+low-trust run included), the module switch for non-owners (409 `business_finance_disabled`), then the query (400
+`invalid_query`); a malformed or unknown company id 404 `not_found`. One read-only snapshot over company-scoped rows
+(`business_attribution_days` of the company's live AppsFlyer sources), no activity row, `Cache-Control: no-store` and
+canonical cents; `products[].projectName` is null for a product a non-owner may not read (decision 6 of phase 1b).
+The figures are AppsFlyer's (UTC days; cost in the app's currency, in USD only at the owner's typed rates, else
+`unconverted`); they never enter the ledger, the P&L, Bütçe or Getiri.
+
+Evidence: `source-only` — [attribution route](../../server/src/routes/business-finance-attribution.ts),
+[attribution read](../../server/src/services/business-finance/attribution.ts), the
+[AppsFlyer data suite](../../server/src/__tests__/business-finance-appsflyer-data.test.ts) (the figures per product and
+channel, the top campaigns, an unconverted cost, no ledger row) and the
+[app wiring suite](../../server/src/__tests__/business-finance-app-wiring.test.ts) (owner, marketing decider and
+authorized agent 200; non-member, member and another agent 403; no-store and the money normalizer).
+
+Verification: `not-run` — read `GET /attribution` with an authorized agent's key (200) and with another agent's key
+(403 `business_finance_forbidden`); switch the module off and assert 409 for the authorized agent and 200 for the owner.
+
+Gaps: none for the enumerated read. The figures depend on the AppsFlyer report's column names, which are unverified
+until the first real "Dene" (doc §8.9.1).

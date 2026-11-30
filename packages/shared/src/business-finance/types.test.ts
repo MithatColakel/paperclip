@@ -28,6 +28,9 @@ const nullable: [
   AllowsNull<SourceDevice["lastCheck"]>,
 ] = [true, true, true];
 
+// Fork (finance) AppsFlyer (doc §8.9): every source card says whether it names a provider app (null when it does not).
+const providerApp: [IsRequired<BusinessSourceView, "providerApp">, AllowsNull<BusinessSourceView["providerApp"]>] = [true, true];
+
 describe("business finance view types (review 1a decision 9)", () => {
   it("require the fields the server always sends and keep null for an absent value", () => {
     expect(required).toEqual([true, true, true]);
@@ -36,6 +39,7 @@ describe("business finance view types (review 1a decision 9)", () => {
     const device: SourceDevice = { agentId: null, agentName: null, deviceName: null, keyState: null, keyFingerprint: null, lastCheck: null };
     const secret: SourceSecret = { configured: false, origin: null, latestVersion: null, lastRotatedAt: null, testedVersionMatches: null };
     expect([device.lastCheck, secret.testedVersionMatches]).toEqual([null, null]);
+    expect(providerApp).toEqual([true, true]);
   });
 });
 

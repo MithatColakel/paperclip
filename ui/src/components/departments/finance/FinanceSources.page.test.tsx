@@ -411,6 +411,33 @@ describe("Finans › Kaynaklar", () => {
     expect(tile("connected")).toContain("1");
   });
 
+  // Fork (finance) AppsFlyer (doc §8.9): the card names its app and says its days are UTC days, once.
+  it("names an AppsFlyer source's app, its currency and its UTC day boundary", async () => {
+    sources = [
+      sourceView(
+        { id: "appsflyer-a", name: "AppsFlyer · Örnek uygulama A", service: "appsflyer", mode: "server_pull" },
+        {
+          displayStatus: "connected",
+          secret: SAVED_KEY,
+          coverage: { daysSoFar: 27, daysWithData: 27, missingDays: [] },
+          lastSuccessAt: todayAt0702(),
+          lastDataDay: SAMPLE_AS_OF,
+          providerLocks: { currency: "EUR", timeZone: "UTC", timeZoneDiffersFromFinance: true },
+          providerApp: { appId: "id1000000001", appName: "Örnek uygulama A", currency: "EUR" },
+        },
+      ),
+    ];
+    await renderPage();
+    await waitFor(() => expect(card("appsflyer-a")).not.toBeNull());
+    const app = card("appsflyer-a")!.querySelector<HTMLElement>("[data-finance-provider-app]")!;
+    expect(app.textContent).toContain("Uygulama kimliği: id1000000001");
+    expect(app.textContent).toContain("Örnek uygulama A · EUR");
+    expect(app.textContent).toContain("Gün sınırı: UTC");
+    expect(card("appsflyer-a")?.textContent).toContain("AppsFlyer'ın saydığı kurulum, tıklama, gösterim ve maliyet; kâr-zarara girmez.");
+    // The generic "Gün sınırı farklı" warning is not repeated on it.
+    expect(card("appsflyer-a")?.textContent).not.toContain("Gün sınırı farklı");
+  });
+
   it("reminds to remove the Apple Ads user after a device source is disconnected", async () => {
     financeApi.disconnect.mockImplementation(async (_companyId: string, sourceId: string) => {
       sources = sources.map((source) =>

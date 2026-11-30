@@ -1,0 +1,79 @@
+{
+  "financeAttribution": {
+    "add": {
+      "appId": "AppsFlyer app ID",
+      "appIdPlaceholder": "id1234567890",
+      "appIdHelp": "The app's ID in AppsFlyer: id followed by the App Store number (for example id1234567890). It can't be changed once the source is added.",
+      "appIdInvalid": "The ID starts with id, followed by digits only (for example id1234567890)."
+    },
+    "key": {
+      "s1": {
+        "summary": "5 steps read",
+        "a1": "Find the person who is an admin of the AppsFlyer account. Only an admin can create the API token.",
+        "a2": "The admin creates an API token (API V2 token) named \"Paperclip Finans\" in Security Center.",
+        "a3": "The admin gives you the token outside Paperclip. The token is never given to an agent, nor written in a chat, task or comment.",
+        "a4": "If the account's API IP allowlist is on, the admin adds the Paperclip server's IP address to it.",
+        "a5": "One token serves both apps: on the second app's source choose \"Use a value saved in the vault\" and pick the same entry."
+      },
+      "s2": {
+        "timeZoneValue": "UTC (AppsFlyer's day boundary)"
+      },
+      "s3": {
+        "intro": "Paperclip reads AppsFlyer's app list and yesterday's (UTC) report; it changes nothing.",
+        "okDay": "Yesterday ({{day}}, UTC)",
+        "app": "App",
+        "currency": "Currency",
+        "installs": "Installs",
+        "clicks": "Clicks",
+        "impressions": "Impressions",
+        "cost": "Cost",
+        "costNone": "None (AppsFlyer sent no cost)",
+        "okNote": "These are AppsFlyer's counts; they are not part of P&L.",
+        "seenReport": "Columns seen in the AppsFlyer report",
+        "seenAppList": "Fields seen in the AppsFlyer app list",
+        "seenNote": "Only names are shown, never a value. Pass this list to a developer; try again once Paperclip reads this shape.",
+        "once": "AppsFlyer takes one test a minute per app."
+      },
+      "side": {
+        "b1": "Installs, clicks and impressions by channel and campaign",
+        "b2": "Ad cost as AppsFlyer counts it, in the app's currency",
+        "b3": "Not part of P&L, Budget or Returns; Apple Ads spend keeps coming from the device",
+        "schedule": "Every morning at {{time}} · days in UTC · the last 7 days are pulled again each time.",
+        "roi": "Apple Ads cost in AppsFlyer needs an ROI360 subscription; without it the cost stays empty.",
+        "whereText": "The Paperclip server uses it; no agent can see it. Agents read AppsFlyer figures from Paperclip.",
+        "r4": "Revoking the token in AppsFlyer is the admin's job; if both apps use the same token, both stop."
+      }
+    },
+    "card": {
+      "appId": "App ID: {{appId}}",
+      "appName": "{{name}} · {{currency}}",
+      "appNameOnly": "{{name}}",
+      "currencyOnly": "Currency: {{currency}}",
+      "dayBoundary": "Day boundary: UTC"
+    },
+    "table": {
+      "title": "Counted by AppsFlyer · not part of P&L",
+      "note": "These figures are what AppsFlyer counted. P&L, Budget and Returns come from Finance's own sources; nothing here counts twice. Days are in UTC.",
+      "loading": "Loading AppsFlyer figures…",
+      "loadError": "AppsFlyer figures could not be read.",
+      "noSource": "This company has no AppsFlyer source.",
+      "noData": "No AppsFlyer figures came for {{month}}.",
+      "productHidden": "a product you may not see",
+      "channel": "Channel",
+      "installs": "Installs",
+      "clicks": "Clicks",
+      "impressions": "Impressions",
+      "cost": "Cost",
+      "total": "Total",
+      "organic": "Without ads (organic)",
+      "noCampaign": "no campaign name",
+      "costNone": "—",
+      "costNoneHint": "AppsFlyer sent no cost",
+      "approxUsd": "≈ {{amount}}",
+      "noRate": "no rate",
+      "unconvertedNote": "The cost of days without an exchange rate stays in the app's currency. It turns into dollars once a rate is entered in Settings.",
+      "status": "{{status}} · last data day {{day}}",
+      "statusNoDay": "{{status}} · no data yet"
+    }
+  }
+}

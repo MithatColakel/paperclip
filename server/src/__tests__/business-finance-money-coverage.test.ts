@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "@paperclipai/db";
 import { businessFinanceRoutes } from "../routes/business-finance.js";
 import { businessFinanceAreaRoutes } from "../routes/business-finance-areas.js";
+import { businessFinanceAttributionRoutes } from "../routes/business-finance-attribution.js";
 import { businessFinanceBudgetRoutes } from "../routes/business-finance-budgets.js";
 import { businessFinanceCampaignMoneyRoutes } from "../routes/business-finance-campaign-money.js";
 import { businessFinanceCampaignRoutes } from "../routes/business-finance-campaigns.js";
@@ -44,6 +45,8 @@ interface FinanceRouterCase {
 const CASES: FinanceRouterCase[] = [
   { file: "business-finance.ts", build: () => businessFinanceRoutes(db), prefixes: [COMPANY, "/me/business-finance"] },
   { file: "business-finance-areas.ts", build: () => businessFinanceAreaRoutes(db), prefixes: [`${COMPANY}/areas`] },
+  // Fork (finance) AppsFlyer: the attribution read's costs (§8.9).
+  { file: "business-finance-attribution.ts", build: () => businessFinanceAttributionRoutes(db), prefixes: [`${COMPANY}/attribution`] },
   { file: "business-finance-budgets.ts", build: () => businessFinanceBudgetRoutes(db), prefixes: [`${COMPANY}/budgets`, `${COMPANY}/budget-drafts`] },
   { file: "business-finance-campaign-money.ts", build: () => businessFinanceCampaignMoneyRoutes(db), prefixes: [`${COMPANY}/roadmap-items`] },
   { file: "business-finance-campaigns.ts", build: () => businessFinanceCampaignRoutes(db), prefixes: [`${COMPANY}/campaigns`] },

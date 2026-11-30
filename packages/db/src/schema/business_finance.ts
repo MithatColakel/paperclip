@@ -525,11 +525,7 @@ export const businessMeasures = pgTable(
   (table) => ({
     companyDedupeUq: uniqueIndex("business_measures_company_dedupe_uq").on(table.companyId, table.dedupeKey),
     companyMetricDayIdx: index("business_measures_company_metric_day_idx").on(table.companyId, table.metric, table.day),
-    companyCampaignDayIdx: index("business_measures_company_campaign_day_idx").on(
-      table.companyId,
-      table.businessCampaignId,
-      table.day,
-    ),
+    companyCampaignDayIdx: index("business_measures_company_campaign_day_idx").on(table.companyId, table.businessCampaignId, table.day),
     metricCheck: check(
       "business_measures_metric_check",
       sql`${table.metric} in ('ad_impressions','ad_taps','ad_installs','ad_tap_installs','installs','trials_started','new_paid_subscribers','active_paid_subscribers','expired_subscribers','refund_count','trials_started_by_install','new_paid_by_install','screen_revenue_net','screen_revenue_gross')`,
@@ -581,11 +577,7 @@ export const businessCohortReturns = pgTable(
   },
   (table) => ({
     companyDedupeUq: uniqueIndex("business_cohort_returns_company_dedupe_uq").on(table.companyId, table.dedupeKey),
-    companyCampaignInstallIdx: index("business_cohort_returns_company_campaign_install_idx").on(
-      table.companyId,
-      table.businessCampaignId,
-      table.installDay,
-    ),
+    companyCampaignInstallIdx: index("business_cohort_returns_company_campaign_install_idx").on(table.companyId, table.businessCampaignId, table.installDay),
     scopeCheck: check(
       "business_cohort_returns_scope_check",
       sql`${table.scope} in ('campaign','organic','all') and (${table.scope} = 'campaign' or ${table.businessCampaignId} is null)`,
@@ -661,6 +653,8 @@ export const businessDataSources = pgTable(
     expectedAccountCount: integer("expected_account_count").notNull().default(1),
     /** Last accepted device check, normalized, no provider ids (doc §9.5). */
     scopeProof: jsonb("scope_proof").$type<Record<string, unknown> | null>(),
+    /** Fork (finance) AppsFlyer (doc §8.9): the app id the owner typed (`id` + digits); set on create, never changed. */
+    providerAppId: text("provider_app_id"),
     /** Locked by the first accepted batch (doc §6.6.7). */
     providerCurrency: text("provider_currency"),
     providerTimeZone: text("provider_time_zone"),
@@ -677,6 +671,9 @@ export const businessDataSources = pgTable(
     companyServiceProjectUq: uniqueIndex("business_data_sources_company_service_project_uq")
       .on(table.companyId, table.service, table.projectId)
       .where(sql`${table.archivedAt} is null and ${table.projectId} is not null`),
+    // Fork (finance) AppsFlyer: one live source per provider app in a company.
+    companyAppUq: uniqueIndex("business_data_sources_company_app_uq").on(table.companyId, table.providerAppId)
+      .where(sql`${table.archivedAt} is null and ${table.providerAppId} is not null`),
     nextPullIdx: index("business_data_sources_next_pull_idx")
       .on(table.nextPullAt)
       .where(sql`${table.mode} = 'server_pull' and ${table.nextPullAt} is not null`),
@@ -687,7 +684,7 @@ export const businessDataSources = pgTable(
     ),
     serviceCheck: check(
       "business_data_sources_service_check",
-      sql`${table.service} in ('adapty','apple_ads','manual_expenses','manual_income','paperclip_costs','app_store_payouts','meta_ads','google_ads','tiktok_ads')`,
+      sql`${table.service} in ('adapty','apple_ads','manual_expenses','manual_income','paperclip_costs','app_store_payouts','meta_ads','google_ads','tiktok_ads','appsflyer')`,
     ),
     connectionStatusCheck: check(
       "business_data_sources_connection_status_check",
@@ -699,7 +696,7 @@ export const businessDataSources = pgTable(
     ),
     serviceModeCheck: check(
       "business_data_sources_service_mode_check",
-      sql`(${table.service} in ('adapty','meta_ads','google_ads','tiktok_ads') and ${table.mode} = 'server_pull') or (${table.service} in ('apple_ads','app_store_payouts') and ${table.mode} = 'device_push') or (${table.service} in ('manual_expenses','manual_income') and ${table.mode} = 'manual') or (${table.service} = 'paperclip_costs' and ${table.mode} = 'internal')`,
+      sql`(${table.service} in ('adapty','meta_ads','google_ads','tiktok_ads','appsflyer') and ${table.mode} = 'server_pull') or (${table.service} in ('apple_ads','app_store_payouts') and ${table.mode} = 'device_push') or (${table.service} in ('manual_expenses','manual_income') and ${table.mode} = 'manual') or (${table.service} = 'paperclip_costs' and ${table.mode} = 'internal')`,
     ),
     secretModeCheck: check(
       "business_data_sources_secret_mode_check",
@@ -717,6 +714,11 @@ export const businessDataSources = pgTable(
     expectedAccountsCheck: check(
       "business_data_sources_expected_accounts_check",
       sql`${table.expectedAccountCount} between 1 and 20`,
+    ),
+    // Fork (finance) AppsFlyer: an AppsFlyer source names its app (`id` + digits); no other source names one.
+    providerAppCheck: check(
+      "business_data_sources_provider_app_check",
+      sql`(${table.service} = 'appsflyer') = (${table.providerAppId} is not null) and (${table.providerAppId} is null or (${table.providerAppId} ~ '^id[0-9]+$' and char_length(${table.providerAppId}) <= 32))`,
     ),
   }),
 );

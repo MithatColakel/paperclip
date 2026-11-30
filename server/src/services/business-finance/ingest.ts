@@ -75,6 +75,7 @@ import {
 } from "./campaign-links.js";
 import { businessDeviceHistoryFloorFrom, businessDeviceReportTimeZone, businessDeviceYesterday } from "./device-history.js";
 import { ratesForDays, type BusinessFxRate } from "./fx.js";
+import { writeBusinessAttributionRows } from "./ingest-attribution.js"; // Fork (finance) AppsFlyer (doc §8.9).
 import {
   InvalidRows,
   ingestError,
@@ -900,6 +901,8 @@ export async function ingestBusinessBatch(
     for (const part of chunked(cohortInserts, INSERT_CHUNK)) await tx.insert(businessCohortReturns).values(part);
   }
 
+  // Fork (finance) AppsFlyer (doc §8.9): attribution rows, authoritative for the window like the rows above; never money.
+  if (provision.attribution) result.attribution = await writeBusinessAttributionRows(tx, { companyId, source, rows: plan.attribution, window, currency: batch.currency, batchKey: batch.batchKey, now });
   // Store report (phase 3, §6.6.6 step 9): kept per source on the month row.
   if (batch.storeReport) {
     const report = { [source.id]: { receivedAt: now.toISOString(), currency: batch.currency, lines: batch.storeReport.lines } };
@@ -979,7 +982,7 @@ export async function ingestBusinessBatch(
       window,
       // Phase 2: the install days a cohort batch covered (days only, H11).
       ...(plan.cohorts.length > 0 && batch.cohortWindow ? { cohortWindow: { from: batch.cohortWindow.from, to: batch.cohortWindow.to } } : {}),
-      counts: { ledger: result.ledger, measures: result.measures, campaigns: result.campaigns, cohorts: result.cohorts },
+      counts: { ledger: result.ledger, measures: result.measures, campaigns: result.campaigns, cohorts: result.cohorts, ...(result.attribution ? { attribution: result.attribution } : {}) },
       // Phase-2 integration, decision 3: Adapty rows the new campaigns took over (a count only).
       ...(relinkedRows > 0 ? { relinkedRows } : {}),
       ...(writer.kind === "device" ? { keyFingerprint: writer.keyFingerprint } : {}),

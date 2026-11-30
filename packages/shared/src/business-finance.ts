@@ -26,6 +26,8 @@ export * from "./business-finance/settings.js";
 export * from "./business-finance/format.js";
 export * from "./business-finance/areas.js";
 export * from "./business-finance/adapty.js";
+// Fork (finance) AppsFlyer (2026-11-30, doc §8.9): the app id, the report day boundary and the attribution channels.
+export * from "./business-finance/appsflyer.js";
 export * from "./business-finance/schemas.js";
 export * from "./business-finance/calc-pnl.js";
 export * from "./business-finance/calc-subscribers.js";

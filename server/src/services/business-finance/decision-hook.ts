@@ -39,6 +39,7 @@ import {
   roadmapItems,
 } from "@paperclipai/db";
 import {
+  businessSourceNeedsAppId,
   isBusinessMonth,
   normalizeCents,
   type BusinessDecisionLinkState,
@@ -429,7 +430,8 @@ async function ensureRequestedSource(tx: FinanceTx, link: BusinessDecisionLinkRo
       .then((rows) => rows[0]?.id ?? null);
   const existing = await findExisting();
   if (existing) return existing;
-  if (!options.deciderUserId) return link.sourceId;
+  // Fork (finance) AppsFlyer (doc §8.9): its source needs the app id only the owner types in "Kaynak ekle".
+  if (!options.deciderUserId || businessSourceNeedsAppId(service)) return link.sourceId;
   try {
     // Its own savepoint inside this transaction; it writes `business_finance.source_created` as the deciding owner.
     const row = await createBusinessSource(tx as unknown as Db, {

@@ -12,12 +12,15 @@
  * re-read has not reached yet count neither in `coverage` nor in `backfill` (`unreadGapDays`). Decision 8 of the
  * phase-1b integration (2026-11-29): the manual cards count rows a person typed, but not a replacement of an Adapty or
  * Apple Ads row (`ledger-provenance.ts`), the same rows Kayıtlar's manual source filter lists.
+ * Fork (finance) AppsFlyer (doc §8.9): an AppsFlyer card names its app (`providerApp`: the typed id, and the name and
+ * currency the last passing "Dene" read), and its coverage reads its attribution rows, since it writes no ledger row.
  */
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import {
   activityLog,
   agents,
   aiAccountHosts,
+  businessAttributionDays,
   businessDecisionLinks,
   businessDeviceSetups,
   businessLedgerEntries,
@@ -194,6 +197,8 @@ async function loadViewLookups(
   const pullRows = rows.filter((row) => row.mode === "server_pull");
   const deviceRows = rows.filter((row) => row.mode === "device_push");
   const automaticIds = rows.filter((row) => row.mode === "server_pull" || row.mode === "device_push").map((row) => row.id);
+  // AppsFlyer (doc §8.9): attribution sources hold no ledger row; their first data day is their first attribution day.
+  const attributionIds = rows.filter((row) => row.service === "appsflyer").map((row) => row.id);
   const projectIds = [...new Set(rows.map((row) => row.projectId).filter((id): id is string => Boolean(id)))];
   const lookups: ViewLookups = {
     projectNames: new Map(),
@@ -359,6 +364,15 @@ async function loadViewLookups(
       .groupBy(businessLedgerEntries.sourceId);
     for (const entry of found) if (entry.sourceId && entry.firstDay) lookups.firstDataDays.set(entry.sourceId, entry.firstDay);
   }
+  if (attributionIds.length > 0) {
+    const t = businessAttributionDays;
+    const found = await executor
+      .select({ sourceId: t.sourceId, firstDay: sql<string>`min(${t.day})::text` })
+      .from(t)
+      .where(and(eq(t.companyId, companyId), inArray(t.sourceId, attributionIds)))
+      .groupBy(t.sourceId);
+    for (const entry of found) if (entry.sourceId && entry.firstDay) lookups.firstDataDays.set(entry.sourceId, entry.firstDay);
+  }
 
   const { monthDays } = clock;
   const through = monthDays.throughDay;
@@ -496,6 +510,21 @@ async function loadUnreadGapDays(
       ),
     );
   const heldDays = new Set(held.map((entry) => `${entry.sourceId}|${entry.day}`));
+  // AppsFlyer (doc §8.9): a gap day an attribution source read holds an attribution row instead of a ledger row.
+  const attributionCandidates = rows.filter((row) => row.service === "appsflyer" && candidates.has(row.id)).map((row) => row.id);
+  if (attributionCandidates.length > 0) {
+    const t = businessAttributionDays;
+    const days = await executor
+      .selectDistinct({ sourceId: t.sourceId, day: t.day })
+      .from(t)
+      .where(and(
+        eq(t.companyId, companyId),
+        inArray(t.sourceId, attributionCandidates),
+        gte(t.day, all.reduce((a, b) => (a < b ? a : b))),
+        lte(t.day, all.reduce((a, b) => (a > b ? a : b))),
+      ));
+    for (const entry of days) heldDays.add(`${entry.sourceId}|${entry.day}`);
+  }
   for (const [sourceId, days] of candidates) {
     const left = [...days].filter((day) => !heldDays.has(`${sourceId}|${day}`)).sort();
     if (left.length > 0) unread.set(sourceId, left);
@@ -700,7 +729,20 @@ function toSourceView(row: BusinessDataSourceRow, lookups: ViewLookups, clock: V
     reminders: service === "manual_expenses" ? lookups.reminders : [],
     openSetupId,
     openConnectionRequest: request ? { interactionId: request.interactionId } : null,
+    providerApp: providerAppOf(row),
   };
+}
+
+/**
+ * Fork (finance) AppsFlyer (doc §8.9): the app of an AppsFlyer source: the typed id, and the name and currency the last
+ * passing "Dene" stored (`scope_proof`, kind `appsflyer_app`); the currency falls back to the one the first batch locked.
+ */
+function providerAppOf(row: BusinessDataSourceRow): BusinessSourceView["providerApp"] {
+  if (row.service !== "appsflyer" || !row.providerAppId) return null;
+  const proof = row.scopeProof && row.scopeProof.kind === "appsflyer_app" ? row.scopeProof : null;
+  const appName = typeof proof?.appName === "string" && proof.appName ? proof.appName : null;
+  const currency = typeof proof?.currency === "string" && /^[A-Z]{3}$/.test(proof.currency) ? proof.currency : row.providerCurrency;
+  return { appId: row.providerAppId, appName, currency: currency ?? null };
 }
 
 const SERVICE_ORDER = new Map<string, number>(BUSINESS_SOURCE_SERVICE_KEYS.map((service, index) => [service, index]));

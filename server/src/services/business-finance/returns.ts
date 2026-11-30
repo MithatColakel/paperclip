@@ -49,6 +49,7 @@ import {
   addDays,
   asOfDay as financeAsOfDay,
   businessMonthDays,
+  businessSourceCarriesMoney,
   businessVerdictRule,
   compareCents,
   countVerdicts,
@@ -397,11 +398,14 @@ function compareSources(a: ReturnsSource, b: ReturnsSource): number {
   return a.name.localeCompare(b.name, "tr") || (a.sourceId < b.sourceId ? -1 : 1);
 }
 
-/** The company's automatic sources (server pull and device push) with their computed status (§7.2). */
+/**
+ * The company's automatic sources (server pull and device push) with their computed status (§7.2). Fork (finance)
+ * AppsFlyer (doc §8.9): only sources that carry money; an attribution source is never a money source of Getiri.
+ */
 async function loadReturnsSources(executor: FinanceDbExecutor, companyId: string, now: Date): Promise<ReturnsSource[]> {
   const rows = await listBusinessSources(executor, companyId);
   return rows
-    .filter((row) => row.mode === "server_pull" || row.mode === "device_push")
+    .filter((row) => (row.mode === "server_pull" || row.mode === "device_push") && businessSourceCarriesMoney(row.service as BusinessSourceService))
     .map((row) => ({
       sourceId: row.id,
       name: row.name,

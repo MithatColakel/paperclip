@@ -2,8 +2,11 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import {
+  BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH,
   BUSINESS_CREATABLE_SOURCE_SERVICES,
   BUSINESS_SOURCE_SERVICES,
+  businessSourceNeedsAppId,
+  isAppsflyerAppId,
   type BusinessSourceView,
 } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
@@ -23,7 +26,10 @@ export type CreatableSourceService = (typeof BUSINESS_CREATABLE_SOURCE_SERVICES)
  * Fork (finance): "Kaynak ekle" (doc §6.2.4, §11.1). One source per service and product (each with its own key,
  * plan §8.9 rule 4): the products that already have this service are listed but cannot be chosen. On success the
  * connection flow of the new source opens. A typed name the server's cleaning leaves empty (422 `source_name_invalid`,
- * decision 8 of round 6) is said under the name field, which is marked invalid until it changes.
+ * decision 8 of round 6) is said under the name field, which is marked invalid until it changes. Fork (finance) AppsFlyer
+ * (doc §8.9): an AppsFlyer source also takes the app id as AppsFlyer names it (`id` and the App Store number), checked
+ * here with the server's pattern and never changed afterwards; another live source of the same app (409
+ * `source_app_taken`) is said under that field.
  */
 export function AddSourceDialog({
   open,
@@ -46,15 +52,20 @@ export function AddSourceDialog({
   const productId = useId();
   const nameId = useId();
   const nameErrorId = useId();
+  const appIdId = useId();
+  const appIdHelpId = useId();
+  const appIdErrorId = useId();
   const [service, setService] = useState<CreatableSourceService>(initialService ?? "adapty");
   const [projectId, setProjectId] = useState("");
   const [name, setName] = useState("");
+  const [appId, setAppId] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setService(initialService ?? "adapty");
     setProjectId("");
     setName("");
+    setAppId("");
   }, [initialService, open]);
 
   const projectsQuery = useQuery({
@@ -73,12 +84,17 @@ export function AddSourceDialog({
   const selectedProduct = products.find((product) => product.id === projectId) ?? null;
   const productTaken = selectedProduct ? taken.has(selectedProduct.id) : false;
 
+  const needsAppId = businessSourceNeedsAppId(service);
+  const typedAppId = appId.trim();
+  const appIdValid = !needsAppId || isAppsflyerAppId(typedAppId);
+
   const create = useMutation({
     mutationFn: () =>
       businessFinanceApi.createSource(companyId, {
         service,
         projectId,
         ...(name.trim() ? { name: name.trim() } : {}),
+        ...(needsAppId ? { appId: typedAppId } : {}),
       }),
     onSuccess: async (source) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.businessFinance.all(companyId) });
@@ -87,9 +103,12 @@ export function AddSourceDialog({
   });
 
   const serviceName = BUSINESS_SOURCE_SERVICES[service].tr;
-  const canSubmit = Boolean(selectedProduct) && !productTaken && !create.isPending;
+  const canSubmit = Boolean(selectedProduct) && !productTaken && appIdValid && !create.isPending;
   // The typed name itself was refused: told at the field, not at the foot of the form.
   const nameInvalid = create.isError && financeErrorCode(create.error) === "source_name_invalid";
+  // AppsFlyer: a typed id of the wrong form is said at once; one another source already reads is said after the server.
+  const appIdTaken = create.isError && financeErrorCode(create.error) === "source_app_taken";
+  const appIdMalformed = needsAppId && typedAppId !== "" && !appIdValid;
 
   return (
     <Dialog
@@ -166,6 +185,33 @@ export function AddSourceDialog({
             )}
           </div>
 
+          {needsAppId ? (
+            <div className="flex flex-col gap-2" data-finance-app-id="">
+              <label htmlFor={appIdId} className="text-sm font-medium text-foreground">
+                {t("financeAttribution.add.appId")}
+              </label>
+              <Input
+                id={appIdId}
+                value={appId}
+                maxLength={BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={t("financeAttribution.add.appIdPlaceholder")}
+                aria-invalid={appIdMalformed || appIdTaken || undefined}
+                aria-describedby={appIdMalformed || appIdTaken ? `${appIdHelpId} ${appIdErrorId}` : appIdHelpId}
+                onChange={(event) => {
+                  setAppId(event.target.value);
+                  if (appIdTaken) create.reset();
+                }}
+              />
+              <span id={appIdHelpId} className="text-xs leading-relaxed text-muted-foreground">
+                {t("financeAttribution.add.appIdHelp")}
+              </span>
+              {appIdMalformed ? <ErrorNote id={appIdErrorId}>{t("financeAttribution.add.appIdInvalid")}</ErrorNote> : null}
+              {appIdTaken ? <ErrorNote id={appIdErrorId}>{financeErrorText(create.error, t)}</ErrorNote> : null}
+            </div>
+          ) : null}
+
           <div className="flex flex-col gap-2">
             <label htmlFor={nameId} className="text-sm font-medium text-foreground">
               {t("finance.add.name")} <span className="font-normal text-muted-foreground">{t("finance.add.nameOptional")}</span>
@@ -188,7 +234,7 @@ export function AddSourceDialog({
             {nameInvalid ? <ErrorNote id={nameErrorId}>{financeErrorText(create.error, t)}</ErrorNote> : null}
           </div>
 
-          {create.isError && !nameInvalid ? <ErrorNote>{financeErrorText(create.error, t)}</ErrorNote> : null}
+          {create.isError && !nameInvalid && !appIdTaken ? <ErrorNote>{financeErrorText(create.error, t)}</ErrorNote> : null}
 
           <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
             <DialogClose asChild>

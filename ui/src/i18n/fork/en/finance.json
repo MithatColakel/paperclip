@@ -160,7 +160,8 @@
         "device_report_invalid": "The device's report is not valid.",
         "decision_card_invalid": "The decision card could not be made.",
         "month_not_past": "The month hasn't ended yet.",
-        "source_name_invalid": "This name has only characters that are not allowed. Type a name with letters or digits, or leave the field empty."
+        "source_name_invalid": "This name has only characters that are not allowed. Type a name with letters or digits, or leave the field empty.",
+        "source_app_taken": "This AppsFlyer app is already used by another source in this company."
       }
     },
     "sourceErrors": {
@@ -183,7 +184,8 @@
       "scope_too_broad": "Access is wider than expected: the user's role must be read-only.",
       "account_count": "The key sees a different number of accounts than expected.",
       "read_failed": "The read failed.",
-      "key_revoked": "The device's sending key was revoked; run the setup again."
+      "key_revoked": "The device's sending key was revoked; run the setup again.",
+      "app_not_found": "AppsFlyer can't find this app ID in the key's account. Check the ID and the key."
     },
     "kitFailures": {
       "node_missing": "Node.js is missing on the device.",
@@ -352,7 +354,8 @@
         "app_store_payouts": "The store's payout report for the month close.",
         "meta_ads": "Meta ad spend.",
         "google_ads": "Google Ads ad spend.",
-        "tiktok_ads": "TikTok ad spend."
+        "tiktok_ads": "TikTok ad spend.",
+        "appsflyer": "Installs, clicks, impressions and cost as AppsFlyer counts them; not part of P&L."
       },
       "monthEntries_one": "{{entries}} entry this period.",
       "monthEntries_other": "{{entries}} entries this period.",
@@ -414,10 +417,11 @@
     },
     "add": {
       "title": "Add a source",
-      "text": "Each app has its own Adapty and Apple Ads source, and every source has its own key.",
+      "text": "Each app has its own Adapty and Apple Ads source, and every source has its own key. Only AppsFlyer sources may share one Finance key.",
       "service": "Source",
       "adapty": { "title": "Adapty", "text": "Income and subscribers · Paperclip pulls · key entry" },
       "apple_ads": { "title": "Apple Ads", "text": "Ad spend · a device sends · device setup" },
+      "appsflyer": { "title": "AppsFlyer", "text": "Installs and clicks · Paperclip pulls · key entry · not part of P&L" },
       "product": "Product",
       "productNone": "Choose a product",
       "productTaken": "{{name}} (already added)",

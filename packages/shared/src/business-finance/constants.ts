@@ -199,13 +199,16 @@ export const BUSINESS_SOURCE_SERVICES = {
   meta_ads:          { mode: "server_pull", phase: "3",  perProduct: true,  tr: "Meta" },
   google_ads:        { mode: "server_pull", phase: "3",  perProduct: true,  tr: "Google Ads" },
   tiktok_ads:        { mode: "server_pull", phase: "3",  perProduct: true,  tr: "TikTok" },
+  // Fork (finance) AppsFlyer (2026-11-30, doc §8.9): one source per app; attribution counts only, no ledger row.
+  appsflyer:         { mode: "server_pull", phase: "3",  perProduct: true,  tr: "AppsFlyer" },
 } as const satisfies Record<string, BusinessSourceServiceMeta>;
 export type BusinessSourceService = keyof typeof BUSINESS_SOURCE_SERVICES;
 export const BUSINESS_SOURCE_SERVICE_KEYS = [
   "adapty", "apple_ads", "manual_expenses", "manual_income", "paperclip_costs", "app_store_payouts", "meta_ads", "google_ads", "tiktok_ads",
+  "appsflyer",
 ] as const satisfies readonly BusinessSourceService[];
 /** Services an owner may add with `POST /sources` in the shipped phase; the others answer 422 `service_not_available`. */
-export const BUSINESS_CREATABLE_SOURCE_SERVICES = ["adapty", "apple_ads"] as const satisfies readonly BusinessSourceService[];
+export const BUSINESS_CREATABLE_SOURCE_SERVICES = ["adapty", "apple_ads", "appsflyer"] as const satisfies readonly BusinessSourceService[];
 export function isBusinessSourceServiceCreatable(service: BusinessSourceService): boolean {
   return (BUSINESS_CREATABLE_SOURCE_SERVICES as readonly string[]).includes(service);
 }
@@ -220,6 +223,8 @@ export const BUSINESS_SOURCE_ERROR_CODES = [
   "key_read_failed", "fx_rate_missing", "rate_limited", "provider_unavailable", "bad_request", "response_shape", "response_too_large",
   "currency_changed", "timezone_changed", "credential_expired",
   "scope_too_broad", "account_count", "read_failed", "key_revoked",
+  // Fork (finance) AppsFlyer (doc §8.9): the typed app id is not in the token's account (permanent).
+  "app_not_found",
 ] as const;
 export type BusinessSourceErrorCode = (typeof BUSINESS_SOURCE_ERROR_CODES)[number];
 export interface BusinessSourceProvision {
@@ -228,6 +233,8 @@ export interface BusinessSourceProvision {
   campaigns: boolean;
   cohorts: boolean;
   storeReport: boolean;
+  /** Fork (finance) AppsFlyer (doc §8.9): attribution day rows (`business_attribution_days`), never money. */
+  attribution?: boolean;
 }
 /** What a batch of each service may contain (§6.6.3); a row outside the list refuses the whole batch. */
 export const BUSINESS_SOURCE_PROVIDES = {
@@ -239,11 +246,22 @@ export const BUSINESS_SOURCE_PROVIDES = {
   },
   apple_ads: { ledger: ["ad_spend"], measures: ["ad_impressions", "ad_taps", "ad_installs", "ad_tap_installs"], campaigns: true, cohorts: false, storeReport: false },
   app_store_payouts: { ledger: [], measures: [], campaigns: false, cohorts: false, storeReport: true },
+  // Fork (finance) AppsFlyer (doc §8.9): attribution rows only; its cost is informational and never a ledger row.
+  appsflyer: { ledger: [], measures: [], campaigns: false, cohorts: false, storeReport: false, attribution: true },
   // phase 3 ad channels: same shape as apple_ads
 } as const satisfies Partial<Record<BusinessSourceService, BusinessSourceProvision>>;
 /** The allowed rows of a service; null for a service that writes no batches (manual, internal, not yet built). */
 export function businessSourceProvision(service: BusinessSourceService): BusinessSourceProvision | null {
   return (BUSINESS_SOURCE_PROVIDES as Partial<Record<BusinessSourceService, BusinessSourceProvision>>)[service] ?? null;
+}
+/**
+ * Fork (finance) AppsFlyer (doc §8.9): whether a service's batches carry money (ledger rows or a store report). The month
+ * close's source check and Getiri's source list keep only these: an attribution source (AppsFlyer) never holds up a close
+ * and is never listed as a money source.
+ */
+export function businessSourceCarriesMoney(service: BusinessSourceService): boolean {
+  const provision = businessSourceProvision(service);
+  return provision !== null && (provision.ledger.length > 0 || provision.storeReport);
 }
 
 export const BUSINESS_SECRET_ORIGINS = ["created", "selected"] as const;

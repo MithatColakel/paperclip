@@ -9,10 +9,14 @@
  * Fork (finance) phase 2: `BusinessIngestReplaces` names what a batch replaces in its window (§6.6.4), so the phase-2
  * cohort and funnel batches of an Adapty source never zero its phase-1a rows of the same days, nor the reverse; a row
  * outside what its batch replaces is refused (reason `not_replaced`).
+ * Fork (finance) AppsFlyer (doc §8.9): attribution rows (`batch.attribution`) only from a service that provides them,
+ * keyed `src:<sourceId>:a:<day>:<hash of agency, media source and campaign>`; `ingest-attribution.ts` writes them.
  */
+import { createHash } from "node:crypto";
 import type { businessDataSources } from "@paperclipai/db";
 import {
   BUSINESS_ACQUISITIONS,
+  BUSINESS_ATTRIBUTION_CHANNELS,
   BUSINESS_COHORT_SCOPES,
   BUSINESS_FINANCE_ERROR_CODES,
   BUSINESS_INGEST_LIMITS,
@@ -31,6 +35,7 @@ import {
   isBusinessTimeZone,
   normalizeCents,
   type BusinessAcquisition,
+  type BusinessAttributionChannel,
   type BusinessCohortScope,
   type BusinessDay,
   type BusinessFinanceErrorCode,
@@ -62,7 +67,7 @@ export function ingestError(code: BusinessFinanceErrorCode, message: string, det
 // Validation (§6.6.3, §6.6.4, §6.6.5, §6.6.9)
 // ---------------------------------------------------------------------------
 
-type InvalidList = "window" | "batch" | "ledger" | "measures" | "campaigns" | "cohorts" | "storeReport" | "rows";
+type InvalidList = "window" | "batch" | "ledger" | "measures" | "campaigns" | "cohorts" | "storeReport" | "rows" | "attribution";
 interface InvalidEntry { list: InvalidList; index: number | null; reason: string }
 
 export class InvalidRows {
@@ -113,11 +118,38 @@ interface PlannedCohortRow {
   installs: number | null;
 }
 interface PlannedCampaign { externalId: string; name: string | null; providerStatus: string | null }
+/** Fork (finance) AppsFlyer (doc §8.9): one attribution day row, keyed by its source, day and names. */
+export interface PlannedAttributionRow {
+  key: string;
+  day: BusinessDay;
+  mediaSource: string;
+  agency: string | null;
+  campaign: string | null;
+  channel: BusinessAttributionChannel | null;
+  installs: number;
+  clicks: number;
+  impressions: number;
+  costCents: string | null;
+}
 export interface BatchPlan {
   ledger: PlannedLedgerRow[];
   measures: PlannedMeasureRow[];
   campaigns: PlannedCampaign[];
   cohorts: PlannedCohortRow[];
+  attribution: PlannedAttributionRow[];
+}
+const ATTRIBUTION_CHANNELS: ReadonlySet<string> = new Set(BUSINESS_ATTRIBUTION_CHANNELS);
+/** Attribution rows one batch may carry: a 31-day window of the largest report (200,000 rows a call, S1). */
+export const BUSINESS_ATTRIBUTION_ROWS_LIMIT = 200_000;
+const MAX_ATTRIBUTION_COUNT = 2_147_483_647;
+
+/** `src:<sourceId>:a:<day>:<hash>`: the names are hashed, so a long or odd campaign name never shapes the key. */
+export function attributionKey(sourceId: string, row: { day: BusinessDay; agency: string | null; mediaSource: string; campaign: string | null }): string {
+  const hash = createHash("sha256").update([row.agency ?? "", row.mediaSource, row.campaign ?? ""].join("\u0000")).digest("hex").slice(0, 32);
+  return `src:${sourceId}:a:${row.day}:${hash}`;
+}
+function nameWithin(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.trim() === value && value.length > 0 && Array.from(value).length <= max;
 }
 
 function canonicalCents(value: unknown): string | null {
@@ -242,6 +274,8 @@ export function planBatch(
   const measuresIn = Array.isArray(batch.measures) ? batch.measures : [];
   const campaignsIn = Array.isArray(batch.campaigns) ? batch.campaigns : [];
   const cohortsIn = Array.isArray(batch.cohorts) ? batch.cohorts : [];
+  const attributionIn = Array.isArray(batch.attribution) ? batch.attribution : [];
+  if (attributionIn.length > BUSINESS_ATTRIBUTION_ROWS_LIMIT) invalid.add("attribution", null, "too_many_rows");
   if (ledgerIn.length > limits.ledger) invalid.add("ledger", null, "too_many_rows");
   if (measuresIn.length > limits.measures) invalid.add("measures", null, "too_many_rows");
   if (campaignsIn.length > BUSINESS_INGEST_LIMITS.campaignRows) invalid.add("campaigns", null, "too_many_rows");
@@ -257,6 +291,8 @@ export function planBatch(
   if (campaignsIn.length > 0 && !provision.campaigns) scopeViolations.push("campaigns");
   if (cohortsIn.length > 0 && !provision.cohorts) scopeViolations.push("cohorts");
   if (batch.storeReport && !provision.storeReport) scopeViolations.push("storeReport");
+  // Fork (finance) AppsFlyer: attribution rows only from a service that provides them (never Adapty or a device).
+  if (attributionIn.length > 0 && !provision.attribution) scopeViolations.push("attribution");
   if (scopeViolations.length > 0) {
     throw ingestError("source_scope", "This source may not write these rows; nothing was written.", {
       lists: Array.from(new Set(scopeViolations)),
@@ -265,7 +301,7 @@ export function planBatch(
 
   const inWindow = (day: unknown): day is BusinessDay => isBusinessDay(day) && window !== null && day >= window.from && day <= window.to;
   const keys = new Set<string>();
-  const plan: BatchPlan = { ledger: [], measures: [], campaigns: [], cohorts: [] };
+  const plan: BatchPlan = { ledger: [], measures: [], campaigns: [], cohorts: [], attribution: [] };
   // Fork (finance) phase 2: a batch carries only what it replaces, so a row it writes is never zeroed by a later batch of
   // another kind (a window carrying a scoped metric, or a cohort batch carrying ledger rows, is a provider bug).
   const replaced = resolveIngestReplaces(replaces);
@@ -372,6 +408,35 @@ export function planBatch(
       plan.cohorts.push({ key, ...planned });
     });
   }
+
+  // Fork (finance) AppsFlyer (doc §8.9): counts are whole and non-negative, a cost is canonical cents (null = none).
+  attributionIn.forEach((row, index) => {
+    if (!inWindow(row.day)) { invalid.add("attribution", index, "day_outside_window"); return; }
+    if (!nameWithin(row.mediaSource, 200)) { invalid.add("attribution", index, "media_source"); return; }
+    const agency = row.agency ?? null;
+    const campaign = row.campaign ?? null;
+    if ((agency !== null && !nameWithin(agency, 200)) || (campaign !== null && !nameWithin(campaign, 300))) {
+      invalid.add("attribution", index, "name");
+      return;
+    }
+    const channel = row.channel ?? null;
+    if (channel !== null && !ATTRIBUTION_CHANNELS.has(channel)) { invalid.add("attribution", index, "channel"); return; }
+    const counts = [row.installs, row.clicks, row.impressions].map(wholeCount);
+    if (counts.some((count) => count === null || count > MAX_ATTRIBUTION_COUNT)) { invalid.add("attribution", index, "count"); return; }
+    const cost = row.costCents === null || row.costCents === undefined ? null : canonicalCents(row.costCents);
+    if ((row.costCents !== null && row.costCents !== undefined && cost === null) || (cost !== null && centsToUnits(cost) < 0n)) {
+      invalid.add("attribution", index, "amount");
+      return;
+    }
+    const planned = {
+      day: row.day, mediaSource: row.mediaSource, agency, campaign, channel,
+      installs: counts[0]!, clicks: counts[1]!, impressions: counts[2]!, costCents: cost,
+    };
+    const key = attributionKey(source.id, planned);
+    if (keys.has(key)) { invalid.add("attribution", index, "duplicate_row"); return; }
+    keys.add(key);
+    plan.attribution.push({ key, ...planned });
+  });
 
   if (batch.storeReport) {
     if (!isBusinessMonth(batch.storeReport.month)) invalid.add("storeReport", null, "month");

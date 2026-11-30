@@ -314,3 +314,5 @@ export {
   businessFxRates,
   businessMonthCloses,
 } from "./business_finance.js";
+// Fork (finance) AppsFlyer: attribution counts per day (doc/business-finance.md §8.9; migration 0390).
+export { businessAttributionDays } from "./business_finance_attribution.js";

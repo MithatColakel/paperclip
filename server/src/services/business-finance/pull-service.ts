@@ -41,6 +41,7 @@ import { logger } from "../../middleware/logger.js";
 import { businessIngestErrorCode, ingestBusinessBatch, lockBusinessSourceForIngest } from "./ingest.js";
 import { adaptyPullProvider } from "./providers/adapty.js";
 import { adaptyReturnsReader } from "./providers/adapty-returns.js";
+import { appsflyerPullProvider } from "./providers/appsflyer.js";
 import {
   BusinessPullError,
   businessPullFailure,
@@ -52,6 +53,7 @@ import {
   pullOutageGap,
   pullResendFrom,
   pullWindows,
+  widenPullWindows,
   type BusinessPullFetcher,
   type BusinessPullProvider,
   type BusinessPullWindow,
@@ -111,9 +113,11 @@ export const BUSINESS_PULL_RETURNS_TIME_BUDGET_MS = 4 * 60_000;
  * Server-pull providers. Phase 1a has Adapty only; H1: the server never calls Apple, so no Apple module exists.
  * Fork (finance) phase 2: the Adapty provider also reads returns (cohorts per campaign, the funnel per install day).
  * Fork (finance) phase 3: and the cohorts beyond 60 days while `BUSINESS_FINANCE_FEATURES.longTerm` is on (`pull-long-term.ts`).
+ * Fork (finance) AppsFlyer (doc §8.9): attribution counts per app, UTC days, 6 report calls a claim, windows of 3+ days.
  */
 const DEFAULT_PROVIDERS: Partial<Record<BusinessSourceService, BusinessPullProvider>> = {
   adapty: { ...adaptyPullProvider, returns: adaptyReturnsReader({ longTerm: BUSINESS_FINANCE_FEATURES.longTerm }) },
+  appsflyer: appsflyerPullProvider,
 };
 
 export interface BusinessFinancePullServiceOptions {
@@ -528,10 +532,13 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
         // The batch writer refuses windows older than UTC today − 400 days (§6.6.4).
         const oldestDay = addDays(localDay(attemptAt, "UTC"), -BUSINESS_INGEST_LIMITS.maxPastDays);
         const claimState = provider.createClaimState();
-        let budget = requestBudget;
+        // Fork (finance) AppsFlyer (doc §8.9): a provider may spend less of the claim's budget on windows, and read its
+        // days in its own report zone (AppsFlyer: UTC), so its yesterday and windows are that zone's.
+        let budget = Math.min(requestBudget, provider.claimRequestBudget ?? requestBudget);
+        const reportZone = provider.reportTimeZone ?? timeZone;
         try {
           const windowsInput = {
-            asOfDay: asOfDay(attemptAt, timeZone),
+            asOfDay: asOfDay(attemptAt, reportZone),
             lastDataDay: source.lastDataDay,
             backfillFrom: source.backfillFrom,
             backfillCursor: source.backfillCursor,
@@ -540,6 +547,8 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
             maxWindowDays: provider.maxWindowDays(source.fieldMapping),
           };
           windows = pullWindows(windowsInput);
+          // AppsFlyer: no window shorter than its daily-quota range (a 1–2 day range shares the one-call-a-minute bucket).
+          if (provider.minWindowDays) windows = widenPullWindows(windows, provider.minWindowDays, windowsInput);
           resendStart = pullResendFrom(windowsInput);
           gap = pullOutageGap(windowsInput);
           const planned: BusinessPullWindow[] = [];
@@ -553,6 +562,7 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
           for (const window of planned) {
             const batch = await provider.pullWindow({
               apiKey: key.value,
+              appId: source.providerAppId,
               timeZone,
               fieldMapping: source.fieldMapping,
               window: { from: window.from, to: window.to },

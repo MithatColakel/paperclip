@@ -22,6 +22,8 @@ import {
   BUSINESS_SOURCE_CONNECTION_STATES,
   BUSINESS_SOURCE_SERVICES,
   businessSlug,
+  businessSourceNeedsAppId,
+  isAppsflyerAppId,
   isBusinessSourceServiceCreatable,
   type BusinessSourceConnectionState,
   type BusinessSourceCreateBody,
@@ -320,7 +322,10 @@ export async function ensureDefaultSources(tx: FinanceTx, companyId: string, use
  * <product>", both cleaned and capped by `cleanBusinessSourceName` (422 `source_name_invalid` for a typed name that
  * cleans to nothing, before any row is read). 422 `service_not_available` for a service not shipped yet, 404 for an
  * unknown product, 422 `link_not_in_company` for another company's product, 409 `source_exists` when the product
- * already has a source of that service.
+ * already has a source of that service. Fork (finance) AppsFlyer (doc §8.9): an AppsFlyer source names its app
+ * (`appId`, `id` + digits; the route's schema refuses it missing or malformed, and so does this function for a caller
+ * without the schema); it is stored in `provider_app_id` and never changes; 409 `source_app_taken` when another live
+ * source of the company reads that app.
  */
 export async function createBusinessSource(
   db: Db,
@@ -331,6 +336,10 @@ export async function createBusinessSource(
   const typedName = body.name === undefined ? null : ownerSourceName(body.name);
   if (!isBusinessSourceServiceCreatable(body.service)) {
     throw financeError("service_not_available", "Bu servis bu aşamada kaynak olarak eklenemez");
+  }
+  const appId = businessSourceNeedsAppId(body.service) ? body.appId ?? null : null;
+  if (businessSourceNeedsAppId(body.service) !== (appId !== null) || (appId !== null && !isAppsflyerAppId(appId))) {
+    throw financeError("invalid_body", "AppsFlyer kaynağı uygulama kimliğiyle (id ve App Store numarası) eklenir", { field: "appId" });
   }
   const project = await db
     .select({ id: projects.id, companyId: projects.companyId, name: projects.name })
@@ -355,6 +364,7 @@ export async function createBusinessSource(
       )
       .then((rows) => rows[0] ?? null);
     if (existing) throw financeError("source_exists", "Bu ürün için bu servisin kaynağı zaten var");
+    if (appId !== null && (await appIdTaken(tx, companyId, appId))) throw appTaken();
     const base = businessSlug(`${body.service} ${project.name}`) || businessSlug(body.service);
     let inserted: BusinessDataSourceRow | undefined;
     try {
@@ -367,6 +377,7 @@ export async function createBusinessSource(
           mode: meta.mode,
           service: body.service,
           projectId: project.id,
+          providerAppId: appId,
           connectionStatus: "not_connected",
           createdByUserId: userId,
           createdAt: now,
@@ -374,6 +385,7 @@ export async function createBusinessSource(
         })
         .returning();
     } catch (error) {
+      if (isUniqueViolation(error, "business_data_sources_company_app_uq")) throw appTaken();
       if (isUniqueViolation(error)) throw financeError("source_exists", "Bu ürün için bu servisin kaynağı zaten var");
       throw error;
     }
@@ -395,6 +407,20 @@ export async function createBusinessSource(
   });
   for (const publication of publications) publishActivity(publication);
   return row;
+}
+
+/** Fork (finance) AppsFlyer: whether a live source of the company already reads this app. */
+async function appIdTaken(executor: FinanceDbExecutor, companyId: string, appId: string): Promise<boolean> {
+  const rows = await executor
+    .select({ id: businessDataSources.id })
+    .from(businessDataSources)
+    .where(and(eq(businessDataSources.companyId, companyId), eq(businessDataSources.providerAppId, appId), isNull(businessDataSources.archivedAt)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+function appTaken() {
+  return financeError("source_app_taken", "Bu AppsFlyer uygulaması bu şirkette başka bir kaynakta kullanılıyor", { field: "appId" });
 }
 
 function wrongMode(field: string, row: BusinessDataSourceRow): never {

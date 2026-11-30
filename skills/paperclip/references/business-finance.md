@@ -18,7 +18,7 @@ GET /api/companies/{companyId}/business-finance/access
 
 - **You never write or carry figures.** The server computes every number from provider data, the owner's entries and Paperclip's own records. Cards take ids only. The only figures you send are a draft's proposal (`amountCents` and the optional `expected` targets), labelled "Ajan taslağı", which a person reviews. Never copy a figure you read into a card, a draft's `reason`, a task, a comment or a document: link the Finans page or name the campaign instead.
 - **Your free text holds no number**, in any script: no digits, fractions or numerals in a `reason`. Otherwise `422 reason_has_numbers`. Say why in words ("son haftada harcama hızlandı"), not with figures.
-- **No profit and loss, ledger, sources, month close or cash for agents.** `GET /summary`, `/entries`, `/fx-rates`, `/sources`, `/settings`, the month close (`/month-closes/...`), the cash view (`GET /cash`, `PUT /cash/balance`), the area writes, campaign mapping (`GET`/`PATCH /campaigns`) and a campaign's money settings (`PUT /roadmap-items/{id}/money-settings`) answer `403 business_finance_agent_forbidden`. Do not retry them; if a task needs one of them, ask a person in the task. Only the owner closes or reopens a month and types the bank balance.
+- **No profit and loss, ledger, sources, month close or cash for agents.** (AppsFlyer's counts are readable: see "Read what AppsFlyer counted" below; they are not money.) `GET /summary`, `/entries`, `/fx-rates`, `/sources`, `/settings`, the month close (`/month-closes/...`), the cash view (`GET /cash`, `PUT /cash/balance`), the area writes, campaign mapping (`GET`/`PATCH /campaigns`) and a campaign's money settings (`PUT /roadmap-items/{id}/money-settings`) answer `403 business_finance_agent_forbidden`. Do not retry them; if a task needs one of them, ask a person in the task. Only the owner closes or reopens a month and types the bank balance.
 - **Never ask for or handle a key.** To get a missing data source, open a connection request (below). Never put a Finance key into a task, comment, document or secret proposal.
 - **Answers are final.** Owners and the deciders a card names answer finance cards in the Decision Center; agents never answer them. A card's host task is unassigned: do not work on it or comment on it. While the card is open you can neither delete that task (`409 business_finance_card_open`) nor close or cancel it (`403 business_finance_card_owner_required`); only the company's owners end a card that way.
 
@@ -62,6 +62,19 @@ GET /api/companies/{companyId}/business-finance/returns/long-term?month=2026-11&
 - Do not treat a forecast as a measurement, and never copy a figure from this page into a card, a draft's `reason`, a task or a comment; name the campaign or link the Finans page instead.
 - `products[].name` is null for a product you may not read. The read settles nothing and writes nothing; `409 business_finance_disabled` while Finans is off.
 - The long-term data fills in slowly: Paperclip reads each install month about once per age (120, 180, 270 and 365 days), so a young source shows few points. `reads` says per Adapty source whether those reads have worked yet: `unverified` (none has succeeded yet), `failed` (the latest one failed; its `code` is a source error code) or `ok`. A `failed` or `unverified` source means the long-term points of its product may be missing; it does not affect Getiri or the daily figures. Do not open a connection request for it; tell a person in your task if it matters.
+
+## Read what AppsFlyer counted (not P&L)
+
+```
+GET /api/companies/{companyId}/business-finance/attribution
+GET /api/companies/{companyId}/business-finance/attribution?month=2026-11
+```
+
+- AppsFlyer's own counts for each product with an AppsFlyer source: per channel (`apple_ads`, `meta`, `google_ads`, `tiktok`, `other`, then organic as `channel: null`) the `installs`, `clicks`, `impressions` and `cost`, the month's `totals` and the top campaigns of each channel. `sources` lists each AppsFlyer source with its status and `lastDataDay`. Days are UTC days (`dayBoundary: "UTC"`, `asOfDay` is yesterday in UTC).
+- A `cost` is `{ amountCents, currency, usdCents, unconverted }`: AppsFlyer's figure in the app's currency, and in USD only at the owner's exchange rates (`usdCents` null with `unconverted: true` when a day has no rate; `amountCents` null when AppsFlyer sent no cost, for example without ROI360 for Apple Ads).
+- **These are not money.** They never enter the ledger, the profit and loss, Bütçe or Getiri; Apple Ads spend comes from the app's own Mac and revenue from Adapty. AppsFlyer's numbers and Apple's or Adapty's will differ: never add them together, never "correct" one with the other, and never copy a figure into a card, a draft's `reason`, a task or a comment.
+- **You never get the AppsFlyer token.** Only the company owner types it on Finans › Kaynaklar; this read is the only way agents see AppsFlyer figures. If AppsFlyer data is missing, open a connection request with `"service": "appsflyer"` (below); the owner adds the source with the app id.
+- `products[].projectName` is null for a product you may not read. The read writes nothing; `409 business_finance_disabled` while Finans is off; `400 invalid_query` for any parameter other than `month`.
 
 ## Read a Paperclip campaign's money
 
@@ -136,7 +149,7 @@ POST /api/companies/{companyId}/business-finance/connection-requests
 ```
 
 - Authorized agents, and the device agent bound to that service's source for the product, may ask, from a run. Other agents, people and low-trust runs (the device agent's included) get `403 business_finance_forbidden`.
-- `service` is `adapty` or `apple_ads` (others: `422 service_not_available`). `reason` is optional, at most 300 characters, with no number.
+- `service` is `adapty`, `apple_ads` or `appsflyer` (others: `422 service_not_available`). `reason` is optional, at most 300 characters, with no number. For `appsflyer` an approval creates no source: the owner adds it on Kaynaklar with the app's AppsFlyer id.
 - `409 connection_request_open` while the same request waits; `409 source_already_connected` when the source works.
 - The card names the data, the read-only permission, the device and the flow. On approval the owner runs the connection flow on Kaynaklar; you do nothing with keys.
 

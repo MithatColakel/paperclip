@@ -140,6 +140,8 @@ const PERMANENT_CODES: ReadonlySet<BusinessSourceErrorCode> = new Set<BusinessSo
   "auth_rejected", "secret_missing", "secret_inactive", "binding_missing", "secret_shared",
   "currency_changed", "timezone_changed", "credential_expired",
   "scope_too_broad", "account_count", "read_failed", "key_revoked",
+  // Fork (finance) AppsFlyer (doc §8.9): the app id is not in the token's account; the owner fixes the key or the app.
+  "app_not_found",
 ]);
 const CAP_IMMEDIATELY_CODES: ReadonlySet<BusinessSourceErrorCode> = new Set<BusinessSourceErrorCode>([
   "bad_request", "response_shape", "response_too_large",
@@ -170,6 +172,7 @@ export const BUSINESS_SOURCE_ERROR_MESSAGES: Record<BusinessSourceErrorCode, str
   account_count: "Anahtar beklenenden farklı sayıda hesap görüyor.",
   read_failed: "Cihaz sağlayıcıdan okuyamadı.",
   key_revoked: "Cihaz anahtarı iptal edildi.",
+  app_not_found: "Sağlayıcı bu uygulamayı anahtarın hesabında bulamadı. Uygulama kimliğini ve anahtarı kontrol edin.",
 };
 
 /** A classified failure for a code (§8.5), with the provider's `Retry-After` when there was one. */
@@ -430,6 +433,8 @@ export type BusinessPullFetcher = (url: string, init: RequestInit) => Promise<Re
 export interface BusinessPullWindowInput {
   /** The resolved source key, kept in a local variable for one claim and never logged. */
   apiKey: string;
+  /** Fork (finance) AppsFlyer (doc §8.9): the provider app the source reads (`provider_app_id`); null for other sources. */
+  appId?: string | null;
   /** The finance time zone; the provider asks for days in it. */
   timeZone: string;
   /** `business_data_sources.field_mapping`, parsed by the provider (§8.8.3). */
@@ -455,6 +460,43 @@ export interface BusinessPullProvider {
   pullWindow(input: BusinessPullWindowInput): Promise<NormalizedBusinessBatch>;
   /** Fork (finance) phase 2: the returns reads (cohorts per campaign, the funnel per install day); absent = none. */
   returns?: BusinessPullReturnsReader;
+  /**
+   * Fork (finance) AppsFlyer (doc §8.9): the zone of the provider's report days. The claim's yesterday and windows are
+   * taken in it (AppsFlyer: "UTC"); absent = the finance time zone (Adapty asks for its days in that zone).
+   */
+  reportTimeZone?: string;
+  /** Requests a claim may spend on windows, below the pull service's budget (AppsFlyer: 6 report calls a claim). */
+  claimRequestBudget?: number;
+  /**
+   * Windows shorter than this many days are widened (`widenPullWindows`), so the provider never uses its short-range
+   * quota (AppsFlyer: ranges of 2 days or less share one call a minute per app; 3 or more use the daily quota).
+   */
+  minWindowDays?: number;
+}
+
+/**
+ * Fork (finance) AppsFlyer (doc §8.9): every window shorter than `minDays` grows to `minDays` days: later days first (they
+ * are read again anyway; never past `asOfDay`), then earlier ones (never before `oldestDay`). Only a regular window can
+ * reach `asOfDay`, so a resend or backfill window keeps its first day and the re-read and backfill cursors, which read
+ * first days, are unchanged. A batch is authoritative for its window, so a day read by two windows is written twice with
+ * the same values.
+ */
+export function widenPullWindows(
+  windows: readonly BusinessPullWindow[],
+  minDays: number,
+  bounds: { asOfDay: BusinessDay; oldestDay?: BusinessDay | null },
+): BusinessPullWindow[] {
+  if (!Number.isInteger(minDays) || minDays < 1 || minDays > BUSINESS_PULL_MAX_WINDOW_DAYS) {
+    throw new Error(`minWindowDays must be a whole number from 1 to ${BUSINESS_PULL_MAX_WINDOW_DAYS}`);
+  }
+  return windows.map((window) => {
+    const short = minDays - (dayDiff(window.to, window.from) + 1);
+    if (short <= 0) return window;
+    const forward = Math.min(short, Math.max(0, dayDiff(bounds.asOfDay, window.to)));
+    let from = addDays(window.from, -(short - forward));
+    if (bounds.oldestDay && from < bounds.oldestDay) from = bounds.oldestDay;
+    return { ...window, from, to: addDays(window.to, forward) };
+  });
 }
 
 // ---------------------------------------------------------------------------

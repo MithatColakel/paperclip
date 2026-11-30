@@ -16,9 +16,16 @@
  *
  * This file is imported by the pull worker (and through it by the idle-sleep check), so it stays light: no route or
  * access helpers (errors are built here with the shared codes).
+ *
+ * Fork (finance) AppsFlyer (2026-11-30, doc §8.9): one narrow exception to "one key per source" (plan §8.9 rule 4). An
+ * AppsFlyer admin creates one API token for Finance, so the AppsFlyer sources of one company (one per app) may use the
+ * same secret: a binding of another live AppsFlyer source of the same company is not foreign to an AppsFlyer source
+ * (`appsflyerSiblingTargets`). Every other sharing stays refused as before: an agent, another consumer, or a source of
+ * another service. Such a shared secret Finance created is not archived while a sibling still uses it.
  */
 import { randomBytes } from "node:crypto";
-import type { Db, companySecrets } from "@paperclipai/db";
+import { and, eq, isNull, ne } from "drizzle-orm";
+import { businessDataSources, type Db, type companySecrets } from "@paperclipai/db";
 import {
   BUSINESS_FINANCE_ERROR_CODES,
   type BusinessDay,
@@ -79,21 +86,51 @@ export type BusinessSourceKeyResult =
 export function businessSourceBindingProblem(
   bindings: ReadonlyArray<{ targetType: string; targetId: string; configPath: string }>,
   sourceId: string,
+  siblings: ReadonlySet<string> = new Set(),
 ): "secret_shared" | "binding_missing" | null {
   const own = businessSourceSecretTarget(sourceId);
   const ownTarget = (binding: { targetType: string; targetId: string }) =>
     binding.targetType === own.targetType && binding.targetId === own.targetId;
-  if (bindings.some((binding) => !ownTarget(binding))) return "secret_shared";
+  if (bindings.some((binding) => !ownTarget(binding) && !isSiblingBinding(binding, siblings))) return "secret_shared";
   const bound = bindings.some((binding) => ownTarget(binding) && binding.configPath === BUSINESS_SOURCE_SECRET_CONFIG_PATH);
   return bound ? null : "binding_missing";
+}
+
+/**
+ * Fork (finance) AppsFlyer (doc §8.9): the binding target ids (`business-finance-source:<id>`) of the company's other live
+ * AppsFlyer sources, when `source` is an AppsFlyer source; empty for every other source. Their bindings may share this
+ * source's secret (one Finance token serves both apps); nothing else may.
+ */
+export async function appsflyerSiblingTargets(
+  executor: Db | DbTransaction,
+  source: { id: string; companyId: string; service?: string | null },
+): Promise<ReadonlySet<string>> {
+  if (source.service !== "appsflyer") return new Set();
+  const rows = await executor
+    .select({ id: businessDataSources.id })
+    .from(businessDataSources)
+    .where(and(
+      eq(businessDataSources.companyId, source.companyId),
+      eq(businessDataSources.service, "appsflyer"),
+      ne(businessDataSources.id, source.id),
+      isNull(businessDataSources.archivedAt),
+    ));
+  return new Set(rows.map((row) => businessSourceSecretTarget(row.id).targetId));
+}
+
+/** A sibling AppsFlyer source's own designating binding (system target, Finance's config path). */
+function isSiblingBinding(binding: { targetType: string; targetId: string; configPath?: string }, siblings: ReadonlySet<string>): boolean {
+  return binding.targetType === "system" && siblings.has(binding.targetId)
+    && (binding.configPath === undefined || binding.configPath === BUSINESS_SOURCE_SECRET_CONFIG_PATH);
 }
 
 /** `businessSourceBindingProblem` of the source's designated secret, from its binding rows (no value is read). */
 export async function designatedSecretBindingProblem(
   executor: Db | DbTransaction,
-  input: { companyId: string; sourceId: string; secretId: string },
+  input: { companyId: string; sourceId: string; secretId: string; service?: string | null },
 ): Promise<"secret_shared" | "binding_missing" | null> {
-  return businessSourceBindingProblem(await secretService(executor).listBindings(input.companyId, input.secretId), input.sourceId);
+  const siblings = await appsflyerSiblingTargets(executor, { id: input.sourceId, companyId: input.companyId, service: input.service });
+  return businessSourceBindingProblem(await secretService(executor).listBindings(input.companyId, input.secretId), input.sourceId, siblings);
 }
 
 function resolutionCode(error: unknown): BusinessSourceKeyErrorCode {
@@ -117,13 +154,15 @@ function resolutionCode(error: unknown): BusinessSourceKeyErrorCode {
  */
 export async function resolveBusinessSourceKey(
   db: Db | DbTransaction,
-  source: { id: string; companyId: string; secretId: string | null },
+  source: { id: string; companyId: string; secretId: string | null; service?: string | null },
   reader: BusinessSourceKeyReader = { actorType: "system" },
 ): Promise<BusinessSourceKeyResult> {
   if (!source.secretId) return { ok: false, code: "secret_missing" };
   const secrets = secretService(db);
-  // A missing own binding is left to the resolution below (an inactive key reads `secret_inactive` first).
-  if (businessSourceBindingProblem(await secrets.listBindings(source.companyId, source.secretId), source.id) === "secret_shared") {
+  // A missing own binding is left to the resolution below (an inactive key reads `secret_inactive` first). AppsFlyer: a
+  // sibling AppsFlyer source's binding is not foreign (one Finance token for both apps, doc §8.9).
+  const siblings = await appsflyerSiblingTargets(db, source);
+  if (businessSourceBindingProblem(await secrets.listBindings(source.companyId, source.secretId), source.id, siblings) === "secret_shared") {
     return { ok: false, code: "secret_shared" };
   }
   const context = businessSourceSecretReadContext(source.id, reader);
@@ -177,11 +216,14 @@ export function isFinanceDesignatedSecret(secret: Pick<SecretRow, "key" | "provi
   return designated || secret.key.startsWith("business-finance.");
 }
 
-/** Bindings of a secret other than this source's own (agents, other consumers, other sources). */
-async function foreignBindings(secrets: SecretService, companyId: string, secretId: string, sourceId: string) {
+/**
+ * Bindings of a secret other than this source's own (agents, other consumers, other sources); a sibling AppsFlyer
+ * source's binding is not foreign to an AppsFlyer source (`siblings`, doc §8.9).
+ */
+async function foreignBindings(secrets: SecretService, companyId: string, secretId: string, sourceId: string, siblings: ReadonlySet<string>) {
   const own = businessSourceSecretTarget(sourceId);
   return (await secrets.listBindings(companyId, secretId)).filter(
-    (binding) => !(binding.targetType === own.targetType && binding.targetId === own.targetId),
+    (binding) => !(binding.targetType === own.targetType && binding.targetId === own.targetId) && !isSiblingBinding(binding, siblings),
   );
 }
 
@@ -205,14 +247,18 @@ export async function listBusinessSecretOptions(
   db: Db | DbTransaction,
   companyId: string,
   sourceId: string,
+  service?: string | null,
 ): Promise<BusinessSecretOption[]> {
   const secrets = secretService(db);
   const rows = await secrets.list(companyId);
   const bindings = await secrets.listBindings(companyId);
   const own = businessSourceSecretTarget(sourceId);
+  // AppsFlyer (doc §8.9): the other AppsFlyer sources' token may be picked; it counts as no other use.
+  const siblings = await appsflyerSiblingTargets(db, { id: sourceId, companyId, service });
   const foreign = new Map<string, Array<{ targetType: string }>>();
   for (const binding of bindings) {
     if (binding.targetType === own.targetType && binding.targetId === own.targetId) continue;
+    if (isSiblingBinding(binding, siblings)) continue;
     const list = foreign.get(binding.secretId) ?? [];
     list.push({ targetType: binding.targetType });
     foreign.set(binding.secretId, list);
@@ -283,6 +329,7 @@ export async function saveBusinessSourceKey(
   const { companyId, source, userId, body } = input;
   const secrets = secretService(tx);
   const actor = { userId, agentId: null };
+  const siblings = await appsflyerSiblingTargets(tx, { id: source.id, companyId, service: source.service });
   const current = source.secretId ? await secrets.getById(source.secretId) : null;
   const ownCurrent = current && current.companyId === companyId && source.secretOrigin === "created" ? current : null;
 
@@ -291,7 +338,7 @@ export async function saveBusinessSourceKey(
     const value = body.credentials.value;
     const rotatable = ownCurrent !== null
       && ownCurrent.status === "active"
-      && (await foreignBindings(secrets, companyId, ownCurrent.id, source.id)).length === 0;
+      && (await foreignBindings(secrets, companyId, ownCurrent.id, source.id, siblings)).length === 0;
     if (rotatable) {
       const rotated = await secrets.rotate(ownCurrent.id, { value }, actor);
       saved = { secretId: rotated.id, origin: "created", mode: "rotated", secretVersion: rotated.latestVersion };
@@ -319,7 +366,7 @@ export async function saveBusinessSourceKey(
     if (picked.scope !== "company" || picked.status !== "active") {
       throw keyEntryError("secret_not_selectable", "Bu kasa kaydı seçilemez: etkin bir şirket kaydı değil");
     }
-    if ((await foreignBindings(secrets, companyId, picked.id, source.id)).length > 0) {
+    if ((await foreignBindings(secrets, companyId, picked.id, source.id, siblings)).length > 0) {
       throw keyEntryError(
         "business_finance_secret_shared",
         "Bu anahtar bir ajana ya da başka bir yere bağlı. Finans için ayrı bir anahtar girin.",
@@ -349,7 +396,7 @@ export async function saveBusinessSourceKey(
  */
 export async function releaseBusinessSourceKey(
   tx: Db | DbTransaction,
-  input: { companyId: string; source: Pick<BusinessDataSourceRow, "id" | "secretId" | "secretOrigin">; day: BusinessDay },
+  input: { companyId: string; source: Pick<BusinessDataSourceRow, "id" | "secretId" | "secretOrigin"> & { service?: string | null }; day: BusinessDay },
 ): Promise<{ secretArchived: boolean }> {
   const { companyId, source } = input;
   const secrets = secretService(tx);
@@ -357,5 +404,10 @@ export async function releaseBusinessSourceKey(
   if (!source.secretId || source.secretOrigin !== "created") return { secretArchived: false };
   const secret = await secrets.getById(source.secretId);
   if (!secret || secret.companyId !== companyId) return { secretArchived: false };
+  // AppsFlyer (doc §8.9): the one Finance token another AppsFlyer source still reads stays; the last one archives it.
+  const siblings = await appsflyerSiblingTargets(tx, { id: source.id, companyId, service: source.service });
+  if (siblings.size > 0 && (await secrets.listBindings(companyId, secret.id)).some((binding) => isSiblingBinding(binding, siblings))) {
+    return { secretArchived: false };
+  }
   return { secretArchived: await archiveFinanceSecret(secrets, secret, "kesildi", input.day) };
 }

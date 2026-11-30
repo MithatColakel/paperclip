@@ -16,7 +16,7 @@ import type {
 import type { BusinessLongTermMultiplierSource, BusinessLongTermNoForecastReason, BusinessLongTermReadState } from "./calc-long-term.js";
 import type { BusinessSubscriberMovement } from "./calc-subscribers.js";
 import type {
-  BusinessAcquisition, BusinessAreaChannel, BusinessAreaReturnMeasure, BusinessAreaStatus,
+  BusinessAcquisition, BusinessAdChannel, BusinessAreaChannel, BusinessAreaReturnMeasure, BusinessAreaStatus,
   BusinessBudgetPaceStatus, BusinessBudgetStatus, BusinessCampaignKind, BusinessCashScenario, BusinessCents,
   BusinessCertainty, BusinessDay, BusinessDecisionLinkKind, BusinessDecisionLinkState, BusinessLedgerCategory,
   BusinessLedgerDirection, BusinessLedgerEntryKind, BusinessLongTermAge, BusinessMonth, BusinessMonthCloseState,
@@ -795,5 +795,62 @@ export interface BusinessLongTermView {
     code: BusinessSourceErrorCode | null;
     failedAt: string | null;
     readAt: string | null;
+  }>;
+}
+
+// ---------------------------------------------------------------------------
+// Fork (finance) AppsFlyer (2026-11-30, doc §8.9): `GET /attribution`
+// ---------------------------------------------------------------------------
+
+/**
+ * A cost AppsFlyer counted, in the app's currency (`amountCents`, null when AppsFlyer sent no cost for any row: `N/A`, or
+ * no ROI360 for Apple Ads), and in USD at the owner's typed exchange rates (`usdCents`; the app currency's rate on or
+ * before each day, the last-known rate counting like on Kayıtlar). `unconverted` is true when a day with cost has no
+ * rate, and `usdCents` is then null: the amount stays in the app's currency.
+ */
+export interface BusinessAttributionCost {
+  amountCents: BusinessCents | null;
+  currency: string | null;
+  usdCents: BusinessCents | null;
+  unconverted: boolean;
+}
+export interface BusinessAttributionCounts {
+  installs: number;
+  clicks: number;
+  impressions: number;
+  cost: BusinessAttributionCost;
+}
+/** `GET /attribution?month=` (doc §8.9): what AppsFlyer counted, per product and channel. It is not P&L. */
+export interface BusinessAttributionView {
+  month: BusinessMonth;
+  /** Yesterday in UTC: AppsFlyer's days are UTC days, so the month's complete days end here. */
+  asOfDay: BusinessDay;
+  dayBoundary: "UTC";
+  /** The company's AppsFlyer sources (one per app), with their status (§7.2) and the newest day received. */
+  sources: Array<{
+    sourceId: string;
+    name: string;
+    projectId: string | null;
+    appId: string;
+    displayStatus: BusinessSourceDisplayStatus;
+    statusCode: string | null;
+    lastDataDay: BusinessDay | null;
+  }>;
+  /**
+   * One entry per product with an AppsFlyer source; `projectName` null for a product a caller who is not an owner may
+   * not read. `channels` in the order of `BUSINESS_ATTRIBUTION_CHANNELS`, organic (`channel: null`) last, each with its
+   * month counts and its top campaigns (`BUSINESS_ATTRIBUTION_TOP_CAMPAIGNS`, by installs then cost; `campaign` null for
+   * rows AppsFlyer names none).
+   */
+  products: Array<{
+    projectId: string | null;
+    projectName: string | null;
+    sourceId: string;
+    currency: string | null;
+    totals: BusinessAttributionCounts;
+    channels: Array<BusinessAttributionCounts & {
+      channel: BusinessAdChannel | null;
+      topCampaigns: Array<BusinessAttributionCounts & { campaign: string | null; mediaSource: string }>;
+    }>;
   }>;
 }

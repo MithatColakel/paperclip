@@ -1,0 +1,8 @@
+﻿Date,Agency/PMD (af_prt),Media Source (pid),Campaign (c),Impressions,Clicks,CTR,Installs,Conversion Rate,Sessions,Loyal Users,Loyal Users/Installs,Total Revenue,Total Cost,ROI,ARPU,Average eCPI,af_purchase (Unique users),af_purchase (Event counter),af_purchase (Sales in USD)
+2026-11-26,None,Apple Search Ads,Örnek kampanya A,12000,340,2.83,95,27.94,410,60,0.63,180.50,210.25,-0.14,1.9,2.21,12,15,180.5
+2026-11-26,None,Facebook Ads,"Örnek, virgüllü kampanya",8000,220,2.75,40,18.18,150,22,0.55,60.00,N/A,N/A,1.5,N/A,4,5,60.0
+2026-11-26,None,Organic,None,0,0,0,130,0,600,90,0.69,250.00,0,N/A,1.92,0,20,25,250.0
+2026-11-27,Örnek Ajans,googleadwords_int,"Örnek ""tırnaklı"" kampanya",5000,90,1.8,22,24.44,80,10,0.45,30.00,44.10,-0.32,1.36,2.0,2,2,30.0
+2026-11-27,None,tiktokglobal_int,Örnek TikTok,3000,70,2.33,15,21.43,60,8,0.53,12.00,18.0,-0.33,0.8,1.2,1,1,12.0
+2026-11-27,None,Örnek Ağ,Örnek diğer,1000,10,1.0,3,30.0,10,1,0.33,0,5.5,-1,0,1.83,0,0,0
+2026-11-27,None,Apple Search Ads,Örnek kampanya A,11000,300,2.73,80,26.67,380,55,0.69,150.00,190.00,-0.21,1.88,2.38,10,12,150.0

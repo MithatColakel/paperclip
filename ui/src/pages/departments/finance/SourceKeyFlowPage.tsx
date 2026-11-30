@@ -45,6 +45,13 @@ import {
   type KeyFlowStep,
 } from "../../../components/departments/finance/finance-model";
 import { sourceWarnings } from "../../../components/departments/finance/source-text";
+// Fork (finance) AppsFlyer (doc §8.9): its steps, its "Dene" result and the names of an answer of an unexpected shape.
+import {
+  APPSFLYER_BRINGS,
+  APPSFLYER_KEY_STEPS,
+  AppsflyerTestPass,
+  ProviderShapeSeen,
+} from "../../../components/departments/finance/AppsflyerKeyFlowParts";
 import { businessFinanceApi } from "../../../api/business-finance";
 import { useForkTranslation } from "../../../i18n";
 import { queryKeys } from "../../../lib/queryKeys";
@@ -228,6 +235,8 @@ function KeyFlowSteps({
   // D7: the server keeps a passing "Dene" of an earlier key version (rotated on the vault page since): test again.
   const staleTest = !testResult && keyTestStale(source) && !test.isPending;
   const productName = source.projectName;
+  // AppsFlyer (doc §8.9): an admin's token for Finance, UTC days, attribution counts that are not P&L.
+  const appsflyer = source.service === "appsflyer";
   // "Geçmişi doldur" is reachable only after a passing "Dene" this screen holds, so a refusal for a missing test means
   // the stored pass no longer counts for the key's current version: the key changed after "Dene" (rotated on the vault
   // page, saved again elsewhere, or rotated while "Dene" read; round 4's tested-version rule).
@@ -289,14 +298,16 @@ function KeyFlowSteps({
             title={t("finance.key.s1.title")}
             state={s1}
             open={step === 1}
-            summary={s1 === "done" ? t("finance.key.s1.summary") : null}
+            summary={s1 === "done" ? t(appsflyer ? "financeAttribution.key.s1.summary" : "finance.key.s1.summary") : null}
           >
             <NumberedList
-              items={[
-                productName ? t("finance.key.s1.a1", { product: productName }) : t("finance.key.s1.a1Generic"),
-                t("finance.key.s1.a2"),
-                t("finance.key.s1.a3"),
-              ]}
+              items={appsflyer
+                ? APPSFLYER_KEY_STEPS.map((step) => t(`financeAttribution.key.s1.${step}`))
+                : [
+                  productName ? t("finance.key.s1.a1", { product: productName }) : t("finance.key.s1.a1Generic"),
+                  t("finance.key.s1.a2"),
+                  t("finance.key.s1.a3"),
+                ]}
             />
           </FlowStep>
 
@@ -367,7 +378,9 @@ function KeyFlowSteps({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <span className="text-(length:--text-compact) font-medium text-foreground">{t("finance.key.s2.timeZone")}</span>
-                <span className="text-sm text-muted-foreground">{t("finance.key.s2.timeZoneValue", { timeZone })}</span>
+                <span className="text-sm text-muted-foreground">
+                  {appsflyer ? t("financeAttribution.key.s2.timeZoneValue") : t("finance.key.s2.timeZoneValue", { timeZone })}
+                </span>
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={expiryId} className="text-(length:--text-compact) font-medium text-foreground">
@@ -402,7 +415,9 @@ function KeyFlowSteps({
             open={step === 3}
             summary={s3 === "done" ? t("finance.key.s3.summary") : null}
           >
-            {testResult?.ok ? (
+            {testResult?.ok && testResult.kind === "attribution" ? (
+              <AppsflyerTestPass result={testResult} />
+            ) : testResult?.ok ? (
               <ToneBox tone="ok" role="status" data-finance-test="ok" className="flex flex-col gap-2.5 px-3.5 py-3">
                 <span className="flex items-center gap-2 text-sm font-semibold">
                   <Check aria-hidden="true" className="size-4 shrink-0" />
@@ -429,7 +444,9 @@ function KeyFlowSteps({
               </ToneBox>
             ) : (
               <div className="flex flex-col items-start gap-3">
-                <p className="text-sm leading-relaxed text-muted-foreground">{t("finance.key.s3.intro")}</p>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {appsflyer ? t("financeAttribution.key.s3.intro") : t("finance.key.s3.intro")}
+                </p>
                 {!testResult && heldNow && source.lastTestOkAt ? (
                   <p role="status" data-finance-test="held" className="flex items-center gap-2 text-sm text-foreground">
                     <Check aria-hidden="true" className="size-4 shrink-0" style={{ color: "var(--status-task-icon-done)" }} />
@@ -440,6 +457,7 @@ function KeyFlowSteps({
                   <ToneBox tone="danger" role="alert" data-finance-test="failed" className="flex flex-col gap-1 px-3.5 py-3">
                     <span className="text-sm font-semibold">{t("finance.key.s3.failTitle")}</span>
                     <span className="text-sm text-foreground">{sourceCodeText(testResult.code, testResult.message, t)}</span>
+                    {testResult.seen ? <ProviderShapeSeen seen={testResult.seen} /> : null}
                   </ToneBox>
                 ) : null}
                 {staleTest && !notTestedAgain ? (
@@ -448,6 +466,7 @@ function KeyFlowSteps({
                   </p>
                 ) : null}
                 {test.isError ? <ErrorNote>{financeErrorText(test.error, t)}</ErrorNote> : null}
+                {appsflyer ? <p className="text-xs text-muted-foreground">{t("financeAttribution.key.s3.once")}</p> : null}
                 {notTestedAgain ? <ErrorNote>{t("finance.key.s3.keyChanged")}</ErrorNote> : null}
                 <Button type="button" onClick={() => test.mutate()} disabled={test.isPending}>
                   {test.isPending ? t("finance.key.s3.running") : t("finance.key.s3.run")}
@@ -545,26 +564,41 @@ function KeyFlowSteps({
       <aside aria-label={t("finance.key.side.bringsTitle")} className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
         <SideSection title={t("finance.key.side.bringsTitle")}>
           <ul className="flex flex-col">
-            {(["b1", "b2", "b3", "b4"] as const).map((key) => (
-              <li key={key} className="flex items-start gap-2.5 border-t border-border py-2 text-(length:--text-compact) leading-relaxed text-foreground">
+            {(appsflyer
+              ? APPSFLYER_BRINGS.map((key) => t(`financeAttribution.key.side.${key}`))
+              : (["b1", "b2", "b3", "b4"] as const).map((key) => t(`finance.key.side.${key}`))
+            ).map((text) => (
+              <li key={text} className="flex items-start gap-2.5 border-t border-border py-2 text-(length:--text-compact) leading-relaxed text-foreground">
                 <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground" />
-                <span>{t(`finance.key.side.${key}`)}</span>
+                <span>{text}</span>
               </li>
             ))}
           </ul>
           <p className="flex items-start gap-2 border-t border-border pt-2.5 text-(length:--text-compact) leading-relaxed text-muted-foreground">
             <Clock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-            <span>{t("finance.key.side.schedule", { time: localTime })}</span>
+            <span>{t(appsflyer ? "financeAttribution.key.side.schedule" : "finance.key.side.schedule", { time: localTime })}</span>
           </p>
+          {appsflyer ? (
+            <p className="border-t border-border pt-2.5 text-(length:--text-compact) leading-relaxed text-muted-foreground">
+              {t("financeAttribution.key.side.roi")}
+            </p>
+          ) : null}
         </SideSection>
         <SideSection title={t("finance.key.side.whereTitle")}>
           <p className="text-sm leading-relaxed text-muted-foreground">
             <span className="font-semibold text-foreground">{t("finance.key.side.whereStrong")}</span>{" "}
-            {t("finance.key.side.whereText")}
+            {t(appsflyer ? "financeAttribution.key.side.whereText" : "finance.key.side.whereText")}
           </p>
         </SideSection>
         <SideSection title={t("finance.key.side.rulesTitle")} muted>
-          <CheckList items={[t("finance.key.side.r1"), t("finance.key.side.r2"), t("finance.key.side.r3"), t("finance.key.side.r4")]} />
+          <CheckList
+            items={[
+              t("finance.key.side.r1"),
+              t("finance.key.side.r2"),
+              t("finance.key.side.r3"),
+              t(appsflyer ? "financeAttribution.key.side.r4" : "finance.key.side.r4"),
+            ]}
+          />
         </SideSection>
       </aside>
     </div>

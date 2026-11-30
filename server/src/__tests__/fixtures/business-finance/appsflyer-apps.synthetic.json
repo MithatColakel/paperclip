@@ -1,0 +1,25 @@
+{
+  "data": [
+    {
+      "type": "app",
+      "id": "id1000000001",
+      "attributes": {
+        "name": "Örnek uygulama A",
+        "platform": "ios",
+        "currency": "EUR",
+        "time_zone": "UTC"
+      }
+    },
+    {
+      "type": "app",
+      "id": "id1000000002",
+      "attributes": {
+        "name": "Örnek uygulama B",
+        "platform": "ios",
+        "currency": "USD",
+        "time_zone": "Europe/Istanbul"
+      }
+    }
+  ],
+  "links": {}
+}

@@ -53,6 +53,8 @@ import type { BusinessFinanceCompaniesSummary, BusinessFinanceSummary } from "@p
 import type { BusinessReturnsView } from "@paperclipai/shared";
 // Fork (finance, phase 3): Getiri's "60 günden sonrası" read (doc §6.5).
 import type { BusinessLongTermView } from "@paperclipai/shared";
+// Fork (finance) AppsFlyer: what AppsFlyer counted per product and channel (doc §8.9).
+import type { BusinessAttributionView } from "@paperclipai/shared";
 // Fork (finance, phase 2): a campaign's return detail, campaign mapping and the stop card of Getiri (doc §6.4).
 import type {
   BusinessCampaignListItem,
@@ -264,6 +266,14 @@ export const businessFinanceApi = {
    */
   longTermReturns: (companyId: string, month?: string | null) =>
     api.get<BusinessLongTermView>(`${financePath(companyId)}/returns/long-term${month ? `?month=${encodeURIComponent(month)}` : ""}`),
+  // Fork (finance) AppsFlyer (§8.9).
+  /**
+   * `GET /attribution?month=` (owner, marketing decider, authorized agent): AppsFlyer's installs, clicks, impressions,
+   * cost and top campaigns per product and channel on the month's UTC days, with each AppsFlyer source's status. Not
+   * P&L. Without a month: the current finance month.
+   */
+  attribution: (companyId: string, month?: string | null) =>
+    api.get<BusinessAttributionView>(`${financePath(companyId)}/attribution${month ? `?month=${encodeURIComponent(month)}` : ""}`),
   /** `GET /campaigns?sourceId=&unmapped=true` (owner, marketing decider): the company's campaigns with their mapping. */
   campaigns: (companyId: string, query: BusinessCampaignsQuery = {}) =>
     api.get<BusinessCampaignsResponse>(`${financePath(companyId)}/campaigns${ledgerQueryString(query)}`),

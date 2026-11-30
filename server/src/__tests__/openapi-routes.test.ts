@@ -122,6 +122,8 @@ const apiPrefixes: Record<string, string> = {
   "business-finance-month-close.ts": "/api",
   "business-finance-cash.ts": "/api",
   "business-finance-long-term.ts": "/api",
+  // Fork (finance) AppsFlyer: the attribution read (§8.9).
+  "business-finance-attribution.ts": "/api",
   "departments.ts": "/api",
   "my-decisions.ts": "/api",
   "password-reset-links.ts": "/api",
@@ -1611,7 +1613,8 @@ describe("fork business-finance OpenAPI contract", () => {
     expect(codesOf(spec.paths[`${root}/settings`].put.responses["422"]))
       .toEqual(["reporting_currency_fixed", "invalid_time_zone", "thresholds_invalid", "agent_not_in_company"]);
     expect(codesOf(spec.paths[`${root}/sources`].get.responses["400"])).toEqual(["invalid_query"]);
-    expect(codesOf(spec.paths[`${root}/sources`].post.responses["409"])).toEqual(["source_exists"]);
+    // Fork (finance) AppsFlyer (§8.9): one live source per AppsFlyer app.
+    expect(codesOf(spec.paths[`${root}/sources`].post.responses["409"])).toEqual(["source_exists", "source_app_taken"]);
     // Fork (finance, review 1a decision 8): a typed name that cleans to empty answers 422 source_name_invalid.
     expect(codesOf(spec.paths[`${root}/sources`].post.responses["422"])).toEqual(["source_name_invalid", "service_not_available", "link_not_in_company"]);
     expect(codesOf(spec.paths[`${root}/sources/{sourceId}`].patch.responses["422"])).toEqual(["source_name_invalid"]);
@@ -2276,6 +2279,34 @@ describe("fork business-finance OpenAPI contract", () => {
     expect(spec.paths[`${root}/settings`].put.description).toContain("A partial `cashSettings` merges into the stored one");
   });
 
+  // Fork (finance) AppsFlyer (2026-11-30, §8.9): the attribution read and the AppsFlyer parts of the source routes.
+  const attribution = `${root}/attribution`;
+
+  it("keeps the AppsFlyer attribution read open to readers like Getiri, and names what it is not", () => {
+    const { spec } = loadSpecRoutes();
+    const read = spec.paths[attribution].get;
+    expect(read.tags).toEqual(["business-finance"]);
+    expect(read.security).toEqual([...board, { AgentBearerAuth: [] }]);
+    expect(read["x-paperclip-authorization"]).toEqual({ actor: "board_or_agent" });
+    expect(codesOf(read.responses["400"])).toEqual(["invalid_query"]);
+    expect(codesOf(read.responses["403"])).toEqual(["business_finance_forbidden"]);
+    expect(codesOf(read.responses["404"])).toEqual(["not_found"]);
+    expect(codesOf(read.responses["409"])).toEqual(["business_finance_disabled"]);
+    expect(read.responses["200"].headers["Cache-Control"].schema.enum).toEqual(["no-store"]);
+    expect((read.parameters ?? []).filter((parameter: { in: string }) => parameter.in === "query").map((parameter: { name: string }) => parameter.name))
+      .toEqual(["month"]);
+    expect(read.description).toMatch(/^Company owners, deciders of the room that decides marketing and authorized agents/);
+    for (const text of ["UTC", "never reach the ledger, the P&L, Bütçe or Getiri", "`unconverted`", "`projectName: null`"]) {
+      expect(read.description, text).toContain(text);
+    }
+    expect(read.description).toMatch(/Read-only: it settles no card and writes no activity row\.$/);
+    // The test read names an answer's shape by its names only, and the key rules name the one sharing exception.
+    const test = spec.paths[`${root}/sources/{sourceId}/test`].post.description;
+    for (const text of ["`app_not_found`", "never a value or a URL", "for an AppsFlyer source"]) expect(test, text).toContain(text);
+    expect(spec.paths[`${root}/sources/{sourceId}/secret-options`].get.description).toContain("other AppsFlyer sources may be picked");
+    expect(spec.paths[`${root}/sources`].post.description).toContain("`appId`");
+  });
+
   it("keeps every finance operation out of failure logs (§12.3)", () => {
     const { spec } = loadSpecRoutes();
     const paths = Object.keys(spec.paths).filter((path) => path.includes("/business-finance"));
@@ -2288,6 +2319,8 @@ describe("fork business-finance OpenAPI contract", () => {
       // Phase 3: the month close, the cash view and beyond 60 days sit under the company finance root too.
       ...phase3OwnerOperations.map(([, path]) => path),
       longTerm,
+      // AppsFlyer (§8.9): the attribution read sits under the company finance root too.
+      attribution,
     ]));
     for (const path of paths) {
       const url = `${path.replace(/\{[^}]+\}/g, "00000000-0000-4000-8000-000000000001")}?month=2026-11`;

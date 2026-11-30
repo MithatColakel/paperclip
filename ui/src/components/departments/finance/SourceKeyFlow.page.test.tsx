@@ -599,6 +599,56 @@ describe("Finans › Anahtar girişi", () => {
     await waitFor(() => expect(location).toBe("/TES/finance/sources/apple-a/device-setup"));
   });
 
+  // Fork (finance) AppsFlyer (doc §8.9): an admin's token for Finance, "Dene" as the first real contact, UTC days.
+  it("walks an AppsFlyer source: the admin's token, Dene's app and UTC counts, and only the names of an odd answer", async () => {
+    source = sourceView(
+      { id: "appsflyer-a", name: "AppsFlyer · Örnek uygulama A", service: "appsflyer", mode: "server_pull" },
+      { projectId: "project-a", projectName: "Örnek uygulama A", displayStatus: "not_connected", providerApp: { appId: "id1000000001", appName: null, currency: null } },
+    );
+    financeApi.test.mockResolvedValueOnce({
+      ok: false,
+      code: "response_shape",
+      message: "Sağlayıcının yanıtı beklenen biçimde değil.",
+      seen: { part: "report", names: ["Date", "Media Source", "Installs"] },
+    }).mockResolvedValueOnce({
+      ok: true, kind: "attribution", day: "2026-11-26", appId: "id1000000001", appName: "Örnek uygulama A", currency: "EUR",
+      installs: 120, clicks: 470, impressions: 20000, costCents: "25760.0000000",
+    });
+    await renderPage("appsflyer-a");
+    await waitFor(() => expect(step("steps")?.getAttribute("aria-current")).toBe("step"));
+    // Step 1: the admin creates "Paperclip Finans" in Security Center and hands it over outside Paperclip, never to an agent.
+    const steps = step("steps")?.textContent ?? "";
+    expect(steps).toContain("Security Center'da \"Paperclip Finans\" adıyla");
+    expect(steps).toContain("Anahtar hiçbir ajana verilmez");
+    expect(steps).toContain("API IP izin listesi");
+    expect(steps).toContain("Tek anahtar iki uygulamaya da yeter");
+    expect(container.textContent).toContain("Her sabah 07:00 · günler UTC");
+    expect(container.textContent).toContain("ROI360");
+    await act(async () => buttonIn(container, "Devam")!.click());
+    await waitFor(() => expect(step("key")?.getAttribute("aria-current")).toBe("step"));
+    expect(step("steps")?.textContent).toContain("5 adım okundu");
+    expect(step("key")?.textContent).toContain("UTC (AppsFlyer'ın gün sınırı)");
+    await act(async () => typeInto(step("key")!.querySelector<HTMLInputElement>('input[type="password"]')!, KEY_VALUE));
+    await act(async () => buttonIn(container, "Kaydet ve devam et")!.click());
+    await waitFor(() => expect(step("test")?.getAttribute("aria-current")).toBe("step"));
+    expect(step("test")?.textContent).toContain("AppsFlyer bir uygulama için dakikada bir deneme kabul eder.");
+
+    await act(async () => buttonIn(step("test"), "Dene")!.click());
+    await waitFor(() => expect(container.querySelector('[data-finance-test="failed"]')).not.toBeNull());
+    const seen = container.querySelector<HTMLElement>('[data-finance-test-seen="report"]')!;
+    expect([...seen.querySelectorAll("li")].map((item) => item.textContent)).toEqual(["Date", "Media Source", "Installs"]);
+    expect(seen.textContent).toContain("hiçbir değer gösterilmez");
+
+    await act(async () => buttonIn(step("test"), "Dene")!.click());
+    await waitFor(() => expect(container.querySelector('[data-finance-test-kind="attribution"]')).not.toBeNull());
+    const ok = container.querySelector<HTMLElement>('[data-finance-test-kind="attribution"]')!;
+    expect(ok.textContent).toContain("Dün (26 Kas, UTC)");
+    expect(ok.textContent).toContain("Örnek uygulama A (id1000000001)");
+    expect(ok.textContent).toContain("kâr-zarara girmez");
+    expect(ok.textContent).toMatch(/257,60\sEUR/);
+    expect(buttonIn(container, "Devam")?.disabled).toBe(false);
+  });
+
   it("says when the source does not exist", async () => {
     await renderPage("missing-source");
     await waitFor(() => expect(container.textContent).toContain("Kaynak bulunamadı"));

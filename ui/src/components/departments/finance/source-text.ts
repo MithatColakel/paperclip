@@ -224,7 +224,8 @@ export function sourceWarnings(source: BusinessSourceView, ctx: SourceTextContex
   } else if (notice?.kind === "failed" && sourceCheckBlocked(source) && notice.code !== "read_failed") {
     list.push(t(apple ? "finance.card.warn.checkStoppedApple" : "finance.card.warn.checkStopped"));
   }
-  if (source.providerLocks?.timeZoneDiffersFromFinance && source.providerLocks.timeZone) {
+  // Fork (finance) AppsFlyer (doc §8.9): its card states its UTC day boundary already (`providerApp`), so no warning.
+  if (source.providerLocks?.timeZoneDiffersFromFinance && source.providerLocks.timeZone && !source.providerApp) {
     list.push(t("finance.card.warn.timeZone", { timeZone: source.providerLocks.timeZone }));
   }
   return list;

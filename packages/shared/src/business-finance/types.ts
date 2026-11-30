@@ -9,6 +9,7 @@ import type {
   BusinessSecretOptionBlockedReason, BusinessSecretOrigin, BusinessSourceConnectionState, BusinessSourceDisplayStatus,
   BusinessSourceErrorCode, BusinessSourceMode, BusinessSourceService, BusinessSubscriptionKind,
 } from "./constants.js";
+import type { BusinessAttributionChannel } from "./appsflyer.js";
 import type {
   BUSINESS_DEVICE_BACKFILL_DAYS, BUSINESS_DEVICE_SCHEDULE_UTC, BusinessDeviceAvailability,
   BusinessDeviceCandidateBlockedReason, BusinessDeviceCheckCode, BusinessDeviceSetupState, BusinessDeviceSetupStep,
@@ -150,6 +151,12 @@ export interface BusinessSourceView {
   reminders: Array<{ recurringKey: string; vendor: string; category: string; lastEnteredDay: BusinessDay }>;
   openSetupId: string | null;
   openConnectionRequest: { interactionId: string } | null;
+  /**
+   * Fork (finance) AppsFlyer (doc §8.9): the app the source reads, an AppsFlyer source only (null for every other one):
+   * the id the owner typed, and the app's name and currency as the last passing "Dene" read them from AppsFlyer's app
+   * list (null before one; the currency falls back to the one the first batch locked). Its days are UTC days.
+   */
+  providerApp: { appId: string; appName: string | null; currency: string | null } | null;
 }
 export interface BusinessSourcesResponse {
   month: BusinessMonth;
@@ -173,10 +180,34 @@ export interface BusinessSecretOption {
 export interface BusinessSecretOptionsResponse {
   options: BusinessSecretOption[];
 }
-/** `POST /sources/:id/test` ("Dene", §8.8.7): yesterday's three figures, or a mapped code. */
+/**
+ * `POST /sources/:id/test` ("Dene", §8.8.7): yesterday's three figures, or a mapped code. Fork (finance) AppsFlyer (doc
+ * §8.9): an AppsFlyer source answers `kind: "attribution"` with the app the token's account holds and yesterday's (UTC)
+ * counts and cost in the app's currency (`costCents` null when AppsFlyer sent no cost). A refused answer of an
+ * unexpected shape names only what it saw (`seen`: the CSV header names or the app list's field names, never a value or
+ * a URL), so the first real test tells what the parser has to read.
+ */
 export type BusinessSourceTestResult =
-  | { ok: true; day: BusinessDay; customersPaidCents: BusinessCents; proceedsCents: BusinessCents; netCents: BusinessCents }
-  | { ok: false; code: BusinessSourceErrorCode; message: string };
+  | { ok: true; kind?: undefined; day: BusinessDay; customersPaidCents: BusinessCents; proceedsCents: BusinessCents; netCents: BusinessCents }
+  | BusinessAttributionTestPass
+  | { ok: false; code: BusinessSourceErrorCode; message: string; seen?: BusinessProviderShapeSeen };
+export interface BusinessAttributionTestPass {
+  ok: true;
+  kind: "attribution";
+  day: BusinessDay;
+  appId: string;
+  appName: string | null;
+  currency: string;
+  installs: number;
+  clicks: number;
+  impressions: number;
+  costCents: BusinessCents | null;
+}
+/** The names an answer of an unexpected shape carried: the report's CSV header, or the app list entry's fields. */
+export interface BusinessProviderShapeSeen {
+  part: "report" | "app_list";
+  names: string[];
+}
 export interface BusinessDeviceCandidate {
   agentId: string;
   agentName: string;
@@ -353,6 +384,22 @@ export interface NormalizedBusinessBatch {
   cohortWindow?: { from: BusinessDay; to: BusinessDay };
   /** Phase 3. */
   storeReport?: { month: BusinessMonth; lines: Array<{ category: "customers_paid" | "store_tax" | "refunds" | "store_commission"; amountCents: BusinessCents; country?: string }> };
+  /**
+   * Fork (finance) AppsFlyer (doc §8.9): attribution day rows (`business_attribution_days`), per day, agency, media source
+   * and campaign; only a source whose service provides `attribution` may send them, and the batch is authoritative for
+   * them in its window. `costCents` is in the batch's `currency` (the app's), null when the provider sent none (`N/A`).
+   */
+  attribution?: Array<{
+    day: BusinessDay;
+    mediaSource: string;
+    agency: string | null;
+    campaign: string | null;
+    channel: BusinessAttributionChannel | null;
+    installs: number;
+    clicks: number;
+    impressions: number;
+    costCents: BusinessCents | null;
+  }>;
 }
 export type BusinessIngestWriter = { kind: "device"; keyId: string; keyFingerprint: string } | { kind: "pull"; leaseToken: string };
 export interface BusinessIngestResult {
@@ -362,4 +409,6 @@ export interface BusinessIngestResult {
   measures: { inserted: number; updated: number; unchanged: number; zeroed: number };
   campaigns: { inserted: number; updated: number };
   cohorts: { inserted: number; updated: number; unchanged: number };
+  /** Fork (finance) AppsFlyer (doc §8.9): present for a source that writes attribution rows. */
+  attribution?: { inserted: number; updated: number; unchanged: number; zeroed: number };
 }

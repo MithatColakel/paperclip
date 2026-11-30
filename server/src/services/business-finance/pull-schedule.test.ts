@@ -14,6 +14,7 @@ import {
   pullResendFrom,
   pullWindows,
   regularPullFrom,
+  widenPullWindows,
   type BusinessPullWindow,
 } from "./pull-schedule.js";
 
@@ -258,5 +259,43 @@ describe("pullWindows (§8.4)", () => {
     expect(pullOutageGap({ ...day0, lastDataDay: "2025-06-30" })).toEqual({ from: "2025-10-24", to: "2026-08-27" });
     expect(pullOutageGap({ ...day0, lastDataDay: "2026-08-27" })).toBeNull();
     expect(pullOutageGap({ ...day0, lastDataDay: null })).toBeNull();
+  });
+});
+
+// Fork (finance) AppsFlyer (doc §8.9): a range of 2 days or less shares AppsFlyer's one-call-a-minute bucket, so the
+// provider asks for windows of at least 3 days.
+describe("widenPullWindows (AppsFlyer's minimum range)", () => {
+  const asOfDay = "2026-11-27";
+
+  it("grows a short window to later days first, then earlier ones, and leaves long windows alone", () => {
+    const windows: BusinessPullWindow[] = [
+      { kind: "regular", from: "2026-10-27", to: "2026-11-26" },
+      { kind: "regular", from: "2026-11-27", to: "2026-11-27" },
+      { kind: "resend", from: "2026-08-01", to: "2026-08-01" },
+      { kind: "backfill", from: "2026-06-01", to: "2026-06-02" },
+    ];
+    expect(widenPullWindows(windows, 3, { asOfDay })).toEqual([
+      { kind: "regular", from: "2026-10-27", to: "2026-11-26" },
+      // Nothing after yesterday: the window grows back.
+      { kind: "regular", from: "2026-11-25", to: "2026-11-27" },
+      // A resend or backfill window keeps its first day, so the cursors that read first days do not move.
+      { kind: "resend", from: "2026-08-01", to: "2026-08-03" },
+      { kind: "backfill", from: "2026-06-01", to: "2026-06-03" },
+    ]);
+    for (const window of widenPullWindows(windows, 3, { asOfDay })) expect(dayDiff(window.to, window.from) + 1).toBeGreaterThanOrEqual(3);
+  });
+
+  it("never starts before the oldest day the batch writer accepts, and refuses a size outside 1 to 31", () => {
+    const short: BusinessPullWindow[] = [{ kind: "regular", from: "2026-11-27", to: "2026-11-27" }];
+    expect(widenPullWindows(short, 3, { asOfDay, oldestDay: "2026-11-26" })).toEqual([{ kind: "regular", from: "2026-11-26", to: "2026-11-27" }]);
+    expect(widenPullWindows(short, 1, { asOfDay })).toEqual(short);
+    expect(() => widenPullWindows(short, 0, { asOfDay })).toThrow();
+    expect(() => widenPullWindows(short, 32, { asOfDay })).toThrow();
+    // A real claim: an outage of 33 days ends in a 2-day chunk, which grows back into the chunk before it.
+    const outage = pullWindows({ asOfDay, lastDataDay: addDays(asOfDay, -34), backfillFrom: null, backfillCursor: null });
+    expect(outage.map((window) => [window.from, window.to])).toEqual([["2026-10-25", "2026-11-24"], ["2026-11-25", "2026-11-27"]]);
+    const twoDays = pullWindows({ asOfDay, lastDataDay: addDays(asOfDay, -33), backfillFrom: null, backfillCursor: null });
+    expect(widenPullWindows(twoDays, 3, { asOfDay }).map((window) => [window.from, window.to]))
+      .toEqual([["2026-10-26", "2026-11-25"], ["2026-11-25", "2026-11-27"]]);
   });
 });

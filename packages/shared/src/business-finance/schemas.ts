@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { centsToUnits, normalizeCents } from "../money.js";
 import { adaptyFieldMappingSchema } from "./adapty.js";
+import { BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH, BUSINESS_APPSFLYER_APP_ID_PATTERN, businessSourceNeedsAppId } from "./appsflyer.js";
 import {
   BUSINESS_AREA_CHANNELS, BUSINESS_AREA_RETURN_MEASURES, BUSINESS_AREA_TEMPLATES, BUSINESS_BACKFILL_CHOICES,
   BUSINESS_CASH_SCENARIOS, BUSINESS_CERTAINTIES, BUSINESS_INGEST_LIMITS, BUSINESS_LEDGER_CATEGORIES,
@@ -102,8 +103,27 @@ export const businessSourceCreateSchema = z
     service: z.enum(BUSINESS_SOURCE_SERVICE_KEYS),
     projectId: uuidSchema,
     name: z.string().trim().min(1).max(80).optional(),
+    /**
+     * Fork (finance) AppsFlyer (doc §8.9): the app id (`id` + the App Store number), required for an AppsFlyer source and
+     * refused for every other one; it never changes afterwards (`PATCH /sources` has no such field).
+     */
+    appId: z
+      .string()
+      .trim()
+      .max(BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH)
+      .regex(BUSINESS_APPSFLYER_APP_ID_PATTERN, "Use the app id as AppsFlyer names it: id followed by the App Store number")
+      .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    const needsAppId = businessSourceNeedsAppId(value.service);
+    if (needsAppId && value.appId === undefined) {
+      ctx.addIssue({ code: "custom", path: ["appId"], message: `${value.service} sources need the app id` });
+    }
+    if (!needsAppId && value.appId !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["appId"], message: `${value.service} sources take no app id` });
+    }
+  });
 export type BusinessSourceCreateBody = z.infer<typeof businessSourceCreateSchema>;
 export const businessSourceUpdateSchema = z
   .object({
@@ -504,6 +524,9 @@ export const businessReturnsQuerySchema = z.object({
   areaId: uuidSchema.optional(),
 });
 export type BusinessReturnsQuery = z.infer<typeof businessReturnsQuerySchema>;
+/** Fork (finance) AppsFlyer (doc §8.9): `GET /attribution?month=` (default: the current month of the finance time zone). */
+export const businessAttributionQuerySchema = z.object({ month: businessMonthSchema.optional() }).strict();
+export type BusinessAttributionQuery = z.infer<typeof businessAttributionQuerySchema>;
 export const businessCampaignsQuerySchema = z.object({ sourceId: uuidSchema.optional(), unmapped: z.literal("true").optional() });
 export type BusinessCampaignsQuery = z.infer<typeof businessCampaignsQuerySchema>;
 export const businessCampaignUpdateSchema = z

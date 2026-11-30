@@ -160,7 +160,8 @@
         "device_report_invalid": "Cihazın bildirimi geçersiz.",
         "decision_card_invalid": "Karar kartı oluşturulamadı.",
         "month_not_past": "Ay henüz bitmedi.",
-        "source_name_invalid": "Bu ad yalnız izin verilmeyen işaretlerden oluşuyor. Harf ya da rakam içeren bir ad yaz ya da alanı boş bırak."
+        "source_name_invalid": "Bu ad yalnız izin verilmeyen işaretlerden oluşuyor. Harf ya da rakam içeren bir ad yaz ya da alanı boş bırak.",
+        "source_app_taken": "Bu AppsFlyer uygulaması bu şirkette başka bir kaynakta kullanılıyor."
       }
     },
     "sourceErrors": {
@@ -183,7 +184,8 @@
       "scope_too_broad": "Erişim beklenenden geniş: kullanıcının rolü yalnız okuma olmalı.",
       "account_count": "Anahtar beklenenden farklı sayıda hesap görüyor.",
       "read_failed": "Okuma başarısız oldu.",
-      "key_revoked": "Cihazın gönderme anahtarı iptal edildi; kurulumu yeniden yap."
+      "key_revoked": "Cihazın gönderme anahtarı iptal edildi; kurulumu yeniden yap.",
+      "app_not_found": "AppsFlyer bu uygulama kimliğini anahtarın hesabında bulamadı. Kimliği ve anahtarı kontrol et."
     },
     "kitFailures": {
       "node_missing": "Cihazda Node.js yok.",
@@ -352,7 +354,8 @@
         "app_store_payouts": "Ay kapanışı için mağazanın ödeme raporu.",
         "meta_ads": "Meta reklam harcaması.",
         "google_ads": "Google Ads reklam harcaması.",
-        "tiktok_ads": "TikTok reklam harcaması."
+        "tiktok_ads": "TikTok reklam harcaması.",
+        "appsflyer": "AppsFlyer'ın saydığı kurulum, tıklama, gösterim ve maliyet; kâr-zarara girmez."
       },
       "monthEntries_one": "Bu dönemde {{entries}} kayıt var.",
       "monthEntries_other": "Bu dönemde {{entries}} kayıt var.",
@@ -414,10 +417,11 @@
     },
     "add": {
       "title": "Kaynak ekle",
-      "text": "Her uygulamanın Adapty ve Apple Ads kaynağı ayrıdır; her kaynağın kendi anahtarı olur.",
+      "text": "Her uygulamanın Adapty ve Apple Ads kaynağı ayrıdır; her kaynağın kendi anahtarı olur. Yalnız AppsFlyer kaynakları tek bir Finans anahtarını paylaşabilir.",
       "service": "Kaynak",
       "adapty": { "title": "Adapty", "text": "Gelir ve aboneler · Paperclip çeker · anahtar girişi" },
       "apple_ads": { "title": "Apple Ads", "text": "Reklam harcaması · cihaz gönderir · cihazda kurulum" },
+      "appsflyer": { "title": "AppsFlyer", "text": "Kurulum ve tıklama sayıları · Paperclip çeker · anahtar girişi · kâr-zarara girmez" },
       "product": "Ürün",
       "productNone": "Ürün seç",
       "productTaken": "{{name}} (zaten ekli)",

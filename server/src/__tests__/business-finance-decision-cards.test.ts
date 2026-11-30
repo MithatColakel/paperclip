@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { and, eq, like, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   activityLog,
   agents,
@@ -26,6 +26,7 @@ import {
 } from "@paperclipai/db";
 import { ISSUE_ORIGIN_KINDS, type BusinessBudgetRequestCreated, type BusinessCardOpenedResult, type BusinessDecisionMoneyBlock } from "@paperclipai/shared";
 import { errorHandler } from "../middleware/index.js";
+import { logger } from "../middleware/logger.js";
 import { businessFinanceCardRoutes } from "../routes/business-finance-cards.js";
 import { issueRoutes } from "../routes/issues.js";
 import { settleBusinessDecisionLinks } from "../services/business-finance/decision-cards.js";
@@ -915,6 +916,20 @@ describeEmbeddedPostgres("finance decision cards (routes + postgres)", () => {
     });
     const [apple] = await db.select().from(businessDataSources).where(eq(businessDataSources.id, source.appleA));
     expect(apple).toMatchObject({ connectionStatus: "not_connected" });
+
+    // Fork (finance) AppsFlyer (§8.9): its source needs the app id only the owner types, so "Kurulumu başlat" counts the
+    // answer and creates no source; the owner adds it in Kaynaklar.
+    const appsflyerRes = await post(actors.reader, "/connection-requests", { service: "appsflyer", projectId: project.b });
+    expect(appsflyerRes.status, JSON.stringify(appsflyerRes.body)).toBe(201);
+    const appsflyerCard = appsflyerRes.body as BusinessCardOpenedResult;
+    const warn = vi.spyOn(logger, "warn");
+    expect((await accept(appsflyerCard)).status).toBe(200);
+    // No source create is tried (it could only fail without the app id), so nothing is logged as a failure.
+    expect(warn.mock.calls.filter((args) => args.includes("finance connection approval could not create its source"))).toEqual([]);
+    warn.mockRestore();
+    expect(await linkOf(appsflyerCard.link.id)).toMatchObject({ state: "approved", sourceId: null, requestedService: "appsflyer" });
+    expect(await db.select().from(businessDataSources).where(and(eq(businessDataSources.companyId, company.a), eq(businessDataSources.service, "appsflyer"))))
+      .toEqual([]);
   });
 
   // ---------------------------------------------------------------------------

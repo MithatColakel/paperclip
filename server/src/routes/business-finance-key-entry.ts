@@ -6,7 +6,8 @@
  *   POST /companies/:companyId/business-finance/sources/:sourceId/connect         owner: save a key or pick a vault
  *                                                                               secret (secret-sensitive route)
  *   POST /companies/:companyId/business-finance/sources/:sourceId/test            owner: "Dene" (secret-sensitive; 5
- *                                                                               per minute per source)
+ *                                                                               per minute per source, 1 for an
+ *                                                                               AppsFlyer source, doc §8.9)
  *   POST /companies/:companyId/business-finance/sources/:sourceId/activate        owner: "Geçmişi doldur" (needs an active
  *                                                                               key and a passing "Dene" of its current
  *                                                                               version)
@@ -24,6 +25,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import type { Db } from "@paperclipai/db";
 import {
+  BUSINESS_APPSFLYER_TESTS_PER_MINUTE,
   businessFinanceEmptyBodySchema,
   businessSourceActivateSchema,
   businessSourceConnectSchema,
@@ -69,6 +71,8 @@ export interface BusinessFinanceKeyEntryRoutesOptions {
   adaptySpacer?: AdaptyRequestSpacer;
   /** The in-memory "Dene" limit; one per router (one per process in production). */
   testLimiter?: BusinessSourceTestLimiter;
+  /** Fork (finance) AppsFlyer (doc §8.9): its own limit, one test a minute per source (its one-day report's bucket). */
+  appsflyerTestLimiter?: BusinessSourceTestLimiter;
 }
 
 /** Every finance response, errors included, is private and never cached (§6.1). */
@@ -81,6 +85,7 @@ export function businessFinanceKeyEntryRoutes(db: Db, options: BusinessFinanceKe
   const router = Router();
   const now = options.now ?? (() => new Date());
   const testLimiter = options.testLimiter ?? createBusinessSourceTestLimiter();
+  const appsflyerTestLimiter = options.appsflyerTestLimiter ?? createBusinessSourceTestLimiter(BUSINESS_APPSFLYER_TESTS_PER_MINUTE);
 
   // Phase-2 integration, decision 1: money fields ("Dene" amounts) leave canonical whatever the mount order (§3.1).
   router.use("/companies/:companyId/business-finance/sources/:sourceId", noStore, businessFinanceMoneyResponses);
@@ -98,7 +103,7 @@ export function businessFinanceKeyEntryRoutes(db: Db, options: BusinessFinanceKe
     if (source.mode !== "server_pull") {
       throw financeError("source_wrong_mode", "Kasadan anahtar yalnız Paperclip'in kendisinin çektiği kaynaklara seçilir", { mode: source.mode });
     }
-    const body: BusinessSecretOptionsResponse = { options: await listBusinessSecretOptions(db, companyId, source.id) };
+    const body: BusinessSecretOptionsResponse = { options: await listBusinessSecretOptions(db, companyId, source.id, source.service) };
     res.json(body);
   });
 
@@ -119,11 +124,12 @@ export function businessFinanceKeyEntryRoutes(db: Db, options: BusinessFinanceKe
     businessFinanceEmptyBodySchema.parse(req.body ?? {});
     const at = now();
     const source = await loadTestableSource(db, companyId, sourceId);
-    const allowed = testLimiter.take(source.id, at);
+    const appsflyer = source.service === "appsflyer";
+    const allowed = (appsflyer ? appsflyerTestLimiter : testLimiter).take(source.id, at);
     if (!allowed.ok) {
       res.setHeader("Retry-After", String(allowed.retryAfterSeconds));
       // No `code`: the UI shows its own "too many tries" text for a bare 429 (a source code would blame the provider).
-      throw new HttpError(429, "Bir dakikada en çok 5 deneme yapılabilir; biraz bekleyip yeniden deneyin", {
+      throw new HttpError(429, `Bir dakikada en çok ${appsflyer ? BUSINESS_APPSFLYER_TESTS_PER_MINUTE : 5} deneme yapılabilir; biraz bekleyip yeniden deneyin`, {
         retryAfterSeconds: allowed.retryAfterSeconds,
       });
     }

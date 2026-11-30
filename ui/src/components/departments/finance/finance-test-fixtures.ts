@@ -72,6 +72,8 @@ export function sourceView(base: SourceBase, overrides: Partial<BusinessSourceVi
     reminders: [],
     openSetupId: null,
     openConnectionRequest: null,
+    // Fork (finance) AppsFlyer (§8.9): only an AppsFlyer source names its app.
+    providerApp: null,
     ...base,
     ...overrides,
   };

@@ -2,7 +2,8 @@
  * Fork (finance): the owner's actions on an existing source (doc/business-finance.md §6.2.5, §7.3, §7.5, §8.6):
  *
  * - key entry ("Anahtar girişi") for server-pull sources: `connectBusinessSource` (save a key or pick a vault secret),
- *   `testBusinessSource` ("Dene", a small Adapty read of yesterday; a pass stores the vault version it read) and
+ *   `testBusinessSource` ("Dene", a small Adapty read of yesterday, or for AppsFlyer the app list and yesterday's UTC
+ *   report, doc §8.9; a pass stores the vault version it read) and
  *   `activateBusinessSource` ("Geçmişi doldur", only while the designated key is active, bound to this source alone,
  *   and after a passing "Dene" of its current version);
  * - `requestBusinessSourcePull` ("Şimdi çek") and `disconnectBusinessSource` ("Bağlantıyı kes", server pull or device);
@@ -21,6 +22,7 @@ import { and, eq } from "drizzle-orm";
 import { withAccountHomeSecretMutationLock } from "@paperclipai/adapter-codex-local/server";
 import { businessDataSources, companySecrets, type Db } from "@paperclipai/db";
 import {
+  BUSINESS_APPSFLYER_REPORT_TIME_ZONE,
   asOfDay,
   businessAddMonths,
   businessMonthFirstDay,
@@ -32,6 +34,7 @@ import {
   type BusinessSourceConnectBody,
   type BusinessSourceTestResult,
 } from "@paperclipai/shared";
+import { safeErrorCodes } from "../../db-errors.js";
 import { HttpError } from "../../errors.js";
 import { logger } from "../../middleware/logger.js";
 import { logActivity, publishActivity, type ActivityPublication } from "../activity-log.js";
@@ -39,6 +42,7 @@ import { executeIssuePostCommitActions, type IssuePostCommitAction } from "../is
 import { financeError, type BusinessFinanceSettingsRow } from "./access.js";
 import { disconnectDevicePushSource } from "./device-setup.js";
 import { readAdaptyDayTotals, type AdaptyRequestSpacer } from "./providers/adapty.js";
+import { AppsflyerShapeError, readAppsflyerTest } from "./providers/appsflyer.js";
 import { notifyBusinessPullSchedule } from "./pull-notifications.js";
 import {
   BUSINESS_SOURCE_ERROR_MESSAGES,
@@ -55,6 +59,7 @@ import {
   type BusinessSourceKeySaveMode,
 } from "./source-credentials.js";
 import {
+  cleanBusinessSourceName,
   financeTimeZone,
   loadBusinessSource,
   type BusinessDataSourceRow,
@@ -201,14 +206,17 @@ export function createBusinessSourceTestLimiter(limit = BUSINESS_SOURCE_TESTS_PE
 }
 export type BusinessSourceTestLimiter = ReturnType<typeof createBusinessSourceTestLimiter>;
 
+/** Services with a "Dene" read: Adapty (§8.8.7) and, since 2026-11-30, AppsFlyer (doc §8.9). */
+const TESTABLE_SERVICES: ReadonlySet<string> = new Set(["adapty", "appsflyer"]);
+
 /**
- * The source "Dene" may run on (checked before the limit counts the attempt): a server-pull Adapty source (the only
- * provider with a test read in phase 1a; 409 `source_wrong_mode` otherwise) with a saved key (409 `secret_missing`).
+ * The source "Dene" may run on (checked before the limit counts the attempt): a server-pull Adapty or AppsFlyer source
+ * (409 `source_wrong_mode` otherwise) with a saved key (409 `secret_missing`).
  */
 export async function loadTestableSource(executor: FinanceDbExecutor, companyId: string, sourceId: string): Promise<BusinessDataSourceRow> {
   const source = await loadBusinessSource(executor, companyId, sourceId);
   assertServerPull(source);
-  if (source.service !== "adapty") wrongMode(source, "Bu kaynak için deneme okuması yok");
+  if (!TESTABLE_SERVICES.has(source.service)) wrongMode(source, "Bu kaynak için deneme okuması yok");
   if (!source.secretId) throw financeError("secret_missing", "Önce bir anahtar kaydedin");
   return source;
 }
@@ -254,6 +262,7 @@ async function runTestRead(
 ): Promise<BusinessSourceTestResult> {
   const key = await resolveBusinessSourceKey(db, source, { actorType: "user", userId: input.userId });
   if (!key.ok) return { ok: false, code: key.code, message: BUSINESS_SOURCE_ERROR_MESSAGES[key.code] };
+  if (source.service === "appsflyer") return runAppsflyerTestRead(source, key.value, input);
   try {
     const totals = await readAdaptyDayTotals({
       apiKey: key.value,
@@ -276,6 +285,62 @@ async function runTestRead(
     logger.warn({ sourceId: source.id, code: failure.code, err: error instanceof Error ? error.name : "unknown" }, "Finance source test hit an unexpected error");
     return { ok: false, code: failure.code, message: failure.message };
   }
+}
+
+/**
+ * Fork (finance) AppsFlyer (doc §8.9): "Dene" is the first real contact with AppsFlyer. It reads the account's app list
+ * (the typed id must be in it, else `app_not_found`) and yesterday's UTC report (one day: the per-minute bucket, so the
+ * pull's daily quota stays untouched), and answers the app's name and currency with the day's counts and cost. An answer
+ * of an unexpected shape names only the CSV header or app-list field names it saw (`seen`), never a value or a URL; the
+ * server log carries the source id and the code only.
+ */
+async function runAppsflyerTestRead(
+  source: BusinessDataSourceRow,
+  apiKey: string,
+  input: { now: Date; fetcher?: BusinessPullFetcher },
+): Promise<BusinessSourceTestResult> {
+  try {
+    if (!source.providerAppId) throw new BusinessPullError(businessPullFailure("bad_request"));
+    const read = await readAppsflyerTest({
+      apiKey,
+      appId: source.providerAppId,
+      day: asOfDay(input.now, BUSINESS_APPSFLYER_REPORT_TIME_ZONE),
+      fetcher: input.fetcher,
+      now: () => input.now,
+      sourceId: source.id,
+    });
+    return {
+      ok: true,
+      kind: "attribution",
+      day: read.day,
+      appId: read.app.id,
+      appName: read.app.name ? cleanBusinessSourceName(read.app.name) || null : null,
+      currency: read.app.currency,
+      installs: read.installs,
+      clicks: read.clicks,
+      impressions: read.impressions,
+      costCents: read.costCents,
+    };
+  } catch (error) {
+    if (error instanceof AppsflyerShapeError) {
+      logger.warn({ sourceId: source.id, code: error.failure.code, part: error.seen.part }, "AppsFlyer test read had an unexpected shape");
+      return { ok: false, code: error.failure.code, message: error.failure.message, seen: error.seen };
+    }
+    if (error instanceof BusinessPullError) return { ok: false, code: error.failure.code, message: error.failure.message };
+    // Codes only (never the token, the redirect URL or a figure): the safe-code rule of `db-errors.ts`.
+    const failure = businessPullFailure("provider_unavailable");
+    logger.warn({ sourceId: source.id, code: failure.code, ...safeErrorCodes(error) }, "AppsFlyer test read hit an unexpected error");
+    return { ok: false, code: failure.code, message: failure.message };
+  }
+}
+
+/**
+ * The app an AppsFlyer "Dene" read, kept on the source for its card (`scope_proof`, a check's normalized result like a
+ * device's; no value of the token, no figure): the app's name and currency and when they were read.
+ */
+function appsflyerProofOf(result: BusinessSourceTestResult, now: Date): Record<string, unknown> | null {
+  if (!result.ok || result.kind !== "attribution") return null;
+  return { kind: "appsflyer_app", appName: result.appName, currency: result.currency, checkedAt: now.toISOString() };
 }
 
 /**
@@ -313,10 +378,16 @@ export async function testBusinessSource(
       && (await secretVersionOf(tx, companyId, locked.secretId)) === versionBefore
       ? versionBefore
       : null;
+    // AppsFlyer (doc §8.9): the app the test read shows on the card, whatever happened to the key meanwhile.
+    const proof = appsflyerProofOf(result, now);
+    if (proof && !(result.ok && testedVersion !== null)) {
+      current = await updateSource(tx, companyId, source.id, { scopeProof: proof, updatedAt: now });
+    }
     if (result.ok && testedVersion !== null) {
       const reconnect = locked.connectionStatus === "error";
       if (reconnect) await notifyBusinessPullSchedule(tx);
       current = await updateSource(tx, companyId, source.id, {
+        ...(proof ? { scopeProof: proof } : {}),
         lastTestOkAt: now,
         lastTestSecretVersion: testedVersion,
         ...(reconnect
@@ -380,11 +451,13 @@ export async function activateBusinessSource(
   input: { companyId: string; sourceId: string; userId: string; settings: SettingsZone; backfill: BusinessBackfillChoice; now: Date },
 ): Promise<BusinessDataSourceRow> {
   const { companyId, sourceId, userId, now } = input;
-  const backfillFrom = backfillFromChoice(input.backfill, asOfDay(now, financeTimeZone(input.settings)));
   const publications: ActivityPublication[] = [];
   const row = await db.transaction(async (tx) => {
     const source = await loadBusinessSource(tx, companyId, sourceId, { forUpdate: true });
     assertServerPull(source);
+    // AppsFlyer (doc §8.9): its days are UTC days, so the range starts from the pull's own yesterday.
+    const zone = source.service === "appsflyer" ? BUSINESS_APPSFLYER_REPORT_TIME_ZONE : financeTimeZone(input.settings);
+    const backfillFrom = backfillFromChoice(input.backfill, asOfDay(now, zone));
     const secret = await designatedSecretOf(tx, companyId, source.secretId);
     if (source.secretId !== null && (!secret || secret.status === "deleted" || secret.deletedAt !== null)) {
       throw financeError("secret_missing", "Kaynağın anahtarı kasada bulunamadı; anahtarı yeniden girin ya da kasadan bir kayıt seçin", {
@@ -399,7 +472,7 @@ export async function activateBusinessSource(
       );
     }
     const bindingProblem = secret && source.secretId
-      ? await designatedSecretBindingProblem(tx, { companyId, sourceId, secretId: source.secretId })
+      ? await designatedSecretBindingProblem(tx, { companyId, sourceId, secretId: source.secretId, service: source.service })
       : null;
     if (bindingProblem === "secret_shared") {
       throw financeError(

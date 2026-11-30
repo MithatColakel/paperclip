@@ -43,6 +43,7 @@ import {
   businessMonthFirstDay,
   businessMonthLastDay,
   businessMonthOfDay,
+  businessSourceCarriesMoney,
   businessSourceProvision,
   centsToUnits,
   compareCents,
@@ -281,8 +282,9 @@ async function loadSourceChecks(
   month: BusinessMonth,
   clock: MonthCloseClock,
 ): Promise<{ sources: BusinessMonthCloseChecklist["sources"]; payouts: Array<{ id: string; name: string; projectId: string | null }> }> {
+  // Fork (finance) AppsFlyer (doc §8.9): only sources that carry money; an attribution source never holds up a close.
   const rows = (await listBusinessSources(executor, context.companyId))
-    .filter((row) => (row.mode === "server_pull" || row.mode === "device_push") && businessSourceProvision(row.service as BusinessSourceService) !== null);
+    .filter((row) => (row.mode === "server_pull" || row.mode === "device_push") && businessSourceCarriesMoney(row.service as BusinessSourceService));
   if (rows.length === 0) return { sources: [], payouts: [] };
   // The source cards' coverage carries the outage days not read again yet (one copy of that rule, `source-views.ts`).
   const views = await buildSourceViews(executor, context.companyId, rows, { settings: context.settings, month, now: context.now });

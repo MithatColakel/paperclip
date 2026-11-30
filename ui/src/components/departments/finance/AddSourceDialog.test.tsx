@@ -49,12 +49,12 @@ async function waitFor(assertion: () => void) {
   throw lastError;
 }
 
-async function renderDialog() {
+async function renderDialog(initialService: "adapty" | "appsflyer" = "adapty") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <AddSourceDialog open onOpenChange={() => undefined} companyId="company-1" sources={[]} initialService="adapty" onCreated={() => undefined} />
+        <AddSourceDialog open onOpenChange={() => undefined} companyId="company-1" sources={[]} initialService={initialService} onCreated={() => undefined} />
       </QueryClientProvider>,
     );
   });
@@ -122,5 +122,41 @@ describe("Finans › Kaynak ekle", () => {
     await act(async () => buttonIn(dialog, "Ekle ve bağla")!.click());
     await waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toBe("Bu ürün için bu kaynak zaten var."));
     expect(dialog.querySelector("input")?.hasAttribute("aria-invalid")).toBe(false);
+  });
+
+  // Fork (finance) AppsFlyer (doc §8.9): the app id is typed when the source is added and never changes.
+  it("takes an AppsFlyer source's app id, checks its form at once and says a taken app at the field", async () => {
+    financeApi.createSource.mockRejectedValue(
+      new ApiError("Taken", 409, { error: "Taken", code: "source_app_taken", details: { field: "appId" } }),
+    );
+    const dialog = await renderDialog("appsflyer");
+    const field = dialog.querySelector<HTMLElement>("[data-finance-app-id]")!;
+    expect(field.textContent).toContain("AppsFlyer uygulama kimliği");
+    expect(field.textContent).toContain("Kaynak eklenince değiştirilemez");
+    const appId = field.querySelector<HTMLInputElement>("input")!;
+    await act(async () => setValue(dialog.querySelector("select")!, "project-a", "change"));
+    // Without an id, or with one of another form, the source cannot be added.
+    expect(buttonIn(dialog, "Ekle ve bağla")!.disabled).toBe(true);
+    await act(async () => setValue(appId, "1234567890", "input"));
+    expect(appId.getAttribute("aria-invalid")).toBe("true");
+    expect(field.querySelector('[role="alert"]')?.textContent).toBe("Kimlik id ile başlar, ardından yalnız rakam gelir (örnek: id1234567890).");
+    expect(buttonIn(dialog, "Ekle ve bağla")!.disabled).toBe(true);
+    await act(async () => setValue(appId, " id1234567890 ", "input"));
+    expect(appId.hasAttribute("aria-invalid")).toBe(false);
+    await act(async () => buttonIn(dialog, "Ekle ve bağla")!.click());
+    await waitFor(() =>
+      expect(financeApi.createSource).toHaveBeenCalledWith("company-1", { service: "appsflyer", projectId: "project-a", appId: "id1234567890" }));
+    await waitFor(() => expect(field.querySelector('[role="alert"]')?.textContent).toBe(
+      "Bu AppsFlyer uygulaması bu şirkette başka bir kaynakta kullanılıyor.",
+    ));
+    // Said once, at the field.
+    expect(dialog.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(appId.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("asks no app id for the other services", async () => {
+    const dialog = await renderDialog("adapty");
+    expect(dialog.querySelector("[data-finance-app-id]")).toBeNull();
+    expect(dialog.textContent).toContain("AppsFlyer");
   });
 });

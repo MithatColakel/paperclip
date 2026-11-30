@@ -223,6 +223,8 @@ describe("finance HTTP privacy", () => {
       "/api/companies/company/business-finance/device/status",
       "/api/companies/company/business-finance/device-setups/setup/report",
       "/api/companies/company/business-finance/unknown/path",
+      // Fork (finance) AppsFlyer (§8.9): what AppsFlyer counted carries campaign names and costs.
+      "/api/companies/company/business-finance/attribution?month=2026-11",
       "/api/me/business-finance",
       "/api/me/business-finance/summary?month=2026-11",
       "/API/COMPANIES/company/BUSINESS-FINANCE/entries",

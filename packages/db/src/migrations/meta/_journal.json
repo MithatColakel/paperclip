@@ -2717,6 +2717,13 @@
       "when": 1795900771355,
       "tag": "0389_low_triton",
       "breakpoints": true
+    },
+    {
+      "idx": 390,
+      "version": "7",
+      "when": 1796031166839,
+      "tag": "0390_fluffy_mac_gargan",
+      "breakpoints": true
     }
   ]
 }
