@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
-import type { RoadmapItemSummary } from "@paperclipai/shared";
+import { releaseRollout, type RoadmapItemSummary } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -80,6 +80,25 @@ export function ReleaseFlowSteps({ item }: { item: Pick<RoadmapItemSummary, "kin
         );
       })}
     </ol>
+  );
+}
+
+/**
+ * Fork (release-work), owner 2026-11-30: how far a release has rolled out over its fleet ("45/45 sunucuda"), from
+ * `metadata.rollout`, which the agent that rolls it out keeps (NodeOps for VPN-Node). Nothing when none is stored.
+ */
+export function ReleaseRolloutLine({ item }: { item: Pick<RoadmapItemSummary, "kind" | "metadata"> }) {
+  const { t } = useForkTranslation();
+  const rollout = item.kind === "release" ? releaseRollout(item.metadata) : null;
+  if (!rollout) return null;
+  return (
+    <span className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="release-rollout">
+      <span className="sr-only">{`${t("roadmap.work.rolloutLabel")}: `}</span>
+      <DoneBar done={rollout.done} total={rollout.total} />
+      <span className={rollout.done === rollout.total ? "text-foreground" : undefined}>
+        {t("roadmap.work.rollout", { done: rollout.done, total: rollout.total })}
+      </span>
+    </span>
   );
 }
 
@@ -273,6 +292,7 @@ export function RoadmapPlanRow({ item, showRoom, shortName = false, rowLabel = n
             {rowLabel ? <span>{rowLabel}</span> : null}
           </p>
           {how.length > 0 ? <p className="text-xs leading-relaxed text-muted-foreground">{how.join(" ")}</p> : null}
+          <ReleaseRolloutLine item={item} />
         </div>
         <div className="shrink-0">
           <TaskNumbers item={item} />

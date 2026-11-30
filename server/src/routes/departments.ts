@@ -325,6 +325,17 @@ export interface DepartmentRoutesOptions {
   heartbeat?: Pick<ReturnType<typeof heartbeatService>, "wakeup">;
 }
 
+/**
+ * Fork (release-work), 2026-11-30: a release day filled in by hand (`releasedOn`) is a person's correction of history;
+ * agents mark a release released on the day it ships. 403 `release_day_person_only` for any other actor.
+ */
+function assertReleaseDayByPerson(req: Request): void {
+  if ((req.body as { releasedOn?: unknown } | undefined)?.releasedOn === undefined) return;
+  if (req.actor.type !== "board") {
+    throw forbidden("Only a person sets a release day", { code: "release_day_person_only" });
+  }
+}
+
 export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) {
   const router = Router();
   const depts = departmentService(db);
@@ -1015,6 +1026,7 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
 
   router.post("/companies/:companyId/roadmap-items", validate(createRoadmapItemSchema), async (req, res) => {
     const companyId = companyParam(req);
+    assertReleaseDayByPerson(req);
     const row = await roadmap.create(companyId, req.body, actorRefs(req));
     await audit(req, companyId, "roadmap_item.created", "roadmap_item", row.id, {
       kind: row.kind,
@@ -1051,6 +1063,7 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
 
   router.patch("/roadmap-items/:id", validate(updateRoadmapItemSchema), async (req, res) => {
     const row = await accessibleRow(req, roadmap.getRow(idParam(req, "Roadmap item not found")), "Roadmap item not found");
+    assertReleaseDayByPerson(req);
     const updated = await roadmap.update(row, req.body);
     await audit(req, row.companyId, "roadmap_item.updated", "roadmap_item", row.id, {
       ...req.body,

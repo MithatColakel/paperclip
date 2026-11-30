@@ -472,6 +472,29 @@ describe("Roadmap", () => {
     expect(filtered.textContent).not.toContain("Tech room");
   });
 
+  it("shows how far a server release has rolled out (2026-11-30)", async () => {
+    roadmapApi.list.mockResolvedValue({
+      ...roadmap,
+      items: roadmap.items.map((item) =>
+        item.id === "r1" ? { ...item, metadata: { platform: "server", rollout: { done: 32, total: 45, checkedAt: "2026-11-24T03:24:00.000Z" } } } : item,
+      ),
+    });
+    await renderPage();
+    const section = await (async () => {
+      let found: Element | null = null;
+      await waitFor(() => {
+        found = container.querySelector('section[aria-labelledby="roadmap-releases"]');
+        expect(found).not.toBeNull();
+      });
+      return found! as Element;
+    })();
+    const rows = [...section.querySelectorAll('[data-testid="roadmap-plan-row"]')];
+    const server = rows.find((row) => row.getAttribute("data-plan-id") === "r1")!;
+    expect(server.querySelector('[data-testid="release-rollout"]')?.textContent).toBe("Rollout: on 32/45 servers");
+    // A release with no rollout stored shows none.
+    expect(rows.filter((row) => row.querySelector('[data-testid="release-rollout"]'))).toHaveLength(1);
+  });
+
   it("puts an open task into a release with one click, undoes it and shows a refusal under the task (B5)", async () => {
     const task = (id: string, title: string, priority: string) => ({
       id,

@@ -202,6 +202,8 @@ export const RELEASE_NOTE_ERROR_CODES = [
   "release_note_approve_requires_person",
   "release_note_approve_forbidden",
   "release_note_remove_requires_person",
+  // Fork (release-work), 2026-11-30: a web, backend, server or panel release has no store text.
+  "release_note_no_store",
   "checklist_step_not_found",
 ] as const;
 export type ReleaseNoteErrorCode = (typeof RELEASE_NOTE_ERROR_CODES)[number];

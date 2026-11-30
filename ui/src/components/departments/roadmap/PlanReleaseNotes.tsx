@@ -31,6 +31,7 @@ import {
   type LinkableIdentifiers,
   type NoteEditBase,
 } from "./release-notes-model";
+import { hasStoreReview, planPlatform } from "./roadmap-status";
 
 const cardClassName = "flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:p-5";
 /** Store texts link no tasks. */
@@ -760,7 +761,8 @@ export function PlanReleaseNotes({ item }: { item: RoadmapItemDetail }) {
   return (
     <div className="flex flex-col gap-4">
       <InternalNoteCard item={item} notes={query.data} identifiers={identifiers} />
-      <StoreNotesCard item={item} notes={query.data} />
+      {/* Fork (release-work), 2026-11-30: a web, backend, server or panel release never goes to a store. */}
+      {hasStoreReview(planPlatform(item)) ? <StoreNotesCard item={item} notes={query.data} /> : null}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   RELEASE_PLATFORMS,
   RELEASE_STATUSES,
   ROADMAP_TERMINAL_STATUSES,
+  releaseUsesStore,
   type PerformanceSummary,
   type ReleasePlatform,
   type ReleaseStatus,
@@ -81,8 +82,6 @@ export function statusOrder(kind: RoadmapItemKind): readonly RoadmapItemStatus[]
   return kind === "release" ? RELEASE_STATUSES : CAMPAIGN_STATUSES;
 }
 
-/** Platforms whose releases never wait for a store review. */
-const NO_STORE_PLATFORMS: readonly ReleasePlatform[] = ["web", "backend", "server", "panel"];
 
 /** The release platform stored on the plan when it was created; null when there is none. */
 export function planPlatform(item: { kind: RoadmapItemKind; metadata: Record<string, unknown> | null }): ReleasePlatform | null {
@@ -98,7 +97,8 @@ export function planPlatform(item: { kind: RoadmapItemKind; metadata: Record<str
  * product whose platform could not be guessed may still be a store app.
  */
 export function hasStoreReview(platform: string | null | undefined): boolean {
-  return !platform || !(NO_STORE_PLATFORMS as readonly string[]).includes(platform);
+  // Fork (release-work), 2026-11-30: the server applies the same rule (`releaseUsesStore` in @paperclipai/shared).
+  return releaseUsesStore(platform);
 }
 
 export function isTerminalStatus(status: string): boolean {

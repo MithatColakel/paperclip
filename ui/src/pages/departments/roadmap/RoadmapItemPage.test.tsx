@@ -598,6 +598,24 @@ describe("RoadmapItemPage", () => {
     await waitFor(() => expect(roadmapApi.update).toHaveBeenCalledWith(ITEM_ID, { status: "released" }));
   });
 
+  it("shows a server release's rollout and writes no store text for it (2026-11-30)", async () => {
+    roadmapApi.get.mockResolvedValue(
+      detail({ status: "in_progress", metadata: { platform: "server", rollout: { done: 32, total: 45, checkedAt: "2026-11-24T03:24:00.000Z" } } }),
+    );
+    releasesApi.notes.mockResolvedValue(releaseNotes());
+    await renderPage(`/TES/roadmap/${ITEM_ID}?tab=release-notes`);
+    await waitFor(() => expect(container.textContent).toContain("Internal release note"));
+    expect(container.querySelector('[data-testid="release-rollout-rail"]')?.textContent).toContain("Rolled out on 32 / 45 servers");
+    expect(container.textContent).not.toContain("Store “What's New” texts");
+  });
+
+  it("keeps the store texts for an app release", async () => {
+    releasesApi.notes.mockResolvedValue(releaseNotes());
+    await renderPage(`/TES/roadmap/${ITEM_ID}?tab=release-notes`);
+    await waitFor(() => expect(container.textContent).toContain("Store “What's New” texts"));
+    expect(container.querySelector('[data-testid="release-rollout-rail"]')).toBeNull();
+  });
+
   it("reopens a released plan one stage back", async () => {
     roadmapApi.get.mockResolvedValue(detail({ status: "released", completedAt: "2026-11-25T10:00:00.000Z" }));
     await renderPage();

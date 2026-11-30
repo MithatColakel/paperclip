@@ -402,6 +402,8 @@
       "rail": {
         "overview": "Durum özeti",
         "tasksDone": "{{done}} / {{total}} iş bitti",
+        "rollout": "{{done}} / {{total}} sunucuya dağıtıldı",
+        "rolloutChecked": "Sayım: {{date}}",
         "openTasks_one": "{{count}} açık iş",
         "openTasks_other": "{{count}} açık iş",
         "pendingDecisions_one": "{{count}} karar bekliyor",
@@ -528,6 +530,7 @@
         "release_note_approve_requires_person": "Mağaza metnini bir kişi onaylar; ajanlar yalnız taslak yazar.",
         "release_note_approve_forbidden": "Bu metni sürümün odasının karar verenleri ya da şirket sahipleri onaylar.",
         "release_note_remove_requires_person": "Mağaza metnini bir kişi kaldırır; ajanlar yalnız metni değiştirebilir.",
+        "release_note_no_store": "Bu sürüm mağazaya gitmiyor; mağaza metni yazılmaz.",
         "checklist_step_not_found": "Bu adım listede yok.",
         "generic": "Kaydedilemedi: {{message}}"
       }
@@ -611,6 +614,8 @@
       "title": "Sürümler",
       "text": "Her sürümün akışı, işleri ve neyin beklediği.",
       "tasks": "İşler",
+      "rollout": "{{done}}/{{total}} sunucuda",
+      "rolloutLabel": "Dağıtım",
       "dates": "Tarih",
       "noTasks": "Henüz iş yok",
       "done_one": "{{count}} bitti",

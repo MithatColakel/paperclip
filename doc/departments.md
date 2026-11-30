@@ -615,6 +615,29 @@ use.
    characters, 500 for Android); a decider of the release's room or a company owner
    approves it, and an edit sets it back to draft.
 6. **Version history.** After release the notes stay as the product's version history.
+7. **Server, backend, panel and web products (owner, 2026-11-30).** Every product of
+   a company sits on the roadmap, not only the store apps; VPNProjects has
+   "VPN-Node" (node software, one release per git tag: "VPN-Node 3.1.7") and
+   "Control Center" (the panel, one release per F-step: "Control Center F4"). A web,
+   backend, server or panel release never passes a store (`RELEASE_NO_STORE_PLATFORMS`,
+   `releaseUsesStore` in `packages/shared/src/departments.ts`): `in_review` is refused
+   (422 `release_no_store_review`, on create and on change), it has no store text (422
+   `release_note_no_store`) and its page shows no store card. The platform is stored
+   on every new release, also when the caller brings its own checklist.
+8. **Rollout.** `metadata.rollout` `{ done, total, checkedAt?, source? }` (done ≤ total;
+   null clears it) is how far a release has rolled out over its fleet. The agent that
+   rolls it out keeps it after each stage from its own read (NodeOps for VPN-Node);
+   the roadmap row and the release page show "32/45 sunucuda".
+9. **Release day filled in by hand.** `releasedOn` (YYYY-MM-DD) on create or change sets
+   the day a released release went out (stored at noon UTC). Board users only (403
+   `release_day_person_only` for agents); 422 `release_day_needs_released`,
+   `release_day_invalid`, `release_day_in_future`. Agents mark a release released on
+   the day it ships.
+
+Who keeps these up to date in VPNProjects (owner, 2026-11-30): Project Manager puts
+every development task into a release of its product; NodeOps keeps the VPN-Node
+rollout count and marks a version released at 45/45; PanelEngineer marks a panel step
+released after its production deploy (rules in their role texts).
 
 To move existing work that only waited for a release task, use
 `scripts/fork/release-from-blocked.mjs`. It reads everything live, prints what it

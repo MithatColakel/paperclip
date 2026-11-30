@@ -64,3 +64,13 @@ PATCH /api/issues/{issueId}
 | POST | `/api/companies/{companyId}/release-labels/sync` | Board only. Puts every release's label back on exactly the release's tasks. |
 
 Other refusals: `wait_reason_needs_blocker` (a `task` wait without `blockedByIssueIds`), `wait_person_not_member` (`waitingOnUserId` is not an active member of the company).
+
+## Releases of servers, panels and other products
+
+Every product has releases, not only the store apps: a node or server version ("VPN-Node 3.1.8", platform `server`), a panel step ("Control Center F4", platform `panel`), a backend version (`backend`), a web site (`web`).
+
+- Create one: `POST /api/companies/{companyId}/roadmap-items` `{ "kind": "release", "projectId": "<product id>", "title": "VPN-Node 3.1.8", "label": "3.1.8", "status": "planned", "metadata": { "platform": "server" } }`.
+- Move it on: `PATCH /api/roadmap-items/{id}` `{ "status": "in_progress" | "testing" | "ready" | "released" | "cancelled" }`. A web, backend, server or panel release never takes `in_review` (that is App Review): 422 `release_no_store_review`. It has no store "What's New" text: 422 `release_note_no_store`.
+- Rollout over a fleet: after each stage, from your own read (never an estimate), `PATCH /api/roadmap-items/{id}` `{ "metadata": { "rollout": { "done": 12, "total": 45, "checkedAt": "<ISO time of the read>" } } }`. `metadata` is merged, so the platform stays; `done` cannot be more than `total` (400). The roadmap shows "12/45 sunucuda".
+- Tick a checklist step: `PATCH /api/roadmap-items/{id}/checklist/{stepKey}` `{ "done": true, "note": "<one line>" }` (server steps: `release_test`, `canary`, `region`, `fleet`, `country_check`, `rollback`; panel steps: `qa`, `design`, `deploy`, `check`).
+- Agents mark a release `released` on the day it ships. Only a person can fill in an earlier day (`releasedOn`); an agent gets 403 `release_day_person_only`.

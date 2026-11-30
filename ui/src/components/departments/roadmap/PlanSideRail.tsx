@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Check, Minus } from "lucide-react";
-import type { RoadmapItemDetail } from "@paperclipai/shared";
+import { releaseRollout, type RoadmapItemDetail } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,8 @@ const cardClassName = "flex flex-col gap-2 rounded-xl border border-border bg-ca
 
 function OverviewCard({ item, pendingDecisions }: { item: RoadmapItemDetail; pendingDecisions: number }) {
   const { t } = useForkTranslation();
+  const dates = useRoadmapDates();
+  const rollout = item.kind === "release" ? releaseRollout(item.metadata) : null;
   const total = item.issues.length;
   const done = item.issues.filter((issue) => issue.status === "done").length;
   const open = item.issues.filter((issue) => issue.status !== "done" && issue.status !== "cancelled").length;
@@ -32,6 +34,15 @@ function OverviewCard({ item, pendingDecisions }: { item: RoadmapItemDetail; pen
         <li className={pendingDecisions > 0 ? "font-medium text-foreground" : "text-muted-foreground"}>
           {t("roadmap.item.rail.pendingDecisions", { count: pendingDecisions })}
         </li>
+        {/* Fork (release-work), 2026-11-30: how far a server release has rolled out, and when it was counted. */}
+        {rollout ? (
+          <li data-testid="release-rollout-rail">
+            {t("roadmap.item.rail.rollout", { done: rollout.done, total: rollout.total })}
+            {rollout.checkedAt ? (
+              <span className="text-muted-foreground">{` · ${t("roadmap.item.rail.rolloutChecked", { date: dates.dateTime(rollout.checkedAt) })}`}</span>
+            ) : null}
+          </li>
+        ) : null}
       </ul>
     </section>
   );

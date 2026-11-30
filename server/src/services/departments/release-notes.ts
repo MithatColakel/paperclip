@@ -31,6 +31,7 @@ import {
   normalizeStoreLocale,
   releaseNoteLength,
   releaseNoteStoreBodyMax,
+  releaseUsesStore,
   type ReleaseNoteErrorCode,
   type ReleaseNoteKind,
   type ReleaseNotePerson,
@@ -620,6 +621,11 @@ export function releaseNotesService(db: Db) {
      */
     async saveStore(item: RoadmapRow, rawLocale: string, rawBody: string, actor: ReleaseNoteActor, expectedUpdatedAt?: string | null) {
       assertRelease(item);
+      // Fork (release-work), owner 2026-11-30: a release that never passes a store has no store text.
+      const platform = storedReleasePlatform(item.metadata);
+      if (!releaseUsesStore(platform)) {
+        throw releaseNoteError(422, "release_note_no_store", "Bu sürüm mağazaya gitmiyor; mağaza metni yazılmaz.", { platform });
+      }
       const locale = storeLocaleOrThrow(rawLocale);
       const body = rawBody.trim();
       if (!body) {

@@ -134,6 +134,18 @@ export const ROADMAP_TERMINAL_STATUSES: readonly string[] = ["released", "finish
 export const RELEASE_PLATFORMS = ["ios", "macos", "android", "web", "backend", "server", "panel", "other"] as const;
 export type ReleasePlatform = (typeof RELEASE_PLATFORMS)[number];
 
+/**
+ * Fork (release-work), owner 2026-11-30: platforms whose releases never pass a store. They go from ready straight to
+ * released: no `in_review` (App Review) and no store "What's New" text. `other` and an unknown platform keep the
+ * store steps, because a product whose platform could not be guessed may still be a store app.
+ */
+export const RELEASE_NO_STORE_PLATFORMS = ["web", "backend", "server", "panel"] as const satisfies readonly ReleasePlatform[];
+
+/** Whether a release of this platform waits for a store review and carries store texts. */
+export function releaseUsesStore(platform: string | null | undefined): boolean {
+  return !platform || !(RELEASE_NO_STORE_PLATFORMS as readonly string[]).includes(platform);
+}
+
 export const RELEASE_PLATFORM_LABELS: Record<ReleasePlatform, string> = {
   ios: "iOS uygulaması",
   macos: "macOS uygulaması",
@@ -1479,6 +1491,51 @@ export const roadmapChecklistItemSchema = z.object({
   note: z.string().trim().max(500).nullable().optional(),
 });
 
+/**
+ * Fork (release-work), owner 2026-11-30: how far a release has rolled out over a fleet ("45/45" nodes), kept in
+ * `metadata.rollout` by the agent that rolls it out (NodeOps for VPN-Node). `checkedAt` is the time of that agent's
+ * own read of the fleet; `source` names where the count comes from (a task key).
+ */
+export const releaseRolloutSchema = z
+  .object({
+    done: z.number().int().min(0).max(100_000),
+    total: z.number().int().min(1).max(100_000),
+    checkedAt: z.string().datetime({ offset: true }).nullable().optional(),
+    source: z.string().trim().max(80).nullable().optional(),
+  })
+  .strict()
+  .refine((value) => value.done <= value.total, { message: "done cannot be more than total", path: ["done"] });
+export type ReleaseRollout = z.infer<typeof releaseRolloutSchema>;
+
+/** The rollout stored on a release, or null when it has none (or what is stored does not read as one). */
+export function releaseRollout(metadata: Record<string, unknown> | null | undefined): ReleaseRollout | null {
+  const parsed = releaseRolloutSchema.safeParse(metadata?.rollout);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Fork (release-work), 2026-11-30: checks shared by create and update: a stored `metadata.rollout` must read as a
+ * rollout (null clears it), and only a release has a release day (`releasedOn`).
+ */
+function refineRoadmapItemFields(
+  value: { metadata?: Record<string, unknown>; releasedOn?: string },
+  ctx: z.RefinementCtx,
+  kind: RoadmapItemKind | null,
+) {
+  const rollout = value.metadata?.rollout;
+  if (rollout !== undefined && rollout !== null) {
+    const parsed = releaseRolloutSchema.safeParse(rollout);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["metadata", "rollout", ...issue.path], message: issue.message });
+      }
+    }
+  }
+  if (value.releasedOn !== undefined && kind === "campaign") {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["releasedOn"], message: "Only a release has a release day" });
+  }
+}
+
 const roadmapItemFields = {
   title: z.string().trim().min(1).max(160),
   projectId: z.string().uuid().nullable().optional(),
@@ -1493,6 +1550,11 @@ const roadmapItemFields = {
   metadata: z.record(z.string(), z.unknown()).optional(),
   dependsOnItemId: z.string().uuid().nullable().optional(),
   sortOrder: z.number().int().min(0).max(100_000).optional(),
+  /**
+   * Fork (release-work), 2026-11-30: the day a released release went out, for history filled in by hand (a person
+   * only; agents mark a release released on the day it ships). Needs status `released`; never a future day.
+   */
+  releasedOn: isoDateSchema.optional(),
 };
 
 export const createRoadmapItemSchema = z
@@ -1505,12 +1567,14 @@ export const createRoadmapItemSchema = z
         message: `Status for a ${value.kind} must be one of: ${ROADMAP_STATUSES_BY_KIND[value.kind].join(", ")}`,
       });
     }
+    refineRoadmapItemFields(value, ctx, value.kind);
   });
 export type CreateRoadmapItem = z.infer<typeof createRoadmapItemSchema>;
 
 export const updateRoadmapItemSchema = z
   .object({ ...roadmapItemFields, title: roadmapItemFields.title.optional(), archived: z.boolean().optional() })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => refineRoadmapItemFields(value, ctx, null));
 export type UpdateRoadmapItem = z.infer<typeof updateRoadmapItemSchema>;
 
 export const setIssueRoadmapItemSchema = z.object({

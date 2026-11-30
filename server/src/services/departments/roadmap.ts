@@ -20,6 +20,7 @@ import {
 import {
   CAMPAIGN_CHECKLIST_TEMPLATE,
   RELEASE_CHECKLIST_TEMPLATES,
+  releaseUsesStore,
   RELEASE_PLATFORMS,
   ROADMAP_DEFAULT_STATUS,
   ROADMAP_ESTIMATE_MAX_DAYS,
@@ -100,6 +101,37 @@ export function checklistFromTemplate(template: RoadmapChecklistTemplateItem[]):
 }
 
 /** The platform named in metadata, else a guess from the product name. */
+/**
+ * Fork (release-work), owner 2026-11-30: 422 `release_no_store_review` for `in_review` (App Review) on a release
+ * that never passes a store (web, backend, server, panel); it goes from ready straight to released.
+ */
+export function assertReleaseStoreStatus(platform: ReleasePlatform, status: string): void {
+  if (status === "in_review" && !releaseUsesStore(platform)) {
+    throw unprocessable(`A ${platform} release never waits for a store review; it goes from ready to released`, {
+      code: "release_no_store_review",
+    });
+  }
+}
+
+/**
+ * Fork (release-work), 2026-11-30: the stored time of a release day filled in by hand (`releasedOn`). Noon UTC keeps
+ * the calendar day for every time zone within eleven hours of UTC. 422 unless the release is (or becomes) released,
+ * the day exists and it is not after today (UTC).
+ */
+export function releasedOnTime(day: string, status: string, now: Date = new Date()): Date {
+  if (status !== "released") {
+    throw unprocessable("A release day needs the status released", { code: "release_day_needs_released" });
+  }
+  const time = new Date(`${day}T12:00:00.000Z`);
+  if (Number.isNaN(time.getTime()) || time.toISOString().slice(0, 10) !== day) {
+    throw unprocessable("Unknown release day", { code: "release_day_invalid" });
+  }
+  if (day > now.toISOString().slice(0, 10)) {
+    throw unprocessable("A release day cannot be in the future", { code: "release_day_in_future" });
+  }
+  return time;
+}
+
 export function releasePlatformFor(metadata: Record<string, unknown> | undefined, projectName: string | null): ReleasePlatform {
   const named = typeof metadata?.platform === "string" ? metadata.platform : null;
   if (named && (RELEASE_PLATFORMS as readonly string[]).includes(named)) return named as ReleasePlatform;
@@ -1301,15 +1333,22 @@ export function roadmapService(db: Db) {
       }
       const metadata = { ...(input.metadata ?? {}) };
       let checklist = input.checklist;
-      if (!checklist) {
-        if (input.kind === "release") {
-          const platform = releasePlatformFor(metadata, await projectName(input.projectId));
-          metadata.platform = platform;
-          checklist = checklistFromTemplate(RELEASE_CHECKLIST_TEMPLATES[platform]);
-        } else {
-          checklist = checklistFromTemplate(CAMPAIGN_CHECKLIST_TEMPLATE);
-        }
+      if (input.kind === "release") {
+        // Fork (release-work), 2026-11-30: the platform is stored even when the caller brings its own checklist,
+        // and a release that never passes a store has no store review.
+        const platform = releasePlatformFor(metadata, await projectName(input.projectId));
+        metadata.platform = platform;
+        assertReleaseStoreStatus(platform, status);
+        checklist ??= checklistFromTemplate(RELEASE_CHECKLIST_TEMPLATES[platform]);
+      } else {
+        checklist ??= checklistFromTemplate(CAMPAIGN_CHECKLIST_TEMPLATE);
       }
+      const completedAt =
+        input.releasedOn !== undefined
+          ? releasedOnTime(input.releasedOn, status)
+          : ROADMAP_TERMINAL_STATUSES.includes(status)
+            ? new Date()
+            : null;
       const [row] = await db
         .insert(roadmapItems)
         .values({
@@ -1322,7 +1361,7 @@ export function roadmapService(db: Db) {
           status,
           startDate: input.startDate ?? null,
           targetDate: input.targetDate ?? null,
-          completedAt: ROADMAP_TERMINAL_STATUSES.includes(status) ? new Date() : null,
+          completedAt,
           summary: input.summary ?? null,
           notes: input.notes ?? null,
           checklist: checklist as Array<Record<string, unknown>>,
@@ -1347,6 +1386,11 @@ export function roadmapService(db: Db) {
       const patch: Partial<typeof roadmapItems.$inferInsert> = { updatedAt: new Date() };
       if (input.status !== undefined) {
         if (!isRoadmapStatusForKind(kind, input.status)) throw unprocessable(`Unknown status "${input.status}" for a ${kind}`);
+        if (kind === "release") {
+          // Fork (release-work), 2026-11-30: no store review for a release that never passes a store.
+          const merged = { ...((row.metadata as Record<string, unknown> | null) ?? {}), ...(input.metadata ?? {}) };
+          assertReleaseStoreStatus(releasePlatformFor(merged, await projectName(row.projectId)), input.status);
+        }
         patch.status = input.status;
         const terminal = ROADMAP_TERMINAL_STATUSES.includes(input.status);
         if (terminal && !row.completedAt) patch.completedAt = new Date();
@@ -1369,6 +1413,11 @@ export function roadmapService(db: Db) {
       if (input.dependsOnItemId !== undefined) patch.dependsOnItemId = input.dependsOnItemId;
       if (input.sortOrder !== undefined) patch.sortOrder = input.sortOrder;
       if (input.archived !== undefined) patch.archivedAt = input.archived ? new Date() : null;
+      // Fork (release-work), 2026-11-30: a release day filled in by hand replaces the day the status was set.
+      if (input.releasedOn !== undefined) {
+        if (kind !== "release") throw unprocessable("Only a release has a release day", { code: "release_day_needs_released" });
+        patch.completedAt = releasedOnTime(input.releasedOn, input.status ?? row.status);
+      }
       const [updated] = await db.update(roadmapItems).set(patch).where(eq(roadmapItems.id, row.id)).returning();
       // Fork (release-work): the release label follows a renamed release and relabels its tasks.
       const issueLabelId = await releaseLabelsService(db).afterReleaseSaved(updated!, { syncTasks: true });

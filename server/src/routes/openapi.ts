@@ -14680,15 +14680,24 @@ registerForkRoute({
     "testing, ready, in_review, released or cancelled; a campaign is idea, planned, preparing, live, measuring, " +
     "stopped, finished or cancelled. Checklist owners are stored as role keys. A release gets an issue label that " +
     "mirrors its version label (product, platform and version, such as \"Acme iOS 5.0.9\"); the label follows the " +
-    "release, and the task list filters by it. Activity: `roadmap_item.created`.",
+    "release, and the task list filters by it. Since 2026-11-30 the platform is stored even with a caller's own " +
+    "checklist; a web, backend, server or panel release never takes `in_review` (App Review); " +
+    "`metadata.rollout` `{ done, total, checkedAt?, source? }` records how far a release has rolled out over a fleet " +
+    "(done ≤ total); `releasedOn` (YYYY-MM-DD, board users only) back-dates a release created as released. " +
+    "Activity: `roadmap_item.created`.",
   body: createRoadmapItemSchema,
   responses: {
     201: sharedBody("RoadmapItem", "Created"),
     400: r.badRequest,
     401: r.unauthorized,
-    403: r.forbidden,
+    403: because(r.forbidden, "`release_day_person_only`: only a board user sets `releasedOn`"),
     404: forkCompanyNotFound,
-    422: because(r.unprocessable, "a status of the other kind, or a product, room or item it depends on that is not of this company"),
+    422: because(
+      r.unprocessable,
+      "a status of the other kind, or a product, room or item it depends on that is not of this company; " +
+        "`release_no_store_review`: `in_review` on a release that never passes a store; `release_day_needs_released`, " +
+        "`release_day_invalid`, `release_day_in_future`: a `releasedOn` without status released, an unknown day or a future day",
+    ),
   },
 });
 
@@ -14717,15 +14726,22 @@ registerForkRoute({
     "dependency, order or `archived`. `metadata` is merged into the stored one, so `platform` is kept. Changing a " +
     "release's version label renames its issue label and relabels its tasks. Tick one checklist step with " +
     "`PATCH /api/roadmap-items/{id}/checklist/{stepKey}`, which cannot overwrite a step someone else ticked. " +
-    "Activity: `roadmap_item.updated` with `previousStatus`.",
+    "Since 2026-11-30: a web, backend, server or panel release never takes `in_review`; `metadata.rollout` " +
+    "`{ done, total, checkedAt?, source? }` (done ≤ total, null clears it) is how far the release has rolled out, kept " +
+    "by the agent that rolls it out; `releasedOn` (YYYY-MM-DD, board users only) sets the day a released release went " +
+    "out, for history filled in by hand. Activity: `roadmap_item.updated` with `previousStatus`.",
   body: updateRoadmapItemSchema,
   responses: {
     200: sharedBody("RoadmapItem"),
     400: r.badRequest,
     401: r.unauthorized,
-    403: r.forbidden,
+    403: because(r.forbidden, "`release_day_person_only`: only a board user sets `releasedOn`"),
     404: roadmapItemNotFound,
-    422: because(r.unprocessable, "a status of the other kind, an item that depends on itself, or a product, room or item of another company"),
+    422: because(
+      r.unprocessable,
+      "a status of the other kind, an item that depends on itself, or a product, room or item of another company; " +
+        "`release_no_store_review`, `release_day_needs_released`, `release_day_invalid`, `release_day_in_future`",
+    ),
   },
 });
 
@@ -14879,11 +14895,13 @@ const storeNoteRefusal = paramsCodedError(
   "Unprocessable. `release_note_not_release`: a campaign has no release notes. `release_note_locale_invalid`: not " +
     "a store language code (`tr`, `en-US`, `ar-SA`). `release_note_empty`: an empty store text. " +
     `\`release_note_too_long\`: over ${RELEASE_NOTE_STORE_BODY_MAX} characters (Google Play: ` +
-    `${RELEASE_NOTE_GOOGLE_PLAY_BODY_MAX}).`,
+    `${RELEASE_NOTE_GOOGLE_PLAY_BODY_MAX}). \`release_note_no_store\`: a web, backend, server or panel release ` +
+    "never passes a store, so it has no store text (2026-11-30).",
   "release_note_not_release",
   "release_note_locale_invalid",
   "release_note_empty",
   "release_note_too_long",
+  "release_note_no_store",
 );
 
 registerForkRoute({
