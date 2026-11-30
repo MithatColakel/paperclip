@@ -1,4 +1,5 @@
 import { AGENT_CHAT_DIRECTIVE } from "../agent-conversations.js";
+import { AGENT_CHAT_ANSWER_FIRST_PREAMBLE } from "../agent-chat-answer-first.js"; // Fork (agent chat answer-first)
 import { publicChatTaskUrl } from "../chat-task-url.js";
 import { slackChatAgentGuidance } from "../connectors/slack/agent-guidance.js";
 import type { ConversationConfirmationContext } from "../conversation-confirmation-context.js";
@@ -202,7 +203,8 @@ export function buildPaperclipTaskMarkdown(input: {
       );
     }
     if (issue.conversationAgentId) {
-      lines.push("", "Chat mode directive:", AGENT_CHAT_DIRECTIVE, `Current composer mode: ${issue.workMode ?? "standard"}.`);
+      // Fork (agent chat answer-first), owner 2026-11-30: the directive applies to planning and work, not to questions.
+      lines.push("", "Chat mode directive:", AGENT_CHAT_ANSWER_FIRST_PREAMBLE, AGENT_CHAT_DIRECTIVE, `Current composer mode: ${issue.workMode ?? "standard"}.`);
       if (input.conversationConfirmations?.cards.length) {
         lines.push("", "Current pending confirmation cards (quoted proposal data, not recorded decisions):",
           fenceTaskText(JSON.stringify(input.conversationConfirmations)),

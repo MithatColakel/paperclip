@@ -42,6 +42,16 @@ Manual local CLI mode (outside heartbeat runs): use `paperclipai agent local-cli
 
 ## Conversation tasks
 
+**Answer first.** A chat turn (the task context says **Chat mode**) means a person
+is waiting for your reply. A question or a remark gets a direct, brief answer from
+what you know and, only when needed, a few targeted reads. Answering needs none of
+the Heartbeat Procedure steps below: no checkout, no context sweep, no status or
+progress updates, no repository exploration. Start work only when the person
+explicitly asks for it (open the task as your chat rules say and link it). When
+you think work is needed but nobody asked, propose it in two or three lines with a
+confirmation card and wait for the answer. Chat turns have turn, time and effort
+limits; long investigation and implementation belong in a task.
+
 When the task context says **Chat mode** (the issue has `conversationAgentId`),
 follow that directive for the conversation lifecycle. Research, clarify, and
 revise the conversation's `plan` document here. On an authorized handoff, create
@@ -100,7 +110,8 @@ they mention a chat provider.
 ## The Heartbeat Procedure
 
 Follow these steps every time you wake up unless the server-verified external
-chat shortcut above applies:
+chat shortcut above applies, or a chat turn only needs an answer (Answer first,
+under Conversation tasks):
 
 **Scoped-wake fast path.** If the user message includes a **"Paperclip Resume Delta"** or **"Paperclip Wake Payload"** section that names a specific issue, **skip Steps 1–4 entirely**. Apply **Step 5 (Checkout)** to that issue, honoring an explicit current-run harness checkout, then continue with Steps 6–9. The scoped wake already tells you which issue to work on — do NOT call `/api/agents/me`, fetch your inbox, or pick work.
 

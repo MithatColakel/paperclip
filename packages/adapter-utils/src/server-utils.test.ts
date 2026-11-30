@@ -1011,6 +1011,39 @@ describe("renderPaperclipWakePrompt", () => {
     }
   });
 
+  // Fork (agent chat answer-first), owner 2026-11-30: a chat question gets an answer, not a work run.
+  it("gives a Paperclip chat turn the answer-first contract instead of the continue-the-task wording", () => {
+    const payload = {
+      reason: "issue_commented",
+      issue: { id: "chat", workMode: "standard", status: "in_review" },
+      comments: [{ id: "c-1", body: "Bugün hangi sürüm yayında?", authorType: "user", createdAt: "2026-11-30T09:00:00.000Z" }],
+      commentWindow: { requestedCount: 1, includedCount: 1, missingCount: 0 },
+      fallbackFetchNeeded: false,
+    };
+    const fresh = renderPaperclipWakePrompt(payload, { conversationMode: true });
+    expect(fresh).toContain("## Agent chat answer-first contract");
+    expect(fresh).toContain("This wake carries the newest message of a person who is waiting for your reply in Paperclip's chat.");
+    expect(fresh).toContain("Do not explore repositories, check out or update tasks, edit files, run long commands or start any work to answer a question.");
+    expect(fresh).toContain("Work you think is needed but the person did not ask for: do not start it.");
+    expect(fresh).not.toContain("Use this wake to continue the task");
+    expect(fresh).not.toContain("explain how it changes your next action");
+
+    const resumed = renderPaperclipWakePrompt(payload, { conversationMode: true, resumedSession: true });
+    expect(resumed).toContain("## Agent chat answer-first contract");
+    expect(resumed).toContain("Focus on the new message below and answer it as the answer-first contract says");
+    expect(resumed).not.toContain("continue the current task");
+
+    // An external chat keeps its own contract.
+    expect(renderPaperclipWakePrompt(ordinaryExternalChatWake, { conversationMode: true })).not.toContain("answer-first contract");
+
+    // Task work keeps its wording, and no task wake gets the chat contract.
+    for (const resumedSession of [false, true]) {
+      const task = renderPaperclipWakePrompt(payload, { resumedSession });
+      expect(task).not.toContain("answer-first contract");
+      expect(task).toContain(resumedSession ? "continue the current task" : "Use this wake to continue the task");
+    }
+  });
+
   const ordinaryExternalChatWake = {
     reason: "External chat message received",
     externalChatProvider: " GitHub ",

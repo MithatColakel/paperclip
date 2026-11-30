@@ -591,6 +591,31 @@ fixed versions:
   let only the coordinator create tasks (VPNProjects' role files since the 2026-10-04
   task cascade) true in chat turns too.
 
+**Answer first (owner, 2026-11-30).** "Çok basit sorularda bile aşırı komplike düşünüp
+çalışmaya başlıyor": every chat message used to start a full work run whose prompt
+pushed toward work (upstream's chat directive, the wake text "continue the task", the
+skill's heartbeat steps). Now, in every company (rooms or not):
+
+- the wake prompt of a Paperclip chat turn (`conversationMode`, not an external chat)
+  carries an "Agent chat answer-first contract" instead of "continue the task": a
+  question gets a short answer from what the agent knows and only the reads it needs;
+  explicit work ("do X") starts the normal way (a coordinator opens the task); work
+  nobody asked for is proposed in two or three lines with a confirmation card
+  (`packages/adapter-utils/src/server-utils.ts`);
+- the task context puts `AGENT_CHAT_ANSWER_FIRST_PREAMBLE` before upstream's chat
+  directive, so plans, hand-offs and approvals apply only when asked
+  (`server/src/services/agent-chat-answer-first.ts`, `heartbeat/task-markdown.ts`);
+- a chat turn of a Claude agent runs with at most 60 turns, 15 minutes and `medium`
+  reasoning effort, never more than the agent's own settings; a chat's own overrides
+  win, and `runtimeConfig.heartbeat.chatTurn` `{ enabled?, maxTurnsPerRun?, timeoutSec?,
+  effort? }` tunes or switches this off per agent (`withAgentChatTurnLimits`);
+- the chat rules read only what the answer needs and add the propose-with-a-card rule
+  for coordinators; the skill (`SKILL.md` "Answer first", `references/agent-chat.md`)
+  says the same.
+
+A fast pre-answer by a small model before the run was left out on the owner's choice
+(it would need an Anthropic API key).
+
 `GET /agents/:agentId/integrations/brief` shows a normal run's brief, without this
 part. The agent-facing guide is `skills/paperclip/references/agent-chat.md`.
 

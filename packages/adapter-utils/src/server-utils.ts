@@ -2386,6 +2386,21 @@ function renderPaperclipWakePromptBody(
     }
   };
 
+  // Fork (agent chat answer-first), owner 2026-11-30: in Paperclip's own chat a question gets a short answer and work
+  // starts only when the person asks for it. External chats keep their own contract below.
+  const agentChatAnswerFirst = options.conversationMode === true && !externalChatContract;
+  const agentChatContractLines = agentChatAnswerFirst
+    ? [
+        "## Agent chat answer-first contract",
+        "",
+        "A person is waiting for your reply in this chat. First decide what their newest message asks for, then:",
+        "- A question or a remark: answer it directly and briefly (a few sentences or a short list) from what you already know, the supplied context and, only when needed, a few targeted reads. Do not explore repositories, check out or update tasks, edit files, run long commands or start any work to answer a question. When you could not verify something, say what you checked.",
+        "- An explicit request for work (\"do X\", \"open X\", \"fix X\"): start it the way your chat rules say, normally by opening a task for whoever does the work, and reply with its link. Do not carry out long execution inside this chat turn.",
+        "- Work you think is needed but the person did not ask for: do not start it. Reply with a plan of two or three lines and ask; for a concrete proposal create a confirmation card so the person can approve it with one press.",
+        "This chat turn has turn, time and effort limits. Keep it short; long investigation and implementation belong in a task.",
+        "",
+      ]
+    : [];
   const wakeContractLines = externalChatContract
     ? [
         externalChatQuestionResponseTurn
@@ -2488,7 +2503,10 @@ function renderPaperclipWakePromptBody(
         "",
         "You are resuming an existing Paperclip session.",
         "This heartbeat is scoped to the issue below. Do not switch to another issue until you have handled this wake.",
-        "Focus on the new wake delta below and continue the current task without restating the full heartbeat boilerplate.",
+        // Fork (agent chat answer-first), 2026-11-30: a resumed chat answers the new message; it continues no task.
+        agentChatAnswerFirst
+          ? "Focus on the new message below and answer it as the answer-first contract says, without restating the full heartbeat boilerplate."
+          : "Focus on the new wake delta below and continue the current task without restating the full heartbeat boilerplate.",
         ...(externalChatContract
           ? ["Use the supplied task and wake context before considering tools."]
           : [
@@ -2496,13 +2514,17 @@ function renderPaperclipWakePromptBody(
             ]),
         "",
         ...externalInteractionContinuationLines,
+        ...agentChatContractLines,
         ...wakeContractLines,
         ...wakeSummaryLines,
       ]
     : [
         "## Paperclip Wake Payload",
         "",
-        "Use this wake to continue the task, applying new user direction and preserving its approval gates.",
+        // Fork (agent chat answer-first), owner 2026-11-30: a person waits for a reply in Paperclip's chat.
+        agentChatAnswerFirst
+          ? "This wake carries the newest message of a person who is waiting for your reply in Paperclip's chat. Handle it as the answer-first contract below says."
+          : "Use this wake to continue the task, applying new user direction and preserving its approval gates.",
         "This heartbeat is scoped to the issue below. Do not switch to another issue until you have handled this wake.",
         ...(hasWakeCommentBatch
           ? externalChatContract
@@ -2511,9 +2533,13 @@ function renderPaperclipWakePromptBody(
                   ? "Read the complete bound comment batch before answering it in order; do not omit any request or preface the answer with an acknowledgment or a description of your next action."
                   : "Answer the pending comments directly, in order. You may combine the reply, but do not omit any request or preface the answer with an acknowledgment or a description of your next action.",
               ]
-            : [
-                "Before generic repo exploration or boilerplate heartbeat updates, acknowledge the latest comment and explain how it changes your next action.",
-              ]
+            : agentChatAnswerFirst
+              ? [
+                  "Answer the pending messages directly, in order. You may combine the reply, but do not omit any request or preface the answer with an acknowledgment or a description of your next action.",
+                ]
+              : [
+                  "Before generic repo exploration or boilerplate heartbeat updates, acknowledge the latest comment and explain how it changes your next action.",
+                ]
           : []),
         externalChatContract
           ? "Use the supplied task and wake context before considering tools."
@@ -2526,6 +2552,7 @@ function renderPaperclipWakePromptBody(
           : []),
         "",
         ...externalInteractionContinuationLines,
+        ...agentChatContractLines,
         ...wakeContractLines,
         ...wakeSummaryLines,
       ];

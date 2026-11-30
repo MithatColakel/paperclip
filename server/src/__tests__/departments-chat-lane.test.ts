@@ -137,6 +137,15 @@ describe("chat rules text", () => {
     );
     expect(CHAT_BRIEF_MEMBER_TEXT).toContain("Bu sohbette görev açma, görev atama ve ekran sohbetine yazma.");
     expect(CHAT_BRIEF_MEMBER_TEXT).not.toContain("görevi bu turda aç");
+    // Answer first (owner, 2026-11-30): read only what the answer needs; a question starts no work; unasked work is proposed.
+    for (const text of [CHAT_BRIEF_TEXT, CHAT_BRIEF_MEMBER_TEXT]) {
+      expect(text).toContain("gerekirse yalnız cevap için gereken bilgiyi Paperclip'ten oku");
+      expect(text).toContain("Bir soruyu cevaplamak için görev açma, dosya değiştirme ya da iş başlatma.");
+    }
+    expect(CHAT_BRIEF_TEXT).toContain(
+      "Kişi bir iş istemedi ama sen bir işin gerektiğini düşünüyorsan başlatma: iki üç satırlık planı yaz ve onay kartı aç; kişi tek tuşla onaylarsa görevi aç.",
+    );
+    expect(CHAT_BRIEF_MEMBER_TEXT).not.toContain("onay kartı aç; kişi tek tuşla onaylarsa");
   });
 
   it("carries no clock, id or name, so every chat turn reads the same text", () => {

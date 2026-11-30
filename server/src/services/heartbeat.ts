@@ -3,6 +3,7 @@ import { writeExecutionControl } from "./execution-control-notifications.js";
 import { readFreshWorkspaceReadiness } from "./fresh-workspace-continuation.js";
 import { promptInjectionPreventionService } from "./prompt-injection-prevention.js";
 import { createHeartbeatAgentStatus } from "./heartbeat/agent-status.js";
+import { withAgentChatTurnLimits } from "./agent-chat-answer-first.js"; // Fork (agent chat answer-first)
 import { heartbeatExternalProvider, nativeRuntimeHasInstructionFilesystem } from "./heartbeat/external-provider.js";
 import { pendingCaseHandoffForRun, recordCaseHandoffExecutionReleased, recordLegacyCaseHandoffCleanupIntent, recordLegacyCaseHandoffCleanupVerified } from "./heartbeat/case-handoff-lifecycle.js";
 import { hasStoppedLocalProcessTree, legacyAdapterNeedsLocalProcessSettlement } from "./heartbeat/process-settlement.js";
@@ -2637,6 +2638,14 @@ export function heartbeatService(
         task: { issueRef, issueContext, wakeCommentContext, context, taskSession },
         policy: { trustPreset, experimentalInstanceSettings, recovering: Boolean(runOptions.nativeRestartRecovery || runOptions.nativeLeaseOwner) },
         services: { issuesSvc, getPinnedSkillTestContext },
+      });
+      // Fork (agent chat answer-first), owner 2026-11-30: a chat turn answers; turn, time and effort caps keep it short.
+      issueAssigneeOverrides = withAgentChatTurnLimits(issueAssigneeOverrides, {
+        conversation: context.conversationMode === true,
+        adapterType: agent.adapterType,
+        agentAdapterConfig: config,
+        chatTurnConfig: parseObject(parseObject(agent.runtimeConfig).heartbeat).chatTurn,
+        engineFallback: codexFallbackActive,
       });
       const sourceWorkspaceConfig = buildExecutionWorkspaceAdapterConfig({
         agentConfig: config,

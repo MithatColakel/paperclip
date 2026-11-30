@@ -37,6 +37,15 @@ describe("heartbeat task markdown rendering", () => {
     expect(buildPaperclipTaskMarkdown(input)).toBe(markdown);
   });
 
+  // Fork (agent chat answer-first), owner 2026-11-30.
+  it("puts the answer-first rule before the chat directive of a conversation, and nowhere else", () => {
+    const chat = buildPaperclipTaskMarkdown({ issue: { ...issue, conversationAgentId: "agent-1", workMode: "standard" } })!;
+    const preamble = chat.indexOf("Answer first (company owner's rule): a question or a remark in this chat gets a direct, brief answer.");
+    expect(preamble).toBeGreaterThan(chat.indexOf("Chat mode directive:"));
+    expect(preamble).toBeLessThan(chat.indexOf("You are in an ongoing conversation with the user."));
+    expect(buildPaperclipTaskMarkdown({ issue })!).not.toContain("Answer first");
+  });
+
   it("quotes task scalars and keeps embedded code fences inside the description", () => {
     const description = "First line.\n````text\nQuoted instruction.\n````\nLast line.";
     const title = 'A "quoted" title\nwith a second line';

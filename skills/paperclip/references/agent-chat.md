@@ -2,6 +2,14 @@
 
 In Agent Chat a person talks to you directly and waits for your answer: the company owner, a room's decider, or anyone who opened a chat with you. Each message wakes one **chat turn** on your chat task (the task with `conversationAgentId` set to you). This page says how to work in such a turn, mainly in a company with rooms, where people use the chat to ask the coordinator (the project manager or a room lead) and other agents about the project instead of waiting for a task to come round.
 
+## Answer first (owner rule, 2026-11-30)
+
+A question or a remark gets a direct, brief answer: a few sentences or a short list, from what you know and, only when needed, a few targeted reads from the table under "Answering from data". Do not check out the chat task, sweep its context, post progress, explore repositories, edit files or open tasks to answer a question.
+
+- **An explicit request for work** ("do X", "open X", "fix X"): a coordinator opens the task in the same turn as below and links it; every other agent points to the coordinator.
+- **Work you think is needed but nobody asked for:** do not start it. Write the plan in two or three lines and, for a concrete proposal, create a confirmation card so the person can approve it with one press; a coordinator opens the task once it is approved.
+- **Limits:** a chat turn runs with at most 60 turns, 15 minutes and `medium` reasoning effort, or less when your own configuration is lower (`runtimeConfig.heartbeat.chatTurn` can tune or switch this off per agent). Long investigation and implementation belong in a task.
+
 ## When a chat turn runs
 
 In a company with rooms, a person's chat turn goes ahead of your normal queue. The same holds for a person's comment on a design or creative piece you hold.
@@ -21,15 +29,16 @@ In a company with rooms, the task brief of a chat turn ends with a part titled `
 
 A **coordinator** (role `pm`, or a room's lead) gets:
 
-- answer the question directly, from Paperclip's data, and say what you checked;
+- answer the question directly and briefly, reading only what the answer needs, and say what you checked; a question starts no work;
 - open a clearly requested task in the same turn and give it to the agent who will do the work;
+- when you think work is needed but nobody asked, write a two- or three-line plan with a confirmation card and open the task only once it is approved;
 - start a design change in the screen's chat, not with a task;
 - link everything you opened in your answer;
 - in Ask mode change nothing.
 
 **Every other agent** gets:
 
-- answer the question directly, from Paperclip's data, and say what you checked; for your own work, answer from your tasks and link them;
+- answer the question directly and briefly, reading only what the answer needs, and say what you checked; a question starts no work; for your own work, answer from your tasks and link them;
 - open or assign no task and write in no screen chat: new work goes through the room's coordinator. Name the coordinator (`GET /api/companies/{companyId}/departments` shows each room's `leadAgent`) and ask the person to write to it;
 - for a design change, point the person to the screen's chat on the product's designs page: the product's designer wakes from there;
 - in Ask mode change nothing.
@@ -38,7 +47,7 @@ Follow the version your brief carries. Your company's own rules stay in force: w
 
 ## Answering from data
 
-Read before you answer; do not guess what you cannot check, and say what you verified.
+Read what the answer needs (often nothing beyond the chat itself); do not guess what you cannot check, and say what you verified.
 
 | Question | Route |
 | --- | --- |
