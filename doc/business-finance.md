@@ -1972,7 +1972,8 @@ Decided in the build, 2026-11-28:
 - `GET` response `BusinessFinanceSettings`: every column of §2.3.1 in camelCase, plus
   `setup: { areas: boolean; sourcesConnected: number; sourcesTotal: number; budget: boolean; target: boolean }` and
   `agentReaders: Array<{ id: Uuid; name: string; status: string }>`. A missing row reads as the defaults
-  (`enabledAt: null`); the row is created by the first `PUT` or `POST /enable`.
+  (`enabledAt: null`); the row is created by the first `PUT` or `POST /enable`, or, since 2026-11-30, when the company
+  is created (Finance on by default, §6.2.3).
 - `PUT` body `businessFinanceSettingsUpdateSchema` (strict, every field optional): `timeZone`, `incomeBasis`,
   `includeSalaries`, `includeFixedCosts`, `verdictDays`, `verdictProfitableMin`, `verdictBorderlineMin`,
   `earlyAgeDays`, `earlySpendMinCents`, `budgetWarnPercent`, `budgetWarnEnabled`, `overrunCardsEnabled`,
@@ -2022,6 +2023,15 @@ Decided in the build, 2026-11-28:
   default source. A default source counts as present when a non-archived source of that service with no product
   exists; a new one takes its key, or the next free `-2`, `-3`, …, and its Turkish service name. `disable` on a
   module that is off (or has no row) writes nothing; it clears only `enabled_at` and keeps `enabled_by_user_id`.
+- Owner 2026-11-30 ("Finansı her şirkette otomatik açık yap"): Finance is on by default. The eight companies that
+  were not archived were switched on through `POST /enable` on 2026-11-30 (activity by the owner). Every new
+  company starts on: `companyService.create` (the board's new company and new-company imports) calls
+  `enableBusinessFinanceByDefault` (`server/src/services/business-finance/settings.ts`), which acts only on a company
+  without a settings row, so an owner's own on or off stays. The row is created with `enabled_at` set and a null
+  `enabled_by_user_id`; the three default sources above are created with a null `created_by_user_id`; the pull queue
+  is notified; one system activity row `business_finance.enabled` carries `{ defaultOn: true }`. A failure never fails
+  the company creation: it is logged with its safe codes only, and the company keeps Finance off until the owner
+  switches it on. Test: `server/src/__tests__/business-finance-default-on.test.ts`.
 
 #### 6.2.4 Sources
 

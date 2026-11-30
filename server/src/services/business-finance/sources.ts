@@ -272,8 +272,9 @@ async function freeSourceKey(executor: FinanceDbExecutor, companyId: string, bas
 /**
  * The three default sources of `POST /enable` (§6.2.3), created when missing (a non-archived source of that
  * service and no product), stored `connected`. Returns the ids it created. Runs inside the enable transaction.
+ * `userId` is null when the system switched Finance on for a new company (`enableBusinessFinanceByDefault`).
  */
-export async function ensureDefaultSources(tx: FinanceTx, companyId: string, userId: string, now: Date): Promise<string[]> {
+export async function ensureDefaultSources(tx: FinanceTx, companyId: string, userId: string | null, now: Date): Promise<string[]> {
   const existing = await tx
     .select({ service: businessDataSources.service })
     .from(businessDataSources)

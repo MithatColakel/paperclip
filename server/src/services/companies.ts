@@ -1,5 +1,6 @@
 import { DELIVERY_QUEUES, notifyDeliveryWork } from "./delivery-work-notifications.js";
 import { notifyBusinessPullSchedule } from "./business-finance/pull-notifications.js"; // Fork (finance): doc/business-finance.md §8.6
+import { enableBusinessFinanceByDefault } from "./business-finance/settings.js"; // Fork (finance): on in every new company
 import { isRunnerApiResponseAsset } from "./asset-content-access.js";
 import { deleteCompany } from "./company-deletion.js";
 import { fenceActiveCompanyAgentStopsInTransaction } from "./agent-lifecycle.js";
@@ -286,6 +287,8 @@ export function companyService(db: Db, _budgetHooks: BudgetServiceHooks = {}) {
       const created = await createCompanyWithUniquePrefix(data);
       await environmentsSvc.ensureLocalEnvironment(created.id);
       await builtInAgents.autoProvisionBundledAgents(created.id);
+      // Fork (finance), owner 2026-11-30: Finance starts on in every new company; never fails the creation.
+      await enableBusinessFinanceByDefault(db, { companyId: created.id, now: new Date() });
       const row = await getCompanyQuery(db)
         .where(eq(companies.id, created.id))
         .then((rows) => rows[0] ?? null);

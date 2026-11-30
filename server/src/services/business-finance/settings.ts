@@ -6,6 +6,7 @@
  *   deadlines of the company's connected server-pull sources and notifies the pull queue first (§8.6).
  * - `enableBusinessFinance` / `disableBusinessFinance`: `POST /enable` (idempotent; creates the default
  *   sources) and `POST /disable`, both notifying the pull queue (eligibility changes, §8.2).
+ * - `enableBusinessFinanceByDefault`: the same switch made by the system for every new company (owner 2026-11-30).
  * - `computeFinanceAccessCounts`: the `GET /access` counts for owners and marketing deciders.
  *
  * Activity rows carry field names only (`{ changed }`), never values, amounts or names (H11).
@@ -37,6 +38,8 @@ import {
   type BusinessVerdictDays,
 } from "@paperclipai/shared";
 import { logActivity, publishActivity, type ActivityPublication } from "../activity-log.js";
+import { safeErrorCodes } from "../../db-errors.js";
+import { logger } from "../../middleware/logger.js";
 import {
   financeEnabled,
   financeError,
@@ -440,6 +443,57 @@ export async function enableBusinessFinance(
   });
   for (const publication of publications) publishActivity(publication);
   return result;
+}
+
+/**
+ * Fork (finance), owner 2026-11-30 ("Finansı her şirkette otomatik açık yap"): Finance starts switched on in every
+ * new company. `companyService.create` calls this once the company row exists. It acts only on a company without a
+ * settings row: a row is the owner's choice (on or off) and stays as it is. The switch is the system's: the row is
+ * born with `enabled_at` and a null `enabled_by_user_id`, the three default sources of `POST /enable` are created
+ * with a null `created_by_user_id`, the pull queue is notified first (§8.6), and one system activity row
+ * `business_finance.enabled` carries `{ defaultOn: true }`. It never fails the company creation: an error is logged
+ * with its safe codes only and the company keeps Finance off until the owner switches it on in Ayarlar.
+ */
+export async function enableBusinessFinanceByDefault(
+  db: Db,
+  input: { companyId: string; now: Date },
+): Promise<"switched_on" | "left_as_is" | "failed"> {
+  const { companyId, now } = input;
+  const publications: ActivityPublication[] = [];
+  try {
+    const switched = await db.transaction(async (tx) => {
+      await notifyBusinessPullSchedule(tx);
+      const created = await tx
+        .insert(businessFinanceSettings)
+        .values({ companyId, enabledAt: now, enabledByUserId: null, createdAt: now, updatedAt: now })
+        .onConflictDoNothing()
+        .returning({ companyId: businessFinanceSettings.companyId });
+      if (created.length === 0) return false;
+      await ensureDefaultSources(tx, companyId, null, now);
+      await logActivity(
+        tx as unknown as Db,
+        {
+          companyId,
+          actorType: "system",
+          actorId: "system",
+          action: "business_finance.enabled",
+          entityType: "business_finance_settings",
+          entityId: companyId,
+          details: { defaultOn: true },
+        },
+        publications,
+      );
+      return true;
+    });
+    for (const publication of publications) publishActivity(publication);
+    return switched ? "switched_on" : "left_as_is";
+  } catch (error) {
+    logger.warn(
+      { companyId, ...safeErrorCodes(error) },
+      "Finance could not be switched on for a new company; it stays off until the owner switches it on",
+    );
+    return "failed";
+  }
 }
 
 /**
