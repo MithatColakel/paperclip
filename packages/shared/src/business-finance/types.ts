@@ -66,7 +66,12 @@ export interface BusinessFinanceSettings {
   /** Null while the company has no row yet (it reads as the defaults). */
   createdAt: string | null;
   updatedAt: string | null;
-  setup: { areas: boolean; sourcesConnected: number; sourcesTotal: number; budget: boolean; target: boolean };
+  /**
+   * Kurulum's steps (§6.2.2). Fork (finance, owner request 2026-11-30): connecting a source is optional, so the sources
+   * step waits only on `sourcesWaiting`: pull and device sources whose connection was started and does not work yet
+   * (stored `setting_up` or `error`); a source never connected (`not_connected`) holds nothing up.
+   */
+  setup: { areas: boolean; sourcesConnected: number; sourcesTotal: number; sourcesWaiting: number; budget: boolean; target: boolean };
   agentReaders: Array<{ id: string; name: string; status: string }>;
 }
 

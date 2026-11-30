@@ -5,6 +5,7 @@
  */
 import type { CSSProperties } from "react";
 import {
+  BUSINESS_CREATABLE_SOURCE_SERVICES,
   BUSINESS_DEVICE_CHECK_CODES,
   BUSINESS_DEVICE_SETUP_STEPS,
   BUSINESS_FINANCE_TABS,
@@ -199,6 +200,22 @@ export function financeMonthOptions(asOfDay: BusinessDay, count = 12): BusinessM
 // ---------------------------------------------------------------------------
 // Sources
 // ---------------------------------------------------------------------------
+
+/**
+ * Fork (finance, owner request 2026-11-30): Kaynaklar with "Kaynak ekle" open on a service (`?add=<service>`), where an
+ * optional connection's "Bağla" and an approved request that has no source yet lead (doc §7.7).
+ */
+export const FINANCE_ADD_SOURCE_PARAM = "add";
+export type FinanceCreatableService = (typeof BUSINESS_CREATABLE_SOURCE_SERVICES)[number];
+
+export function financeAddSourcePath(service: FinanceCreatableService): string {
+  return `${FINANCE_SOURCES_PATH}?${FINANCE_ADD_SOURCE_PARAM}=${encodeURIComponent(service)}`;
+}
+
+/** The service `?add=` names when Finans can add it in this build; anything else opens nothing. */
+export function financeAddSourceParam(value: string | null | undefined): FinanceCreatableService | null {
+  return value && (BUSINESS_CREATABLE_SOURCE_SERVICES as readonly string[]).includes(value) ? (value as FinanceCreatableService) : null;
+}
 
 /** The connection flow of a source: key entry for server pulls, device setup for device pushes. */
 export function sourceFlowPath(source: Pick<BusinessSourceView, "id" | "mode">): string | null {

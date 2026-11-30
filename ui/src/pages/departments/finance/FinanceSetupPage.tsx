@@ -42,6 +42,7 @@ import {
   financeProducts,
   financeSetupDone,
   financeSetupProgress,
+  financeSetupSourcesOptional,
   ratioInputText,
   setupBudgetPlan,
   setupBudgetText,
@@ -381,7 +382,17 @@ function SetupContent({ access, companyId }: FinancePageContext) {
           />
         </SetupStepShell>
 
-        <SetupStepShell step="sources" number={2} title={stepTitle("sources", t)} summary={summaries.sources} done={done.sources} current={current === "sources"} open={open === "sources"} onToggle={() => toggle("sources")}>
+        <SetupStepShell
+          step="sources"
+          number={2}
+          title={stepTitle("sources", t)}
+          summary={summaries.sources}
+          done={done.sources}
+          optional={financeSetupSourcesOptional(settings.setup)}
+          current={current === "sources"}
+          open={open === "sources"}
+          onToggle={() => toggle("sources")}
+        >
           <SetupSourcesStep
             connections={connections}
             ready={ready}

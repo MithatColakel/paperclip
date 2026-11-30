@@ -5,8 +5,10 @@
  * code serves every company:
  *
  * - the room that decides marketing: its data sources ("Bağlantılar ve veriler"): Finans `GET /sources` for owners, the
- *   `sources` list of `GET /returns` for marketing deciders, and the last 30 days of each source from `GET /entries`
- *   totals for owners (the ledger is theirs only);
+ *   `sources` list of `GET /returns` (and, since 2026-11-30, the AppsFlyer sources of `GET /attribution`) for marketing
+ *   deciders, and the last 30 days of each source from `GET /entries` totals for owners (the ledger is theirs only);
+ *   every marketing service the company has not connected is an optional connection (owner request 2026-11-30:
+ *   "İsteğe bağlı · bağlı değil", never "Eksik"), which owners connect and marketing deciders ask the owners for;
  * - a room with products: each product's live version and next release (`GET /roadmap`);
  * - a room that decides creative or design work: the open pieces of the creative pipeline (`GET /creative-items`);
  * - the management room: this month's profit and loss (Finans `GET /summary`, owners only) and the decisions waiting
@@ -21,6 +23,8 @@ import {
   compareCents,
   releaseRollout as sharedReleaseRollout,
   type BusinessDay,
+  type BusinessAttributionView,
+  type BusinessConnectionAskBody,
   type BusinessEntriesQueryInput,
   type BusinessEntriesResponse,
   type BusinessFinanceAccess,
@@ -34,7 +38,8 @@ import {
   type DepartmentSummary,
   type RoadmapItemSummary,
 } from "@paperclipai/shared";
-import { seesFinance } from "../../finance/finance-model";
+import { connectionGuide, marketingGuideServices } from "../../finance/connection-guides";
+import { financeAddSourceParam, financeAddSourcePath, seesFinance, sourceFlowPath } from "../../finance/finance-model";
 import { decidesCreativeWork, handlesMarketing, sortOpenItemsByNextDate } from "../room-helpers";
 
 // ---------------------------------------------------------------------------
@@ -130,10 +135,20 @@ export function connectionLinks(access: LinkAccess): RoomInfoFinanceLink[] {
 
 /** How a source's data arrives: Paperclip pulls it on the server, or the app's own Mac sends it (never a shared server). */
 export type RoomSourceWay = "server" | "mac";
-export type RoomSourceMissing = "notOffered" | "notAdded";
+
+/**
+ * Fork (room info, owner request 2026-11-30): a marketing connection the company may add. It is optional: its card is
+ * neutral ("İsteğe bağlı · bağlı değil"), never a warning, and carries the service's "Nasıl bağlanır?" guide.
+ */
+export interface RoomOptionalConnection {
+  /** Finans can add the service in this build (`BUSINESS_CREATABLE_SOURCE_SERVICES`). */
+  offered: boolean;
+  /** Where an owner's "Bağla" goes: the source's own flow, or Kaynaklar's "Kaynak ekle" on the service; null when not offered. */
+  connectPath: string | null;
+}
 
 export interface RoomSourceCard {
-  /** The source's id, or `missing:<service>` for an expected service the company has no source of. */
+  /** The source's id, or `optional:<service>` for a marketing service the company has no source of. */
   key: string;
   sourceId: string | null;
   /** The Finans service key; null when the viewer cannot tell it (a decider's source with an owner-typed name). */
@@ -141,6 +156,8 @@ export interface RoomSourceCard {
   /** The service's name ("Adapty"), else the source's own name. */
   title: string;
   product: string | null;
+  /** The product's id when the viewer's read names it (a decider's request then names the product); else null. */
+  projectId: string | null;
   way: RoomSourceWay | null;
   status: BusinessSourceDisplayStatus;
   lastDataDay: BusinessDay | null;
@@ -148,8 +165,8 @@ export interface RoomSourceCard {
   keyInVault: boolean | null;
   /** Owners, device push: the Mac that sends; null otherwise. */
   deviceName: string | null;
-  /** An expected service the company has no source of: what is missing. */
-  missing: RoomSourceMissing | null;
+  /** Not connected and optional: a service the company has no source of, or a source of a guided service never connected. */
+  optional: RoomOptionalConnection | null;
 }
 
 const AUTOMATIC_MODES: readonly string[] = ["server_pull", "device_push"] satisfies readonly BusinessSourceMode[];
@@ -173,10 +190,17 @@ function compareCards(a: RoomSourceCard, b: RoomSourceCard): number {
   );
 }
 
+/** A source that is not connected, of a service with a guide, reads as an optional connection (owner request 2026-11-30). */
+function optionalSource(service: string | null, status: BusinessSourceDisplayStatus, connectPath: string | null): RoomOptionalConnection | null {
+  if (status !== "not_connected" || !connectionGuide(service)) return null;
+  return { offered: true, connectPath };
+}
+
 /**
  * An owner's cards: every automatic source of `GET /sources` (server pull and device push; typed-in and Paperclip's own
  * sources are not marketing data), by service and product. A service this build does not name yet keeps the source's
- * own name, so a source Finans adds later shows without a change here.
+ * own name, so a source Finans adds later shows without a change here. A source never connected is an optional
+ * connection whose "Bağla" opens its own flow.
  */
 export function ownerSourceCards(sources: readonly BusinessSourceView[]): RoomSourceCard[] {
   return sources
@@ -187,12 +211,13 @@ export function ownerSourceCards(sources: readonly BusinessSourceView[]): RoomSo
       service: source.service,
       title: serviceMeta(source.service)?.tr ?? source.name,
       product: source.projectName,
+      projectId: source.projectId,
       way: sourceWay(source.mode),
       status: source.displayStatus,
       lastDataDay: source.lastDataDay,
       keyInVault: source.mode === "server_pull" ? source.secret?.configured === true : null,
       deviceName: source.mode === "device_push" ? (source.device?.deviceName ?? null) : null,
-      missing: null,
+      optional: optionalSource(source.service, source.displayStatus, sourceFlowPath(source)),
     }))
     .sort(compareCards);
 }
@@ -228,52 +253,105 @@ export function deciderSourceCards(sources: readonly BusinessReturnsView["source
         service: read?.service ?? null,
         title: meta?.tr ?? source.name,
         product: read?.product ?? null,
+        projectId: null,
         way: sourceWay(meta?.mode),
         status: source.displayStatus,
         lastDataDay: source.lastDataDay,
         keyInVault: null,
         deviceName: null,
-        missing: null,
+        optional: optionalSource(read?.service ?? null, source.displayStatus, null),
       };
     })
     .sort(compareCards);
 }
 
 /**
- * Marketing data the room expects whether or not the company has it yet (owner, 2026-11-30): AppsFlyer, which Finans
- * will pull on the server. Only the card of a missing service comes from here; a source of any service, this one
- * included once Finans offers it, shows from the company's own source list.
+ * Fork (room info, owner request 2026-11-30): a marketing decider's AppsFlyer cards. Getiri lists only the sources that
+ * carry money, so the AppsFlyer sources come from `GET /attribution` (the same readers): status, last day and product
+ * (its name only where the decider may read it, from `products`, never from the source's stored name).
  */
-export const ROOM_EXPECTED_SOURCES: ReadonlyArray<{ service: string; name: string; mode: BusinessSourceMode }> = [
-  { service: "appsflyer", name: "AppsFlyer", mode: "server_pull" },
-];
-
-/**
- * A "Bağlı değil" card for each expected service the company has no source of: `notOffered` while an owner cannot add
- * that service on Kaynaklar yet, `notAdded` once they can. Nothing is claimed while a card's service is unknown (a
- * decider's source with an owner-typed name could be that service).
- */
-export function missingSourceCards(
-  cards: readonly RoomSourceCard[],
-  creatable: readonly string[] = BUSINESS_CREATABLE_SOURCE_SERVICES,
-): RoomSourceCard[] {
-  if (cards.some((card) => card.service === null)) return [];
-  return ROOM_EXPECTED_SOURCES.filter((expected) => !cards.some((card) => card.service === expected.service)).map((expected) => {
-    const meta = serviceMeta(expected.service);
-    return {
-      key: `missing:${expected.service}`,
-      sourceId: null,
-      service: expected.service,
-      title: meta?.tr ?? expected.name,
-      product: null,
-      way: sourceWay(meta?.mode ?? expected.mode),
-      status: "not_connected",
-      lastDataDay: null,
+export function deciderAppsflyerCards(view: Pick<BusinessAttributionView, "sources" | "products">): RoomSourceCard[] {
+  return view.sources
+    .map((source) => ({
+      key: source.sourceId,
+      sourceId: source.sourceId,
+      service: "appsflyer",
+      title: serviceMeta("appsflyer")?.tr ?? "AppsFlyer",
+      product: view.products.find((product) => product.sourceId === source.sourceId)?.projectName ?? null,
+      projectId: source.projectId,
+      way: "server" as const,
+      status: source.displayStatus,
+      lastDataDay: source.lastDataDay,
       keyInVault: null,
       deviceName: null,
-      missing: creatable.includes(expected.service) ? "notAdded" : "notOffered",
-    };
-  });
+      optional: optionalSource("appsflyer", source.displayStatus, null),
+    }))
+    .sort(compareCards);
+}
+
+/**
+ * Fork (room info, owner request 2026-11-30, replacing the "Eksik" cards): an "İsteğe bağlı · bağlı değil" card for each
+ * marketing service with a connection guide (`marketingGuideServices`: Adapty, Apple Ads, AppsFlyer) that the company
+ * has no source of. Connecting stays optional: nothing here is missing or a warning. Owners get "Bağla" to Kaynaklar's
+ * "Kaynak ekle" on that service while Finans can add it. Nothing is claimed while a card's service is unknown (a
+ * decider's source with an owner-typed name could be any of them).
+ */
+export function optionalServiceCards(
+  cards: readonly RoomSourceCard[],
+  creatable: readonly string[] = BUSINESS_CREATABLE_SOURCE_SERVICES,
+  services: readonly string[] = marketingGuideServices(),
+): RoomSourceCard[] {
+  if (cards.some((card) => card.service === null)) return [];
+  return services
+    .filter((service) => !cards.some((card) => card.service === service))
+    .map((service) => {
+      const meta = serviceMeta(service);
+      const offered = creatable.includes(service);
+      const addable = financeAddSourceParam(service);
+      return {
+        key: `optional:${service}`,
+        sourceId: null,
+        service,
+        title: meta?.tr ?? service,
+        product: null,
+        projectId: null,
+        way: sourceWay(meta?.mode),
+        status: "not_connected" as const,
+        lastDataDay: null,
+        keyInVault: null,
+        deviceName: null,
+        optional: { offered, connectPath: offered && addable ? financeAddSourcePath(addable) : null },
+      };
+    });
+}
+
+/** What a viewer may do on an optional connection: owners connect it, marketing deciders ask the owners (§7.7). */
+export function roomConnectionAction(viewer: RoomFinanceViewer): "connect" | "ask" | null {
+  if (viewer === "owner") return "connect";
+  if (viewer === "decider") return "ask";
+  return null;
+}
+
+/** `POST /connection-requests` of a decider's ask: the service, and the product when the viewer's read names it. */
+export function roomAskBody(card: Pick<RoomSourceCard, "service" | "projectId">): BusinessConnectionAskBody | null {
+  const service = financeAddSourceParam(card.service);
+  if (!service) return null;
+  return card.projectId ? { service, projectId: card.projectId } : { service };
+}
+
+/**
+ * "Bağlanmasını iste" after the request: asked (the owners got the card), already open (409 `connection_request_open`,
+ * someone asked before: said as done, not as a failure), connected meanwhile (409 `source_already_connected`), or failed.
+ */
+export type RoomAskState = "idle" | "pending" | "asked" | "open" | "connected" | "error";
+
+export function roomAskState(status: "idle" | "pending" | "success" | "error", code: string | null): RoomAskState {
+  if (status === "success") return "asked";
+  if (status === "pending") return "pending";
+  if (status === "idle") return "idle";
+  if (code === "connection_request_open") return "open";
+  if (code === "source_already_connected") return "connected";
+  return "error";
 }
 
 /** "Son 30 gün": the last complete day of the finance time zone (`asOfDay`) and the days before it. */

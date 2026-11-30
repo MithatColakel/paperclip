@@ -7,7 +7,8 @@
  *   POST /companies/:companyId/business-finance/budget-overruns              owner, or an authorized agent inside a run:
  *                                                                            the overrun card of an area this month (201)
  *   POST /companies/:companyId/business-finance/connection-requests          an authorized agent, or the source's bound
- *                                                                            device agent, inside a run (201)
+ *                                                                            device agent, inside a run; since 2026-11-30
+ *                                                                            also a marketing decider (a person) (201)
  *   GET  /companies/:companyId/business-finance/decision-links/:interactionId  the card's money block: owners and the
  *                                                                            card's deciders; 404 for everyone else
  *
@@ -24,6 +25,7 @@ import type { Db } from "@paperclipai/db";
 import {
   businessBudgetOverrunSchema,
   businessBudgetRequestSchema,
+  businessConnectionAskSchema,
   businessConnectionRequestSchema,
   type BusinessBudgetRequestCreated,
   type BusinessCardOpenedResult,
@@ -46,6 +48,8 @@ import {
   type FinanceCardActor,
 } from "../services/business-finance/decision-cards.js";
 import { openCampaignBudgetRequestCard } from "../services/business-finance/campaign-budgets.js";
+// Fork (finance, owner request 2026-11-30): a marketing decider asks the owners for a connection too.
+import { openPersonConnectionRequestCard, requireConnectionAsker } from "../services/business-finance/connection-asks.js";
 import { readDecisionMoneyBlock } from "../services/business-finance/decision-money-block.js";
 import { businessFinanceMoneyResponses } from "../services/business-finance/response-money.js";
 import { hasScopedAgentKey } from "./departments-read-boundary.js";
@@ -135,6 +139,25 @@ export function businessFinanceCardRoutes(db: Db, options: BusinessFinanceCardRo
 
   router.post("/companies/:companyId/business-finance/connection-requests", async (req, res) => {
     const { companyId, settings, viewer } = await loadFinanceRequestContext(db, req);
+    // Fork (finance, owner request 2026-11-30): a person who decides marketing asks the owners too (the product is
+    // optional); owners connect a source themselves on Kaynaklar and every other person is refused, 403
+    // `business_finance_forbidden` (`requireConnectionAsker`). The agents' rules below are unchanged.
+    if (req.actor.type !== "agent") {
+      const asker = requireConnectionAsker(viewer);
+      requireEnabledFor(viewer, settings);
+      const body = businessConnectionAskSchema.parse(req.body ?? {});
+      const at = now();
+      // Phase-2 review decision B: settle first, as for budget requests above.
+      await settleBusinessDecisionLinks(db, companyId, at);
+      const result: BusinessCardOpenedResult = await openPersonConnectionRequestCard(db, {
+        companyId,
+        actor: personCardActor(req, asker.userId),
+        body,
+        now: at,
+      });
+      res.status(201).json(result);
+      return;
+    }
     // People connect sources themselves on Kaynaklar; a task-scoped or skill-test key never asks (§5.1 item 4).
     if (req.actor.type !== "agent" || hasScopedAgentKey(req)) {
       throw financeError("business_finance_forbidden", "Only authorized agents and a source's device agent ask for a connection");

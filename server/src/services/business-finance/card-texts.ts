@@ -24,10 +24,12 @@ import {
   formatMonthName,
   formatPercent,
   formatRatio,
+  businessSourceNeedsAppId,
   subtractCents,
   type BusinessAreaChannel,
   type BusinessBudgetExpected,
   type BusinessRequestResult,
+  type BusinessSourceService,
   type BusinessVerdict,
   type DecisionCard,
 } from "@paperclipai/shared";
@@ -406,14 +408,20 @@ export function connectionServiceLabel(service: string): string {
 
 export interface ConnectionCardInput {
   service: string;
-  productName: string;
+  /** The product; null only for a person's request that names none (the owner picks it in "Kaynak ekle"). */
+  productName: string | null;
   flow: ConnectionCardFlow;
   deviceName: string | null;
-  /** The agent's reason (checked to hold no digit), or null. */
+  /** The agent's reason (checked to hold no digit), or the person's own note, or null. */
   reason: string | null;
   requesterName: string | null;
   /** The stored state of an existing source for that service and product, or null when there is none. */
   existingSourceState: string | null;
+  /**
+   * Fork (finance, owner request 2026-11-30): who asked. Left out, an agent asked, and the card reads exactly as before;
+   * a person's card (a marketing decider) names the person, says the connection is optional and points to the guide.
+   */
+  requester?: "agent" | "person";
 }
 
 const SOURCE_STATE_TR: Record<string, string> = {
@@ -424,6 +432,7 @@ const SOURCE_STATE_TR: Record<string, string> = {
 };
 
 export function connectionRequestCardTexts(input: ConnectionCardInput): FinanceCardTexts {
+  if (input.requester === "person") return personConnectionRequestCardTexts(input);
   const service = connectionServiceLabel(input.service);
   const product = cleanCardName(input.productName);
   const device = input.flow === "device_setup";
@@ -448,6 +457,66 @@ export function connectionRequestCardTexts(input: ConnectionCardInput): FinanceC
     `İsteyen: ${cleanCardName(input.requesterName ?? "ajan")} · ajanlar anahtar isteyemez, yalnız bağlantı ister`,
   ];
   const taskTitle = cutText(`Bağlantı isteği: ${service} · ${product}`, 200);
+  return {
+    taskTitle,
+    taskDescription: hostTaskDescription("Finans › Kaynaklar"),
+    title: taskTitle,
+    card: { question, what, why, ifYes, ifNo, technicalDetails: lines.join("\n") },
+    acceptLabel: "Kurulumu başlat",
+    rejectLabel: "Şimdi değil",
+  };
+}
+
+/**
+ * Fork (finance, owner request 2026-11-30): the card of a person's request (a marketing decider asks the owners). It
+ * names the person, the service and the product (or says the owner picks the product), says that connecting is optional
+ * and where the guide is ("Nasıl bağlanır?" in "Kaynak ekle"); the flow, the permission and the buttons are the agent
+ * card's. An approval creates the source only for a named product whose source needs nothing more (§10.5): without a
+ * product, or for AppsFlyer (its app id), "Kurulumu başlat" says the owner adds it in "Kaynak ekle".
+ */
+function personConnectionRequestCardTexts(input: ConnectionCardInput): FinanceCardTexts {
+  const service = connectionServiceLabel(input.service);
+  const product = input.productName === null ? null : cleanCardName(input.productName);
+  const requester = cleanCardName(input.requesterName ?? "Pazarlama kararlarını veren bir kişi");
+  const device = input.flow === "device_setup";
+  const question = product === null
+    ? `${service} okuma bağlantısı kurulsun mu?`
+    : fitName((name) => `${name} için ${service} okuma bağlantısı kurulsun mu?`, product, DECISION_CARD_LIMITS.question);
+  const what = device
+    ? `Uygulamanın kendi cihazında yalnız okuyan bir ${service} bağlantısı kurulur. Anahtar cihazda kalır.`
+    : `Paperclip'in her sabah çektiği bir ${service} bağlantısı kurulur. Anahtar kasada durur; hiçbir ajan görmez.`;
+  const note = input.reason?.replace(/\s+/g, " ").trim() ?? "";
+  const why = note.length > 0
+    ? cutText(note, DECISION_CARD_LIMITS.why)
+    : fitName(
+      (name) => `${name} bu verinin Finans'a gelmesini istiyor. Bağlamak isteğe bağlı; bağlanmazsa Finans olduğu gibi çalışır.`,
+      requester,
+      DECISION_CARD_LIMITS.why,
+    );
+  // The flow opens on the product's source (an existing one, or the one an approval creates); otherwise the owner adds it.
+  const flowOpens = product !== null
+    && (input.existingSourceState !== null || !businessSourceNeedsAppId(input.service as BusinessSourceService));
+  const ifYes = flowOpens
+    ? device
+      ? "Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak."
+      : "Anahtar girişi akışı açılır; anahtarı yalnız sen yazarsın."
+    : device
+      ? "Kaynaklar'da Kaynak ekle ile ürünü seçip cihazda kurulumu başlatırsın; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak."
+      : `Kaynaklar'da Kaynak ekle ile ürünü seçip ${service} kaynağını eklersin; anahtarı yalnız sen yazarsın.`;
+  const ifNo = "Bu veri gelmez; ilgili rakamlar elle girilir ya da boş kalır.";
+  const lines = [
+    "Bağlantı isteği",
+    `Sistem: ${service}`,
+    `Ürün: ${product ?? "seçilmedi; sahip Kaynak ekle'de seçer"}`,
+    `Yetki: ${connectionPermissionText(input.service)}`,
+    `Cihaz: ${device ? (input.deviceName ? cleanCardName(input.deviceName) : "henüz seçilmedi") : "—"}`,
+    `Akış: ${device ? "Cihazda kurulum" : "Anahtar girişi"}`,
+    `Mevcut kaynak: ${input.existingSourceState ? SOURCE_STATE_TR[input.existingSourceState] ?? input.existingSourceState : "yok"}`,
+    `İsteyen: ${requester} · pazarlama kararlarını veren kişi; anahtar istemez, yalnız bağlantı ister`,
+    `Nasıl bağlanır: Finans › Kaynaklar › Kaynak ekle › ${service} › "Nasıl bağlanır?"`,
+    "Bağlamak isteğe bağlı; bağlanmazsa Finans ve projeler olduğu gibi çalışır.",
+  ];
+  const taskTitle = cutText(product === null ? `Bağlantı isteği: ${service}` : `Bağlantı isteği: ${service} · ${product}`, 200);
   return {
     taskTitle,
     taskDescription: hostTaskDescription("Finans › Kaynaklar"),

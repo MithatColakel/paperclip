@@ -1957,6 +1957,11 @@ describe("fork business-finance OpenAPI contract", () => {
     expect(codesOf(connections.responses["409"])).toEqual(["business_finance_disabled", "connection_request_open", "source_already_connected"]);
     expect(codesOf(connections.responses["422"]))
       .toEqual(["service_not_available", "reason_has_numbers", "link_not_in_company", "decision_card_invalid"]);
+    // Fork (finance, owner request 2026-11-30): a marketing decider asks too, and may leave the product out.
+    expect(connections.description).toContain("also a marketing decider");
+    expect(connections.description).toContain("Owners connect a source themselves on Kaynaklar");
+    expect(connections.requestBody.content["application/json"].schema).toMatchObject({ required: ["service"], additionalProperties: false });
+    expect(Object.keys(connections.requestBody.content["application/json"].schema.properties).sort()).toEqual(["projectId", "reason", "service"]);
     expect(codesOf(spec.paths[`${root}/summary`].get.responses["400"])).toEqual(["invalid_query"]);
     // Decision 6: the readers open to non-owners leave out the names of products the caller may not read.
     for (const path of [areas, budgets]) {

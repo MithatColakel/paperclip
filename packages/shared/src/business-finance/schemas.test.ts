@@ -3,7 +3,7 @@ import {
   ADAPTY_FIELD_MAPPING_DEFAULTS, BUSINESS_INGEST_LIMITS, adaptyFieldMappingSchema, businessAreaCreateSchema, businessAreaUpdateSchema,
   businessBudgetCopyMonthSchema, businessBudgetDraftSchema, businessBudgetRequestSchema, businessCampaignBudgetSetSchema,
   businessCampaignMoneySettingsSchema, businessCashBalanceSchema, businessCentsSchema,
-  businessConnectionRequestSchema, businessDeviceCheckSchema, businessDeviceIngestSchema, businessDeviceReportSchema,
+  businessConnectionAskSchema, businessConnectionRequestSchema, businessDeviceCheckSchema, businessDeviceIngestSchema, businessDeviceReportSchema,
   businessEntriesQuerySchema, businessEntryCreateSchema, businessEntryVoidSchema, businessFinanceEmptyBodySchema,
   businessFinanceSettingsUpdateSchema, businessFxRatesSetSchema, businessSourceConnectSchema,
   businessAttributionQuerySchema, businessSourceCreateSchema, businessSourceUpdateSchema, majorToCents, resolveAdaptyFieldMapping,
@@ -211,7 +211,24 @@ describe("business finance validators", () => {
     expect(businessCampaignBudgetSetSchema.safeParse({ amountCents: "60000", targetRatio: "abc" }).success).toBe(false);
     expect(businessBudgetCopyMonthSchema.safeParse({ fromMonth: "2026-11", toMonth: "2026-11" }).success).toBe(false);
     expect(businessConnectionRequestSchema.safeParse({ service: "apple_ads", projectId: ID_1 }).success).toBe(true);
+    // An agent always names the product.
+    expect(businessConnectionRequestSchema.safeParse({ service: "apple_ads" }).success).toBe(false);
     expect(businessCampaignMoneySettingsSchema.safeParse({ screens: Array(11).fill({ sourceId: ID_1, filter: "flow_id", externalId: "f1", label: "Black Friday" }) }).success).toBe(false);
     expect(businessCashBalanceSchema.parse({ amountCents: "-120000", day: "2026-11-30" }).amountCents).toBe("-120000.0000000");
+  });
+});
+
+describe("a person's connection request (owner request 2026-11-30)", () => {
+  it("takes the service, an optional product and an optional short note, and nothing else", () => {
+    expect(businessConnectionAskSchema.parse({ service: "appsflyer" })).toEqual({ service: "appsflyer" });
+    expect(businessConnectionAskSchema.parse({ service: "adapty", projectId: ID_1, reason: "  Getiri için 2 uygulama  " }))
+      .toEqual({ service: "adapty", projectId: ID_1, reason: "Getiri için 2 uygulama" });
+    expect(businessConnectionAskSchema.safeParse({ service: "appsflyer", projectId: "not-a-uuid" }).success).toBe(false);
+    expect(businessConnectionAskSchema.safeParse({ service: "appsflyer", reason: "x".repeat(301) }).success).toBe(false);
+    expect(businessConnectionAskSchema.safeParse({ service: "unknown" }).success).toBe(false);
+    expect(businessConnectionAskSchema.safeParse({}).success).toBe(false);
+    // Strict: no key value, app id or anything else rides along.
+    expect(businessConnectionAskSchema.safeParse({ service: "appsflyer", value: "secret" }).success).toBe(false);
+    expect(businessConnectionAskSchema.safeParse({ service: "appsflyer", appId: "id1234567890" }).success).toBe(false);
   });
 });

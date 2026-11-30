@@ -187,6 +187,11 @@ async function setupState(
     areas: Boolean(area),
     sourcesConnected: sources.filter((entry) => entry.status === "connected").reduce((sum, entry) => sum + Number(entry.count), 0),
     sourcesTotal: sources.reduce((sum, entry) => sum + Number(entry.count), 0),
+    // Fork (finance, owner request 2026-11-30): connecting is optional; only a started connection that does not work yet
+    // keeps the sources step open (a source never connected does not).
+    sourcesWaiting: sources
+      .filter((entry) => entry.status === "setting_up" || entry.status === "error")
+      .reduce((sum, entry) => sum + Number(entry.count), 0),
     budget: Boolean(budget),
     target: Boolean(row?.targetConfirmedAt),
   };

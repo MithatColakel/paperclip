@@ -17,11 +17,20 @@ import { ApiError } from "../../../api/client";
 import { businessFinanceApi } from "../../../api/business-finance";
 import { useForkTranslation } from "../../../i18n";
 import { queryKeys } from "../../../lib/queryKeys";
+import { ConnectionGuideDisclosure } from "./ConnectionGuide";
 import { ErrorNote, FinancePill } from "./FinanceBits";
 import { budgetBarWidth, budgetMonthName, formatSignedMoney, overrunBarWidths } from "./budget-model";
 import { financeErrorText } from "./finance-errors";
 import { useFinanceFormat, type FinanceFormat } from "./finance-format";
-import { FINANCE_BUDGET_PATH, FINANCE_SOURCES_PATH, financeHueStyle, financeTabPath, financeToneStyle } from "./finance-model";
+import {
+  FINANCE_BUDGET_PATH,
+  FINANCE_SOURCES_PATH,
+  financeAddSourceParam,
+  financeAddSourcePath,
+  financeHueStyle,
+  financeTabPath,
+  financeToneStyle,
+} from "./finance-model";
 // Fork (finance, phase 2): the stop card's chart, its answer and the verdict pills.
 import { VERDICT_TONE, stopAnswer, stopBelowTarget, stopRatioChart } from "./history-model";
 // Fork (finance, phase-2 integration): a Paperclip campaign's own budget request (one budget, no month).
@@ -562,14 +571,27 @@ function StopBlock({
 /**
  * The connection's permission in the UI language (review 1b #19): `permission` is Turkish text the server builds on each
  * read, not a stored card text (§11.3), so the screen words it from the service. Apple Ads names its read-only role (the
- * one the device check allows), Adapty its own key; another service keeps the server's text.
+ * one the device check allows), Adapty its own key, and (2026-11-30) AppsFlyer the one Finance token its apps may share;
+ * another service keeps the server's text.
  */
 function connectionPermission(block: Pick<NonNullable<BusinessDecisionMoneyBlock["connection"]>, "service" | "permission">, t: Translate): string {
   if (block.service === "apple_ads") {
     return t("financeBudget.block.connection.permissionAppleAds", { role: BUSINESS_DEVICE_ALLOWED_ROLES.apple_ads[0] });
   }
   if (block.service === "adapty") return t("financeBudget.block.connection.permissionAdapty");
+  if (block.service === "appsflyer") return t("financeBudget.block.connection.permissionAppsflyer");
   return block.permission;
+}
+
+/**
+ * Fork (finance, owner request 2026-11-30): where "Kurulum ekranını aç" goes on an answered card: the source's flow, or,
+ * while the service has no source for it yet (a request without a product, AppsFlyer's app id), Kaynaklar's "Kaynak ekle"
+ * on that service.
+ */
+function answeredFlowPath(block: Pick<NonNullable<BusinessDecisionMoneyBlock["connection"]>, "service" | "sourceId" | "flowPath">): string | null {
+  const addable = block.sourceId === null ? financeAddSourceParam(block.service) : null;
+  if (addable) return financeAddSourcePath(addable);
+  return block.flowPath && block.flowPath.startsWith("/") ? block.flowPath : null;
 }
 
 function ConnectionBlock({
@@ -577,14 +599,17 @@ function ConnectionBlock({
   open,
   t,
   opener,
+  openedByPerson,
 }: {
   block: NonNullable<BusinessDecisionMoneyBlock["connection"]>;
   open: boolean;
   t: Translate;
   opener: string | null;
+  /** Fork (finance, owner request 2026-11-30): a person (a marketing decider) asked, not an agent. */
+  openedByPerson: boolean;
 }) {
   const service = (BUSINESS_SOURCE_SERVICES as Record<string, { tr: string } | undefined>)[block.service]?.tr ?? block.service;
-  const flowPath = block.flowPath && block.flowPath.startsWith("/") ? block.flowPath : null;
+  const flowPath = answeredFlowPath(block);
   return (
     <>
       <div className="grid gap-2 sm:grid-cols-2" data-finance-connection={block.flow}>
@@ -592,9 +617,9 @@ function ConnectionBlock({
         <Tile label={t("financeBudget.block.connection.permission")} value={connectionPermission(block, t)} />
         {block.flow === "device_setup" ? (
           <Tile label={t("financeBudget.block.connection.device")} value={block.deviceName ?? "—"} />
-        ) : block.productName ? (
-          <Tile label={t("financeBudget.block.connection.product")} value={block.productName} />
-        ) : null}
+        ) : (
+          <Tile label={t("financeBudget.block.connection.product")} value={block.productName ?? t("financeBudget.block.connection.productNone")} />
+        )}
         <Tile
           label={t("financeBudget.block.connection.flow")}
           value={block.flow === "device_setup" ? t("financeBudget.block.connection.flowDevice") : t("financeBudget.block.connection.flowKey")}
@@ -602,7 +627,7 @@ function ConnectionBlock({
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <OpenedBy text={opener} />
-        <span>{t("financeBudget.block.connection.noKeys")}</span>
+        <span>{t(openedByPerson ? "financeBudget.block.connection.noKeysPerson" : "financeBudget.block.connection.noKeys")}</span>
         {!open && flowPath ? (
           <Link to={flowPath} className="font-medium text-foreground underline-offset-4 hover:underline">
             {t("financeBudget.block.connection.openFlow")}
@@ -613,6 +638,8 @@ function ConnectionBlock({
           </Link>
         )}
       </div>
+      {/* Fork (finance, owner request 2026-11-30): the service's guide, so the owner reads how it connects here. */}
+      <ConnectionGuideDisclosure service={block.service} />
     </>
   );
 }
@@ -674,7 +701,13 @@ export function FinanceDecisionBlock({
       returnsPath={features.returns ? financeTabPath("returns") : null}
     />
   ) : block.connection ? (
-    <ConnectionBlock block={block.connection} open={block.state === "open"} t={t} opener={opener} />
+    <ConnectionBlock
+      block={block.connection}
+      open={block.state === "open"}
+      t={t}
+      opener={opener}
+      openedByPerson={block.openedBy?.actorType === "user"}
+    />
   ) : null;
   if (!body) return null;
   return (

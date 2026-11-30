@@ -6,17 +6,21 @@ import {
   blocksReadFinance,
   connectionLinks,
   creativeQueue,
+  deciderAppsflyerCards,
   deciderSourceCards,
   figureWindow,
   financeRefusal,
   liveRelease,
   managementRoomId,
-  missingSourceCards,
   nextRelease,
+  optionalServiceCards,
   ownerSourceCards,
   productReleases,
   readSourceName,
   releaseRollout,
+  roomAskBody,
+  roomAskState,
+  roomConnectionAction,
   roomDecisionCounts,
   roomFinanceViewer,
   roomInfoBlocks,
@@ -125,7 +129,7 @@ describe("marketing data sources", () => {
       lastDataDay: "2026-11-28",
       keyInVault: true,
       deviceName: null,
-      missing: null,
+      optional: null,
     });
     // Apple Ads only ever comes from the app's own Mac.
     expect(cards[1]).toMatchObject({ service: "apple_ads", title: "Apple Ads", way: "mac", status: "late", keyInVault: null, deviceName: "Örnek Mac A" });
@@ -166,32 +170,101 @@ describe("marketing data sources", () => {
     expect(cards.every((card) => card.keyInVault === null && card.deviceName === null)).toBe(true);
   });
 
-  it("adds an AppsFlyer card with what is missing while the company has no such source", () => {
+  // Fork (room info, owner request 2026-11-30): optional connections replace the "Eksik" cards.
+  it("adds a neutral optional card for each marketing service the company has no source of", () => {
     const owner = ownerSourceCards([adapty, appleAds]);
-    // Finans cannot add AppsFlyer (a build without it): the card says it is not offered yet.
-    expect(missingSourceCards(owner, ["adapty", "apple_ads"])).toEqual([
+    expect(optionalServiceCards(owner)).toEqual([
       {
-        key: "missing:appsflyer",
+        key: "optional:appsflyer",
         sourceId: null,
         service: "appsflyer",
         title: "AppsFlyer",
         product: null,
+        projectId: null,
         way: "server",
         status: "not_connected",
         lastDataDay: null,
         keyInVault: null,
         deviceName: null,
-        missing: "notOffered",
+        // An owner's "Bağla" opens Kaynak ekle on AppsFlyer.
+        optional: { offered: true, connectPath: "/finance/sources?add=appsflyer" },
       },
     ]);
-    // Once Finans can add it, the card says nobody has added it yet.
-    expect(missingSourceCards(owner, ["adapty", "apple_ads", "appsflyer"])[0]?.missing).toBe("notAdded");
-    expect(missingSourceCards([])).toHaveLength(1);
+    // A company with no source at all: every marketing service, each optional, none missing.
+    expect(optionalServiceCards([]).map((card) => [card.key, card.way, card.optional?.connectPath])).toEqual([
+      ["optional:adapty", "server", "/finance/sources?add=adapty"],
+      ["optional:apple_ads", "mac", "/finance/sources?add=apple_ads"],
+      ["optional:appsflyer", "server", "/finance/sources?add=appsflyer"],
+    ]);
+    // A service Finans cannot add yet is still optional, with nothing to press.
+    expect(optionalServiceCards(owner, ["adapty", "apple_ads"])[0]?.optional).toEqual({ offered: false, connectPath: null });
     // Once the company has an AppsFlyer source it shows as its own card instead.
     const appsflyer = { ...owner[0]!, key: "src-af", sourceId: "src-af", service: "appsflyer", title: "AppsFlyer" };
-    expect(missingSourceCards([...owner, appsflyer])).toEqual([]);
-    // A decider's source whose service cannot be told could be AppsFlyer: nothing is claimed.
-    expect(missingSourceCards(deciderSourceCards([{ sourceId: "src-own", name: "Reklam verisi", displayStatus: "connected", lastDataDay: null }]))).toEqual([]);
+    expect(optionalServiceCards([...owner, appsflyer])).toEqual([]);
+    // A decider's source whose service cannot be told could be any of them: nothing is claimed.
+    expect(optionalServiceCards(deciderSourceCards([{ sourceId: "src-own", name: "Reklam verisi", displayStatus: "connected", lastDataDay: null }]))).toEqual([]);
+  });
+
+  it("makes a source never connected an optional connection, and nothing else", () => {
+    const unconnected = sourceView({ id: "src-b", name: "Adapty · Örnek uygulama B", service: "adapty", mode: "server_pull" }, { displayStatus: "not_connected" });
+    const device = sourceView({ id: "src-mac", name: "Apple Ads · Örnek uygulama B", service: "apple_ads", mode: "device_push" }, { displayStatus: "not_connected" });
+    const settingUp = sourceView({ id: "src-c", name: "Adapty · Örnek uygulama C", service: "adapty", mode: "server_pull" }, { displayStatus: "setting_up" });
+    const failed = sourceView({ id: "src-d", name: "Adapty · Örnek uygulama D", service: "adapty", mode: "server_pull" }, { displayStatus: "error" });
+    const cards = ownerSourceCards([unconnected, device, settingUp, failed, adapty, appleAds]);
+    const byKey = new Map(cards.map((card) => [card.key, card]));
+    // An owner's "Bağla" opens that source's own flow.
+    expect(byKey.get("src-b")?.optional).toEqual({ offered: true, connectPath: "/finance/sources/src-b/connect" });
+    expect(byKey.get("src-mac")?.optional).toEqual({ offered: true, connectPath: "/finance/sources/src-mac/device-setup" });
+    // A started, failing or working connection is not optional: it keeps its own status.
+    for (const key of ["src-c", "src-d", "src-adapty", "src-apple"]) expect(byKey.get(key)?.optional, key).toBeNull();
+    expect(byKey.get("src-b")?.projectId).toBe("project-a");
+    // A decider's unconnected source too, with nothing for the decider to open.
+    const [decider] = deciderSourceCards([{ sourceId: "src-b", name: "Adapty · Örnek uygulama B", displayStatus: "not_connected", lastDataDay: null }]);
+    expect(decider?.optional).toEqual({ offered: true, connectPath: null });
+    expect(deciderSourceCards([{ sourceId: "src-own", name: "Reklam verisi", displayStatus: "not_connected", lastDataDay: null }])[0]?.optional).toBeNull();
+  });
+
+  it("gives a decider the AppsFlyer sources of the attribution read, with a product name only where it is readable", () => {
+    const cards = deciderAppsflyerCards({
+      sources: [
+        { sourceId: "af-b", name: "AppsFlyer · Örnek uygulama B", projectId: "project-b", appId: "id200", displayStatus: "not_connected", statusCode: null, lastDataDay: null },
+        { sourceId: "af-a", name: "AppsFlyer · Örnek uygulama A", projectId: "project-a", appId: "id100", displayStatus: "connected", statusCode: null, lastDataDay: "2026-11-29" },
+      ],
+      products: [
+        { projectId: "project-a", projectName: "Örnek uygulama A", sourceId: "af-a", currency: "USD", totals: {} as never, channels: [] },
+        // Product B is one the decider may not read: no name, even though the stored source name carries it.
+        { projectId: "project-b", projectName: null, sourceId: "af-b", currency: null, totals: {} as never, channels: [] },
+      ],
+    });
+    expect(cards.map((card) => [card.key, card.title, card.product, card.projectId, card.way, card.status])).toEqual([
+      ["af-b", "AppsFlyer", null, "project-b", "server", "not_connected"],
+      ["af-a", "AppsFlyer", "Örnek uygulama A", "project-a", "server", "connected"],
+    ]);
+    expect(cards[0]?.optional).toEqual({ offered: true, connectPath: null });
+    expect(cards[1]?.optional).toBeNull();
+    // With them, the decider's room offers no AppsFlyer service card.
+    expect(optionalServiceCards(cards).map((card) => card.key)).toEqual(["optional:adapty", "optional:apple_ads"]);
+  });
+
+  it("lets owners connect and marketing deciders ask, naming the product only when the read named it", () => {
+    expect(roomConnectionAction("owner")).toBe("connect");
+    expect(roomConnectionAction("decider")).toBe("ask");
+    expect(roomConnectionAction("off")).toBeNull();
+    expect(roomConnectionAction("noAccess")).toBeNull();
+    expect(roomAskBody({ service: "appsflyer", projectId: null })).toEqual({ service: "appsflyer" });
+    expect(roomAskBody({ service: "appsflyer", projectId: "project-b" })).toEqual({ service: "appsflyer", projectId: "project-b" });
+    expect(roomAskBody({ service: null, projectId: null })).toBeNull();
+    expect(roomAskBody({ service: "meta_ads", projectId: null })).toBeNull();
+  });
+
+  it("reads the ask's outcome: asked, already asked, connected meanwhile, or failed", () => {
+    expect(roomAskState("idle", null)).toBe("idle");
+    expect(roomAskState("pending", null)).toBe("pending");
+    expect(roomAskState("success", null)).toBe("asked");
+    expect(roomAskState("error", "connection_request_open")).toBe("open");
+    expect(roomAskState("error", "source_already_connected")).toBe("connected");
+    expect(roomAskState("error", "business_finance_forbidden")).toBe("error");
+    expect(roomAskState("error", null)).toBe("error");
   });
 
   it("reads the last 30 complete days of a source from the ledger totals", () => {

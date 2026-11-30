@@ -16,6 +16,7 @@ import { businessFinanceApi } from "../../../api/business-finance";
 import { projectsApi } from "../../../api/projects";
 import { useForkTranslation } from "../../../i18n";
 import { queryKeys } from "../../../lib/queryKeys";
+import { ConnectionGuideDisclosure } from "./ConnectionGuide";
 import { ErrorNote } from "./FinanceBits";
 import { FinanceRadioGroup } from "./FinanceRadioGroup";
 import { financeErrorCode, financeErrorText } from "./finance-errors";
@@ -29,7 +30,8 @@ export type CreatableSourceService = (typeof BUSINESS_CREATABLE_SOURCE_SERVICES)
  * decision 8 of round 6) is said under the name field, which is marked invalid until it changes. Fork (finance) AppsFlyer
  * (doc §8.9): an AppsFlyer source also takes the app id as AppsFlyer names it (`id` and the App Store number), checked
  * here with the server's pattern and never changed afterwards; another live source of the same app (409
- * `source_app_taken`) is said under that field.
+ * `source_app_taken`) is said under that field. Fork (finance, owner request 2026-11-30): under the choice, "Nasıl
+ * bağlanır?" shows the chosen service's connection guide (doc §7.7), readable before anything is added.
  */
 export function AddSourceDialog({
   open,
@@ -118,7 +120,7 @@ export function AddSourceDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent showCloseButton={false} className="flex flex-col gap-5 sm:max-w-xl">
+      <DialogContent showCloseButton={false} className="flex max-h-(--sz-85vh) flex-col gap-5 overflow-y-auto sm:max-w-xl">
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1.5">
             <DialogTitle>{t("finance.add.title")}</DialogTitle>
@@ -155,6 +157,7 @@ export function AddSourceDialog({
                 description: t(`finance.add.${key}.text`),
               }))}
             />
+            <ConnectionGuideDisclosure service={service} />
           </div>
 
           <div className="flex flex-col gap-2">

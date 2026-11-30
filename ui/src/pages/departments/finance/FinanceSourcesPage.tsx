@@ -16,7 +16,9 @@ import { SourceCard } from "../../../components/departments/finance/SourceCard";
 import { financeErrorText } from "../../../components/departments/finance/finance-errors";
 import { useFinanceFormat } from "../../../components/departments/finance/finance-format";
 import {
+  FINANCE_ADD_SOURCE_PARAM,
   dayStripCells,
+  financeAddSourceParam,
   financeHueStyle,
   financeOffForOwner,
   financeTabPath,
@@ -180,6 +182,21 @@ function SourcesView({ access, companyId }: FinancePageContext) {
   const [searchParams, setSearchParams] = useSearchParams();
   const month = parseFinanceMonth(searchParams.get("month"));
   const [adding, setAdding] = useState<{ service: CreatableSourceService | null } | null>(null);
+  // Fork (finance, owner request 2026-11-30): `?add=<service>` (an optional connection's "Bağla" in a room, an approved
+  // request without a source) opens "Kaynak ekle" on that service once; the address drops it so closing stays closed.
+  const addParam = financeAddSourceParam(searchParams.get(FINANCE_ADD_SOURCE_PARAM));
+  useEffect(() => {
+    if (!addParam) return;
+    setAdding({ service: addParam });
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(FINANCE_ADD_SOURCE_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [addParam, setSearchParams]);
   const [disconnected, setDisconnected] = useState<ReadonlySet<string>>(() => new Set());
   const [disconnectErrors, setDisconnectErrors] = useState<Readonly<Record<string, unknown>>>({});
   // "Şu günden yeniden çek": the source whose dialog is open, and the first day asked on this page per source.

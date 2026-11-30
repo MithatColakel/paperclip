@@ -869,24 +869,34 @@ Agent access: `available` — agent REST and native `call_api` for an authorized
 named service's source of that product, inside a run; body `{ service, projectId, reason? }`; it asks for a
 connection, never a key value.
 
-Policy: people (owners included) and task-scoped or skill-test keys get 403 `business_finance_forbidden`; so does a run
+Policy: people who are not marketing deciders (owners included: they connect a source themselves on Kaynaklar) and
+task-scoped or skill-test keys get 403 `business_finance_forbidden`; so does a run
 outside upstream's company-wide read boundary (a low-trust run), the bound device agent's included, before the run
 check (`requireWithinReadBoundary`, review #9); an agent that is neither authorized nor the bound device agent gets the
 same 403 after the body (the rule needs the service and the product); 401 `agent_run_required`; upstream's run codes; 409 `business_finance_disabled`, `connection_request_open`,
 `source_already_connected` (a stored `connected` source only); 422 `service_not_available`, `reason_has_numbers` (the
 shared `\p{N}` rule), `link_not_in_company`, `decision_card_invalid`; 404 for the project. On approval the source is
 created as the deciding owner; the owner runs the flow. Activity `business_finance.connection_requested` with ids and
-the service. Since round 13 the route settles the company's cards after the body, as every card opener does.
+the service. Since round 13 the route settles the company's cards after the body, as every card opener does. Since
+2026-11-30 (owner request, doc §7.7) a marketing decider (a person, no agent path) opens the same card from the
+marketing room with `{ service, projectId?, reason? }` (`businessConnectionAskSchema`; without a product the request is
+for the company, and the note is the person's own words); one open request per service and product, an agent's and a
+person's alike, so either may answer the other's 409 `connection_request_open`. The agents' rules are unchanged.
 
 Evidence: `source-only` — [card routes](../../server/src/routes/business-finance-cards.ts),
-[card service](../../server/src/services/business-finance/decision-cards.ts) and the
+[card service](../../server/src/services/business-finance/decision-cards.ts),
+[people's requests](../../server/src/services/business-finance/connection-asks.ts) and the
 [cards suite](../../server/src/__tests__/business-finance-decision-cards.test.ts) (authorized agents and a source's
-device agent, the source created on approval, closed on a no; agents without a run) and the
+device agent, the source created on approval, closed on a no; agents without a run), the
+[people's requests suite](../../server/src/__tests__/business-finance-connection-asks.test.ts) (a marketing decider
+allowed with and without a product, owners, members and viewers refused, the agents' rules unchanged, duplicates,
+the card's texts and each service's approval) and the
 [access suite](../../server/src/__tests__/business-finance-access.test.ts) (low-trust runs of a listed agent and of
 the bound device agent refused, standard runs still served).
 
 Verification: `not-run` — from an authorized agent's run ask for an Apple Ads connection of a product without a
-source; a second request answers 409 `connection_request_open`; a person's session answers 403.
+source; a second request answers 409 `connection_request_open`; an owner's session answers 403 and a marketing
+decider's session opens the card.
 
 Gaps: none for the enumerated operation.
 

@@ -384,16 +384,23 @@ export const FINANCE_SETUP_STEPS = ["areas", "sources", "budget", "target"] as c
 export type FinanceSetupStep = (typeof FINANCE_SETUP_STEPS)[number];
 
 /**
- * Which of the four steps are done (`GET /settings` `setup`, §6.2.2): an area that is not archived; every pull and
- * device source connected (none yet is not done); an approved budget in effect this month; the return target saved.
+ * Which of the four steps are done (`GET /settings` `setup`, §6.2.2): an area that is not archived; no pull or device
+ * connection that was started and does not work yet; an approved budget in effect this month; the return target saved.
+ * Fork (finance, owner request 2026-11-30): connecting a source is optional, so a company with no source, or with a
+ * source it never connected, is not held up here (before, the step waited for at least one source, all connected).
  */
 export function financeSetupDone(setup: BusinessFinanceSettings["setup"]): Record<FinanceSetupStep, boolean> {
   return {
     areas: setup.areas,
-    sources: setup.sourcesTotal > 0 && setup.sourcesConnected >= setup.sourcesTotal,
+    sources: setup.sourcesWaiting === 0,
     budget: setup.budget,
     target: setup.target,
   };
+}
+
+/** The sources step reads "İsteğe bağlı" instead of "Tamam" while it is done with nothing connected. */
+export function financeSetupSourcesOptional(setup: BusinessFinanceSettings["setup"]): boolean {
+  return setup.sourcesWaiting === 0 && setup.sourcesConnected === 0;
 }
 
 /** "2 / 4 adım tamam" and the next step ("Sıradaki: 3. adım · …"), null when all four are done. */

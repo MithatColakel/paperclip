@@ -41,7 +41,7 @@ export function settingsView(overrides: Partial<BusinessFinanceSettings> = {}): 
     deviceKitSha256: null,
     createdAt: "2026-11-01T08:00:00.000Z",
     updatedAt: "2026-11-01T08:00:00.000Z",
-    setup: { areas: false, sourcesConnected: 0, sourcesTotal: 0, budget: false, target: false },
+    setup: { areas: false, sourcesConnected: 0, sourcesTotal: 0, sourcesWaiting: 0, budget: false, target: false },
     agentReaders: [],
     ...overrides,
   };

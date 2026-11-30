@@ -311,8 +311,8 @@
       "progress": "{{done}} / {{total}} adım tamam",
       "intro": {
         "title": "Bu şirkette Finans henüz kurulmadı",
-        "text": "Dört adımda kurulur. Kurulunca şirketin kâr-zararını ve pazarlama bütçesini burada görürsün.",
-        "textReturns": "Dört adımda kurulur. Kurulunca şirketin kâr-zararını, pazarlama bütçesini ve her kampanyanın harcadığını geri getirip getirmediğini burada görürsün.",
+        "text": "Dört adımda kurulur; kaynak bağlamak isteğe bağlı. Kurulunca şirketin kâr-zararını ve pazarlama bütçesini burada görürsün.",
+        "textReturns": "Dört adımda kurulur; kaynak bağlamak isteğe bağlı. Kurulunca şirketin kâr-zararını, pazarlama bütçesini ve her kampanyanın harcadığını geri getirip getirmediğini burada görürsün.",
         "progressLabel": "Kurulum",
         "next": "Sıradaki: {{number}}. adım · {{title}}",
         "allDone": "Bütün adımlar tamam"
@@ -325,7 +325,8 @@
       "pill": {
         "done": "Tamam",
         "current": "Sıradaki adım",
-        "waiting": "Sırada"
+        "waiting": "Sırada",
+        "optional": "İsteğe bağlı"
       },
       "steps": {
         "areas": {
@@ -336,7 +337,7 @@
         },
         "sources": {
           "title": "Kaynakları bağla",
-          "summary": "Adapty · her uygulamanın kendi Mac'inden Apple Ads · elle giderler · {{connected}} / {{total}} kaynak bağlı"
+          "summary": "İsteğe bağlı · Adapty · her uygulamanın kendi Mac'inden Apple Ads · AppsFlyer · elle giderler · {{connected}} / {{total}} kaynak bağlı"
         },
         "budget": {
           "title": "Bu ayın bütçesini gir",
@@ -366,7 +367,7 @@
         "settingsLink": "Finans › Ayarlar"
       },
       "sources": {
-        "none": "Henüz Adapty ya da Apple Ads kaynağı yok. Her uygulama için Kaynak ekle ile başla.",
+        "none": "Henüz bağlı bir kaynak yok. Bağlamak isteğe bağlı: istediğin kaynağı Kaynak ekle ile ekle; her birinin nasıl bağlandığı orada yazar.",
         "metaPull": "Gelir, vergi, iade, yeni ve ayrılan abone · her sabah {{time}} · Paperclip çeker; anahtar kasada",
         "metaDevice": "Reklam harcaması, kampanya ve ülke kırılımı · uygulamanın kendi Mac'inden · her sabah {{time}} UTC",
         "metaDeviceNamed": "Reklam harcaması, kampanya ve ülke kırılımı · {{device}} gönderir · her sabah {{time}} UTC",

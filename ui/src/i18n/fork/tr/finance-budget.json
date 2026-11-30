@@ -340,14 +340,17 @@
         "permission": "Yetki",
         "permissionAppleAds": "{{role}} (yalnız okuma)",
         "permissionAdapty": "Uygulamaya özel, yalnız Finans'ın kullandığı ayrı anahtar",
+        "permissionAppsflyer": "Finans için açılan AppsFlyer API anahtarı (API V2 token); iki uygulama aynı anahtarı kullanabilir",
         "device": "Cihaz",
         "flow": "Akış",
         "flowDevice": "Cihazda kurulum",
         "flowKey": "Anahtar girişi",
         "product": "Ürün",
+        "productNone": "Seçilmedi; Kaynak ekle'de seçilir",
         "openFlow": "Kurulum ekranını aç",
         "openSources": "Kaynakları aç",
-        "noKeys": "Ajanlar anahtar isteyemez, yalnız bağlantı ister."
+        "noKeys": "Ajanlar anahtar isteyemez, yalnız bağlantı ister.",
+        "noKeysPerson": "Anahtar istenmez; anahtarı yalnız sen girersin."
       },
       "campaignRequest": {
         "current": "Bugünkü kampanya bütçesi",

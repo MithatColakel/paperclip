@@ -340,14 +340,17 @@
         "permission": "Permission",
         "permissionAppleAds": "{{role}} (read-only)",
         "permissionAdapty": "An app-specific key that only Finance uses",
+        "permissionAppsflyer": "An AppsFlyer API token (API V2) opened for Finance; both apps may use the same token",
         "device": "Device",
         "flow": "Flow",
         "flowDevice": "Device setup",
         "flowKey": "Key entry",
         "product": "Product",
+        "productNone": "Not chosen; picked in Add a source",
         "openFlow": "Open the setup screen",
         "openSources": "Open the sources",
-        "noKeys": "Agents cannot ask for keys, only for a connection."
+        "noKeys": "Agents cannot ask for keys, only for a connection.",
+        "noKeysPerson": "No key is asked for; only you type it."
       },
       "campaignRequest": {
         "current": "Current campaign budget",

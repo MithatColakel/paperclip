@@ -36,10 +36,21 @@
       "expense": "harcama {{amount}}",
       "figuresNone": "Son 30 günde bu kaynaktan rakam gelmedi.",
       "figuresError": "Son 30 günün rakamları okunamadı.",
-      "missing": {
-        "notOffered": "Eksik: Finans {{service}} verisini henüz okumuyor. Okumaya başlayınca şirketin sahibi Finans › Kaynaklar'dan bağlar.",
-        "notAdded": "Eksik: {{service}} kaynağı eklenmedi. Şirketin sahibi Finans › Kaynaklar'dan ekler ve anahtarını girer."
+      "optional": {
+        "pill": "İsteğe bağlı · bağlı değil",
+        "text": "{{service}} bağlı değil. Bağlamak isteğe bağlı; bağlanırsa verisi burada görünür.",
+        "notOffered": "Finans {{service}} verisini henüz okumuyor. Bağlamak isteğe bağlı; Finans okumaya başlayınca buradan bağlanabilir.",
+        "connect": "Bağla",
+        "connectLabel": "{{service}}: bağla",
+        "ask": "Bağlanmasını iste",
+        "askLabel": "{{service}}: bağlanmasını iste",
+        "asking": "İsteniyor…",
+        "asked": "İstendi: şirketin sahiplerine bir karar kartı gitti. Bağlanınca burada görünür.",
+        "open": "Bu bağlantı için açık bir istek zaten var; sahipler cevaplayınca burada görünür.",
+        "connected": "Bu bağlantı artık kurulu; sayfayı yenileyince burada görünür.",
+        "askError": "İstek gönderilemedi: {{reason}}"
       },
+      "appsflyerError": "AppsFlyer kaynakları okunamadı.",
       "returnsError": "Getiri okunamadı."
     },
     "releases": {

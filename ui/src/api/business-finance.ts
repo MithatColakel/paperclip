@@ -45,6 +45,7 @@ import type {
   BusinessBudgetsView,
   BusinessBudgetView,
   BusinessCardOpenedResult,
+  BusinessConnectionAskBody,
   BusinessDecisionMoneyBlock,
 } from "@paperclipai/shared";
 // Fork (finance, phase 1b): Genel bakış and Tüm şirketler (doc §6.3.4, §6.3.7).
@@ -218,6 +219,13 @@ export const businessFinanceApi = {
   /** `POST /budget-overruns` (owner; authorized agents with a run): the overrun card of an area of the current month. */
   openBudgetOverrun: (companyId: string, body: BusinessBudgetOverrunBody) =>
     api.post<BusinessCardOpenedResult>(`${financePath(companyId)}/budget-overruns`, body),
+  /**
+   * Fork (finance, owner request 2026-11-30): `POST /connection-requests` from a marketing decider: asks the owners to
+   * connect a service (the product optional) with the "Erişim ve güvenlik" card; 409 `connection_request_open` while the
+   * same request waits.
+   */
+  requestConnection: (companyId: string, body: BusinessConnectionAskBody) =>
+    api.post<BusinessCardOpenedResult>(`${financePath(companyId)}/connection-requests`, body),
   /** `GET /decision-links/:interactionId`: the money block of a finance card; 404 when there is none for the viewer. */
   decisionLink: (companyId: string, interactionId: string) =>
     api.get<BusinessDecisionMoneyBlock>(`${financePath(companyId)}/decision-links/${encodeURIComponent(interactionId)}`),

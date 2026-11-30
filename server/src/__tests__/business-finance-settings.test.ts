@@ -136,7 +136,7 @@ describeEmbeddedPostgres("finance settings, enable and disable (routes + postgre
       budgetWarnPercent: 80,
       agentReaderIds: [],
       createdAt: null,
-      setup: { areas: false, sourcesConnected: 0, sourcesTotal: 0, budget: false, target: false },
+      setup: { areas: false, sourcesConnected: 0, sourcesTotal: 0, sourcesWaiting: 0, budget: false, target: false },
       agentReaders: [],
     });
   });
@@ -345,5 +345,28 @@ describeEmbeddedPostgres("finance settings, enable and disable (routes + postgre
       .from(businessFinanceSettings)
       .where(eq(businessFinanceSettings.companyId, company.a));
     expect(row!.cashSettings).toEqual({ storePayoutLagDays: 34, inAppAdsPayoutMonthsLater: 1, inAppAdsPayoutDay: 15 });
+  });
+
+  // Fork (finance, owner request 2026-11-30): connecting a source is optional, so Kurulum's sources step waits only on a
+  // started connection that does not work yet; a source never connected holds nothing up (doc §6.2.2).
+  it("counts a started connection that does not work yet as waiting, never a source left unconnected", async () => {
+    const before = (await request(app()).get(`${base()}/settings`)).body as BusinessFinanceSettings;
+    const secondProject = randomUUID();
+    await db.insert(projects).values({ id: secondProject, companyId: company.a, name: "Örnek uygulama B" });
+    await db.insert(businessDataSources).values([
+      { companyId: company.a, key: "apple-ads-kuruluyor", name: "Apple Ads · kuruluyor", mode: "device_push", service: "apple_ads", projectId: project, connectionStatus: "setting_up" },
+      { companyId: company.a, key: "tiktok-hatali", name: "TikTok · hatalı", mode: "server_pull", service: "tiktok_ads", projectId: project, connectionStatus: "error" },
+      { companyId: company.a, key: "adapty-bagli-degil", name: "Adapty · bağlı değil", mode: "server_pull", service: "adapty", projectId: secondProject, connectionStatus: "not_connected" },
+    ]);
+    const res = await request(app()).get(`${base()}/settings`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const setup = (res.body as BusinessFinanceSettings).setup;
+    expect(setup).toMatchObject({
+      sourcesConnected: before.setup.sourcesConnected,
+      sourcesTotal: before.setup.sourcesTotal + 3,
+      sourcesWaiting: before.setup.sourcesWaiting + 2,
+    });
+    // The manual and internal sources are never counted.
+    expect(before.setup).toMatchObject({ sourcesConnected: 3, sourcesTotal: 3, sourcesWaiting: 0 });
   });
 });

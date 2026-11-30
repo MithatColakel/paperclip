@@ -1,0 +1,45 @@
+{
+  "financeGuides": {
+    "toggle": "Nasıl bağlanır?",
+    "label": "{{service}} nasıl bağlanır",
+    "optional": "Bağlamak isteğe bağlı. Bağlanmazsa Finans ve projeler olduğu gibi çalışır; yalnız bu kaynağın rakamları gelmez.",
+    "how": "{{title}}: {{text}}",
+    "sections": {
+      "brings": "Ne getirir",
+      "who": "Kim oluşturur",
+      "provider": "{{service}} tarafında",
+      "paperclip": "Paperclip'te",
+      "safety": "Güvenlik"
+    },
+    "who": {
+      "adapty": "Adapty'de bu uygulamanın ayarlarına (App settings) girebilen biri anahtarı oluşturur. Paperclip'e anahtarı yalnız şirketin sahibi yazar.",
+      "apple_ads": "Apple Ads hesabında yönetici olan biri, yalnız okuyan kullanıcıyı ('API Account Read Only') ekler. Paperclip'teki adımları şirketin sahibi yürütür."
+    },
+    "apple": {
+      "ownMac": "Her uygulamanın Mac'i yalnız o uygulamanın Apple Ads hesabıyla konuşur; bir Mac iki uygulamaya bağlanmaz."
+    },
+    "appsflyer": {
+      "menu": "Security Center, AppsFlyer'da sağ üstteki hesap menüsünden açılır; anahtar orada AppsFlyer API tokens bölümünde oluşturulur."
+    },
+    "steps": {
+      "openAdd": "Finans › Kaynaklar sayfasında \"{{add}}\" düğmesine bas.",
+      "chooseService": "Kaynak olarak {{service}}, ürün olarak uygulamayı seç.",
+      "appId": "\"{{field}}\" alanına uygulamanın AppsFlyer'daki kimliğini yaz: id ve App Store numarası (örnek: id1234567890).",
+      "submit": "\"{{submit}}\" düğmesine bas; bağlantı ekranı açılır.",
+      "pasteKey": "Anahtarı \"{{fresh}}\" alanına yapıştır ve \"{{save}}\" düğmesine bas. Değer kasaya kaydedilir, bir daha gösterilmez.",
+      "test": "\"{{test}}\" düğmesine bas: Paperclip küçük bir okuma yapar, hiçbir şeyi değiştirmez.",
+      "fill": "Deneme geçince geçmiş aralığını seç ve \"{{start}}\" düğmesine bas; bundan sonra Paperclip her sabah kendisi çeker.",
+      "chooseDevice": "\"{{step}}\" adımında uygulamanın kendi Mac'ine sabitlenmiş ajanı seç ve \"{{start}}\" düğmesine bas.",
+      "deviceRuns": "Mac'teki ajan kurulumu o Mac'te çalıştırır; \"{{step}}\" adımında açık anahtar ekrana gelir, onu kopyala.",
+      "providerUser": "\"{{step}}\" adımındaki işleri Apple Ads'te yap, sonra \"{{done}}\" düğmesine bas.",
+      "deviceIds": "\"{{step}}\" adımındaki komutu o Mac'te Terminal'de çalıştır; komut Apple'ın üç kimliğini sorar ve kontrolü başlatır.",
+      "check": "\"{{step}}\" geçince kaynak bağlanır; Mac rakamları her sabah 05:00 UTC'de gönderir."
+    },
+    "safety": {
+      "noChat": "Anahtarı sohbete, göreve, yoruma ya da bir mesaja yazma; Paperclip'te yalnız bağlantı ekranına yazılır.",
+      "noAgent": "Anahtarı hiçbir ajana verme. Ajanlar rakamları Finans'tan okur, anahtarı hiç görmez.",
+      "vault": "Anahtar kasada durur; yalnız Paperclip sunucusu kullanır.",
+      "device": "Apple anahtarı uygulamanın Mac'inde kalır; Paperclip'e yalnız açık anahtar ve kontrol sonucu gelir."
+    }
+  }
+}

@@ -1,15 +1,18 @@
 import { useMemo, type ReactNode } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { AttributionTable } from "../../finance/AttributionTable";
 import type { BusinessReturnsView } from "@paperclipai/shared";
+import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { businessFinanceApi } from "../../../../api/business-finance";
 import type { BusinessFinanceAccessState } from "../../../../hooks/useBusinessFinanceAccess";
 import { useForkTranslation } from "../../../../i18n";
 import { queryKeys } from "../../../../lib/queryKeys";
-import { SourceStatusPill } from "../../finance/FinanceBits";
+import { ConnectionGuideDisclosure } from "../../finance/ConnectionGuide";
+import { ErrorNote, FinancePill, SourceStatusPill } from "../../finance/FinanceBits";
 import { FinanceOffNotice } from "../../finance/FinanceOffNotice";
 import { MoneyTile } from "../../finance/MoneyTabBits";
+import { marketingGuideServices } from "../../finance/connection-guides";
 import { financeErrorCode, financeErrorText } from "../../finance/finance-errors";
 import { financeOffForOwner } from "../../finance/finance-model";
 import { useOverviewFormat } from "../../finance/overview-format";
@@ -18,11 +21,15 @@ import { InfoField, InfoNote, InfoSection, type InfoLink } from "./RoomInfoBits"
 import {
   ROOM_INFO_FINANCE_LINKS,
   connectionLinks,
+  deciderAppsflyerCards,
   deciderSourceCards,
   figureWindow,
   financeRefusal,
-  missingSourceCards,
+  optionalServiceCards,
   ownerSourceCards,
+  roomAskBody,
+  roomAskState,
+  roomConnectionAction,
   roomFinanceViewer,
   sourceFigureLines,
   sourceFigureQuery,
@@ -50,8 +57,86 @@ function FigureText({ figures }: { figures: FigureState }) {
   return <>{figures.lines.map((line) => t(`roomInfo.connections.${line.kind}`, { amount: fmt.money(line.cents) })).join(" · ")}</>;
 }
 
+type ConnectionAction = "connect" | "ask" | null;
+
+/**
+ * Fork (room info, owner request 2026-11-30): "Bağlanmasını iste" of a marketing decider: asks the company's owners with
+ * the "Erişim ve güvenlik" card (`POST /connection-requests`). Asked, already asked by someone, or connected meanwhile is
+ * said as a plain status; a failure says why and offers the button again.
+ */
+function AskConnection({ companyId, card }: { companyId: string; card: RoomSourceCard }) {
+  const { t } = useForkTranslation();
+  const body = roomAskBody(card);
+  const ask = useMutation({
+    mutationFn: () => businessFinanceApi.requestConnection(companyId, body!),
+  });
+  if (!body) return null;
+  const state = roomAskState(ask.status, ask.isError ? financeErrorCode(ask.error) : null);
+  if (state === "asked" || state === "open" || state === "connected") {
+    return (
+      <p role="status" data-room-info-ask={state} className="text-sm leading-relaxed text-foreground">
+        {t(`roomInfo.connections.optional.${state}`)}
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2" data-room-info-ask={state}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="self-start"
+        disabled={state === "pending"}
+        aria-label={t("roomInfo.connections.optional.askLabel", { service: card.title })}
+        onClick={() => ask.mutate()}
+      >
+        {state === "pending" ? t("roomInfo.connections.optional.asking") : t("roomInfo.connections.optional.ask")}
+      </Button>
+      {state === "error" ? <ErrorNote>{t("roomInfo.connections.optional.askError", { reason: financeErrorText(ask.error, t) })}</ErrorNote> : null}
+    </div>
+  );
+}
+
+/**
+ * Fork (room info, owner request 2026-11-30): what an optional connection's card says and offers: that connecting is
+ * optional, the service's "Nasıl bağlanır?" guide, and "Bağla" (owners) or "Bağlanmasını iste" (marketing deciders).
+ */
+function OptionalConnection({ companyId, card, action }: { companyId: string; card: RoomSourceCard; action: ConnectionAction }) {
+  const { t } = useForkTranslation();
+  const optional = card.optional;
+  if (!optional) return null;
+  return (
+    <div className="flex flex-col gap-3" data-room-info-optional-connection="">
+      <p className="text-sm leading-relaxed text-foreground">
+        {t(optional.offered ? "roomInfo.connections.optional.text" : "roomInfo.connections.optional.notOffered", { service: card.title })}
+      </p>
+      {optional.offered ? <ConnectionGuideDisclosure service={card.service} /> : null}
+      {optional.offered && action === "connect" && optional.connectPath ? (
+        <Button asChild variant="outline" size="sm" className="self-start">
+          <Link to={optional.connectPath} data-room-info-connect="" aria-label={t("roomInfo.connections.optional.connectLabel", { service: card.title })}>
+            {t("roomInfo.connections.optional.connect")}
+          </Link>
+        </Button>
+      ) : null}
+      {optional.offered && action === "ask" ? <AskConnection companyId={companyId} card={card} /> : null}
+    </div>
+  );
+}
+
 /** One data source: service, product, how its data arrives, status, last data day and (owners) its last 30 days. */
-function SourceInfoCard({ card, figures, range }: { card: RoomSourceCard; figures: FigureState | null; range: string | null }) {
+function SourceInfoCard({
+  companyId,
+  card,
+  figures,
+  range,
+  action,
+}: {
+  companyId: string;
+  card: RoomSourceCard;
+  figures: FigureState | null;
+  range: string | null;
+  action: ConnectionAction;
+}) {
   const { t } = useForkTranslation();
   const fmt = useOverviewFormat();
   let way: string | null = null;
@@ -65,12 +150,19 @@ function SourceInfoCard({ card, figures, range }: { card: RoomSourceCard; figure
     <li data-room-info-source={card.key} className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="min-w-0 text-sm font-semibold text-foreground wrap-anywhere">{card.title}</h3>
-        <SourceStatusPill status={card.status} />
+        {card.optional ? (
+          // An optional connection is neutral: never a warning, a red state or a count (owner request 2026-11-30).
+          <FinancePill tone="neutral" data-room-info-optional="">
+            {t("roomInfo.connections.optional.pill")}
+          </FinancePill>
+        ) : (
+          <SourceStatusPill status={card.status} />
+        )}
       </div>
       <dl className="flex flex-col gap-2">
         {card.product ? <InfoField label={t("roomInfo.connections.product")}>{card.product}</InfoField> : null}
         {way ? <InfoField label={t("roomInfo.connections.way")}>{way}</InfoField> : null}
-        {card.missing ? null : (
+        {card.sourceId === null ? null : (
           <InfoField label={t("roomInfo.connections.lastDay")}>
             {card.lastDataDay ? fmt.day(card.lastDataDay) : t("roomInfo.connections.noData")}
           </InfoField>
@@ -81,9 +173,7 @@ function SourceInfoCard({ card, figures, range }: { card: RoomSourceCard; figure
           </InfoField>
         ) : null}
       </dl>
-      {card.missing ? (
-        <p className="text-sm leading-relaxed text-foreground">{t(`roomInfo.connections.missing.${card.missing}`, { service: card.title })}</p>
-      ) : null}
+      <OptionalConnection companyId={companyId} card={card} action={action} />
     </li>
   );
 }
@@ -117,22 +207,33 @@ function hasAppsflyerSource(cards: readonly RoomSourceCard[]): boolean {
 }
 
 function SourceCards({
+  companyId,
   cards,
   figuresOf,
   range,
+  action,
+  unknownServices = [],
 }: {
+  companyId: string;
   cards: readonly RoomSourceCard[];
   figuresOf: (card: RoomSourceCard) => FigureState | null;
   range: string | null;
+  action: ConnectionAction;
+  /** Services whose sources could not be read: no optional card is claimed for them. */
+  unknownServices?: readonly string[];
 }) {
   const { t } = useForkTranslation();
-  const missing = missingSourceCards(cards);
+  const optional = optionalServiceCards(
+    cards,
+    undefined,
+    marketingGuideServices().filter((service) => !unknownServices.includes(service)),
+  );
   return (
     <>
       {cards.length === 0 ? <InfoNote note="none">{t("roomInfo.connections.none")}</InfoNote> : null}
       <ul aria-label={t("roomInfo.connections.cardsLabel")} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {[...cards, ...missing].map((card) => (
-          <SourceInfoCard key={card.key} card={card} figures={figuresOf(card)} range={range} />
+        {[...cards, ...optional].map((card) => (
+          <SourceInfoCard key={card.key} companyId={companyId} card={card} figures={figuresOf(card)} range={range} action={action} />
         ))}
       </ul>
     </>
@@ -141,10 +242,12 @@ function SourceCards({
 
 /**
  * Fork (room info): "Bağlantılar ve veriler" of the room that decides marketing. One card per automatic Finans source
- * (owners: `GET /sources`; marketing deciders: the sources `GET /returns` lists), an AppsFlyer card while the company has
- * none, each owner card's last 30 days from the ledger totals, and Getiri's two tiles for readers of returns. A viewer
- * without a Finans role gets one line saying who sees this; Finans off is said as such. Every read keeps its own role
- * rule on the server; nothing here widens one.
+ * (owners: `GET /sources`; marketing deciders: the sources `GET /returns` lists, and since 2026-11-30 the AppsFlyer
+ * sources of `GET /attribution`), each owner card's last 30 days from the ledger totals, and Getiri's two tiles for
+ * readers of returns. Owner request 2026-11-30: every marketing service the company has not connected is an optional
+ * connection ("İsteğe bağlı · bağlı değil", never "Eksik") with its "Nasıl bağlanır?" guide, "Bağla" for owners and
+ * "Bağlanmasını iste" for marketing deciders. A viewer without a Finans role gets one line saying who sees this; Finans
+ * off is said as such. Every read keeps its own role rule on the server; nothing here widens one.
  */
 export function RoomConnectionsBlock({ companyId, finance }: { companyId: string; finance: BusinessFinanceAccessState }) {
   const { t } = useForkTranslation();
@@ -165,6 +268,15 @@ export function RoomConnectionsBlock({ companyId, finance }: { companyId: string
     enabled: (viewer === "owner" || viewer === "decider") && returnsOn,
     retry: false,
   });
+  // Getiri lists only the sources that carry money; a decider's AppsFlyer sources come from the attribution read (the
+  // same query AttributionTable makes, so it is read once).
+  const attributionQuery = useQuery({
+    queryKey: queryKeys.businessFinance.attribution(companyId, null),
+    queryFn: () => businessFinanceApi.attribution(companyId, null),
+    enabled: viewer === "decider" && returnsOn,
+    retry: false,
+  });
+  const action = viewer ? roomConnectionAction(viewer) : null;
 
   const days = sourcesQuery.data ? figureWindow(sourcesQuery.data.asOfDay) : null;
   const ownerCards = useMemo(() => (sourcesQuery.data ? ownerSourceCards(sourcesQuery.data.sources) : []), [sourcesQuery.data]);
@@ -218,7 +330,13 @@ export function RoomConnectionsBlock({ companyId, finance }: { companyId: string
         ) : !sourcesQuery.data ? (
           <InfoNote note="loading">{t("roomInfo.loading")}</InfoNote>
         ) : (
-          <SourceCards cards={ownerCards} figuresOf={ownerFigures} range={days ? fmt.dayRange(days.from, days.to) : null} />
+          <SourceCards
+            companyId={companyId}
+            cards={ownerCards}
+            figuresOf={ownerFigures}
+            range={days ? fmt.dayRange(days.from, days.to) : null}
+            action={action}
+          />
         )}
         {sourcesQuery.data && hasAppsflyerSource(ownerCards) ? <AttributionTable companyId={companyId} /> : null}
         {returnsQuery.isError ? (
@@ -241,10 +359,27 @@ export function RoomConnectionsBlock({ companyId, finance }: { companyId: string
   } else if (!returnsQuery.data) {
     body = <InfoNote note="loading">{t("roomInfo.loading")}</InfoNote>;
   } else {
-    const deciderCards = deciderSourceCards(returnsQuery.data.sources);
+    const deciderCards = [
+      ...deciderSourceCards(returnsQuery.data.sources),
+      ...(attributionQuery.data ? deciderAppsflyerCards(attributionQuery.data) : []),
+    ];
     body = (
       <>
-        <SourceCards cards={deciderCards} figuresOf={() => null} range={null} />
+        <SourceCards
+          companyId={companyId}
+          cards={deciderCards}
+          figuresOf={() => null}
+          range={null}
+          action={action}
+          unknownServices={attributionQuery.isSuccess ? [] : ["appsflyer"]}
+        />
+        {attributionQuery.isError ? (
+          <SectionError
+            title={t("roomInfo.connections.appsflyerError")}
+            error={financeErrorText(attributionQuery.error, t)}
+            onRetry={() => void attributionQuery.refetch()}
+          />
+        ) : null}
         {hasAppsflyerSource(deciderCards) ? <AttributionTable companyId={companyId} /> : null}
         <ReturnsTiles returns={returnsQuery.data} />
       </>

@@ -23,13 +23,18 @@ import { parseRatioInput } from "./budget-model";
 import { VerdictRules } from "./SettingsSections";
 import { FINANCE_TARGET_SUGGESTION, areaMissesProduct, financeSettingsForm, type FinanceSetupStep } from "./settings-model";
 
-/** One of the four steps: a header button that opens it (`aria-expanded`), its state pill and its body. */
+/**
+ * One of the four steps: a header button that opens it (`aria-expanded`), its state pill and its body. Fork (finance,
+ * owner request 2026-11-30): an optional step that holds nothing up (the sources step with nothing connected) counts as
+ * done but reads "İsteğe bağlı", with its number instead of a check.
+ */
 export function SetupStepShell({
   step,
   number,
   title,
   summary,
   done,
+  optional = false,
   current,
   open,
   onToggle,
@@ -40,6 +45,7 @@ export function SetupStepShell({
   title: string;
   summary: string;
   done: boolean;
+  optional?: boolean;
   current: boolean;
   open: boolean;
   onToggle: () => void;
@@ -48,10 +54,12 @@ export function SetupStepShell({
   const { t } = useForkTranslation();
   const titleId = useId();
   const bodyId = useId();
+  const checked = done && !optional;
   return (
     <section
       aria-labelledby={titleId}
       data-finance-setup-step={step}
+      data-step-optional={done && optional ? "" : undefined}
       data-step-state={done ? "done" : current ? "current" : "waiting"}
       className={cn("rounded-xl border bg-card", open ? "border-muted-foreground/40" : "border-border")}
     >
@@ -66,11 +74,11 @@ export function SetupStepShell({
           aria-hidden="true"
           className={cn(
             "flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
-            done ? "status-chip status-chip-strong border" : current ? "bg-foreground text-background" : "border border-border text-muted-foreground",
+            checked ? "status-chip status-chip-strong border" : current ? "bg-foreground text-background" : "border border-border text-muted-foreground",
           )}
-          style={done ? financeToneStyle("ok") : undefined}
+          style={checked ? financeToneStyle("ok") : undefined}
         >
-          {done ? <Check className="size-4" /> : number}
+          {checked ? <Check className="size-4" /> : number}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span id={titleId} className="text-sm font-semibold text-foreground">
@@ -78,7 +86,9 @@ export function SetupStepShell({
           </span>
           <span className="text-(length:--text-compact) leading-snug text-muted-foreground">{summary}</span>
         </span>
-        {done ? (
+        {done && optional ? (
+          <FinancePill tone="neutral">{t("financeSettings.setup.pill.optional")}</FinancePill>
+        ) : done ? (
           <FinancePill tone="ok">{t("financeSettings.setup.pill.done")}</FinancePill>
         ) : current ? (
           <span className="inline-flex shrink-0 items-center rounded-full bg-foreground px-2 py-0.5 text-xs font-medium text-background">

@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BUSINESS_CREATABLE_SOURCE_SERVICES,
   formatDayRange,
   formatDayShort,
   formatMoneyCents,
@@ -21,9 +20,6 @@ import { marketingRoom, sampleReturnsView } from "../../../components/department
 import { sampleSummary } from "../../../components/departments/finance/overview-test-fixtures";
 import { SAMPLE_ATTRIBUTION } from "../../../components/departments/finance/attribution-test-fixtures";
 import { RoomPage } from "../RoomPage";
-
-/** Whether this build lets an owner add an AppsFlyer source (the missing card's text follows it). */
-const APPSFLYER_OFFERED = (BUSINESS_CREATABLE_SOURCE_SERVICES as readonly string[]).includes("appsflyer");
 
 /**
  * Fork (room info, owner decision 2026-11-30): the "Bilgiler" tab of the room page. Each room shows the blocks its own
@@ -41,7 +37,7 @@ const mocks = vi.hoisted(() => ({
   issues: { acceptInteraction: vi.fn(), rejectInteraction: vi.fn() },
   instanceSettings: { getExperimental: vi.fn() },
   auth: { getSession: vi.fn() },
-  finance: { access: vi.fn(), sources: vi.fn(), returns: vi.fn(), entries: vi.fn(), summary: vi.fn(), attribution: vi.fn() },
+  finance: { access: vi.fn(), sources: vi.fn(), returns: vi.fn(), entries: vi.fn(), summary: vi.fn(), attribution: vi.fn(), requestConnection: vi.fn() },
   creative: { list: vi.fn(), roadmap: vi.fn() },
   setBreadcrumbs: vi.fn(),
 }));
@@ -191,6 +187,8 @@ function seedApis() {
   mocks.finance.access.mockResolvedValue(financeAccess());
   mocks.finance.sources.mockResolvedValue(ownerSources());
   mocks.finance.returns.mockResolvedValue(sampleReturnsView());
+  // A decider reads the AppsFlyer sources from the attribution read: none here.
+  mocks.finance.attribution.mockResolvedValue({ ...SAMPLE_ATTRIBUTION, sources: [], products: [] });
   mocks.finance.summary.mockResolvedValue(sampleSummary());
   mocks.finance.entries.mockImplementation(async (_companyId: string, query: BusinessEntriesQueryInput) => ({
     month: null,
@@ -392,19 +390,25 @@ describe("Room page info tab", () => {
     expect(apple).toContain(formatDayShort("2026-11-27", "en"));
     expect(apple).toContain(`spend ${formatMoneyCents("533000.0000000", en)}`);
 
-    // No typed-in source; AppsFlyer says what is missing.
+    // No typed-in source; AppsFlyer is an optional connection the owner may add (owner request 2026-11-30).
     expect(card("src-manual")).toBeNull();
-    const appsflyer = card("missing:appsflyer")!.textContent ?? "";
-    expect(appsflyer).toContain("AppsFlyer");
-    expect(appsflyer).toContain("Not connected");
-    expect(appsflyer).toContain("From the server");
-    expect(appsflyer).toContain(
-      APPSFLYER_OFFERED ? "Missing: no AppsFlyer source has been added." : "Missing: Finance does not read AppsFlyer data yet.",
-    );
+    const appsflyer = card("optional:appsflyer")!;
+    expect(appsflyer.textContent).toContain("AppsFlyer");
+    expect(appsflyer.querySelector("[data-room-info-optional]")?.textContent).toBe("Optional · not connected");
+    expect(appsflyer.textContent).toContain("From the server");
+    expect(appsflyer.textContent).toContain("AppsFlyer is not connected. Connecting is optional; once connected, its data shows here.");
+    expect(appsflyer.textContent).not.toContain("Missing");
+    expect(appsflyer.querySelector("[data-connection-guide]")?.getAttribute("data-connection-guide")).toBe("appsflyer");
+    const connect = appsflyer.querySelector("[data-room-info-connect]");
+    expect(connect?.textContent).toBe("Connect");
+    expect(connect?.getAttribute("href")).toBe("/TES/finance/sources?add=appsflyer");
+    expect(connect?.getAttribute("aria-label")).toBe("AppsFlyer: connect");
+    // Owners connect; they never ask.
+    expect(appsflyer.querySelector("[data-room-info-ask]")).toBeNull();
     expect([...container.querySelectorAll("[data-room-info-source]")].map((entry) => entry.getAttribute("data-room-info-source"))).toEqual([
       ADAPTY,
       APPLE,
-      "missing:appsflyer",
+      "optional:appsflyer",
     ]);
 
     expect(linkHref("returns")).toBe("/TES/finance/returns");
@@ -435,7 +439,12 @@ describe("Room page info tab", () => {
     expect(apple).toContain("Örnek uygulama B");
     expect(apple).toContain("From the Mac: the app's own Mac sends it, never a shared server");
     expect(apple).toContain("Late");
-    expect(card("missing:appsflyer")?.textContent).toContain("Not connected");
+    // AppsFlyer is optional: a decider asks the owners for it and never gets the owner's "Connect".
+    await waitUntil(() => expect(card("optional:appsflyer")).not.toBeNull());
+    expect(mocks.finance.attribution).toHaveBeenCalledWith("company-1", null);
+    expect(card("optional:appsflyer")?.querySelector("[data-room-info-optional]")?.textContent).toBe("Optional · not connected");
+    expect(card("optional:appsflyer")?.querySelector("[data-room-info-connect]")).toBeNull();
+    expect(card("optional:appsflyer")?.querySelector('[data-room-info-ask="idle"] button')?.textContent).toBe("Ask for it");
     expect(linkHref("returns")).toBe("/TES/finance/returns");
     expect(linkHref("campaigns")).toBe("/TES/finance/returns?mapping=1");
     expect(linkHref("sources")).toBeNull();
@@ -451,9 +460,105 @@ describe("Room page info tab", () => {
     expect(block("connections")?.querySelector("h2")?.textContent).toBe("Bağlantılar ve veriler");
     expect(card("source-apple-b")?.textContent).toContain("Mac'ten: uygulamanın kendi Mac'i gönderir, ortak bir sunucu değil");
     expect(card("source-adapty-a")?.textContent).toContain("Sunucudan: Paperclip her gün çeker");
-    const appsflyer = card("missing:appsflyer")?.textContent ?? "";
-    expect(appsflyer).toContain("Bağlı değil");
-    expect(appsflyer).toContain(APPSFLYER_OFFERED ? "Eksik: AppsFlyer kaynağı eklenmedi." : "Eksik: Finans AppsFlyer verisini henüz okumuyor.");
+    await waitUntil(() => expect(card("optional:appsflyer")).not.toBeNull());
+    const appsflyer = card("optional:appsflyer")?.textContent ?? "";
+    expect(appsflyer).toContain("İsteğe bağlı · bağlı değil");
+    expect(appsflyer).toContain("AppsFlyer bağlı değil. Bağlamak isteğe bağlı; bağlanırsa verisi burada görünür.");
+    expect(appsflyer).toContain("Nasıl bağlanır?");
+    expect(appsflyer).toContain("Bağlanmasını iste");
+    // Nothing optional reads as missing.
+    expect(block("connections")?.textContent).not.toContain("Eksik");
+  });
+
+  // Fork (room info, owner request 2026-11-30): "Projelerde zorunlu olmasın ama eklenmek istediğinde bildirilsin".
+  it("lets a marketing decider ask the owners for an optional connection and says what happened", async () => {
+    mocks.finance.access.mockResolvedValue(financeAccess({ role: "marketing_decider", tabs: ["budget", "returns"] }));
+    let answer: (value: unknown) => void = () => undefined;
+    mocks.finance.requestConnection.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await render("/TES/rooms/pazarlama?tab=info");
+    await waitUntil(() => expect(card("optional:appsflyer")?.querySelector('[data-room-info-ask="idle"] button')).not.toBeNull());
+    const askButton = () => card("optional:appsflyer")!.querySelector<HTMLButtonElement>("[data-room-info-ask] button");
+    expect(askButton()?.getAttribute("aria-label")).toBe("AppsFlyer: ask the owners to connect it");
+    await act(async () => askButton()!.click());
+    // Sent once, for the company (the decider's read names no AppsFlyer product); the button waits meanwhile.
+    expect(mocks.finance.requestConnection).toHaveBeenCalledWith("company-1", { service: "appsflyer" });
+    await waitUntil(() => expect(askButton()?.textContent).toBe("Asking…"));
+    expect(askButton()?.disabled).toBe(true);
+    await act(async () => answer({ link: { id: "link-1", interactionId: "int-1" }, issue: { id: "issue-1", identifier: "TES-9" } }));
+    await waitUntil(() => expect(card("optional:appsflyer")?.querySelector('[data-room-info-ask="asked"]')).not.toBeNull());
+    expect(card("optional:appsflyer")?.querySelector('[role="status"]')?.textContent).toBe(
+      "Asked: a decision card went to the company's owners. Once connected, it shows here.",
+    );
+    expect(askButton()).toBeNull();
+    expect(mocks.finance.requestConnection).toHaveBeenCalledTimes(1);
+
+    // Someone asked already: said as a status, not as a failure.
+    mocks.finance.requestConnection.mockRejectedValueOnce(
+      new ApiError("Open", 409, { error: "Open", code: "connection_request_open", details: { code: "connection_request_open", linkId: "link-1" } }),
+    );
+    await rerender("/TES/rooms/pazarlama?tab=info");
+    await waitUntil(() => expect(askButton()).not.toBeNull());
+    await act(async () => askButton()!.click());
+    await waitUntil(() => expect(card("optional:appsflyer")?.querySelector('[data-room-info-ask="open"]')?.textContent).toBe(
+      "A request for this connection is already open; once the owners answer, it shows here.",
+    ));
+    expect(block("connections")?.querySelector('[role="alert"]')).toBeNull();
+
+    // A failure says why and offers the button again.
+    mocks.finance.requestConnection.mockRejectedValueOnce(new ApiError("Server error", 500, { error: "Server error" }));
+    await rerender("/TES/rooms/pazarlama?tab=info");
+    await waitUntil(() => expect(askButton()).not.toBeNull());
+    await act(async () => askButton()!.click());
+    await waitUntil(() => expect(card("optional:appsflyer")?.querySelector('[role="alert"]')?.textContent).toContain("The request could not be sent:"));
+    expect(askButton()?.textContent).toBe("Ask for it");
+    expect(askButton()?.disabled).toBe(false);
+  });
+
+  it("shows an owner's source never connected as optional, with its own flow and no warning", async () => {
+    const sources = ownerSources();
+    sources.sources.push(
+      sourceView(
+        { id: "src-adapty-b", name: "Adapty · Örnek uygulama B", service: "adapty", mode: "server_pull" },
+        { projectId: "project-b", projectName: "Örnek uygulama B", displayStatus: "not_connected", lastDataDay: null },
+      ),
+    );
+    mocks.finance.sources.mockResolvedValue(sources);
+    await render("/TES/rooms/pazarlama?tab=info");
+    await waitUntil(() => expect(card("src-adapty-b")).not.toBeNull());
+    const unconnected = card("src-adapty-b")!;
+    expect(unconnected.querySelector("[data-room-info-optional]")?.textContent).toBe("Optional · not connected");
+    // The neutral optional pill replaces the status pill; nothing red, nothing counted.
+    expect(unconnected.querySelector("[data-finance-status]")).toBeNull();
+    expect(unconnected.querySelector("[data-room-info-connect]")?.getAttribute("href")).toBe("/TES/finance/sources/src-adapty-b/connect");
+    expect(unconnected.querySelector("[data-connection-guide]")?.getAttribute("data-connection-guide")).toBe("adapty");
+    // A source that works or is late keeps its own status and offers nothing.
+    expect(card(APPLE)?.querySelector('[data-finance-status="late"]')).not.toBeNull();
+    expect(card(APPLE)?.querySelector("[data-room-info-optional-connection]")).toBeNull();
+    expect(card(ADAPTY)?.querySelector("[data-room-info-optional-connection]")).toBeNull();
+    // Adapty has sources, so only AppsFlyer gets a service card.
+    expect([...container.querySelectorAll("[data-room-info-source^='optional:']")].map((entry) => entry.getAttribute("data-room-info-source"))).toEqual([
+      "optional:appsflyer",
+    ]);
+    expect(block("connections")?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("gives a decider the company's AppsFlyer sources from the attribution read, and says a failed read", async () => {
+    mocks.finance.access.mockResolvedValue(financeAccess({ role: "marketing_decider", tabs: ["budget", "returns"] }));
+    mocks.finance.attribution.mockResolvedValue(SAMPLE_ATTRIBUTION);
+    await render("/TES/rooms/pazarlama?tab=info");
+    await waitUntil(() => expect(card("s-a")).not.toBeNull());
+    expect(card("s-a")?.textContent).toContain("Örnek uygulama A");
+    // Product B is one the decider may not read: no name.
+    expect(card("s-b")?.textContent).not.toContain("Örnek uygulama B");
+    expect(card("optional:appsflyer")).toBeNull();
+    await waitUntil(() => expect(container.querySelector('[data-finance-block="attribution"]')).not.toBeNull());
+
+    // A failed attribution read is said, and no AppsFlyer card is claimed meanwhile.
+    mocks.finance.attribution.mockRejectedValue(new ApiError("Server error", 500, { error: "Server error" }));
+    await rerender("/TES/rooms/pazarlama?tab=info");
+    await waitUntil(() => expect(block("connections")?.querySelector('[role="alert"]')?.textContent).toContain("Could not read the AppsFlyer sources."));
+    expect(card("optional:appsflyer")).toBeNull();
+    expect(card("source-adapty-a")).not.toBeNull();
   });
 
   it("tells a viewer without a Finans role who sees the figures, and reads nothing", async () => {

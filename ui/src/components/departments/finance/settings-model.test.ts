@@ -17,6 +17,7 @@ import {
   financeSettingsUpdate,
   financeSetupDone,
   financeSetupProgress,
+  financeSetupSourcesOptional,
   financeVerdictRuleChanged,
   formVerdictRule,
   ratioInputText,
@@ -212,12 +213,29 @@ describe("areas", () => {
 
 describe("Kurulum", () => {
   it("counts the four steps and names the next one", () => {
-    const setup = { areas: true, sourcesConnected: 1, sourcesTotal: 2, budget: false, target: true };
+    // One of two sources was started and does not work yet.
+    const setup = { areas: true, sourcesConnected: 1, sourcesTotal: 2, sourcesWaiting: 1, budget: false, target: true };
     expect(financeSetupDone(setup)).toEqual({ areas: true, sources: false, budget: false, target: true });
     expect(financeSetupProgress(setup)).toEqual({ done: 2, total: 4, next: "sources" });
-    // No pull or device source yet is not "every source connected".
-    expect(financeSetupDone({ ...setup, sourcesConnected: 0, sourcesTotal: 0 }).sources).toBe(false);
-    expect(financeSetupProgress({ areas: true, sourcesConnected: 2, sourcesTotal: 2, budget: true, target: true })).toEqual({ done: 4, total: 4, next: null });
+    expect(financeSetupProgress({ areas: true, sourcesConnected: 2, sourcesTotal: 2, sourcesWaiting: 0, budget: true, target: true })).toEqual({ done: 4, total: 4, next: null });
+  });
+
+  // Fork (finance, owner request 2026-11-30): connecting a source is optional (doc §6.2.2, §7.7).
+  it("never holds the setup up for a connection nobody started", () => {
+    const none = { areas: true, sourcesConnected: 0, sourcesTotal: 0, sourcesWaiting: 0, budget: true, target: true };
+    // No source at all: nothing to wait for, every step done.
+    expect(financeSetupDone(none).sources).toBe(true);
+    expect(financeSetupProgress(none)).toEqual({ done: 4, total: 4, next: null });
+    expect(financeSetupSourcesOptional(none)).toBe(true);
+    // A source added but never connected (an approved request, a disconnect) holds nothing up either.
+    const unconnected = { ...none, sourcesTotal: 2, sourcesConnected: 1 };
+    expect(financeSetupDone(unconnected).sources).toBe(true);
+    expect(financeSetupSourcesOptional(unconnected)).toBe(false);
+    expect(financeSetupSourcesOptional({ ...none, sourcesTotal: 1 })).toBe(true);
+    // A connection that was started (a saved key not tried yet, a device setup, an error) is the next step.
+    const started = { ...none, sourcesTotal: 1, sourcesWaiting: 1 };
+    expect(financeSetupProgress(started)).toEqual({ done: 3, total: 4, next: "sources" });
+    expect(financeSetupSourcesOptional(started)).toBe(false);
   });
 
   it("previews the template with the server's rule: existing keys and live pairs are skipped", () => {

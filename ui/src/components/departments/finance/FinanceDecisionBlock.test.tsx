@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BUSINESS_FINANCE_FEATURES, type DecisionCenterItem } from "@paperclipai/shared";
+import { BUSINESS_FINANCE_FEATURES, type BusinessDecisionMoneyBlock, type DecisionCenterItem } from "@paperclipai/shared";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ApiError } from "../../../api/client";
 import { i18n } from "../../../i18n";
@@ -301,6 +301,53 @@ describe("Finans › the Decision Center's money block", () => {
     await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-conn" />);
     await waitFor(() => expect(block()).not.toBeNull());
     expect(linkIn(block(), "Kurulum ekranını aç")?.getAttribute("href")).toBe("/TES/finance/sources/source-apple-a/device-setup");
+  });
+
+  // Fork (finance, owner request 2026-11-30): a marketing decider asks too, the product may be left out, and the card
+  // carries the service's "Nasıl bağlanır?" guide.
+  it("draws a person's request with the guide, and leads an answered one without a source to Kaynak ekle", async () => {
+    const asked = (state: BusinessDecisionMoneyBlock["state"]): BusinessDecisionMoneyBlock => ({
+      ...connectionBlock(state),
+      openedBy: { actorType: "user", name: "Örnek karar veren" },
+      connection: {
+        service: "appsflyer",
+        productName: null,
+        permission: "server text",
+        deviceName: null,
+        flow: "key_entry",
+        sourceId: null,
+        flowPath: "/finance/sources",
+      },
+    });
+    financeApi.decisionLink.mockResolvedValue(asked("open"));
+    await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-ask" />);
+    await waitFor(() => expect(block()).not.toBeNull());
+    const text = n(block()?.textContent);
+    expect(text).toContain("SistemAppsFlyer");
+    expect(text).toContain("YetkiFinans için açılan AppsFlyer API anahtarı (API V2 token); iki uygulama aynı anahtarı kullanabilir");
+    expect(text).toContain("ÜrünSeçilmedi; Kaynak ekle'de seçilir");
+    expect(text).toContain("Anahtar istenmez; anahtarı yalnız sen girersin.");
+    expect(text).not.toContain("Ajanlar anahtar isteyemez");
+    expect(block()?.querySelector("[data-finance-opened-by]")?.textContent).toBe("Açan: Örnek karar veren");
+    expect(linkIn(block(), "Kaynakları aç")?.getAttribute("href")).toBe("/TES/finance/sources");
+    const guide = block()?.querySelector("[data-connection-guide]");
+    expect(guide?.getAttribute("data-connection-guide")).toBe("appsflyer");
+    await act(async () => guide!.querySelector<HTMLButtonElement>("[data-connection-guide-toggle]")!.click());
+    expect(guide?.querySelector('[role="region"]')?.textContent).toContain("Security Center");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    financeApi.decisionLink.mockResolvedValue(asked("approved"));
+    await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-ask" />);
+    await waitFor(() => expect(block()).not.toBeNull());
+    expect(linkIn(block(), "Kurulum ekranını aç")?.getAttribute("href")).toBe("/TES/finance/sources?add=appsflyer");
+    // An agent's device card shows its own guide too.
+    act(() => root.unmount());
+    root = createRoot(container);
+    financeApi.decisionLink.mockResolvedValue(connectionBlock("open"));
+    await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-conn" />);
+    await waitFor(() => expect(block()).not.toBeNull());
+    expect(block()?.querySelector("[data-connection-guide]")?.getAttribute("data-connection-guide")).toBe("apple_ads");
   });
 
   it("words the connection's permission in the UI language, not the server's Turkish text (review 1b #19)", async () => {

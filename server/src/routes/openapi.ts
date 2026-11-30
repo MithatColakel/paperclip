@@ -37,7 +37,7 @@ import {
   businessBudgetOverrunSchema,
   businessBudgetRequestSchema,
   businessBudgetSetSchema,
-  businessConnectionRequestSchema,
+  businessConnectionAskSchema,
   businessEntriesQuerySchema,
   businessEntryCreateSchema,
   businessEntryVoidSchema,
@@ -17528,21 +17528,28 @@ registerForkRoute({
   tags: ["business-finance"],
   summary: "Ask the owners to connect a data source (connection card)",
   description:
-    "An authorized agent, or the bound device agent of that service and product's source, inside a run; people " +
-    "(owners included) and task-scoped or skill-test keys get 403 `business_finance_forbidden`. Only while the module " +
-    "is on. The reason may hold no number character of any script. The card asks the company's active owners " +
-    "(category `access_security`) and names the data, the connection flow (key entry or device setup), the device and " +
-    "the source's page; an approval creates the source when the product has none. Answers 201 `{ link, issue }`. " +
-    "Activity: `business_finance.connection_requested` `{ linkId, service, projectId }`. " +
-    `${businessFinanceSettlesCards} So an open card that refuses this one is visible to the people who decide it.`,
-  body: businessConnectionRequestSchema,
+    "An authorized agent, or the bound device agent of that service and product's source, inside a run; since " +
+    "2026-11-30 also a marketing decider (a person who decides the room that decides marketing). Owners connect a " +
+    "source themselves on Kaynaklar; owners, other people and task-scoped or skill-test keys get 403 " +
+    "`business_finance_forbidden`. Only while the module is on. An agent names `projectId` and its reason may hold no " +
+    "number character of any script; a marketing decider may leave the product out (a request for the company: the " +
+    "owner picks the product when adding the source) and writes a note in their own words. One open request per " +
+    "service and product (a request without a product is its own). The card asks the company's active owners " +
+    "(category `access_security`) and names who asked, the data, the connection flow (key entry or device setup), the " +
+    "device and the source's page; an approval creates the source when a named product has none and the service needs " +
+    "nothing more (not AppsFlyer, whose app id the owner types). Answers 201 `{ link, issue }`. " +
+    "Activity: `business_finance.connection_requested` `{ linkId, service, projectId }` (`projectId` null for a " +
+    `request without a product). ${businessFinanceSettlesCards} So an open card that refuses this one is visible to ` +
+    "the people who decide it.",
+  body: businessConnectionAskSchema,
   responses: {
     201: businessFinanceBody("BusinessCardOpenedResult", "Created"),
     400: r.badRequest,
     401: codedError("Unauthorized. `agent_run_required`: an agent without a run; cards are opened inside a run.", ["agent_run_required"]),
     403: codedError(
-      "Forbidden: a caller outside the company (company access, no code). `business_finance_forbidden`: a person, a " +
-        "scoped key, or an agent that is neither authorized nor the source's bound device agent. " +
+      "Forbidden: a caller outside the company, or a viewer's write (company access, no code). " +
+        "`business_finance_forbidden`: a person who is not a marketing decider (owners connect the source themselves), " +
+        "a scoped key, or an agent that is neither authorized nor the source's bound device agent. " +
         businessFinanceCardRunForbidden,
       ["business_finance_forbidden"],
       ["agent_run_cancelled"],
@@ -17551,15 +17558,15 @@ registerForkRoute({
     404: forkNotFound("a malformed or unknown company id, or an unknown product."),
     409: codedError(
       "Conflict. `business_finance_disabled`: the module is off. `connection_request_open`: a request for this service " +
-        "and product is open. `source_already_connected`: the product's source is connected.",
+        "and product is open (`details.linkId`). `source_already_connected`: the named product's source is connected.",
       ["business_finance_disabled"],
       ["connection_request_open"],
       ["source_already_connected"],
     ),
     422: codedError(
-      "Unprocessable. `service_not_available`: the service cannot be connected in this phase. `reason_has_numbers`: the " +
-        "reason holds a number. `link_not_in_company`: the product belongs to another company. `decision_card_invalid`: " +
-        "the card does not follow the decision card rules.",
+      "Unprocessable. `service_not_available`: the service cannot be connected in this phase. `reason_has_numbers`: an " +
+        "agent's reason holds a number. `link_not_in_company`: the product belongs to another company. " +
+        "`decision_card_invalid`: the card does not follow the decision card rules.",
       ["service_not_available"],
       ["reason_has_numbers"],
       ["link_not_in_company"],

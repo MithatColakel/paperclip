@@ -162,7 +162,7 @@ describe("Finans › Ayarlar", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    settings = settingsView({ setup: { areas: true, sourcesConnected: 1, sourcesTotal: 2, budget: true, target: false } });
+    settings = settingsView({ setup: { areas: true, sourcesConnected: 1, sourcesTotal: 2, sourcesWaiting: 1, budget: true, target: false } });
     areas = [
       areaView({
         id: "area-a",
@@ -374,7 +374,7 @@ describe("Finans › Ayarlar", () => {
 
     act(() => root.unmount());
     root = createRoot(container);
-    settings = settingsView({ setup: { areas: true, sourcesConnected: 2, sourcesTotal: 2, budget: true, target: true } });
+    settings = settingsView({ setup: { areas: true, sourcesConnected: 2, sourcesTotal: 2, sourcesWaiting: 0, budget: true, target: true } });
     await renderPage();
     await waitFor(() => expect(section("kit")).not.toBeNull());
     expect(container.querySelector("[data-finance-setup-reminder]")).toBeNull();

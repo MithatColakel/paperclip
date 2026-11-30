@@ -159,4 +159,46 @@ describe("Finans › Kaynak ekle", () => {
     expect(dialog.querySelector("[data-finance-app-id]")).toBeNull();
     expect(dialog.textContent).toContain("AppsFlyer");
   });
+
+  // Fork (finance, owner request 2026-11-30): "Nasıl bağlanır?" (doc §7.7), readable before anything is added.
+  it("explains how the chosen service connects, before anything is added", async () => {
+    const dialog = await renderDialog("adapty");
+    const guide = () => dialog.querySelector<HTMLElement>("[data-connection-guide]");
+    const toggle = () => dialog.querySelector<HTMLButtonElement>("[data-connection-guide-toggle]")!;
+    expect(guide()?.getAttribute("data-connection-guide")).toBe("adapty");
+    // Closed until asked for.
+    expect(toggle().textContent).toBe("Nasıl bağlanır?");
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(dialog.querySelector('[role="region"]')).toBeNull();
+    await act(async () => toggle().click());
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    const region = dialog.querySelector<HTMLElement>('[role="region"]')!;
+    expect(region.getAttribute("aria-label")).toBe("Adapty nasıl bağlanır");
+    expect(toggle().getAttribute("aria-controls")).toBe(region.id);
+    expect(region.querySelector("[data-connection-guide-optional]")?.textContent).toContain("Bağlamak isteğe bağlı.");
+    expect(region.textContent).toContain("Anahtar girişi: Anahtarı bir kez yazarsın, kasada durur, Paperclip her gün kendisi çeker.");
+    expect(region.textContent).toContain("Gelir, vergi, iade ve mağaza payı");
+    expect(region.querySelector("[data-connection-guide-who]")?.textContent).toContain("App settings");
+    const items = (part: string) => [...region.querySelectorAll(`[data-connection-guide-steps="${part}"] li`)].map((item) => item.textContent);
+    expect(items("provider")[0]).toBe("Adapty panelinde uygulamanın ayarlarını (App settings) aç ve API keys bölümüne geç.");
+    expect(items("paperclip")[0]).toBe('Finans › Kaynaklar sayfasında "Kaynak ekle" düğmesine bas.');
+    expect(items("paperclip")).toContain('"Ekle ve bağla" düğmesine bas; bağlantı ekranı açılır.');
+    expect(items("paperclip").some((item) => item?.startsWith('"Dene" düğmesine bas'))).toBe(true);
+    expect(items("safety")).toEqual(expect.arrayContaining([
+      "Anahtarı hiçbir ajana verme. Ajanlar rakamları Finans'tan okur, anahtarı hiç görmez.",
+      "Anahtar kasada durur; yalnız Paperclip sunucusu kullanır.",
+    ]));
+
+    // Another service's guide follows the choice; reading it sends nothing.
+    const apple = [...dialog.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((radio) => radio.textContent?.includes("Apple Ads"))!;
+    await act(async () => apple.click());
+    expect(guide()?.getAttribute("data-connection-guide")).toBe("apple_ads");
+    expect(dialog.querySelector('[role="region"]')?.textContent).toContain("'API Account Read Only'");
+    expect(dialog.querySelector('[role="region"]')?.textContent).toContain("Apple anahtarı uygulamanın Mac'inde kalır");
+    const appsflyer = [...dialog.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((radio) => radio.textContent?.includes("AppsFlyer"))!;
+    await act(async () => appsflyer.click());
+    expect(guide()?.getAttribute("data-connection-guide")).toBe("appsflyer");
+    expect(dialog.querySelector('[role="region"]')?.textContent).toContain("Security Center");
+    expect(financeApi.createSource).not.toHaveBeenCalled();
+  });
 });

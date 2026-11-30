@@ -1,0 +1,45 @@
+{
+  "financeGuides": {
+    "toggle": "How to connect?",
+    "label": "How to connect {{service}}",
+    "optional": "Connecting is optional. Without it Finance and the projects work as they are; only this source's figures do not arrive.",
+    "how": "{{title}}: {{text}}",
+    "sections": {
+      "brings": "What it brings",
+      "who": "Who creates it",
+      "provider": "In {{service}}",
+      "paperclip": "In Paperclip",
+      "safety": "Safety"
+    },
+    "who": {
+      "adapty": "Someone who can open this app's settings (App settings) in Adapty creates the key. Only the company owner types it into Paperclip.",
+      "apple_ads": "An admin of the Apple Ads account adds the read-only user ('API Account Read Only'). The company owner runs the steps in Paperclip."
+    },
+    "apple": {
+      "ownMac": "Each app's Mac talks only to that app's Apple Ads account; one Mac never connects two apps."
+    },
+    "appsflyer": {
+      "menu": "Security Center opens from the account menu at the top right in AppsFlyer; the token is created there under AppsFlyer API tokens."
+    },
+    "steps": {
+      "openAdd": "On Finance › Sources press \"{{add}}\".",
+      "chooseService": "Pick {{service}} as the source and the app as the product.",
+      "appId": "Type the app's AppsFlyer ID in \"{{field}}\": id and the App Store number (for example id1234567890).",
+      "submit": "Press \"{{submit}}\"; the connection screen opens.",
+      "pasteKey": "Paste the key under \"{{fresh}}\" and press \"{{save}}\". The value goes into the vault and is never shown again.",
+      "test": "Press \"{{test}}\": Paperclip makes one small read and changes nothing.",
+      "fill": "Once the test passes, pick the history range and press \"{{start}}\"; from then on Paperclip pulls every morning by itself.",
+      "chooseDevice": "In \"{{step}}\" pick the agent pinned to the app's own Mac and press \"{{start}}\".",
+      "deviceRuns": "The agent on the Mac runs the setup there; the public key shows in \"{{step}}\". Copy it.",
+      "providerUser": "Do the steps of \"{{step}}\" in Apple Ads, then press \"{{done}}\".",
+      "deviceIds": "Run the command of \"{{step}}\" in Terminal on that Mac; it asks for Apple's three IDs and starts the check.",
+      "check": "Once \"{{step}}\" passes, the source is connected; the Mac sends the figures every morning at 05:00 UTC."
+    },
+    "safety": {
+      "noChat": "Never put the key into a chat, task, comment or message; in Paperclip it is typed only on the connection screen.",
+      "noAgent": "Never give the key to an agent. Agents read the figures from Finance and never see the key.",
+      "vault": "The key stays in the vault; only the Paperclip server uses it.",
+      "device": "The Apple key stays on the app's Mac; Paperclip only receives the public key and the check result."
+    }
+  }
+}

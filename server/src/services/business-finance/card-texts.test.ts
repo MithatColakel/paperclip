@@ -196,6 +196,17 @@ describe("overrun card (§10.3)", () => {
   });
 });
 
+/** An agent's Adapty request of product B (the key flow). */
+const KEY_REQUEST = {
+  service: "adapty",
+  productName: "Örnek uygulama B",
+  flow: "key_entry" as const,
+  deviceName: null,
+  reason: "Getiri hesabı için gelir verisi gerekiyor.",
+  requesterName: "Büyüme analisti",
+  existingSourceState: null,
+};
+
 describe("connection request card (§10.5)", () => {
   it("writes the device flow and the key flow, with the agent's reason or the default", () => {
     const device = connectionRequestCardTexts({
@@ -238,8 +249,68 @@ describe("connection request card (§10.5)", () => {
       fitsLimits(texts);
       expect(lint(texts, "access_security")).toEqual([]);
     }
+    // An agent's card names no guide and says nothing about people: its texts are unchanged by people's requests.
+    expect(key.card.technicalDetails).toContain("İsteyen: Büyüme analisti · ajanlar anahtar isteyemez, yalnız bağlantı ister");
+    expect(key.card.technicalDetails).not.toContain("Nasıl bağlanır");
+    expect(connectionRequestCardTexts({ ...KEY_REQUEST, requester: "agent" })).toEqual(connectionRequestCardTexts(KEY_REQUEST));
+  });
+
+  // Fork (finance, owner request 2026-11-30): a marketing decider (a person) asks the owners too.
+  it("names the person, the service and the product, says the connection is optional and points to the guide", () => {
+    const person = connectionRequestCardTexts({ ...KEY_REQUEST, reason: null, requesterName: "Örnek Karar Veren", requester: "person" });
+    expect(person.card.question).toBe("Örnek uygulama B için Adapty okuma bağlantısı kurulsun mu?");
+    expect(person.card.what).toBe("Paperclip'in her sabah çektiği bir Adapty bağlantısı kurulur. Anahtar kasada durur; hiçbir ajan görmez.");
+    expect(person.card.why).toBe("Örnek Karar Veren bu verinin Finans'a gelmesini istiyor. Bağlamak isteğe bağlı; bağlanmazsa Finans olduğu gibi çalışır.");
+    // An approval creates product B's Adapty source, so the key flow opens.
+    expect(person.card.ifYes).toBe("Anahtar girişi akışı açılır; anahtarı yalnız sen yazarsın.");
+    expect(person.taskTitle).toBe("Bağlantı isteği: Adapty · Örnek uygulama B");
+    expect(person.card.technicalDetails).toContain("Ürün: Örnek uygulama B");
+    expect(person.card.technicalDetails).toContain("İsteyen: Örnek Karar Veren · pazarlama kararlarını veren kişi; anahtar istemez, yalnız bağlantı ister");
+    expect(person.card.technicalDetails).toContain('Nasıl bağlanır: Finans › Kaynaklar › Kaynak ekle › Adapty › "Nasıl bağlanır?"');
+    expect(person.card.technicalDetails).toContain("Bağlamak isteğe bağlı; bağlanmazsa Finans ve projeler olduğu gibi çalışır.");
+    expect([person.acceptLabel, person.rejectLabel]).toEqual(["Kurulumu başlat", "Şimdi değil"]);
+
+    // No product: the owner picks it in "Kaynak ekle"; the person's own note (numbers allowed) is the why.
+    const companyInput = {
+      service: "appsflyer",
+      productName: null,
+      flow: "key_entry" as const,
+      deviceName: null,
+      reason: "Kampanyaların kurulum sayılarını 2 uygulama için görmek istiyoruz.",
+      requesterName: "Örnek Karar Veren",
+      existingSourceState: null,
+      requester: "person" as const,
+    };
+    const company = connectionRequestCardTexts(companyInput);
+    expect(company.card.question).toBe("AppsFlyer okuma bağlantısı kurulsun mu?");
+    expect(company.card.why).toBe("Kampanyaların kurulum sayılarını 2 uygulama için görmek istiyoruz.");
+    expect(company.card.ifYes).toBe("Kaynaklar'da Kaynak ekle ile ürünü seçip AppsFlyer kaynağını eklersin; anahtarı yalnız sen yazarsın.");
+    expect(company.taskTitle).toBe("Bağlantı isteği: AppsFlyer");
+    expect(company.card.technicalDetails).toContain("Ürün: seçilmedi; sahip Kaynak ekle'de seçer");
+    // AppsFlyer with a product but no source: its app id is typed only in "Kaynak ekle", so no flow opens on approval.
+    const appsflyer = connectionRequestCardTexts({ ...companyInput, productName: "Örnek uygulama A", reason: null });
+    expect(appsflyer.card.ifYes).toBe(company.card.ifYes);
+    expect(connectionRequestCardTexts({ ...companyInput, productName: "Örnek uygulama A", existingSourceState: "not_connected" }).card.ifYes)
+      .toBe("Anahtar girişi akışı açılır; anahtarı yalnız sen yazarsın.");
+
+    // Apple Ads without a product: the device flow starts from "Kaynak ekle".
+    const apple = connectionRequestCardTexts({ ...companyInput, service: "apple_ads", flow: "device_setup" as const, reason: null });
+    expect(apple.card.what).toBe("Uygulamanın kendi cihazında yalnız okuyan bir Apple Ads bağlantısı kurulur. Anahtar cihazda kalır.");
+    expect(apple.card.ifYes).toBe(
+      "Kaynaklar'da Kaynak ekle ile ürünü seçip cihazda kurulumu başlatırsın; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak.",
+    );
+    expect(apple.card.technicalDetails).toContain("Cihaz: henüz seçilmedi");
+    for (const texts of [person, company, appsflyer, apple]) {
+      fitsLimits(texts);
+      expect(lint(texts, "access_security")).toEqual([]);
+    }
+    // A long product name is cut in the question; a long note in the why.
+    const long = connectionRequestCardTexts({ ...KEY_REQUEST, productName: "Ö".repeat(150), reason: "N".repeat(400), requester: "person" });
+    fitsLimits(long);
+    expect(lint(long, "access_security")).toEqual([]);
   });
 });
+
 
 describe("campaign budget request card (§10.2, phase-2 integration)", () => {
   const base: CampaignBudgetRequestCardInput = {

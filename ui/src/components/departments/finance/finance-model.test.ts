@@ -66,6 +66,8 @@ import {
   sourceCheckBlocked,
   sourceCheckSignature,
   sourceFlowPath,
+  financeAddSourceParam,
+  financeAddSourcePath,
   sourceKeyStopped,
   sourceLastCheck,
   sourceRecheckNeedsOpenSetup,
@@ -173,6 +175,10 @@ describe("sources", () => {
   it("links each source to its flow and offers a disconnect while a key exists", () => {
     expect(sourceFlowPath(sourceView(pull))).toBe("/finance/sources/s-pull/connect");
     expect(sourceFlowPath(sourceView(push))).toBe("/finance/sources/s-push/device-setup");
+    // Fork (finance, owner request 2026-11-30): Kaynaklar with "Kaynak ekle" open on a service.
+    expect(financeAddSourcePath("appsflyer")).toBe("/finance/sources?add=appsflyer");
+    expect(financeAddSourceParam("apple_ads")).toBe("apple_ads");
+    for (const value of [null, undefined, "", "meta_ads", "manual_expenses", "APPSFLYER", "appsflyer "]) expect(financeAddSourceParam(value)).toBeNull();
     expect(sourceFlowPath(sourceView({ id: "m", name: "M", service: "manual_income", mode: "manual" }))).toBeNull();
     expect(sourceCanDisconnect(sourceView(pull))).toBe(true);
     expect(sourceCanDisconnect(sourceView(pull, { displayStatus: "not_connected" }))).toBe(false);

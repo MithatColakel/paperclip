@@ -148,9 +148,10 @@ POST /api/companies/{companyId}/business-finance/connection-requests
   "reason": "Bu ürünün reklam harcaması Finans'a gelmiyor." }
 ```
 
-- Authorized agents, and the device agent bound to that service's source for the product, may ask, from a run. Other agents, people and low-trust runs (the device agent's included) get `403 business_finance_forbidden`.
+- Authorized agents, and the device agent bound to that service's source for the product, may ask, from a run. Other agents, people and low-trust runs (the device agent's included) get `403 business_finance_forbidden`. Since 2026-11-30 a person who decides marketing may also ask from the marketing room, sometimes without a product; you still always name the product.
 - `service` is `adapty`, `apple_ads` or `appsflyer` (others: `422 service_not_available`). `reason` is optional, at most 300 characters, with no number. For `appsflyer` an approval creates no source: the owner adds it on Kaynaklar with the app's AppsFlyer id.
-- `409 connection_request_open` while the same request waits; `409 source_already_connected` when the source works.
+- `409 connection_request_open` while the same request waits, whoever opened it (a person's request counts too; do not ask again); `409 source_already_connected` when the source works.
+- Connecting is optional for the company: if the owners answer "Şimdi değil", work without that data and do not ask again for the same thing in the same task.
 - The card names the data, the read-only permission, the device and the flow. On approval the owner runs the connection flow on Kaynaklar; you do nothing with keys.
 
 ## Device setup tasks

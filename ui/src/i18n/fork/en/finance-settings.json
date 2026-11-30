@@ -311,8 +311,8 @@
       "progress": "{{done}} / {{total}} steps done",
       "intro": {
         "title": "Finance isn't set up in this company yet",
-        "text": "It takes four steps. Once it's set up, you see the company's P&L and marketing budget here.",
-        "textReturns": "It takes four steps. Once it's set up, you see the company's P&L, the marketing budget and whether each campaign earns back what it spent here.",
+        "text": "It takes four steps; connecting sources is optional. Once it's set up, you see the company's P&L and marketing budget here.",
+        "textReturns": "It takes four steps; connecting sources is optional. Once it's set up, you see the company's P&L, the marketing budget and whether each campaign earns back what it spent here.",
         "progressLabel": "Setup",
         "next": "Next: step {{number}} · {{title}}",
         "allDone": "All steps are done"
@@ -325,7 +325,8 @@
       "pill": {
         "done": "Done",
         "current": "Next step",
-        "waiting": "Waiting"
+        "waiting": "Waiting",
+        "optional": "Optional"
       },
       "steps": {
         "areas": {
@@ -336,7 +337,7 @@
         },
         "sources": {
           "title": "Connect the sources",
-          "summary": "Adapty · Apple Ads from each app's own Mac · costs entered by hand · {{connected}} / {{total}} sources connected"
+          "summary": "Optional · Adapty · Apple Ads from each app's own Mac · AppsFlyer · costs entered by hand · {{connected}} / {{total}} sources connected"
         },
         "budget": {
           "title": "Enter this month's budget",
@@ -366,7 +367,7 @@
         "settingsLink": "Finance › Settings"
       },
       "sources": {
-        "none": "No Adapty or Apple Ads source yet. Start with Add source for each app.",
+        "none": "No source is connected yet. Connecting is optional: add the ones you want with Add source; each one says there how it connects.",
         "metaPull": "Income, tax, refunds, new and lost subscribers · every morning at {{time}} · Paperclip pulls; the key is in the vault",
         "metaDevice": "Ad spend by campaign and country · from the app's own Mac · every morning at {{time}} UTC",
         "metaDeviceNamed": "Ad spend by campaign and country · sent by {{device}} · every morning at {{time}} UTC",

@@ -397,8 +397,16 @@ Each block reads an existing API under that API's own role rules; the tab adds n
   from the `GET /entries` totals (income and spend). Marketing deciders read the
   `sources` list of `GET /returns` (status and last data day; service and product are
   read back from the server's own "<service> · <product>" names, an owner-typed name
-  stays as it is). An AppsFlyer card says what is missing while the company has no
-  AppsFlyer source; a service Finans adds later shows from the company's own sources.
+  stays as it is), and since 2026-11-30 the AppsFlyer sources of `GET /attribution`
+  (Getiri lists only money sources). Owner request 2026-11-30 ("Projelerde zorunlu
+  olmasın ama eklenmek istediğinde bildirilsin"): every marketing service the company
+  has not connected (Adapty, Apple Ads, AppsFlyer; no source of it, or a source never
+  connected) is an optional connection, a neutral "İsteğe bağlı · bağlı değil" card
+  (never "Eksik", a warning or a count) with the service's "Nasıl bağlanır?" guide;
+  owners get "Bağla" (Kaynaklar's "Kaynak ekle" on that service, or the source's own
+  flow) and marketing deciders "Bağlanmasını iste", which opens the owners' connection
+  card (`POST /connection-requests`; doc/business-finance.md §7.7). A service Finans
+  adds later shows from the company's own sources.
   Readers of returns also get Getiri's ad spend and 30-day return tiles. Links: Getiri,
   Kampanyalar (Getiri's campaign list, `?mapping=1`) and, for owners, Kaynaklar. People
   without a Finans role get one line saying who sees this; Finans off is said as such

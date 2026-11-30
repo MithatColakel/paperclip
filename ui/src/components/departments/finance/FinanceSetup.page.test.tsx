@@ -55,7 +55,7 @@ vi.mock("@/context/CompanyContext", () => ({
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const CURRENT_MONTH = businessMonthOfDay(localDay(new Date(), SAMPLE_TIME_ZONE));
-const OFF_SETUP = { areas: false, sourcesConnected: 0, sourcesTotal: 0, budget: false, target: false };
+const OFF_SETUP = { areas: false, sourcesConnected: 0, sourcesTotal: 0, sourcesWaiting: 0, budget: false, target: false };
 
 let settings: BusinessFinanceSettings;
 let areas: BusinessArea[];
@@ -121,6 +121,11 @@ function setValue(element: HTMLInputElement, value: string) {
 const text = () => (container.textContent ?? "").replace(/\s+/g, " ");
 const step = (key: string) => container.querySelector<HTMLElement>(`[data-finance-setup-step="${key}"]`);
 const stepHeader = (key: string) => step(key)!.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+/** Opens a step unless it is open already (the current step opens by itself). */
+async function openStep(key: string) {
+  if (stepHeader(key).getAttribute("aria-expanded") !== "true") await act(async () => stepHeader(key).click());
+  expect(stepHeader(key).getAttribute("aria-expanded")).toBe("true");
+}
 const buttonIn = (scope: ParentNode | null, label: string) =>
   [...(scope?.querySelectorAll("button") ?? [])].find((button) => button.textContent?.trim() === label) as HTMLButtonElement | undefined;
 const linkIn = (scope: ParentNode | null, label: string) =>
@@ -170,7 +175,8 @@ describe("Finans › Kurulum", () => {
     expect(text()).toContain("Kurulunca şirketin kâr-zararını ve pazarlama bütçesini burada görürsün.");
     expect(text()).not.toContain("her kampanyanın harcadığını");
     const bar = container.querySelector('[role="progressbar"]')!;
-    expect(bar.getAttribute("aria-valuenow")).toBe("0");
+    // Fork (finance, owner request 2026-11-30): connecting a source is optional, so the sources step holds nothing up.
+    expect(bar.getAttribute("aria-valuenow")).toBe("1");
     expect(bar.getAttribute("aria-valuemax")).toBe("4");
     expect(container.querySelector("[data-finance-setup-next]")?.textContent).toBe("Sıradaki: 1. adım · Alanları tanımla");
     expect(stepHeader("areas").getAttribute("aria-expanded")).toBe("true");
@@ -198,7 +204,7 @@ describe("Finans › Kurulum", () => {
     expect(text()).not.toContain("hüküm için en az 30 gün");
     expect(linkIn(container, "Sonra")?.getAttribute("href")).toBe("/TES/building");
     expect(container.querySelector("[data-finance-setup-hint]")?.textContent).toBe(
-      "0 / 4 adım tamam · eksik adımlar başlattıktan sonra da tamamlanır",
+      "1 / 4 adım tamam · eksik adımlar başlattıktan sonra da tamamlanır",
     );
   });
 
@@ -222,7 +228,8 @@ describe("Finans › Kurulum", () => {
     expect(step("areas")?.textContent).toContain("5 alan tanımlı");
     // The step the person worked in stays open and says what happened.
     expect(container.querySelector("[data-finance-template-applied]")?.textContent).toBe("Şablon uygulandı · 5 alan açıldı.");
-    expect(container.querySelector("[data-finance-setup-next]")?.textContent).toBe("Sıradaki: 2. adım · Kaynakları bağla");
+    // The optional sources step is never the next one while no connection waits (owner request 2026-11-30).
+    expect(container.querySelector("[data-finance-setup-next]")?.textContent).toBe("Sıradaki: 3. adım · Bu ayın bütçesini gir");
   });
 
   it("lists the sources with the way into each flow and describes the two flows", async () => {
@@ -233,7 +240,7 @@ describe("Finans › Kurulum", () => {
         { displayStatus: "setting_up", device: { agentId: "agent-a", agentName: "Örnek ajan A", deviceName: "Örnek Mac A", keyState: "pending", keyFingerprint: null, lastCheck: null } },
       ),
     ];
-    settings = { ...settings, setup: { ...OFF_SETUP, sourcesTotal: 2 } };
+    settings = { ...settings, setup: { ...OFF_SETUP, sourcesTotal: 2, sourcesWaiting: 1 } };
     await renderPage();
     await waitFor(() => expect(step("sources")).not.toBeNull());
     await act(async () => stepHeader("sources").click());
@@ -255,6 +262,30 @@ describe("Finans › Kurulum", () => {
     await waitFor(() => expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Kaynak ekle"));
   });
 
+  // Fork (finance, owner request 2026-11-30): "Projelerde zorunlu olmasın": no source, or one never connected, holds the
+  // setup up; only a started connection that does not work yet makes the sources step the next one.
+  it("keeps the sources step optional: no warning, no next step, until a connection was started", async () => {
+    settings = { ...settings, setup: { ...OFF_SETUP, areas: true } };
+    await renderPage();
+    await waitFor(() => expect(step("sources")).not.toBeNull());
+    expect(step("sources")?.getAttribute("data-step-state")).toBe("done");
+    expect(step("sources")?.hasAttribute("data-step-optional")).toBe(true);
+    expect(stepHeader("sources").textContent).toContain("İsteğe bağlı");
+    expect(stepHeader("sources").textContent).not.toContain("Tamam");
+    expect(container.querySelector("[data-finance-setup-next]")?.textContent).toBe("Sıradaki: 3. adım · Bu ayın bütçesini gir");
+    await act(async () => stepHeader("sources").click());
+    expect(container.querySelector("[data-finance-setup-no-source]")?.textContent).toContain("Bağlamak isteğe bağlı");
+
+    // A saved key not tried yet waits for the owner: now it is the next step.
+    act(() => root.unmount());
+    root = createRoot(container);
+    settings = { ...settings, setup: { ...OFF_SETUP, areas: true, sourcesTotal: 1, sourcesWaiting: 1 } };
+    await renderPage();
+    await waitFor(() => expect(step("sources")?.getAttribute("data-step-state")).toBe("current"));
+    expect(step("sources")?.hasAttribute("data-step-optional")).toBe(false);
+    expect(container.querySelector("[data-finance-setup-next]")?.textContent).toBe("Sıradaki: 2. adım · Kaynakları bağla");
+  });
+
   it("saves this month's budget directly, only the areas that changed, and names a refused area", async () => {
     areas = [
       areaView({ id: "a1", key: "apple-ads-ornek-uygulama-a", name: "Apple Ads · Örnek uygulama A", status: "active", currentPlan: { amountCents: "450000.0000000", carriedOverFrom: null } }),
@@ -268,7 +299,7 @@ describe("Finans › Kurulum", () => {
     });
     await renderPage();
     await waitFor(() => expect(step("budget")).not.toBeNull());
-    await act(async () => stepHeader("budget").click());
+    await openStep("budget");
     await waitFor(() => expect(container.querySelector('[data-finance-setup-budget="kreatif-uretim"]')).not.toBeNull());
     const input = (key: string) => container.querySelector<HTMLInputElement>(`[data-finance-setup-budget="${key}"] input`)!;
     expect(input("apple-ads-ornek-uygulama-a").value).toBe("4.500");
@@ -295,7 +326,7 @@ describe("Finans › Kurulum", () => {
     settings = { ...settings, setup: { ...OFF_SETUP, areas: true } };
     await renderPage();
     await waitFor(() => expect(step("budget")).not.toBeNull());
-    await act(async () => stepHeader("budget").click());
+    await openStep("budget");
     await waitFor(() => expect(container.querySelector('[data-finance-setup-budget="apple-ads-ortak"]')).not.toBeNull());
     const meta = (key: string) => container.querySelector(`[data-finance-setup-budget="${key}"]`)?.textContent ?? "";
     expect(meta("apple-ads-ortak")).toContain("Kanal: Apple Ads · ürün seçilmedi; reklam harcaması bu alana bağlanmaz");
@@ -310,7 +341,7 @@ describe("Finans › Kurulum", () => {
     settings = { ...settings, setup: { ...OFF_SETUP, areas: true } };
     await renderPage();
     await waitFor(() => expect(step("budget")).not.toBeNull());
-    await act(async () => stepHeader("budget").click());
+    await openStep("budget");
     await waitFor(() => expect(container.querySelector('[data-finance-setup-budget="kreatif-uretim"] input')).not.toBeNull());
     await act(async () => setValue(container.querySelector<HTMLInputElement>('[data-finance-setup-budget="kreatif-uretim"] input')!, "8,0,0"));
     await act(async () => buttonIn(step("budget"), "Bütçeyi kaydet")!.click());
@@ -380,13 +411,13 @@ describe("Finans › Kurulum", () => {
     await waitFor(() => expect(container.querySelector('[data-finance-setup-state="started"]')).not.toBeNull());
     expect(financeApi.enable).toHaveBeenCalledTimes(2);
     expect(text()).toContain("Kurulum başladı");
-    expect(text()).toContain("0 / 4 adım tamam. Eksik adımları bu sayfadan tamamlayabilirsin.");
+    expect(text()).toContain("1 / 4 adım tamam. Eksik adımları bu sayfadan tamamlayabilirsin.");
     expect(linkIn(container, "Finans'ı aç")?.getAttribute("href")).toBe("/TES/finance/overview");
     expect(buttonIn(container, "Kurulumu başlat")).toBeUndefined();
   });
 
   it("turns Finance off only after a confirmation, keeping the data", async () => {
-    settings = settingsView({ setup: { areas: true, sourcesConnected: 2, sourcesTotal: 2, budget: true, target: true } });
+    settings = settingsView({ setup: { areas: true, sourcesConnected: 2, sourcesTotal: 2, sourcesWaiting: 0, budget: true, target: true } });
     financeApi.disable.mockImplementation(async () => {
       settings = { ...settings, enabledAt: null };
       return settings;

@@ -515,6 +515,19 @@ export const businessConnectionRequestSchema = z
   })
   .strict();
 export type BusinessConnectionRequestBody = z.infer<typeof businessConnectionRequestSchema>;
+/**
+ * Fork (finance, owner request 2026-11-30): a person's connection request, the same route from a marketing decider
+ * (doc §6.3.6, §7.6). The product may be left out: the owner picks it when adding the source. The reason is the
+ * person's own note. Agents keep `businessConnectionRequestSchema` (product required, no number in the reason).
+ */
+export const businessConnectionAskSchema = z
+  .object({
+    service: z.enum(BUSINESS_SOURCE_SERVICE_KEYS),
+    projectId: uuidSchema.optional(),
+    reason: z.string().trim().max(300).optional(),
+  })
+  .strict();
+export type BusinessConnectionAskBody = z.infer<typeof businessConnectionAskSchema>;
 
 // §6.4 phase 2
 /** `GET /returns` and `GET /returns/campaigns/:id`: the month, and (list only) the product and area filters of the rows. */
