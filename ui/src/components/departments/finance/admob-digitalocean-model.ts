@@ -258,6 +258,13 @@ export function admobCredentialsRefused(error: unknown): boolean {
   return Boolean(details && typeof details === "object" && (details as { reason?: unknown }).reason === "admob_credentials");
 }
 
+/** A DigitalOcean token the server refused as not one printable word (400 `invalid_body`, `reason: "digitalocean_token"`). */
+export function digitaloceanTokenRefused(error: unknown): boolean {
+  if (!(error instanceof ApiError) || financeErrorCode(error) !== "invalid_body") return false;
+  const details = (error.body as { details?: unknown } | null | undefined)?.details;
+  return Boolean(details && typeof details === "object" && (details as { reason?: unknown }).reason === "digitalocean_token");
+}
+
 // ---------------------------------------------------------------------------
 // Activation over manual rows (409 `manual_overlap`)
 // ---------------------------------------------------------------------------

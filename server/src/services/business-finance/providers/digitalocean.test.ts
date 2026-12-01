@@ -181,6 +181,22 @@ describe("the DigitalOcean pull window (fake DigitalOcean, split by project)", (
     expect(digitaloceanPullProvider).toMatchObject({ reportTimeZone: "UTC", monthAlignedWindows: true, claimRequestBudget: DIGITALOCEAN_CLAIM_REQUEST_BUDGET });
   });
 
+  it("follows the next page even after a short page, and reads an unreadable preview as no estimate", async () => {
+    // DigitalOcean may answer fewer items than asked and still name a next page: the sum waits for every page.
+    const pages: Record<string, Item[]> = { "1": [{ project_name: "ornek-sunucular", amount: "1.00" }], "2": [{ project_name: "ornek-sunucular", amount: "2.00" }] };
+    const short = fakeDigitalocean(ACCOUNT, (url) => {
+      const parsed = new URL(url);
+      if (parsed.pathname !== "/v2/customers/my/invoices/inv-oct") return null;
+      const page = parsed.searchParams.get("page") ?? "1";
+      return json({ invoice_items: pages[page], links: page === "1" ? { pages: { next: `${API}${parsed.pathname}?page=2` } } : {} });
+    });
+    expect((await pullDigitaloceanWindow(input(short.fetcher, { from: "2026-10-01", to: "2026-10-31" }))).ledger)
+      .toEqual([{ day: "2026-10-01", category: "servers", amountCents: "300.0000000" }]);
+    const odd = fakeDigitalocean({ ...ACCOUNT, preview: { invoice_period: "2026-12" } as never });
+    const batch = await pullDigitaloceanWindow(input(odd.fetcher, { from: "2026-12-01", to: "2026-12-09" }));
+    expect([batch.ledger, batch.replaces]).toEqual([[], { ledger: false, measures: [] }]);
+  });
+
   it("maps DigitalOcean's refusals and odd answers, never with the token", async () => {
     const cases: Array<[number, Record<string, string>, string, boolean]> = [
       [401, {}, "auth_rejected", true],

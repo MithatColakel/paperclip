@@ -187,13 +187,18 @@ export async function connectBusinessSource(
 
 /**
  * Fork (finance) AdMob and DigitalOcean (doc §8.10.2, §8.11.2), before anything is written: a DigitalOcean key comes with
- * its expiry date (the owner types the token's expiry, so "Süresi doluyor" warns in time); an AdMob value typed by hand
+ * its expiry date (the owner types the token's expiry, so "Süresi doluyor" warns in time) and is one printable word of
+ * 20 to 500 characters without braces; an AdMob value typed by hand
  * (the paste fallback without an https address) must be Finance's credentials JSON
  * `{"v":1,"clientId","clientSecret","refreshToken"}`. 400 `invalid_body` with the field; the value is never echoed.
  */
 function assertConnectBody(source: BusinessDataSourceRow, body: BusinessSourceConnectBody): void {
   if (source.service === "digitalocean" && !body.expiresAt) {
     throw financeError("invalid_body", "DigitalOcean anahtarının son kullanma tarihini yazın", { field: "expiresAt" });
+  }
+  // A DigitalOcean token is one printable word (`dop_v1_…`): no space, line break or JSON, which a header could not carry.
+  if (source.service === "digitalocean" && "credentials" in body && !/^[\x21-\x7a\x7c\x7e]{20,500}$/.test(body.credentials.value)) {
+    throw financeError("invalid_body", "DigitalOcean anahtarını boşluksuz, tek parça olarak yapıştırın", { field: "credentials", reason: "digitalocean_token" });
   }
   if (source.service === "admob" && "credentials" in body && parseAdmobCredentials(body.credentials.value) === null) {
     throw financeError("invalid_body", "AdMob bağlantısı istemci kimliği, istemci sırrı ve yenileme anahtarından oluşan JSON ile girilir", {
@@ -400,8 +405,11 @@ export async function testBusinessSource(
   const row = await db.transaction(async (tx) => {
     const locked = await loadBusinessSource(tx, companyId, source.id, { forUpdate: true });
     let current = locked;
-    // The version the read used, or null when the key changed while it ran (another secret, or a newer version).
+    // The version the read used, or null when the key changed while it ran (another secret, or a newer version). Fork
+    // (finance) DigitalOcean: or when the project names changed meanwhile (the read checked the old ones).
+    const sameNames = JSON.stringify(locked.providerProjectNames ?? null) === JSON.stringify(source.providerProjectNames ?? null);
     const testedVersion = versionBefore !== null
+      && sameNames
       && locked.secretId !== null
       && locked.secretId === source.secretId
       && (await secretVersionOf(tx, companyId, locked.secretId)) === versionBefore

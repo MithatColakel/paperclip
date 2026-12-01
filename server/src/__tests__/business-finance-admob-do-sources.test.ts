@@ -13,6 +13,7 @@ import {
   businessFinanceSettings,
   companies,
   companyMemberships,
+  companySecrets,
   createDb,
   projects,
   type Db,
@@ -376,6 +377,58 @@ describeEmbeddedPostgres("AdMob and DigitalOcean sources, keys, Dene and one rec
     }
     const server = await entry({ day: "2026-12-01", direction: "expense", category: "servers", amount: "43.00", vendor: "digitalocean " });
     expect([server.status, server.body.code, server.body.details?.service]).toEqual([409, "source_covers_entry", "digitalocean"]);
+  });
+
+  it("keeps one record per money through later changes: keys, replacements, names, re-consent and disconnects", async () => {
+    // A DigitalOcean token is one printable word.
+    const spaced = await post(ids.digitalocean, "connect", { credentials: { value: "not a token\nat all, two lines" }, expiresAt: "2027-03-01T00:00:00.000Z" });
+    expect([spaced.status, spaced.body.code, spaced.body.details?.reason]).toEqual([400, "invalid_body", "digitalocean_token"]);
+
+    // Another server invoice may become the replaced one only once its manual rows on the owned days are voided.
+    const other = await entry({ day: "2026-12-01", direction: "expense", category: "servers", amount: "15.00", vendor: "OneProvider" });
+    expect(other.status, JSON.stringify(other.body)).toBe(201);
+    const switched = await patch(ids.digitalocean, { replacesRecurringKey: "servers:oneprovider" });
+    expect([switched.status, switched.body.code]).toEqual([409, "manual_overlap"]);
+    expect(switched.body.details.entries.map((row: { entryId: string }) => row.entryId)).toEqual([other.body.id]);
+    expect((await sourceRow(ids.digitalocean)).replacesRecurringKey).toBe("servers:digitalocean");
+
+    // A replacement is new money unless it corrects the covering source's own row.
+    const voided = (body: Record<string, unknown>) => request(app()).post(`${base()}/entries/${other.body.id}/void`).send({
+      reason: "Düzeltme", replacement: { day: "2026-12-01", direction: "expense", category: "servers", amount: "15.00", currency: "USD", certainty: "final", ...body },
+    });
+    const intoCovered = await voided({ vendor: "DigitalOcean" });
+    expect([intoCovered.status, intoCovered.body.code]).toEqual([409, "source_covers_entry"]);
+    expect((await voided({ vendor: "Hetzner" })).status).toBe(200);
+
+    // New project names pause a working source and read its whole history again once "Dene" and activation pass.
+    expect((await patch(ids.digitalocean, { projectNames: [OUR_PROJECT, "ikinci-proje"] })).status).toBe(200);
+    let server = await sourceRow(ids.digitalocean);
+    expect([server.connectionStatus, server.nextPullAt, server.lastTestOkAt, server.resendFrom]).toEqual(["setting_up", null, null, "2026-12-01"]);
+    expect((await patch(ids.digitalocean, { projectNames: [OUR_PROJECT] })).status).toBe(200);
+    expect((await post(ids.digitalocean, "test")).body).toMatchObject({ ok: true });
+    expect((await post(ids.digitalocean, "activate", { backfill: "month" })).status).toBe(200);
+    server = await sourceRow(ids.digitalocean);
+    expect([server.connectionStatus, server.resendFrom]).toEqual(["connected", "2026-12-01"]);
+
+    // Once AdMob holds data, a new Google consent activates again without asking to void the in-app rows typed without
+    // a product since (another network's income the owner was allowed to type).
+    await db.update(businessDataSources).set({ lastDataDay: "2026-11-30" }).where(eq(businessDataSources.id, ids.admobA));
+    expect((await post(ids.admobA, "connect", { credentials: { value: CREDENTIALS } })).status).toBe(200);
+    expect((await post(ids.admobA, "test")).body).toMatchObject({ ok: true });
+    const again = await post(ids.admobA, "activate", { backfill: "month" });
+    expect(again.status, JSON.stringify(again.body)).toBe(200);
+
+    // Disconnected, AdMob still owns the days it holds (to its last data day); later days are the owner's again. Its
+    // Finance key stays while the sibling app's source reads it, and the last source to leave archives it.
+    const secretId = (await sourceRow(ids.admobA)).secretId!;
+    expect((await post(ids.admobA, "disconnect")).status).toBe(200);
+    const held = await entry({ day: "2026-11-20", direction: "income", category: "in_app_ads", amount: "2.00", projectId: products.a });
+    expect([held.status, held.body.code]).toEqual([409, "source_covers_entry"]);
+    expect((await entry({ day: "2026-12-01", direction: "income", category: "in_app_ads", amount: "2.00", projectId: products.a })).status).toBe(201);
+    const secretStatus = async () => (await db.select({ status: companySecrets.status }).from(companySecrets).where(eq(companySecrets.id, secretId)))[0]!.status;
+    expect(await secretStatus()).toBe("active");
+    expect((await post(ids.admobB, "disconnect")).status).toBe(200);
+    expect(await secretStatus()).toBe("archived");
   });
 
   it("stops reminding the replaced invoice while the DigitalOcean source covers the month; Hetzner keeps reminding", async () => {

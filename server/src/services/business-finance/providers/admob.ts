@@ -283,4 +283,5 @@ export const admobPullProvider: BusinessPullProvider = {
   pullWindow: (input) => pullAdmobWindow(input),
   reportTimeZone: BUSINESS_ADMOB_REPORT_TIME_ZONE,
   claimRequestBudget: ADMOB_CLAIM_REPORT_CALLS,
+  readsFromHistoryStart: true,
 };

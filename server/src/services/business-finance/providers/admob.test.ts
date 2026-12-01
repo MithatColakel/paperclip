@@ -256,6 +256,12 @@ describe("the AdMob pull window (fake Google)", () => {
       expectNoSecret(`${error.message}${JSON.stringify(error.failure)}`);
       if (code === "rate_limited") expect(error.failure.retryAfterMs, label).toBe(120_000);
     }
+    // A token answer of another shape names only its field names, never the values.
+    const oddToken = fakeGoogle({ token: () => json({ token: ACCESS_TOKEN, scope: BUSINESS_ADMOB_OAUTH_SCOPE }) });
+    const shaped = await pullAdmobWindow(windowInput(oddToken.fetcher)).then(() => null, (caught: unknown) => caught);
+    expect(shaped).toBeInstanceOf(ProviderShapeError);
+    expect((shaped as ProviderShapeError).seen).toEqual({ part: "token", names: ["token", "scope"] });
+    expect(JSON.stringify((shaped as ProviderShapeError).seen)).not.toContain(ACCESS_TOKEN);
     // A vault value that is not Finance's JSON reads as a refused key: the owner connects again.
     const { calls, fetcher } = fakeGoogle();
     const error = await failureOf(pullAdmobWindow({ ...windowInput(fetcher), apiKey: "a pasted token" }));

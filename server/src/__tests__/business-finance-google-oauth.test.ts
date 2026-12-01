@@ -253,6 +253,21 @@ describeEmbeddedPostgres("Google sign-in for an AdMob source (routes + postgres)
     expect((await sourceRow()).secretId).toBe(before);
   });
 
+  it("keeps at most three pending sign-ins per person, and asks Google nothing for a source gone meanwhile", async () => {
+    const first = await start();
+    for (let index = 0; index < 3; index++) await start();
+    expect(store.size()).toBe(3);
+    expect((await callback({ state: first.state, code: "c" })).headers.location).toBe("/finance/sources?google=state_invalid");
+    const gone = await start();
+    await db.update(businessDataSources).set({ archivedAt: NOW }).where(eq(businessDataSources.id, ids.admob));
+    try {
+      expect((await callback({ state: gone.state, code: "c" })).headers.location).toBe(keyPage("save_failed"));
+      expect(exchanges).toEqual([]);
+    } finally {
+      await db.update(businessDataSources).set({ archivedAt: null }).where(eq(businessDataSources.id, ids.admob));
+    }
+  });
+
   it("repeats a cross-site navigation same-origin before taking the state, and keeps the callback out of logs", async () => {
     const { state } = await start();
     const crossSite = await callback({ state, code: "c" }, { accept: "text/html", "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" });

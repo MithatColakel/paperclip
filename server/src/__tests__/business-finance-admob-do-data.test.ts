@@ -246,6 +246,20 @@ describeEmbeddedPostgres("AdMob and DigitalOcean pulls, month close, cash and Ge
     await db.delete(businessMonthCloses).where(and(eq(businessMonthCloses.companyId, companyId), eq(businessMonthCloses.month, "2026-11")));
   });
 
+  it("reads nothing before a source's history start: neither AdMob's week nor DigitalOcean's previous month", async () => {
+    // 10:00 UTC on 3 Dec is 02:00 on 3 Dec in Los Angeles: AdMob's yesterday is 2 Dec, its regular week 26 Nov–2 Dec.
+    now = new Date("2026-12-03T10:00:00.000Z");
+    const late = await source({ service: "admob", projectId: null, providerAppId: "ca-app-pub-1234567890123456~2000000003", backfillFrom: "2026-12-01" });
+    expect(await pull(late.id)).toMatchObject({ kind: "success" });
+    expect((await rowsOf(late.id)).map((row) => row.day).sort()).toEqual(["2026-12-01", "2026-12-02"]);
+    // A DigitalOcean source that owns its money from 1 Dec never reads November, not even as the previous month.
+    await db.update(businessDataSources).set({ backfillFrom: "2026-12-01" }).where(eq(businessDataSources.id, ids.digitalocean));
+    calls.length = 0;
+    expect(await pull(ids.digitalocean)).toMatchObject({ kind: "success" });
+    expect(calls.map((url) => new URL(url).pathname).filter((path) => path.startsWith("/v2/customers/my/invoices/"))).toEqual(["/v2/customers/my/invoices/preview"]);
+    await db.update(businessDataSources).set({ backfillFrom: "2026-10-01" }).where(eq(businessDataSources.id, ids.digitalocean));
+  });
+
   it("lets the month close count both sources, ask in-app finality only of typed rows, and not ask for the replaced invoice", async () => {
     now = new Date("2026-12-03T09:00:00.000Z");
     const context = { companyId, settings: await settings(), now };

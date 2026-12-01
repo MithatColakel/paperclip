@@ -280,7 +280,9 @@ describe("Finans › Kaynaklar › AdMob and DigitalOcean", () => {
       ["", "Hiçbiri"],
     ]);
     expect(replaces.value).toBe("servers:digitalocean");
-    expect(form.textContent).toContain("Proje adlarını değiştirmek Dene'yi sıfırlar");
+    // New names pause a working source until Dene and activation; its months are read again with them.
+    expect(form.textContent).toContain("Proje adlarını değiştirmek kaynağı durdurur ve Dene'yi sıfırlar");
+    expect(form.textContent).toContain("geçmiş aylar yeni adlarla baştan okunur");
 
     // Only the invoice changed: only it is sent, so the stored "Dene" stays.
     await act(async () => setValue(replaces, "servers:ornek-bulut"));

@@ -21,7 +21,8 @@
  *
  * Fork (finance) AdMob and DigitalOcean (2026-12-01, design note §2.4): a new entry on a day a connected AdMob source owns
  * (`in_app_ads` of its product) or a DigitalOcean source owns (`servers` of its replaced recurring key) answers 409
- * `source_covers_entry` (`source-coverage.ts`); replacements stay the way to correct a source's row.
+ * `source_covers_entry` (`source-coverage.ts`); replacements stay the way to correct a source's row, and a replacement
+ * that is new money for a covered day (it does not correct the covering source's own row) is refused the same way.
  */
 import { randomUUID } from "node:crypto";
 import { and, eq, gte } from "drizzle-orm";
@@ -233,6 +234,24 @@ async function planEntry(
   };
 }
 
+/** The source whose row a void corrects: the voided row's own, or the first row of its replacement chain's; else null. */
+async function chainRootSourceId(
+  tx: FinanceTx,
+  companyId: string,
+  row: { sourceId: string | null; replacesEntryId: string | null },
+): Promise<string | null> {
+  let current: { sourceId: string | null; replacesEntryId: string | null } | undefined = row;
+  for (let depth = 0; current && depth < 20; depth++) {
+    if (current.sourceId) return current.sourceId;
+    if (!current.replacesEntryId) return null;
+    [current] = await tx
+      .select({ sourceId: businessLedgerEntries.sourceId, replacesEntryId: businessLedgerEntries.replacesEntryId })
+      .from(businessLedgerEntries)
+      .where(and(eq(businessLedgerEntries.companyId, companyId), eq(businessLedgerEntries.id, current.replacesEntryId)));
+  }
+  return null;
+}
+
 /** `POST /entries` (owner): one manual expense or income row; 201 with its view. */
 export async function createBusinessEntry(
   db: Db,
@@ -297,6 +316,16 @@ export async function voidBusinessEntry(
       throw financeError("month_closed", "Bu kaydın ayı kapandı; kayıt iptal edilemez", { month });
     }
     const replacement = body.replacement ? await planEntry(tx, { companyId, userId, body: body.replacement, now, replaces: row }) : null;
+    // Fork (finance) AdMob and DigitalOcean (design note §2.4): a replacement is new money unless it corrects the covering
+    // source's own row (the voided row, or the first row of its replacement chain, is that source's).
+    if (replacement && body.replacement) {
+      await assertEntryNotCovered(
+        tx,
+        companyId,
+        { category: body.replacement.category, day: body.replacement.day, projectId: replacement.projectId ?? null, vendor: replacement.vendor ?? null },
+        { exceptSourceId: await chainRootSourceId(tx, companyId, row) },
+      );
+    }
     await tx
       .update(businessLedgerEntries)
       .set({ voidedAt: now, voidedByUserId: userId, voidReason: body.reason, updatedAt: now })

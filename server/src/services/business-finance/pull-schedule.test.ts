@@ -7,6 +7,7 @@ import {
   businessPullFailure,
   businessPullFailureShowsError,
   businessPullRetryAt,
+  clipPullWindowsToHistory,
   monthAlignPullWindows,
   nextDailyPullAt,
   nextResendFrom,
@@ -359,5 +360,24 @@ describe("monthAlignPullWindows (DigitalOcean's whole months, doc §8.11.4)", ()
     // After a claim read the regular months and August, the cursor is September's 1st; with all read, the re-read is done.
     expect(nextResendFrom({ resendFrom: pullResendFrom(input), windows: aligned, fetched: 3 })).toBe("2026-09-01");
     expect(nextResendFrom({ resendFrom: pullResendFrom(input), windows: aligned, fetched: aligned.length })).toBeNull();
+  });
+});
+
+describe("reading from the history start (AdMob and DigitalOcean, design note §2.4)", () => {
+  it("drops the windows before the start and starts a window across it at it", () => {
+    const input = { asOfDay: "2026-12-02", lastDataDay: "2026-11-01", backfillFrom: "2026-12-01", backfillCursor: null };
+    const windows = pullWindows(input);
+    // The outage reaches back to 2 November; the source owns only its days from 1 December.
+    expect(windows.map((window) => `${window.kind}:${window.from}..${window.to}`)).toEqual(["regular:2026-11-02..2026-12-02"]);
+    expect(clipPullWindowsToHistory(windows, "2026-12-01")).toEqual([{ kind: "regular", from: "2026-12-01", to: "2026-12-02" }]);
+    expect(clipPullWindowsToHistory([{ kind: "backfill", from: "2026-10-01", to: "2026-10-31" }], "2026-12-01")).toEqual([]);
+    expect(clipPullWindowsToHistory(windows, null)).toEqual(windows);
+  });
+
+  it("never plans a month before the history start's month, not even the previous month", () => {
+    const input = { asOfDay: "2026-12-15", lastDataDay: "2026-12-14", backfillFrom: "2026-12-01", backfillCursor: null };
+    const aligned = monthAlignPullWindows(pullWindows(input), { ...input, historyFrom: "2026-12-01" });
+    expect(aligned).toEqual([{ kind: "regular", from: "2026-12-01", to: "2026-12-15" }]);
+    expect(monthAlignPullWindows(pullWindows(input), input).map((window) => window.from)).toEqual(["2026-11-01", "2026-12-01"]);
   });
 });

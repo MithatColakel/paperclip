@@ -17,8 +17,10 @@ import {
 } from "@paperclipai/shared";
 import type { BusinessPullFetcher } from "../pull-schedule.js";
 import {
+  ProviderShapeError,
   discardBody,
   isRecord,
+  jsonFieldNames,
   providerFailure,
   providerRequest,
   providerRetryAfterMs,
@@ -196,7 +198,8 @@ export async function refreshGoogleAccessToken(ctx: ProviderCallContext, credent
     throw providerFailure(status === 400 ? "bad_request" : "response_shape");
   }
   const body = await readJsonBody(response, TOKEN_MAX_BYTES, ctx.signal);
-  if (!isRecord(body) || !usableSecret(body.access_token, 4096)) throw providerFailure("response_shape");
+  // An answer of another shape names only its field names (never a value: a token answer carries secrets).
+  if (!isRecord(body) || !usableSecret(body.access_token, 4096)) throw new ProviderShapeError("token", jsonFieldNames(body));
   const scopes = grantedScopes(body);
   if (scopes.length > 0 && !scopes.includes(BUSINESS_ADMOB_OAUTH_SCOPE)) throw providerFailure("auth_rejected");
   const expiresIn = typeof body.expires_in === "number" && Number.isFinite(body.expires_in) && body.expires_in > 0 ? body.expires_in : 3600;

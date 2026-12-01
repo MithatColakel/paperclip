@@ -66,7 +66,8 @@
         "schedule": "Every morning at {{time}} · UTC months · last month is read again every day until its invoice arrives.",
         "whereText": "Only the Paperclip server uses it; no agent sees it. The token can only read billing (billing:read).",
         "r4": "Revoking the token in DigitalOcean is up to the person who created it; the screen reminds you."
-      }
+      },
+      "tokenShape": "Paste the token in one piece, without spaces (a DigitalOcean token starts with dop_v1_)."
     },
     "sourceErrors": {
       "scope_too_broad": "The token's access is too wide: it reaches the servers too. Create and enter a new Custom Scopes token with only the billing:read scope."
@@ -89,7 +90,7 @@
       "lastInvoice": "Last invoice: {{month}}",
       "edit": "Change the projects and the invoice",
       "editTitle": "DigitalOcean projects and the invoice it replaces",
-      "editNote": "Changing the project names resets Test: a connected source keeps pulling with the new names; a source still being set up is tested again.",
+      "editNote": "Changing the project names pauses the source and resets Test: once Test finds the new names, connect the source again; past months are read again with the new names.",
       "save": "Save",
       "saving": "Saving…",
       "cancel": "Cancel",

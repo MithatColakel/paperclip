@@ -132,7 +132,11 @@ function invoiceRef(value: unknown): DigitaloceanInvoiceRef | null {
   return { uuid, period };
 }
 
-/** Every invoice (at most 5 pages of 200) and the preview, uuids and periods only. */
+/**
+ * Every invoice (at most 5 pages of 200, following `links.pages.next`; older invoices beyond them are not read, so their
+ * months book nothing) and the preview, uuids and periods only. An invoice entry of another shape fails the read (a
+ * month's money is never summed from part of its invoices); an unreadable preview is no preview.
+ */
 export async function readDigitaloceanInvoiceList(ctx: ProviderCallContext, token: string): Promise<DigitaloceanInvoiceList> {
   const invoices: DigitaloceanInvoiceRef[] = [];
   let preview: DigitaloceanInvoiceRef | null = null;
@@ -145,11 +149,10 @@ export async function readDigitaloceanInvoiceList(ctx: ProviderCallContext, toke
       if (!ref) throw new ProviderShapeError("invoices", jsonFieldNames(entry));
       invoices.push(ref);
     }
-    if (page === 1 && body.invoice_preview !== undefined && body.invoice_preview !== null) {
-      preview = invoiceRef(body.invoice_preview);
-      if (!preview) throw new ProviderShapeError("invoices", jsonFieldNames(body.invoice_preview));
-    }
-    if (!hasNextPage(body) || body.invoices.length < PER_PAGE) break;
+    // The preview only gives this month's estimate: one that cannot be read means "no estimate yet", never a failure.
+    if (page === 1) preview = invoiceRef(body.invoice_preview);
+    // DigitalOcean names the next page (`links.pages.next`); a short page is not taken for the last one.
+    if (!hasNextPage(body)) break;
   }
   return { invoices, preview };
 }
@@ -201,9 +204,7 @@ export async function readDigitaloceanItems(
       summary.namesSeen.add(project);
       if (chosen.has(project)) summary.chosenCents = addCents(summary.chosenCents, usdToCents(item.amount));
     }
-    if (!hasNextPage(body) || body.invoice_items.length < PER_PAGE) {
-      return { missing: false, ...summary };
-    }
+    if (!hasNextPage(body)) return { missing: false, ...summary };
   }
   // More items than 20 pages of 200: never a partial sum.
   throw providerFailure("response_too_large");
@@ -348,4 +349,5 @@ export const digitaloceanPullProvider: BusinessPullProvider = {
   reportTimeZone: BUSINESS_DIGITALOCEAN_REPORT_TIME_ZONE,
   claimRequestBudget: DIGITALOCEAN_CLAIM_REQUEST_BUDGET,
   monthAlignedWindows: true,
+  readsFromHistoryStart: true,
 };

@@ -870,7 +870,8 @@ export async function openConnectionRequestCard(
         and(
           eq(businessDataSources.companyId, companyId),
           eq(businessDataSources.service, body.service),
-          eq(businessDataSources.projectId, project.id),
+          // Fork (finance) DigitalOcean (doc §8.11): a company-wide service has one source whatever its product.
+          ...(BUSINESS_SOURCE_SERVICES[body.service].perProduct ? [eq(businessDataSources.projectId, project.id)] : []),
           isNull(businessDataSources.archivedAt),
         ),
       )

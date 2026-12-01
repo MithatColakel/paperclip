@@ -26,6 +26,7 @@ import { loadAgentRunAuthentication } from "./agent-run-authentication.js";
 import { isUuidLike, normalizeAgentApiKeyScope, type DeploymentMode } from "@paperclipai/shared";
 import type { BetterAuthSessionResult } from "../auth/better-auth.js";
 import { logger } from "./logger.js";
+import { stripSecretBearingUrlParts } from "./redact-sensitive.js";
 import { captureRunIdentity } from "../services/run-identity.js";
 import { boardAuthService } from "../services/board-auth.js";
 import { retryIdempotentDatabaseOperation } from "../database-retry.js";
@@ -295,7 +296,8 @@ export function actorMiddleware(db: Db, opts: ActorMiddlewareOptions): RequestHa
           session = await opts.resolveSession(req);
         } catch (err) {
           logger.warn(
-            { err, method: req.method, url: req.originalUrl },
+            // Fork (finance) AdMob: never a query string (an OAuth callback's code and state) in this line.
+            { err, method: req.method, url: stripSecretBearingUrlParts(req.originalUrl) },
             "Failed to resolve auth session from request headers",
           );
         }

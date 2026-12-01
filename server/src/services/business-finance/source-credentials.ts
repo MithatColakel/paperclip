@@ -404,7 +404,8 @@ export async function saveBusinessSourceKey(
 /**
  * Let the key go on disconnect (§7.3), inside the caller's locked transaction: the binding is removed first, so reads
  * fail at once with `binding_missing`; a secret Finance created is archived with the rename
- * `<name> · kesildi <YYYY-MM-DD>`; a selected secret is left alone.
+ * `<name> · kesildi <YYYY-MM-DD>`; a selected secret is left alone, unless it is a Finance key no source uses any more
+ * (a sibling's shared token whose creator left first).
  */
 export async function releaseBusinessSourceKey(
   tx: Db | DbTransaction,
@@ -413,9 +414,16 @@ export async function releaseBusinessSourceKey(
   const { companyId, source } = input;
   const secrets = secretService(tx);
   await secrets.syncSecretRefsForTarget(companyId, businessSourceSecretTarget(source.id), [], { replaceAll: true });
-  if (!source.secretId || source.secretOrigin !== "created") return { secretArchived: false };
+  if (!source.secretId) return { secretArchived: false };
   const secret = await secrets.getById(source.secretId);
   if (!secret || secret.companyId !== companyId) return { secretArchived: false };
+  if (source.secretOrigin !== "created") {
+    // Fork (finance) AdMob (2026-12-01): a Finance key this source picked from a sibling (one shared sign-in or token)
+    // whose creator already let it go would stay active and bound to nothing; the last source to leave archives it. A
+    // selected secret that is not Finance's own, or that something still uses, stays the owner's.
+    if (!isFinanceDesignatedSecret(secret) || (await secrets.listBindings(companyId, secret.id)).length > 0) return { secretArchived: false };
+    return { secretArchived: await archiveFinanceSecret(secrets, secret, "kesildi", input.day) };
+  }
   // AppsFlyer (doc §8.9): the one Finance token another AppsFlyer source still reads stays; the last one archives it.
   const siblings = await appsflyerSiblingTargets(tx, { id: source.id, companyId, service: source.service });
   if (siblings.size > 0 && (await secrets.listBindings(companyId, secret.id)).some((binding) => isSiblingBinding(binding, siblings))) {

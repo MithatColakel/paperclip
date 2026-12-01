@@ -161,7 +161,7 @@ interface MonthLedger {
    */
   compared: BusinessPnlRow[];
   /**
-   * Non-voided in-app ad rows of the month a person typed (`manual`, `replacement`) not marked final yet. Fork (finance)
+   * Non-voided in-app ad rows of the month a person typed (`writer_kind = 'user'`) not marked final yet. Fork (finance)
    * AdMob: an AdMob source's rows are not counted; the close turns them final (H7).
    */
   inAppEstimated: number;
@@ -234,9 +234,10 @@ async function loadMonthLedger(executor: FinanceDbExecutor, companyId: string, m
       usdCents: sql<string>`sum(${t.usdCents})::text`,
       comparedCents: sql<string | null>`(sum(${t.usdCents}) filter (where ${businessStoreReportComparedSql()}))::text`,
       entryCount: sql<number>`count(*)::int`,
-      // Fork (finance) AdMob (design note §2.5): the in-app check counts only rows a person typed; source rows (AdMob)
-      // stay estimated until the close turns them final, so they never hold it up.
-      typedCount: sql<number>`(count(*) filter (where ${t.entryKind} in ('manual', 'replacement')))::int`,
+      // Fork (finance) AdMob (design note §2.5): the in-app check counts only rows a person typed (manual entries,
+      // replacements and a person's prior-period corrections); source rows (AdMob) stay estimated until the close turns
+      // them final, so they never hold it up.
+      typedCount: sql<number>`(count(*) filter (where ${t.writerKind} = 'user'))::int`,
     })
     .from(t)
     .where(and(eq(t.companyId, companyId), isNull(t.voidedAt), gte(t.day, firstDay), lte(t.day, lastDay), ne(t.entryKind, "close_adjustment")))

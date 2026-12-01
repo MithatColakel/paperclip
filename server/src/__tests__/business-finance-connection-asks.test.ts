@@ -289,6 +289,15 @@ describeEmbeddedPostgres("people's connection requests (routes + postgres)", () 
       expect(await linkOf(card.link.id)).toMatchObject({ state: "approved", sourceId: null });
       expect(await sourcesOf(service)).toEqual([]);
     }
+    // One DigitalOcean source per company: once it works (whatever its product), nobody asks for it again.
+    await db.insert(businessDataSources).values({
+      companyId: company.a, key: "digitalocean", name: "DigitalOcean", mode: "server_pull", service: "digitalocean", projectId: null,
+      providerProjectNames: ["ornek-sunucular"], connectionStatus: "connected",
+    });
+    for (const body of [{ service: "digitalocean" }, { service: "digitalocean", projectId: project.a }]) {
+      const refused = await ask(actors.decider, body);
+      expect([refused.status, refused.body.code], JSON.stringify(body)).toEqual([409, "source_already_connected"]);
+    }
   });
 
   it("writes no name, product or note into any finance activity row", async () => {

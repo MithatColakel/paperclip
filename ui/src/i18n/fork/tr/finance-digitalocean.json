@@ -66,7 +66,8 @@
         "schedule": "Her sabah {{time}} · aylar UTC · geçen ayın faturası gelene dek her gün yeniden okunur.",
         "whereText": "Paperclip sunucusu kullanır; hiçbir ajan görmez. Anahtar yalnız faturayı okur (billing:read).",
         "r4": "Anahtarı DigitalOcean'da iptal etmek, anahtarı oluşturan kişinin işidir; ekran hatırlatır."
-      }
+      },
+      "tokenShape": "Anahtarı boşluksuz ve tek parça olarak yapıştır (DigitalOcean anahtarı dop_v1_ ile başlar)."
     },
     "sourceErrors": {
       "scope_too_broad": "Anahtarın izni fazla geniş: sunuculara da erişiyor. Custom Scopes ile yalnız billing:read izni olan yeni bir anahtar oluşturup gir."
@@ -89,7 +90,7 @@
       "lastInvoice": "Son fatura: {{month}}",
       "edit": "Projeleri ve faturayı değiştir",
       "editTitle": "DigitalOcean projeleri ve yerini aldığı fatura",
-      "editNote": "Proje adlarını değiştirmek Dene'yi sıfırlar: bağlı bir kaynak yeni adlarla çekmeye devam eder; kurulumu süren bir kaynak yeniden denenir.",
+      "editNote": "Proje adlarını değiştirmek kaynağı durdurur ve Dene'yi sıfırlar: Dene yeni adları gördükten sonra kaynağı yeniden bağla; geçmiş aylar yeni adlarla baştan okunur.",
       "save": "Kaydet",
       "saving": "Kaydediliyor…",
       "cancel": "Vazgeç",

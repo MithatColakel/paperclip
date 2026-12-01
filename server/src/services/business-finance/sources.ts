@@ -40,6 +40,7 @@ import { logActivity, publishActivity, type ActivityPublication } from "../activ
 import { financeError, type BusinessFinanceSettingsRow } from "./access.js";
 import { notifyBusinessPullSchedule } from "./pull-notifications.js";
 import { nextDailyPullAt } from "./pull-schedule.js";
+import { loadBusinessManualOverlap } from "./source-coverage.js";
 
 export type BusinessDataSourceRow = typeof businessDataSources.$inferSelect;
 export type FinanceTx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -498,7 +499,11 @@ function stableJson(value: unknown): string {
  * `lateAfterHours` and `resetProviderLocks` for automatic (pull or device) sources; `name` for any source, cleaned
  * like a new source's (`cleanBusinessSourceName`; 422 `source_name_invalid` before any row when it cleans to
  * nothing). A new pull time moves a waiting daily deadline (`rescheduledDailyPull`) and notifies the pull queue first.
- * A request that changes nothing writes nothing.
+ * A request that changes nothing writes nothing. Fork (finance) DigitalOcean (doc §8.11): `projectNames` and
+ * `replacesRecurringKey` for a DigitalOcean source. New names clear the stored "Dene" (it checks them); a working source
+ * pauses (`setting_up`, no deadline, the queue notified first) until "Dene" and activation, and its history is read again
+ * from `backfill_from` with the new names (`resend_from`). A replaced invoice set on a source that already owns its history
+ * answers 409 `manual_overlap` while manual rows of it wait on those days.
  */
 export async function updateBusinessSource(
   db: Db,
@@ -563,14 +568,22 @@ export async function updateBusinessSource(
       patch.providerTimeZone = null;
       changed.push("providerLocks");
     }
+    let paused = false;
     if (body.projectNames !== undefined) {
       const names = cleanDigitaloceanProjectNames(body.projectNames);
       if (!names) throw financeError("invalid_body", "DigitalOcean kaynağı 1–10 proje adıyla çalışır", { field: "projectNames" });
       if (!sameJson(names, row.providerProjectNames ?? [])) {
         patch.providerProjectNames = names;
-        // "Dene" checks the names, so activation needs a new passing test; a connected source pulls the new names.
+        // "Dene" checks the names, so activation needs a new passing test of them. Other names change money already
+        // booked, so a working source pauses like a new key does (until "Dene" and activation) and its whole history is
+        // read again with the new names (`resend_from` = its history start, kept through activation).
         patch.lastTestOkAt = null;
         patch.lastTestSecretVersion = null;
+        if (row.connectionStatus === "connected" || row.connectionStatus === "error") {
+          Object.assign(patch, { connectionStatus: "setting_up", nextPullAt: null, leaseToken: null, leaseExpiresAt: null, failureCount: 0, statusCode: null, lastError: null });
+          paused = true;
+        }
+        if (row.backfillFrom !== null && (row.resendFrom === null || row.backfillFrom < row.resendFrom)) patch.resendFrom = row.backfillFrom;
         changed.push("projectNames");
       }
     }
@@ -578,12 +591,22 @@ export async function updateBusinessSource(
       if (body.replacesRecurringKey !== null && !isBusinessServersRecurringKey(body.replacesRecurringKey)) {
         throw financeError("invalid_body", "Yerine geçilen fatura bir sunucu faturası anahtarı olmalı (servers:…)", { field: "replacesRecurringKey" });
       }
+      // One record per money (design note §2.4): a source that already owns its history takes a replaced invoice only
+      // when no manual row of it waits on those days (409 `manual_overlap`, as at activation).
+      const owning = row.backfillFrom !== null && (row.connectionStatus !== "not_connected" || row.lastDataDay !== null);
+      if (body.replacesRecurringKey !== null && owning) {
+        const overlap = await loadBusinessManualOverlap(tx, { ...row, replacesRecurringKey: body.replacesRecurringKey }, row.backfillFrom as string);
+        if (overlap) {
+          throw financeError("manual_overlap", "Bu faturanın elle girilmiş kayıtları kaynağın günlerinde duruyor; önce onları iptal edin", { ...overlap });
+        }
+      }
       patch.replacesRecurringKey = body.replacesRecurringKey;
       changed.push("replacesRecurringKey");
     }
     if (changed.length === 0) return { row, changed };
-    // §8.6: a new pull time may move the deadline earlier; the queue hears of it before the write.
-    if (patch.pullLocalTime !== undefined) await notifyBusinessPullSchedule(tx);
+    // §8.6: a new pull time may move the deadline earlier, and a paused source drops its deadline; the queue hears of it
+    // before the write.
+    if (patch.pullLocalTime !== undefined || paused) await notifyBusinessPullSchedule(tx);
     const [updated] = await tx
       .update(businessDataSources)
       .set({ ...patch, updatedAt: now })

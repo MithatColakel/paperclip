@@ -49,6 +49,7 @@ import {
   businessPullFailureShowsError,
   businessPullRetryAt,
   businessReturnsItemKey,
+  clipPullWindowsToHistory,
   monthAlignPullWindows,
   nextDailyPullAt,
   nextResendFrom,
@@ -577,8 +578,11 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
           windows = pullWindows(windowsInput);
           // AppsFlyer: no window shorter than its daily-quota range (a 1–2 day range shares the one-call-a-minute bucket).
           if (provider.minWindowDays) windows = widenPullWindows(windows, provider.minWindowDays, windowsInput);
+          // AdMob and DigitalOcean (design note §2.4): nothing before the source's history start, which it owns from on.
           // DigitalOcean (doc §8.11): whole UTC months, the previous month re-read every day until its invoice comes.
-          if (provider.monthAlignedWindows) windows = monthAlignPullWindows(windows, windowsInput);
+          const historyFrom = provider.readsFromHistoryStart ? source.backfillFrom : null;
+          if (provider.monthAlignedWindows) windows = monthAlignPullWindows(windows, { ...windowsInput, historyFrom });
+          else if (historyFrom) windows = clipPullWindowsToHistory(windows, historyFrom);
           resendStart = pullResendFrom(windowsInput);
           gap = pullOutageGap(windowsInput);
           const planned: BusinessPullWindow[] = [];

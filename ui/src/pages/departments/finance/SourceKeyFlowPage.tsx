@@ -54,6 +54,7 @@ import { ProviderShapeSeen } from "../../../components/departments/finance/Appsf
 import { keyFlowProfile } from "../../../components/departments/finance/key-flow-profiles";
 import {
   GOOGLE_RESULT_PARAM,
+  digitaloceanTokenRefused,
   googleOauthResultParam,
   serviceReportZone,
 } from "../../../components/departments/finance/admob-digitalocean-model";
@@ -492,7 +493,9 @@ function KeyFlowSteps({
               </div>
             ) : null}
             {optionsQuery.isError ? <ErrorNote>{financeErrorText(optionsQuery.error, t)}</ErrorNote> : null}
-            {saveError ? <ErrorNote>{financeErrorText(saveError, t)}</ErrorNote> : null}
+            {saveError ? (
+              <ErrorNote>{digitaloceanTokenRefused(saveError) ? t("financeDigitalocean.key.tokenShape") : financeErrorText(saveError, t)}</ErrorNote>
+            ) : null}
             {admob && mode === "fresh" ? admobStep.errorNote : null}
           </FlowStep>
 

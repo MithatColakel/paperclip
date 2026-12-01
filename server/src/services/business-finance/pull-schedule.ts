@@ -502,6 +502,22 @@ export interface BusinessPullProvider {
    * claim's windows become whole months (`monthAlignPullWindows`) and the previous month is re-read every day.
    */
   monthAlignedWindows?: boolean;
+  /**
+   * Fork (finance) AdMob and DigitalOcean (design note §2.4): the source owns its money from its history start
+   * (`backfill_from`), so the claim reads nothing before it (`clipPullWindowsToHistory`, or the month bound of
+   * `monthAlignPullWindows`): the regular week, an outage gap or the previous month never book days the owner may still
+   * have typed by hand.
+   */
+  readsFromHistoryStart?: boolean;
+}
+
+/**
+ * Fork (finance) AdMob (design note §2.4): the windows from `from` on (the source's history start): a window that ends
+ * before it is dropped, one that starts before it starts at it. Unchanged without a history start.
+ */
+export function clipPullWindowsToHistory(windows: readonly BusinessPullWindow[], from: BusinessDay | null | undefined): BusinessPullWindow[] {
+  if (!from) return [...windows];
+  return windows.flatMap((window) => (window.to < from ? [] : [{ ...window, from: window.from < from ? from : window.from }]));
 }
 
 /** The months a day range touches, oldest first. */
@@ -517,19 +533,22 @@ function monthsOf(from: BusinessDay, to: BusinessDay): BusinessMonth[] {
  * `asOfDay`, whichever is earlier; a month already planned is not planned again (the first window's kind wins). The
  * regular windows also take the month before `asOfDay`'s month, so it is re-read every day (its invoice replaces the
  * estimate in place the day it is read; an invoiced month reads the same total again and writes nothing). Months whose
- * 1st lies before `oldestDay` (the batch writer's 400-day floor) are dropped. Regular and resend months run oldest first;
+ * 1st lies before `oldestDay` (the batch writer's 400-day floor) are dropped, and so are months before `historyFrom`'s month
+ * (the source's history start, for a provider that reads from it, design note §2.4). Regular and resend months run oldest first;
  * backfill months newest first, so the backfill cursor (the oldest first day fetched) and the re-read cursor (the first
  * unread resend window's first day) stay first days and never skip a month.
  */
 export function monthAlignPullWindows(
   windows: readonly BusinessPullWindow[],
-  bounds: { asOfDay: BusinessDay; oldestDay?: BusinessDay | null },
+  bounds: { asOfDay: BusinessDay; oldestDay?: BusinessDay | null; historyFrom?: BusinessDay | null },
 ): BusinessPullWindow[] {
   const planned = new Set<BusinessMonth>();
   const aligned: BusinessPullWindow[] = [];
+  // A source that owns its money from its history start reads no month before that start's month (design note §2.4).
+  const firstMonth = bounds.historyFrom ? businessMonthOfDay(bounds.historyFrom) : null;
   const add = (kind: BusinessPullWindow["kind"], month: BusinessMonth) => {
     const from = businessMonthFirstDay(month);
-    if (planned.has(month) || from > bounds.asOfDay || (bounds.oldestDay && from < bounds.oldestDay)) return;
+    if (planned.has(month) || from > bounds.asOfDay || (bounds.oldestDay && from < bounds.oldestDay) || (firstMonth && month < firstMonth)) return;
     planned.add(month);
     const last = businessMonthLastDay(month);
     aligned.push({ kind, from, to: last < bounds.asOfDay ? last : bounds.asOfDay });

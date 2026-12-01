@@ -24,6 +24,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { aiAccountHosts, businessDataSources, businessDecisionLinks, projects } from "@paperclipai/db";
 import {
+  BUSINESS_SOURCE_SERVICES,
   isBusinessSourceServiceCreatable,
   type BusinessCardOpenedResult,
   type BusinessConnectionAskBody,
@@ -56,9 +57,13 @@ interface AskedSource {
   deviceId: string | null;
 }
 
-/** The product's live source of the service (one per service and product); none for a request without a product. */
+/**
+ * The product's live source of the service (one per service and product); none for a request without a product. Fork
+ * (finance) DigitalOcean (doc §8.11): a company-wide service (one source per company) is looked up whatever the product.
+ */
 async function askedSources(executor: FinanceDbExecutor, companyId: string, service: string, projectId: string | null): Promise<AskedSource[]> {
-  if (!projectId) return [];
+  const companyWide = (BUSINESS_SOURCE_SERVICES as Record<string, { perProduct: boolean } | undefined>)[service]?.perProduct === false;
+  if (!projectId && !companyWide) return [];
   return executor
     .select({
       id: businessDataSources.id,
@@ -71,7 +76,7 @@ async function askedSources(executor: FinanceDbExecutor, companyId: string, serv
       and(
         eq(businessDataSources.companyId, companyId),
         eq(businessDataSources.service, service),
-        eq(businessDataSources.projectId, projectId),
+        ...(companyWide ? [] : [eq(businessDataSources.projectId, projectId as string)]),
         isNull(businessDataSources.archivedAt),
       ),
     );

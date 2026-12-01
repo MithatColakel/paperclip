@@ -279,6 +279,20 @@ describe("Finans › Anahtar girişi › DigitalOcean", () => {
     expect(buttonIn(step("test"), "Proje adlarını değiştir")).toBeDefined();
   });
 
+  it("says how to paste a token the server refused as not one piece", async () => {
+    financeApi.connect.mockRejectedValueOnce(
+      new ApiError("Invalid", 400, { error: "Invalid", code: "invalid_body", details: { code: "invalid_body", field: "credentials", reason: "digitalocean_token" } }),
+    );
+    await renderPage();
+    await waitFor(() => expect(step("steps")?.getAttribute("aria-current")).toBe("step"));
+    await act(async () => buttonIn(container, "Devam")!.click());
+    await waitFor(() => expect(step("key")?.getAttribute("aria-current")).toBe("step"));
+    await act(async () => typeInto(step("key")!.querySelector<HTMLInputElement>('input[type="password"]')!, "two words"));
+    await act(async () => typeInto(step("key")!.querySelector<HTMLInputElement>('input[type="date"]')!, "2030-01-31"));
+    await act(async () => buttonIn(container, "Kaydet ve devam et")!.click());
+    await waitFor(() => expect(step("key")?.textContent).toContain("Anahtarı boşluksuz ve tek parça olarak yapıştır"));
+  });
+
   it("says a token that reaches more than billing:read in DigitalOcean's words", async () => {
     source = { ...source, displayStatus: "setting_up", secret: SAVED_KEY };
     financeApi.test.mockResolvedValue({ ok: false, code: "scope_too_broad", message: "Too broad" });

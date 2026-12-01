@@ -40,6 +40,11 @@ import { loadBusinessSource, type BusinessDataSourceRow } from "./sources.js";
 export const BUSINESS_GOOGLE_OAUTH_CALLBACK_PATH = "/api/business-finance/oauth/google/callback";
 /** Pending sign-ins kept at most (the oldest goes first); one owner needs one at a time. */
 const MAX_PENDING = 200;
+/**
+ * Pending sign-ins one person may hold (their oldest goes first), so no one can push other companies' sign-ins out of
+ * the shared store by pressing start again and again.
+ */
+const MAX_PENDING_PER_USER = 3;
 
 interface PendingGoogleSignIn {
   companyId: string;
@@ -55,24 +60,28 @@ interface PendingGoogleSignIn {
 /** In-memory, single-use pending sign-ins, keyed by the SHA-256 of their state (the state itself is never kept). */
 export function createGoogleOauthStateStore(ttlMs = BUSINESS_GOOGLE_OAUTH_STATE_TTL_MS) {
   const pending = new Map<string, PendingGoogleSignIn>();
-  const prune = (nowMs: number) => {
+  // Expired entries (each holds a client secret) go whenever the store is used.
+  const dropExpired = (nowMs: number) => {
     for (const [key, entry] of pending) if (entry.expiresAtMs <= nowMs) pending.delete(key);
-    while (pending.size >= MAX_PENDING) {
-      const oldest = pending.keys().next().value;
-      if (oldest === undefined) break;
-      pending.delete(oldest);
-    }
   };
   return {
     ttlMs,
     put(state: string, entry: Omit<PendingGoogleSignIn, "expiresAtMs">, nowMs: number): number {
-      prune(nowMs);
+      dropExpired(nowMs);
+      const own = [...pending].filter(([, held]) => held.userId === entry.userId).map(([key]) => key);
+      for (const key of own.slice(0, Math.max(0, own.length - MAX_PENDING_PER_USER + 1))) pending.delete(key);
+      while (pending.size >= MAX_PENDING) {
+        const oldest = pending.keys().next().value;
+        if (oldest === undefined) break;
+        pending.delete(oldest);
+      }
       const expiresAtMs = nowMs + ttlMs;
       pending.set(base64UrlSha256(state), { ...entry, expiresAtMs });
       return expiresAtMs;
     },
     /** The pending sign-in of `state`, removed whatever happens next (single use); null when unknown or expired. */
     take(state: string, nowMs: number): PendingGoogleSignIn | null {
+      dropExpired(nowMs);
       const key = base64UrlSha256(state);
       const entry = pending.get(key) ?? null;
       pending.delete(key);
@@ -199,6 +208,13 @@ export async function finishBusinessGoogleOauth(
   if (queryText(req.query.error)) return finish("denied");
   const code = queryText(req.query.code);
   if (!code) return finish("exchange_failed");
+  // The source must still be this company's AdMob source (it may have been archived meanwhile): checked before Google
+  // mints a refresh token that would only be dropped.
+  try {
+    assertAdmobSource(await loadBusinessSource(db, pending.companyId, pending.sourceId));
+  } catch {
+    return finish("save_failed");
+  }
   const exchanged = await exchangeGoogleCode({
     clientId: pending.clientId,
     clientSecret: pending.clientSecret,
@@ -212,9 +228,6 @@ export async function finishBusinessGoogleOauth(
   if (!exchanged.refreshToken) return finish("refresh_token_missing");
   if (!exchanged.scopes.includes(BUSINESS_ADMOB_OAUTH_SCOPE)) return finish("scope_missing");
   try {
-    // The source must still be this company's AdMob source (it may have been archived meanwhile).
-    const source = await loadBusinessSource(db, pending.companyId, pending.sourceId);
-    assertAdmobSource(source);
     const settings = await loadFinanceSettings(db, pending.companyId);
     await connectBusinessSource(db, {
       companyId: pending.companyId,
