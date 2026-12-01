@@ -1620,7 +1620,8 @@ describe("fork business-finance OpenAPI contract", () => {
     // Fork (finance, review 1a decision 8): a typed name that cleans to empty answers 422 source_name_invalid.
     expect(codesOf(spec.paths[`${root}/sources`].post.responses["422"])).toEqual(["source_name_invalid", "service_not_available", "link_not_in_company"]);
     expect(codesOf(spec.paths[`${root}/sources/{sourceId}`].patch.responses["422"])).toEqual(["source_name_invalid"]);
-    expect(codesOf(spec.paths[`${root}/sources/{sourceId}`].patch.responses["409"])).toEqual(["source_wrong_mode"]);
+    // Fork (finance) DigitalOcean (2026-12-01): a replaced invoice set over manual rows of it answers manual_overlap.
+    expect(codesOf(spec.paths[`${root}/sources/{sourceId}`].patch.responses["409"])).toEqual(["source_wrong_mode", "manual_overlap"]);
     expect(codesOf(spec.paths[`${root}/sources/{sourceId}`].patch.responses["404"])).toEqual(["not_found"]);
     for (const action of ["enable", "disable"]) {
       expect(spec.paths[`${root}/${action}`].post.requestBody.required, action).toBe(false);
@@ -1921,7 +1922,7 @@ describe("fork business-finance OpenAPI contract", () => {
     expect(codesOf(entries.post.responses["409"])).toEqual(["area_archived", "month_closed", "source_covers_entry"]);
     expect(codesOf(entries.post.responses["422"])).toEqual(entryCodes);
     const voiding = spec.paths[`${root}/entries/{entryId}/void`].post;
-    expect(codesOf(voiding.responses["409"])).toEqual(["entry_already_voided", "month_closed", "area_archived"]);
+    expect(codesOf(voiding.responses["409"])).toEqual(["entry_already_voided", "month_closed", "area_archived", "source_covers_entry"]);
     expect(codesOf(voiding.responses["422"])).toEqual(entryCodes);
     expect(voiding.requestBody.content["application/json"].schema).toMatchObject({ required: ["reason"], additionalProperties: false });
     expect(codesOf(spec.paths[`${root}/fx-rates`].get.responses["400"])).toEqual(["invalid_query"]);

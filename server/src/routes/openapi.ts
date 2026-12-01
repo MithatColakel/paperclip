@@ -16190,9 +16190,11 @@ registerForkRoute({
     "sources, `fieldMapping` for Adapty, `expectedAccountCount` for device sources, `lateAfterHours` and " +
     "`resetProviderLocks` for server-pull and device sources, `name` for any (cleaned like a new source's name; " +
     "422 `source_name_invalid` when the cleaning leaves it empty). A DigitalOcean source takes `projectNames` (new names " +
-    "clear its stored test, so activation needs a new \"Dene\"; a connected source pulls the new names) and " +
-    "`replacesRecurringKey` (a `servers:` key, or null). A new pull time moves the waiting daily pull and " +
-    "wakes the pull queue. Activity: `business_finance.source_updated` with the changed field names.",
+    "clear its stored test; a working source pauses until \"Dene\" and activation, and its history from `backfill_from` " +
+    "is read again with the new names) and `replacesRecurringKey` (a `servers:` key, or null; on a source that already " +
+    "owns its history, 409 `manual_overlap` while manual rows of that invoice wait on its days). A new pull time moves " +
+    "the waiting daily pull and wakes the pull queue. Activity: `business_finance.source_updated` with the changed field " +
+    "names.",
   body: businessSourceUpdateSchema,
   responses: {
     200: businessFinanceBody("BusinessSourceView"),
@@ -16200,7 +16202,12 @@ registerForkRoute({
     401: r.unauthorized,
     403: businessFinanceOwnerForbidden,
     404: businessFinanceSourceNotFound,
-    409: codedError("Conflict. `source_wrong_mode`: the field does not apply to this source's kind.", ["source_wrong_mode"]),
+    409: codedError(
+      "Conflict. `source_wrong_mode`: the field does not apply to this source's kind. `manual_overlap`: manual rows of " +
+        "the new replaced invoice wait on days the DigitalOcean source owns (`details.entries`); void them first.",
+      ["source_wrong_mode"],
+      ["manual_overlap"],
+    ),
     422: codedError(
       "Unprocessable. `source_name_invalid`: the typed name holds only characters the cleaning removes (`details.field: " +
         "\"name\"`; checked before any row).",
@@ -17333,10 +17340,13 @@ registerForkRoute({
     ),
     409: codedError(
       "Conflict. `entry_already_voided`: the entry was voided before. `month_closed`: the entry's month is closed. " +
-        "`area_archived`: the replacement names another area that is archived.",
+        "`area_archived`: the replacement names another area that is archived. `source_covers_entry`: the replacement " +
+        "is new money on a day a connected AdMob or DigitalOcean source owns (it does not correct that source's own row; " +
+        "`details: { sourceId, service, from }`).",
       ["entry_already_voided"],
       ["month_closed"],
       ["area_archived"],
+      ["source_covers_entry"],
     ),
     422: businessFinanceEntryUnprocessable,
   },
