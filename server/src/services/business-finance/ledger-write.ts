@@ -18,6 +18,10 @@
  *
  * Activity (H11: no amounts, vendor names or notes): `business_finance.entry_created { entryId, direction, category,
  * day, recurring }` and `business_finance.entry_voided { entryId, replacementId }`.
+ *
+ * Fork (finance) AdMob and DigitalOcean (2026-12-01, design note §2.4): a new entry on a day a connected AdMob source owns
+ * (`in_app_ads` of its product) or a DigitalOcean source owns (`servers` of its replaced recurring key) answers 409
+ * `source_covers_entry` (`source-coverage.ts`); replacements stay the way to correct a source's row.
  */
 import { randomUUID } from "node:crypto";
 import { and, eq, gte } from "drizzle-orm";
@@ -55,6 +59,7 @@ import { financeError } from "./access.js";
 import { lockBusinessFxRates, rateFor } from "./fx.js";
 import { loadBusinessEntryView } from "./ledger.js";
 import { lockBusinessMonths, priorPeriodBookingDay } from "./month-locks.js";
+import { assertEntryNotCovered } from "./source-coverage.js";
 import type { FinanceDbExecutor, FinanceTx } from "./sources.js";
 
 /** Invoice files a manual entry may name (§6.3.2): uploaded through the company asset route. */
@@ -239,6 +244,9 @@ export async function createBusinessEntry(
     // Fork (finance, phase 3): the month lock (shared) before the closed-month check and the rate lock.
     await lockBusinessMonths(tx, companyId, "read");
     const row = await planEntry(tx, { companyId, userId, body: input.body, now, replaces: null });
+    // Fork (finance) AdMob and DigitalOcean (design note §2.4): a day a connected source owns is never typed again
+    // (409 `source_covers_entry`); a correction is a void with a replacement.
+    await assertEntryNotCovered(tx, companyId, { category: input.body.category, day: input.body.day, projectId: row.projectId ?? null, vendor: row.vendor ?? null });
     await tx.insert(businessLedgerEntries).values(row);
     await logActivity(
       tx as unknown as Db,

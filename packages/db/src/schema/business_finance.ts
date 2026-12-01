@@ -653,8 +653,12 @@ export const businessDataSources = pgTable(
     expectedAccountCount: integer("expected_account_count").notNull().default(1),
     /** Last accepted device check, normalized, no provider ids (doc §9.5). */
     scopeProof: jsonb("scope_proof").$type<Record<string, unknown> | null>(),
-    /** Fork (finance) AppsFlyer (doc §8.9): the app id the owner typed (`id` + digits); set on create, never changed. */
+    /** Fork (finance) AppsFlyer and AdMob (doc §8.9, §8.10): the app id the owner typed; set on create, never changed. */
     providerAppId: text("provider_app_id"),
+    /** Fork (finance) DigitalOcean (doc §8.11): the DigitalOcean project names the source books (1–10). */
+    providerProjectNames: text("provider_project_names").array(),
+    /** Fork (finance) DigitalOcean (doc §8.11): the manual recurring invoice the source replaces (`servers:<vendor slug>`). */
+    replacesRecurringKey: text("replaces_recurring_key"),
     /** Locked by the first accepted batch (doc §6.6.7). */
     providerCurrency: text("provider_currency"),
     providerTimeZone: text("provider_time_zone"),
@@ -674,51 +678,45 @@ export const businessDataSources = pgTable(
     // Fork (finance) AppsFlyer: one live source per provider app in a company.
     companyAppUq: uniqueIndex("business_data_sources_company_app_uq").on(table.companyId, table.providerAppId)
       .where(sql`${table.archivedAt} is null and ${table.providerAppId} is not null`),
-    nextPullIdx: index("business_data_sources_next_pull_idx")
-      .on(table.nextPullAt)
-      .where(sql`${table.mode} = 'server_pull' and ${table.nextPullAt} is not null`),
+    // Fork (finance) DigitalOcean (doc §8.11): one live DigitalOcean source per company (its project names split the bill).
+    companyDigitaloceanUq: uniqueIndex("business_data_sources_company_digitalocean_uq").on(table.companyId)
+      .where(sql`${table.service} = 'digitalocean' and ${table.archivedAt} is null`),
+    nextPullIdx: index("business_data_sources_next_pull_idx").on(table.nextPullAt).where(sql`${table.mode} = 'server_pull' and ${table.nextPullAt} is not null`),
     companyModeIdx: index("business_data_sources_company_mode_idx").on(table.companyId, table.mode),
-    modeCheck: check(
-      "business_data_sources_mode_check",
-      sql`${table.mode} in ('server_pull','device_push','manual','internal')`,
-    ),
+    modeCheck: check("business_data_sources_mode_check", sql`${table.mode} in ('server_pull','device_push','manual','internal')`),
     serviceCheck: check(
       "business_data_sources_service_check",
-      sql`${table.service} in ('adapty','apple_ads','manual_expenses','manual_income','paperclip_costs','app_store_payouts','meta_ads','google_ads','tiktok_ads','appsflyer')`,
+      sql`${table.service} in ('adapty','apple_ads','manual_expenses','manual_income','paperclip_costs','app_store_payouts','meta_ads','google_ads','tiktok_ads','appsflyer','admob','digitalocean')`,
     ),
-    connectionStatusCheck: check(
-      "business_data_sources_connection_status_check",
-      sql`${table.connectionStatus} in ('not_connected','setting_up','connected','error')`,
-    ),
-    secretOriginCheck: check(
-      "business_data_sources_secret_origin_check",
-      sql`${table.secretOrigin} is null or ${table.secretOrigin} in ('created','selected')`,
-    ),
+    connectionStatusCheck: check("business_data_sources_connection_status_check", sql`${table.connectionStatus} in ('not_connected','setting_up','connected','error')`),
+    secretOriginCheck: check("business_data_sources_secret_origin_check", sql`${table.secretOrigin} is null or ${table.secretOrigin} in ('created','selected')`),
     serviceModeCheck: check(
       "business_data_sources_service_mode_check",
-      sql`(${table.service} in ('adapty','meta_ads','google_ads','tiktok_ads','appsflyer') and ${table.mode} = 'server_pull') or (${table.service} in ('apple_ads','app_store_payouts') and ${table.mode} = 'device_push') or (${table.service} in ('manual_expenses','manual_income') and ${table.mode} = 'manual') or (${table.service} = 'paperclip_costs' and ${table.mode} = 'internal')`,
+      sql`(${table.service} in ('adapty','meta_ads','google_ads','tiktok_ads','appsflyer','admob','digitalocean') and ${table.mode} = 'server_pull') or (${table.service} in ('apple_ads','app_store_payouts') and ${table.mode} = 'device_push') or (${table.service} in ('manual_expenses','manual_income') and ${table.mode} = 'manual') or (${table.service} = 'paperclip_costs' and ${table.mode} = 'internal')`,
     ),
-    secretModeCheck: check(
-      "business_data_sources_secret_mode_check",
-      sql`${table.secretId} is null or ${table.mode} = 'server_pull'`,
-    ),
+    secretModeCheck: check("business_data_sources_secret_mode_check", sql`${table.secretId} is null or ${table.mode} = 'server_pull'`),
     deviceModeCheck: check(
       "business_data_sources_device_mode_check",
       sql`(${table.deviceAgentId} is null and ${table.environmentId} is null and ${table.deviceId} is null) or ${table.mode} = 'device_push'`,
     ),
     lateAfterCheck: check("business_data_sources_late_after_check", sql`${table.lateAfterHours} between 1 and 744`),
-    pullTimeCheck: check(
-      "business_data_sources_pull_time_check",
-      sql`${table.pullLocalTime} ~ '^(0[4-9]|10):[0-5][0-9]$'`,
-    ),
-    expectedAccountsCheck: check(
-      "business_data_sources_expected_accounts_check",
-      sql`${table.expectedAccountCount} between 1 and 20`,
-    ),
-    // Fork (finance) AppsFlyer: an AppsFlyer source names its app (`id` + digits); no other source names one.
+    pullTimeCheck: check("business_data_sources_pull_time_check", sql`${table.pullLocalTime} ~ '^(0[4-9]|10):[0-5][0-9]$'`),
+    expectedAccountsCheck: check("business_data_sources_expected_accounts_check", sql`${table.expectedAccountCount} between 1 and 20`),
+    // Fork (finance) AppsFlyer and AdMob: an AppsFlyer source names its app (`id` + digits), an AdMob source its AdMob app
+    // (`ca-app-pub-…~…`); no other source names one.
     providerAppCheck: check(
       "business_data_sources_provider_app_check",
-      sql`(${table.service} = 'appsflyer') = (${table.providerAppId} is not null) and (${table.providerAppId} is null or (${table.providerAppId} ~ '^id[0-9]+$' and char_length(${table.providerAppId}) <= 32))`,
+      sql`(${table.service} in ('appsflyer','admob')) = (${table.providerAppId} is not null) and (${table.providerAppId} is null or (${table.service} = 'appsflyer' and ${table.providerAppId} ~ '^id[0-9]+$' and char_length(${table.providerAppId}) <= 32) or (${table.service} = 'admob' and ${table.providerAppId} ~ '^ca-app-pub-[0-9]{1,20}~[0-9]{1,20}$'))`,
+    ),
+    // Fork (finance) DigitalOcean: a DigitalOcean source names 1–10 non-empty project names; no other source names any.
+    providerProjectsCheck: check(
+      "business_data_sources_provider_projects_check",
+      sql`(${table.service} = 'digitalocean') = (${table.providerProjectNames} is not null) and (${table.providerProjectNames} is null or (cardinality(${table.providerProjectNames}) between 1 and 10 and array_position(${table.providerProjectNames}, null) is null and not ('' = any(${table.providerProjectNames})) and char_length(array_to_string(${table.providerProjectNames}, '')) <= 1750))`,
+    ),
+    // Fork (finance) DigitalOcean: the replaced recurring invoice is a recurring key, on a server-pull source only.
+    replacesRecurringCheck: check(
+      "business_data_sources_replaces_recurring_check",
+      sql`${table.replacesRecurringKey} is null or (${table.mode} = 'server_pull' and ${table.replacesRecurringKey} ~ '^[a-z_]+:[a-z0-9-]{1,80}$')`,
     ),
   }),
 );

@@ -201,6 +201,9 @@ describeEmbeddedPostgres("finance cash view (routes + postgres)", () => {
         cashBalanceCents: usd(18400),
         cashBalanceDay: "2026-12-01",
         cashBalanceEnteredByUserId: users.owner,
+        // The draft's December pays October's in-app income on 21 December: two months, as before the owner's AdMob
+        // decision of 2026-12-01 made one month the default.
+        cashSettings: { inAppAdsPayoutMonthsLater: 2 },
       },
       // Someone else's company: a large balance and costs that must never reach company A's view.
       { companyId: company.stranger, enabledAt: now, enabledByUserId: users.otherOwner, cashBalanceCents: usd(999999), cashBalanceDay: "2026-12-01" },
@@ -533,13 +536,13 @@ describeEmbeddedPostgres("finance cash view (routes + postgres)", () => {
       // A stored value the settings schema refuses reads as its default (34 days).
       await db
         .update(businessFinanceSettings)
-        .set({ cashSettings: { storePayoutLagDays: 500 } as never })
+        .set({ cashSettings: { storePayoutLagDays: 500, inAppAdsPayoutMonthsLater: 2 } as never })
         .where(eq(businessFinanceSettings.companyId, company.a));
       const fallback = await cashAs(actors.owner);
       expect(fallback.inflows.map((entry) => entry.day)).toEqual(["2026-12-04", "2026-12-21"]);
       expect(fallback.monthEndBalanceCents).toBe(usd(25040));
     } finally {
-      await db.update(businessFinanceSettings).set({ cashSettings: {} }).where(eq(businessFinanceSettings.companyId, company.a));
+      await db.update(businessFinanceSettings).set({ cashSettings: { inAppAdsPayoutMonthsLater: 2 } }).where(eq(businessFinanceSettings.companyId, company.a));
     }
   });
 });

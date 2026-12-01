@@ -164,6 +164,8 @@ import { myDecisionRoutes } from "./routes/my-decisions.js";
 import { businessFinanceRoutes } from "./routes/business-finance.js"; // Fork (finance): budgets, returns, company P&L.
 // Fork (finance): key entry, device setup and the signed device routes (doc/business-finance.md §6.2.5–§6.2.7).
 import { businessFinanceKeyEntryRoutes } from "./routes/business-finance-key-entry.js";
+// Fork (finance) AdMob: Finance's own Google sign-in for an AdMob source (doc/business-finance.md §8.10.2).
+import { businessFinanceOauthRoutes } from "./routes/business-finance-oauth.js";
 import { businessFinanceDeviceSetupRoutes } from "./routes/business-finance-device-setup.js";
 import { businessFinanceDeviceRoutes } from "./routes/business-finance-device.js";
 // Fork (finance): phase 1b routers: areas, ledger and rates, budgets, decision cards, summaries (§6.3).
@@ -1150,6 +1152,9 @@ export async function createApp(
   api.use(businessFinanceRoutes(db, { pluginWorkerManager: workerManager }));
   // Fork (finance): key entry (§6.2.5) and device setup (§6.2.6); the setup wake uses the plugin workers (Mac Fleet).
   api.use(businessFinanceKeyEntryRoutes(db));
+  // Fork (finance) AdMob (§8.10.2): "Google'a bağlan" (owner only) and Google's callback; the redirect URI needs an https
+  // public address.
+  api.use(businessFinanceOauthRoutes(db, { authPublicBaseUrl: opts.authPublicBaseUrl }));
   api.use(businessFinanceDeviceSetupRoutes(db, { pluginWorkerManager: workerManager, authPublicBaseUrl: opts.authPublicBaseUrl }));
   // Fork (finance): marketing areas (§6.3.1).
   api.use(businessFinanceAreaRoutes(db));

@@ -49,7 +49,7 @@ import {
   addDays,
   asOfDay as financeAsOfDay,
   businessMonthDays,
-  businessSourceCarriesMoney,
+  businessSourceFeedsReturns,
   businessVerdictRule,
   compareCents,
   countVerdicts,
@@ -405,7 +405,9 @@ function compareSources(a: ReturnsSource, b: ReturnsSource): number {
 async function loadReturnsSources(executor: FinanceDbExecutor, companyId: string, now: Date): Promise<ReturnsSource[]> {
   const rows = await listBusinessSources(executor, companyId);
   return rows
-    .filter((row) => (row.mode === "server_pull" || row.mode === "device_push") && businessSourceCarriesMoney(row.service as BusinessSourceService))
+    // Fork (finance) AdMob and DigitalOcean (design note §2.5): in-app ad income and server cost are company money outside
+    // campaign returns, so only sources whose data feeds returns are listed (`businessSourceFeedsReturns`).
+    .filter((row) => (row.mode === "server_pull" || row.mode === "device_push") && businessSourceFeedsReturns(row.service as BusinessSourceService))
     .map((row) => ({
       sourceId: row.id,
       name: row.name,

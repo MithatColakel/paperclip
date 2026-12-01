@@ -13,12 +13,18 @@ import {
   BUSINESS_RETURN_AGES,
   BUSINESS_RETURN_LOOKBACK_DAYS,
   addDays,
+  businessAddMonths,
+  businessMonthFirstDay,
+  businessMonthLastDay,
+  businessMonthOfDay,
   dayDiff,
   type BusinessDay,
+  type BusinessMonth,
   type BusinessScreenFilter,
   type BusinessSourceErrorCode,
   type NormalizedBusinessBatch,
 } from "@paperclipai/shared";
+import type { BusinessIngestReplaces } from "./ingest-plan.js";
 
 // ---------------------------------------------------------------------------
 // §8.4 nextDailyPullAt: the next local HH:MM in the finance time zone
@@ -142,6 +148,8 @@ const PERMANENT_CODES: ReadonlySet<BusinessSourceErrorCode> = new Set<BusinessSo
   "scope_too_broad", "account_count", "read_failed", "key_revoked",
   // Fork (finance) AppsFlyer (doc §8.9): the app id is not in the token's account; the owner fixes the key or the app.
   "app_not_found",
+  // Fork (finance) DigitalOcean (doc §8.11): a chosen project name is not in the invoice items ("Dene" only).
+  "project_not_found",
 ]);
 const CAP_IMMEDIATELY_CODES: ReadonlySet<BusinessSourceErrorCode> = new Set<BusinessSourceErrorCode>([
   "bad_request", "response_shape", "response_too_large",
@@ -173,6 +181,7 @@ export const BUSINESS_SOURCE_ERROR_MESSAGES: Record<BusinessSourceErrorCode, str
   read_failed: "Cihaz sağlayıcıdan okuyamadı.",
   key_revoked: "Cihaz anahtarı iptal edildi.",
   app_not_found: "Sağlayıcı bu uygulamayı anahtarın hesabında bulamadı. Uygulama kimliğini ve anahtarı kontrol edin.",
+  project_not_found: "Seçilen DigitalOcean projesi faturalarda görünmedi. Proje adlarını kontrol edin.",
 };
 
 /** A classified failure for a code (§8.5), with the provider's `Retry-After` when there was one. */
@@ -433,8 +442,14 @@ export type BusinessPullFetcher = (url: string, init: RequestInit) => Promise<Re
 export interface BusinessPullWindowInput {
   /** The resolved source key, kept in a local variable for one claim and never logged. */
   apiKey: string;
-  /** Fork (finance) AppsFlyer (doc §8.9): the provider app the source reads (`provider_app_id`); null for other sources. */
+  /**
+   * Fork (finance) AppsFlyer and AdMob (doc §8.9, §8.10): the provider app the source reads (`provider_app_id`); null for
+   * other sources.
+   */
   appId?: string | null;
+  /** Fork (finance) DigitalOcean (doc §8.11): the source id (the preview's once-a-day memory) and its project names. */
+  sourceId?: string;
+  projectNames?: readonly string[] | null;
   /** The finance time zone; the provider asks for days in it. */
   timeZone: string;
   /** `business_data_sources.field_mapping`, parsed by the provider (§8.8.3). */
@@ -451,13 +466,23 @@ export interface BusinessPullWindowInput {
  * One server-pull provider (only Adapty in phase 1a; H1: there is no Apple module). Methods may throw a
  * `BusinessPullError`; anything else thrown by `pullWindow` is treated as an unrecognized response.
  */
+/**
+ * What a provider answers for one window: the batch, and (Fork (finance) DigitalOcean, doc §8.11) optionally what it
+ * replaces (`{ ledger: false, measures: [] }`: a month without an invoice and without a readable preview writes and
+ * zeroes nothing) and a `proof` for the source card (`scope_proof`, merged by the success write; no value, no figure).
+ */
+export type BusinessPulledBatch = NormalizedBusinessBatch & {
+  replaces?: BusinessIngestReplaces;
+  proof?: Record<string, unknown>;
+};
+
 export interface BusinessPullProvider {
   /** Chunk size for `pullWindows` (§8.4: at most 31; Adapty always answers 31, there is no per-day fallback). */
   maxWindowDays(fieldMapping: unknown): number;
   /** Requests one window costs, so a claim never splits a window across its request budget. */
   requestsForWindow(fieldMapping: unknown, window: { from: BusinessDay; to: BusinessDay }): number;
   createClaimState(): object;
-  pullWindow(input: BusinessPullWindowInput): Promise<NormalizedBusinessBatch>;
+  pullWindow(input: BusinessPullWindowInput): Promise<BusinessPulledBatch>;
   /** Fork (finance) phase 2: the returns reads (cohorts per campaign, the funnel per install day); absent = none. */
   returns?: BusinessPullReturnsReader;
   /**
@@ -472,6 +497,55 @@ export interface BusinessPullProvider {
    * quota (AppsFlyer: ranges of 2 days or less share one call a minute per app; 3 or more use the daily quota).
    */
   minWindowDays?: number;
+  /**
+   * Fork (finance) DigitalOcean (doc §8.11): the provider books whole months (one row dated the month's 1st), so the
+   * claim's windows become whole months (`monthAlignPullWindows`) and the previous month is re-read every day.
+   */
+  monthAlignedWindows?: boolean;
+}
+
+/** The months a day range touches, oldest first. */
+function monthsOf(from: BusinessDay, to: BusinessDay): BusinessMonth[] {
+  const months: BusinessMonth[] = [];
+  for (let month = businessMonthOfDay(from); month <= businessMonthOfDay(to); month = businessAddMonths(month, 1)) months.push(month);
+  return months;
+}
+
+/**
+ * Fork (finance) DigitalOcean (doc §8.11.4): the claim's windows as whole UTC months, for a provider that books one row
+ * per month (dated its 1st). Each window becomes the months it touches, from the month's 1st to its last day or
+ * `asOfDay`, whichever is earlier; a month already planned is not planned again (the first window's kind wins). The
+ * regular windows also take the month before `asOfDay`'s month, so it is re-read every day (its invoice replaces the
+ * estimate in place the day it is read; an invoiced month reads the same total again and writes nothing). Months whose
+ * 1st lies before `oldestDay` (the batch writer's 400-day floor) are dropped. Regular and resend months run oldest first;
+ * backfill months newest first, so the backfill cursor (the oldest first day fetched) and the re-read cursor (the first
+ * unread resend window's first day) stay first days and never skip a month.
+ */
+export function monthAlignPullWindows(
+  windows: readonly BusinessPullWindow[],
+  bounds: { asOfDay: BusinessDay; oldestDay?: BusinessDay | null },
+): BusinessPullWindow[] {
+  const planned = new Set<BusinessMonth>();
+  const aligned: BusinessPullWindow[] = [];
+  const add = (kind: BusinessPullWindow["kind"], month: BusinessMonth) => {
+    const from = businessMonthFirstDay(month);
+    if (planned.has(month) || from > bounds.asOfDay || (bounds.oldestDay && from < bounds.oldestDay)) return;
+    planned.add(month);
+    const last = businessMonthLastDay(month);
+    aligned.push({ kind, from, to: last < bounds.asOfDay ? last : bounds.asOfDay });
+  };
+  const regular = windows.filter((window) => window.kind === "regular");
+  const previous = businessAddMonths(businessMonthOfDay(bounds.asOfDay), -1);
+  if (regular.length > 0) {
+    const first = regular.reduce((min, window) => (window.from < min ? window.from : min), regular[0]!.from);
+    const start = businessMonthFirstDay(previous) < first ? businessMonthFirstDay(previous) : first;
+    for (const month of monthsOf(start, bounds.asOfDay)) add("regular", month);
+  }
+  for (const window of windows) {
+    if (window.kind === "resend") for (const month of monthsOf(window.from, window.to)) add("resend", month);
+    if (window.kind === "backfill") for (const month of monthsOf(window.from, window.to).reverse()) add("backfill", month);
+  }
+  return aligned;
 }
 
 /**

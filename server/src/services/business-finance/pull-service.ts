@@ -34,7 +34,6 @@ import {
   localDay,
   type BusinessDay,
   type BusinessSourceService,
-  type NormalizedBusinessBatch,
 } from "@paperclipai/shared";
 import { logActivity, publishActivity, type ActivityPublication } from "../activity-log.js";
 import { logger } from "../../middleware/logger.js";
@@ -42,18 +41,22 @@ import { businessIngestErrorCode, ingestBusinessBatch, lockBusinessSourceForInge
 import { adaptyPullProvider } from "./providers/adapty.js";
 import { adaptyReturnsReader } from "./providers/adapty-returns.js";
 import { appsflyerPullProvider } from "./providers/appsflyer.js";
+import { admobPullProvider } from "./providers/admob.js";
+import { digitaloceanPullProvider } from "./providers/digitalocean.js";
 import {
   BusinessPullError,
   businessPullFailure,
   businessPullFailureShowsError,
   businessPullRetryAt,
   businessReturnsItemKey,
+  monthAlignPullWindows,
   nextDailyPullAt,
   nextResendFrom,
   pullOutageGap,
   pullResendFrom,
   pullWindows,
   widenPullWindows,
+  type BusinessPulledBatch,
   type BusinessPullFetcher,
   type BusinessPullProvider,
   type BusinessPullWindow,
@@ -118,6 +121,10 @@ export const BUSINESS_PULL_RETURNS_TIME_BUDGET_MS = 4 * 60_000;
 const DEFAULT_PROVIDERS: Partial<Record<BusinessSourceService, BusinessPullProvider>> = {
   adapty: { ...adaptyPullProvider, returns: adaptyReturnsReader({ longTerm: BUSINESS_FINANCE_FEATURES.longTerm }) },
   appsflyer: appsflyerPullProvider,
+  // Fork (finance) AdMob and DigitalOcean (doc §8.10, §8.11): in-app ad income per Los Angeles day; server cost of the
+  // chosen DigitalOcean projects per UTC month (whole-month windows, the previous month re-read every day).
+  admob: admobPullProvider,
+  digitalocean: digitaloceanPullProvider,
 };
 
 export interface BusinessFinancePullServiceOptions {
@@ -157,9 +164,18 @@ export type BusinessPullOutcome =
   | { kind: "released" }
   | { kind: "dropped" };
 
+/**
+ * Fork (finance) DigitalOcean (doc §8.11): a provider's card proof merged into the stored `scope_proof` of the same kind
+ * (another kind, a "Dene" of another service for example, is replaced), with the instant of the pull.
+ */
+function mergedProof(stored: Record<string, unknown> | null, proof: Record<string, unknown>, now: Date): Record<string, unknown> {
+  const base = stored && stored.kind === proof.kind ? stored : {};
+  return { ...base, ...proof, pulledAt: now.toISOString() };
+}
+
 interface FetchedWindow {
   window: BusinessPullWindow;
-  batch: NormalizedBusinessBatch;
+  batch: BusinessPulledBatch;
 }
 
 /** Phase 2: the returns side of a claim's outcome write. */
@@ -351,16 +367,26 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
       // A request made meanwhile never moves the cursor past days this claim did not read (an outage gap included).
       const resendFrom = resendAskedMeanwhile ? earlierDay(locked.resendFrom, resendNext) : resendNext;
       let cursor = locked.backfillCursor;
-      for (const { window, batch } of fetched) {
+      // Fork (finance) DigitalOcean (doc §8.11): a window may name what it replaces (a month without an invoice and without
+      // a readable preview replaces nothing) and a card proof, merged into `scope_proof` below (the last one wins).
+      let proof: Record<string, unknown> | null = null;
+      // A month-aligned provider's regular windows are whole months too (the previous month among them), so they also
+      // reach down the backfill: a backfill month folded into a regular one still moves the cursor (doc §8.11.4).
+      const monthAligned = providers[locked.service as BusinessSourceService]?.monthAlignedWindows === true && locked.backfillFrom !== null;
+      for (const { window, batch: pulled } of fetched) {
+        const { replaces, proof: windowProof, ...batch } = pulled;
         await ingestBusinessBatch(tx, publications, {
           companyId: locked.companyId,
           source: locked,
           writer: { kind: "pull", leaseToken: token },
           batch,
           now,
+          ...(replaces ? { replaces } : {}),
         });
-        if (window.kind === "backfill" && (cursor === null || window.from < cursor)) cursor = window.from;
+        if (windowProof) proof = { ...(proof ?? {}), ...windowProof };
+        if ((window.kind === "backfill" || (monthAligned && window.kind === "regular")) && (cursor === null || window.from < cursor)) cursor = window.from;
       }
+      const proofUpdate = proof === null ? {} : { scopeProof: mergedProof(locked.scopeProof, proof, now) };
       let returnsRefusal: PullFailure | null = null;
       for (const entry of returns.batches) {
         const own: ActivityPublication[] = [];
@@ -430,6 +456,7 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
             ...(intoError ? { connectionStatus: "error" } : {}),
             backfillCursor: cursor,
             resendFrom,
+            ...proofUpdate,
             updatedAt: now,
           })
           .where(and(eq(businessDataSources.id, locked.id), eq(businessDataSources.companyId, locked.companyId)));
@@ -459,6 +486,7 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
           ...(locked.connectionStatus !== "connected" ? { connectedAt: now } : {}),
           backfillCursor: cursor,
           resendFrom,
+          ...proofUpdate,
           // Windows left (request budget, re-read or backfill), returns reads left for the day (phase 2), or a new
           // owner request: continue on the next pass (the 5-second overdue clamp).
           nextPullAt: windowsLeft || returns.left || replanned ? now : nextDailyPullAt(timeZone, locked.pullLocalTime, now),
@@ -549,6 +577,8 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
           windows = pullWindows(windowsInput);
           // AppsFlyer: no window shorter than its daily-quota range (a 1–2 day range shares the one-call-a-minute bucket).
           if (provider.minWindowDays) windows = widenPullWindows(windows, provider.minWindowDays, windowsInput);
+          // DigitalOcean (doc §8.11): whole UTC months, the previous month re-read every day until its invoice comes.
+          if (provider.monthAlignedWindows) windows = monthAlignPullWindows(windows, windowsInput);
           resendStart = pullResendFrom(windowsInput);
           gap = pullOutageGap(windowsInput);
           const planned: BusinessPullWindow[] = [];
@@ -563,6 +593,8 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
             const batch = await provider.pullWindow({
               apiKey: key.value,
               appId: source.providerAppId,
+              sourceId: source.id,
+              projectNames: source.providerProjectNames,
               timeZone,
               fieldMapping: source.fieldMapping,
               window: { from: window.from, to: window.to },

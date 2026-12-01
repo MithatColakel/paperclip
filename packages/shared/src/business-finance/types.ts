@@ -10,6 +10,7 @@ import type {
   BusinessSourceErrorCode, BusinessSourceMode, BusinessSourceService, BusinessSubscriptionKind,
 } from "./constants.js";
 import type { BusinessAttributionChannel } from "./appsflyer.js";
+import type { BusinessGoogleOauthResult } from "./admob.js";
 import type {
   BUSINESS_DEVICE_BACKFILL_DAYS, BUSINESS_DEVICE_SCHEDULE_UTC, BusinessDeviceAvailability,
   BusinessDeviceCandidateBlockedReason, BusinessDeviceCheckCode, BusinessDeviceSetupState, BusinessDeviceSetupStep,
@@ -159,9 +160,26 @@ export interface BusinessSourceView {
   /**
    * Fork (finance) AppsFlyer (doc §8.9): the app the source reads, an AppsFlyer source only (null for every other one):
    * the id the owner typed, and the app's name and currency as the last passing "Dene" read them from AppsFlyer's app
-   * list (null before one; the currency falls back to the one the first batch locked). Its days are UTC days.
+   * list (null before one; the currency falls back to the one the first batch locked). Its days are UTC days. Fork
+   * (finance) AdMob (doc §8.10): an AdMob source's app the same way (the name and currency its "Dene" read from the
+   * report); its days are Los Angeles days.
    */
   providerApp: { appId: string; appName: string | null; currency: string | null } | null;
+  /**
+   * Fork (finance) DigitalOcean (doc §8.11): a DigitalOcean source only (null for every other one). `projectNames` are the
+   * DigitalOcean projects it books; `replacesRecurringKey` the manual recurring invoice it replaces (null = none).
+   * `estimateAvailable` is whether the last "Dene" could read DigitalOcean's daily invoice preview (null before one): without
+   * it this month's row comes only with the invoice. `currentMonth` and `previousMonth` are this source's rows of those UTC
+   * months (`usdCents` null when there is no row yet); the previous month's row is an estimate until its invoice is read.
+   */
+  digitalocean: {
+    projectNames: string[];
+    replacesRecurringKey: string | null;
+    estimateAvailable: boolean | null;
+    invoicedMonth: BusinessMonth | null;
+    currentMonth: { month: BusinessMonth; usdCents: BusinessCents | null };
+    previousMonth: { month: BusinessMonth; usdCents: BusinessCents | null };
+  } | null;
 }
 export interface BusinessSourcesResponse {
   month: BusinessMonth;
@@ -195,7 +213,41 @@ export interface BusinessSecretOptionsResponse {
 export type BusinessSourceTestResult =
   | { ok: true; kind?: undefined; day: BusinessDay; customersPaidCents: BusinessCents; proceedsCents: BusinessCents; netCents: BusinessCents }
   | BusinessAttributionTestPass
+  | BusinessAdmobTestPass
+  | BusinessDigitaloceanTestPass
   | { ok: false; code: BusinessSourceErrorCode; message: string; seen?: BusinessProviderShapeSeen };
+/**
+ * Fork (finance) AdMob (doc §8.10.3): the app's report of the last 90 Los Angeles days read. `earningsCents` is
+ * yesterday's estimated earnings (Los Angeles day) in the account's `currency`; `daysWithData` the days the report had.
+ */
+export interface BusinessAdmobTestPass {
+  ok: true;
+  kind: "admob";
+  day: BusinessDay;
+  appId: string;
+  appName: string | null;
+  currency: string;
+  earningsCents: BusinessCents;
+  daysWithData: number;
+  timeZone: string;
+}
+/**
+ * Fork (finance) DigitalOcean (doc §8.11.3). `projects`: each chosen project name and whether the latest invoice's (or
+ * the invoice preview's) items carried it. `namesSeen`: the project names those items carried (names only, never another
+ * project's amount; at most 50). `unassignedItems`: items without a project, which no source books. `invoice`: the
+ * chosen projects' total of the latest invoiced month; `estimate`: their month to date from the daily invoice preview,
+ * null when the preview cannot be read (`previewReadable` false: this month's row then comes with the invoice).
+ */
+export interface BusinessDigitaloceanTestPass {
+  ok: true;
+  kind: "digitalocean";
+  projects: Array<{ name: string; seen: boolean }>;
+  namesSeen: string[];
+  unassignedItems: number;
+  invoice: { month: BusinessMonth; cents: BusinessCents } | null;
+  estimate: { month: BusinessMonth; cents: BusinessCents } | null;
+  previewReadable: boolean;
+}
 export interface BusinessAttributionTestPass {
   ok: true;
   kind: "attribution";
@@ -208,10 +260,45 @@ export interface BusinessAttributionTestPass {
   impressions: number;
   costCents: BusinessCents | null;
 }
-/** The names an answer of an unexpected shape carried: the report's CSV header, or the app list entry's fields. */
+/**
+ * The names an answer of an unexpected shape carried: the report's CSV header, or the app list entry's fields. Fork
+ * (finance) AdMob and DigitalOcean (doc §8.10, §8.11): an AdMob token, account or report answer's field names, a
+ * DigitalOcean invoice list's or items' field names, and for `projects` the project names the invoice items carried
+ * (a chosen name was not among them: `project_not_found`).
+ */
 export interface BusinessProviderShapeSeen {
-  part: "report" | "app_list";
+  part: "report" | "app_list" | "token" | "account" | "invoices" | "items" | "projects";
   names: string[];
+}
+/**
+ * Fork (finance) AdMob (doc §8.10.2): `GET /sources/:id/oauth/google`: the redirect URI the owner's Google web client
+ * must list (its only one), or why "Google'a bağlan" cannot run here (no https public address: the owner pastes the
+ * credentials JSON through `connect` instead).
+ */
+export interface BusinessGoogleOauthInfo {
+  available: boolean;
+  redirectUri: string | null;
+  code: "oauth_public_url_missing" | null;
+  scope: string;
+}
+/** `POST /sources/:id/oauth/google/start`: the Google sign-in page to open, single use, until `expiresAt`. */
+export interface BusinessGoogleOauthStartResult {
+  authorizationUrl: string;
+  redirectUri: string;
+  expiresAt: string;
+}
+/** The callback sends the owner back to the source's key page with `?google=<result>` (doc §8.10.2). */
+export type { BusinessGoogleOauthResult };
+/**
+ * Fork (finance) AdMob and DigitalOcean (doc §2.4 of the design, §8.10.5, §8.11.5): the details of a 409 `manual_overlap`
+ * from activation: the manual rows of the same money on the days the source will own (at most 200, oldest first) and
+ * how many there are; the screen voids them and activates again.
+ */
+export interface BusinessManualOverlapDetails {
+  sourceId: string;
+  from: BusinessDay;
+  total: number;
+  entries: Array<{ entryId: string; day: BusinessDay; category: BusinessLedgerCategory; projectId: string | null; vendor: string | null; usdCents: BusinessCents }>;
 }
 export interface BusinessDeviceCandidate {
   agentId: string;

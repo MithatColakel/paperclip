@@ -31,6 +31,11 @@ import { ID_1, ID_2, usd } from "./test-fixtures.js";
  */
 
 const DEFAULTS = resolveBusinessCashSettings({});
+/**
+ * The draft's December predates the owner's AdMob decision of 2026-12-01 (in-app ad income paid one month later by
+ * default, it was two): its October in-app income is paid on 21 December, so the sample month keeps two months.
+ */
+const DRAFT_SETTINGS = resolveBusinessCashSettings({ inAppAdsPayoutMonthsLater: 2 });
 
 function figures(
   month: string,
@@ -55,13 +60,14 @@ const FIGURES = {
   "2026-11": figures("2026-11", { sub: 24980, ads: 1130, servers: 4960, ai: 1640, tools: 1160 }),
 };
 /** Today is 1 December 2026: November is the last complete month, October is closed. */
-const MODEL: BusinessCashModel = { currentMonth: "2026-12", settings: DEFAULTS, figures: FIGURES, closedMonths: ["2026-10"] };
+const MODEL: BusinessCashModel = { currentMonth: "2026-12", settings: DRAFT_SETTINGS, figures: FIGURES, closedMonths: ["2026-10"] };
 const BALANCE = { cents: usd(18400), day: "2026-12-01" };
 const cents = (text: string) => text;
 
 describe("cash settings, payout days and the months a view reads", () => {
   it("fills the defaults and keeps only values the settings schema accepts", () => {
-    expect(resolveBusinessCashSettings({})).toEqual({ storePayoutLagDays: 34, inAppAdsPayoutMonthsLater: 2, inAppAdsPayoutDay: 21 });
+    // Owner decision of 2026-12-01 (AdMob pays around the 21st of the next month): one month, it was two.
+    expect(resolveBusinessCashSettings({})).toEqual({ storePayoutLagDays: 34, inAppAdsPayoutMonthsLater: 1, inAppAdsPayoutDay: 21 });
     expect(resolveBusinessCashSettings(null)).toEqual(DEFAULTS);
     expect(resolveBusinessCashSettings([1, 2])).toEqual(DEFAULTS);
     expect(resolveBusinessCashSettings({ storePayoutLagDays: 10, inAppAdsPayoutMonthsLater: 0, inAppAdsPayoutDay: 31 })).toEqual({
@@ -85,11 +91,18 @@ describe("cash settings, payout days and the months a view reads", () => {
     expect(businessStorePayoutDay("2026-11", { ...DEFAULTS, storePayoutLagDays: 120 })).toBe("2027-03-30");
   });
 
+  it("dates the in-app ad payout on day 21 of the next month by default (owner decision of 2026-12-01)", () => {
+    expect(businessInAppAdsPayoutDay("2026-10", DEFAULTS)).toBe("2026-11-21");
+    expect(businessInAppAdsPayoutDay("2026-11", DEFAULTS)).toBe("2026-12-21");
+    expect(businessInAppAdsPayoutDay("2026-12", DEFAULTS)).toBe("2027-01-21");
+    expect(businessInAppAdsPayoutDay("2027-01", { ...DEFAULTS, inAppAdsPayoutDay: 31 })).toBe("2027-02-28");
+  });
+
   it("dates the in-app ad payout on day 21 two months later, the month's last day when it is shorter", () => {
-    expect(businessInAppAdsPayoutDay("2026-10", DEFAULTS)).toBe("2026-12-21");
-    expect(businessInAppAdsPayoutDay("2026-11", DEFAULTS)).toBe("2027-01-21");
-    expect(businessInAppAdsPayoutDay("2026-12", DEFAULTS)).toBe("2027-02-21");
-    const day31 = { ...DEFAULTS, inAppAdsPayoutDay: 31 };
+    expect(businessInAppAdsPayoutDay("2026-10", DRAFT_SETTINGS)).toBe("2026-12-21");
+    expect(businessInAppAdsPayoutDay("2026-11", DRAFT_SETTINGS)).toBe("2027-01-21");
+    expect(businessInAppAdsPayoutDay("2026-12", DRAFT_SETTINGS)).toBe("2027-02-21");
+    const day31 = { ...DRAFT_SETTINGS, inAppAdsPayoutDay: 31 };
     expect(businessInAppAdsPayoutDay("2026-12", day31)).toBe("2027-02-28");
     expect(businessInAppAdsPayoutDay("2027-12", day31)).toBe("2028-02-29");
     expect(businessInAppAdsPayoutDay("2026-10", day31)).toBe("2026-12-31");

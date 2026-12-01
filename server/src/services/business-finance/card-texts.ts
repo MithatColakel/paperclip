@@ -24,7 +24,7 @@ import {
   formatMonthName,
   formatPercent,
   formatRatio,
-  businessSourceNeedsAppId,
+  businessSourceNeedsOwnerInput,
   subtractCents,
   type BusinessAreaChannel,
   type BusinessBudgetExpected,
@@ -399,6 +399,9 @@ export type ConnectionCardFlow = "key_entry" | "device_setup";
 /** The permission line of the money block and the card (§7.6). */
 export function connectionPermissionText(service: string): string {
   if (service === "apple_ads") return `${BUSINESS_DEVICE_ALLOWED_ROLES.apple_ads[0]} (yalnız okuma)`;
+  // Fork (finance) AdMob and DigitalOcean (doc §8.10, §8.11).
+  if (service === "admob") return "Google'da yalnız AdMob raporlarını okuma izni (admob.report), sahibin kendi Google Cloud istemcisiyle";
+  if (service === "digitalocean") return "yalnız billing:read kapsamlı, süresi olan özel DigitalOcean anahtarı";
   return "uygulamaya özel, yalnız Finans'ın kullandığı ayrı anahtar";
 }
 
@@ -495,7 +498,7 @@ function personConnectionRequestCardTexts(input: ConnectionCardInput): FinanceCa
     );
   // The flow opens on the product's source (an existing one, or the one an approval creates); otherwise the owner adds it.
   const flowOpens = product !== null
-    && (input.existingSourceState !== null || !businessSourceNeedsAppId(input.service as BusinessSourceService));
+    && (input.existingSourceState !== null || !businessSourceNeedsOwnerInput(input.service as BusinessSourceService));
   const ifYes = flowOpens
     ? device
       ? "Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak."

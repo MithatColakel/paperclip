@@ -28,6 +28,10 @@ export * from "./business-finance/areas.js";
 export * from "./business-finance/adapty.js";
 // Fork (finance) AppsFlyer (2026-11-30, doc §8.9): the app id, the report day boundary and the attribution channels.
 export * from "./business-finance/appsflyer.js";
+// Fork (finance) AdMob and DigitalOcean (2026-12-01, doc §8.10, §8.11): the AdMob app id and OAuth scope, the
+// DigitalOcean project names and the replaced recurring invoice.
+export * from "./business-finance/admob.js";
+export * from "./business-finance/digitalocean.js";
 export * from "./business-finance/schemas.js";
 export * from "./business-finance/calc-pnl.js";
 export * from "./business-finance/calc-subscribers.js";

@@ -93,6 +93,7 @@ import { closedBusinessMonthsAmong, lockBusinessMonths, parsePriorPeriodAdjustme
 import { businessStoreReportComparedSql } from "./month-store-reports.js";
 import { regularPullFrom } from "./pull-schedule.js";
 import { businessReturnsViewOf, loadBusinessReturnsData } from "./returns.js";
+import { loadBusinessCoveredRecurringKeys } from "./source-coverage.js";
 import { buildSourceViews } from "./source-views.js";
 import { financeTimeZone, listBusinessSources, type FinanceDbExecutor, type FinanceTx } from "./sources.js";
 import { inFinanceReadSnapshot, loadFinanceAgentCost, loadFinanceLedgerAggregates, loadSubscriberMeasures, pnlSwitches } from "./summary.js";
@@ -159,7 +160,10 @@ interface MonthLedger {
    * correct another month, so this month's close never cancels them.
    */
   compared: BusinessPnlRow[];
-  /** Non-voided in-app ad rows of the month not marked final yet. */
+  /**
+   * Non-voided in-app ad rows of the month a person typed (`manual`, `replacement`) not marked final yet. Fork (finance)
+   * AdMob: an AdMob source's rows are not counted; the close turns them final (H7).
+   */
   inAppEstimated: number;
   /** Final replacements of the month and the estimated rows they replaced (the estimate view, `monthCloseEstimateRows`). */
   swaps: Array<{ replacement: BusinessPnlRow; root: BusinessPnlRow }>;
@@ -230,6 +234,9 @@ async function loadMonthLedger(executor: FinanceDbExecutor, companyId: string, m
       usdCents: sql<string>`sum(${t.usdCents})::text`,
       comparedCents: sql<string | null>`(sum(${t.usdCents}) filter (where ${businessStoreReportComparedSql()}))::text`,
       entryCount: sql<number>`count(*)::int`,
+      // Fork (finance) AdMob (design note §2.5): the in-app check counts only rows a person typed; source rows (AdMob)
+      // stay estimated until the close turns them final, so they never hold it up.
+      typedCount: sql<number>`(count(*) filter (where ${t.entryKind} in ('manual', 'replacement')))::int`,
     })
     .from(t)
     .where(and(eq(t.companyId, companyId), isNull(t.voidedAt), gte(t.day, firstDay), lte(t.day, lastDay), ne(t.entryKind, "close_adjustment")))
@@ -239,7 +246,7 @@ async function loadMonthLedger(executor: FinanceDbExecutor, companyId: string, m
     const entry = pnlRowOf(row);
     ledger.base.push(entry);
     if (row.comparedCents !== null) ledger.compared.push({ ...entry, usdCents: normalizeCents(row.comparedCents) });
-    if (row.category === "in_app_ads" && row.certainty !== "final") ledger.inAppEstimated += Number(row.entryCount);
+    if (row.category === "in_app_ads" && row.certainty !== "final") ledger.inAppEstimated += Number(row.typedCount);
   }
 
   const finals = await executor
@@ -347,6 +354,8 @@ async function loadInvoiceChecks(
       gte(t.day, addDays(businessMonthFirstDay(month), -INVOICE_HISTORY_DAYS)),
       lte(t.day, businessMonthLastDay(month)),
     ));
+  // Fork (finance) DigitalOcean (design note §2.4): the invoice a connected DigitalOcean source replaces is not asked for.
+  const covered = await loadBusinessCoveredRecurringKeys(executor, companyId, month);
   return monthCloseInvoices(
     month,
     entries.map((entry) => ({
@@ -358,7 +367,7 @@ async function loadInvoiceChecks(
       usdCents: entry.usdCents,
       createdAt: entry.createdAt.toISOString(),
     })),
-    dismissed,
+    covered.length > 0 ? [...dismissed, ...covered] : dismissed,
   );
 }
 

@@ -24,6 +24,10 @@ import {
   businessSourceConnectSchema,
   businessSourceDisconnectSchema,
   businessSourceResendSchema,
+  // Fork (finance) AdMob (doc/business-finance.md §8.10.2): "Google'a bağlan".
+  BUSINESS_ADMOB_OAUTH_SCOPE,
+  BUSINESS_GOOGLE_OAUTH_RESULTS,
+  businessGoogleOauthStartSchema,
 } from "@paperclipai/shared";
 // Fork (finance): request schemas of the phase 1b Finans routes (areas, ledger, rates, budgets, cards, summaries).
 import {
@@ -1775,6 +1779,11 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "POST /api/companies/{companyId}/business-finance/device-setups/{setupId}/provider-done",
   "POST /api/companies/{companyId}/business-finance/device-setups/{setupId}/recheck",
   "POST /api/companies/{companyId}/business-finance/device-setups/{setupId}/cancel",
+  // Fork (finance) AdMob (§8.10.2): Finance's own Google sign-in, owner only; the callback is the owner's browser
+  // coming back from Google with its session (no agent path).
+  "GET /api/companies/{companyId}/business-finance/sources/{sourceId}/oauth/google",
+  "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/oauth/google/start",
+  "GET /api/business-finance/oauth/google/callback",
   // Fork (finance): phase 1b owner routes (§5.2, §12.2). GET /areas, GET /budgets, the drafts, the month copy, the
   // three card routes and GET /decision-links stay `authenticated`; each route applies its own role checks.
   "POST /api/companies/{companyId}/business-finance/areas",
@@ -16133,14 +16142,19 @@ registerForkRoute({
   tags: ["business-finance"],
   summary: "Add a Finans data source for a product",
   description:
-    "Company owners only. One source per service and product (`adapty`, `apple_ads` or `appsflyer` in this phase); the " +
+    "Company owners only. One source per service and product (`adapty`, `apple_ads`, `appsflyer` or `admob` in this " +
+    "phase); a `digitalocean` source is one per company and its product is optional (none = the company's shared cost); the " +
     "key is `<service>-<product slug>` and the default name `<service> · <product>`. Every stored name, the default and a " +
     "typed one, drops backticks, `$`, `;`, `|`, `&`, `<`, `>`, `~`, backslashes, quotes, line breaks and control " +
     "characters and keeps at most 80 characters; a typed name left empty by that answers 422 `source_name_invalid`. " +
     "An `appsflyer` source needs `appId`, the app as AppsFlyer names it (`id` and the App Store number, at most 32 " +
     "characters; a missing or malformed one, or one sent for another service, is a 400); it never changes afterwards, " +
-    "and one live source of the company reads an app (409 `source_app_taken`). " +
-    "The source starts `not_connected`. Activity: `business_finance.source_created` with ids only.",
+    "and one live source of the company reads an app (409 `source_app_taken`). An `admob` source needs `appId` as AdMob " +
+    "shows it (`ca-app-pub-<digits>~<digits>`), with the same rules. A `digitalocean` source needs `projectNames` (1 to 10 " +
+    "DigitalOcean project names as DigitalOcean spells them; it books only the invoice items of those projects, owner " +
+    "decision 2026-12-01) and may name `replacesRecurringKey`, the manual recurring invoice it replaces (default " +
+    "`servers:digitalocean`, or null). The source starts `not_connected`. Activity: `business_finance.source_created` " +
+    "with ids only.",
   body: businessSourceCreateSchema,
   responses: {
     201: businessFinanceBody("BusinessSourceView", "Created"),
@@ -16149,8 +16163,9 @@ registerForkRoute({
     403: businessFinanceOwnerForbidden,
     404: forkNotFound("a malformed or unknown company id, or an unknown product."),
     409: codedError(
-      "Conflict. `source_exists`: the product already has a source of this service. `source_app_taken`: another live " +
-        "AppsFlyer source of the company reads this app (`details.field: \"appId\"`).",
+      "Conflict. `source_exists`: the product already has a source of this service (DigitalOcean: the company already has " +
+        "one). `source_app_taken`: another live AppsFlyer or AdMob source of the company reads this app " +
+        "(`details.field: \"appId\"`).",
       ["source_exists"],
       ["source_app_taken", z.object({ code: z.literal("source_app_taken"), field: z.literal("appId") })],
     ),
@@ -16174,7 +16189,9 @@ registerForkRoute({
     "Company owners only. `pullLocalTime` (04:00–10:59 in the finance time zone) and `expiresAt` for server-pull " +
     "sources, `fieldMapping` for Adapty, `expectedAccountCount` for device sources, `lateAfterHours` and " +
     "`resetProviderLocks` for server-pull and device sources, `name` for any (cleaned like a new source's name; " +
-    "422 `source_name_invalid` when the cleaning leaves it empty). A new pull time moves the waiting daily pull and " +
+    "422 `source_name_invalid` when the cleaning leaves it empty). A DigitalOcean source takes `projectNames` (new names " +
+    "clear its stored test, so activation needs a new \"Dene\"; a connected source pulls the new names) and " +
+    "`replacesRecurringKey` (a `servers:` key, or null). A new pull time moves the waiting daily pull and " +
     "wakes the pull queue. Activity: `business_finance.source_updated` with the changed field names.",
   body: businessSourceUpdateSchema,
   responses: {
@@ -16294,12 +16311,20 @@ registerForkRoute({
     "AppsFlyer sources of the company may share it, the one exception; a token typed again on the source that created " +
     "it is rotated in place for both apps). The value is taken once and never " +
     "returned: no response or activity row carries it, or the secret's id or name. The source moves to `setting_up` " +
-    "with no passing test, no next pull and no lease; activation needs a passing test. Activity: " +
-    "`business_finance.source_key_saved` `{ sourceId, mode, secretVersion }`.",
+    "with no passing test, no next pull and no lease; activation needs a passing test. A DigitalOcean key needs " +
+    "`expiresAt`, the token's expiry date the owner types (400 `invalid_body`, `details.field: \"expiresAt\"`). An AdMob " +
+    "value typed by hand (the fallback without an https public address) must be " +
+    "`{\"v\":1,\"clientId\",\"clientSecret\",\"refreshToken\"}` (400 `invalid_body`, `details.field: \"credentials\"`); " +
+    "\"Google'a bağlan\" saves the same JSON itself. An AdMob source's key may be shared with the company's other AdMob " +
+    "sources, like AppsFlyer's. Activity: `business_finance.source_key_saved` `{ sourceId, mode, secretVersion }`.",
   body: businessSourceConnectSchema,
   responses: {
     200: businessFinanceBody("BusinessSourceView"),
-    400: r.badRequest,
+    400: codedError(
+      "Bad request: a body the schema refuses (no `code`), or `invalid_body`: a DigitalOcean key without `expiresAt`, or " +
+        "an AdMob value that is not Finance's credentials JSON (`details.field`).",
+      ["invalid_body", z.object({ code: z.literal("invalid_body"), field: z.enum(["expiresAt", "credentials"]) })],
+    ),
     401: r.unauthorized,
     403: businessFinanceOwnerForbidden,
     404: forkNotFound(
@@ -16320,7 +16345,7 @@ registerForkRouteOptionalBody({
   method: "post",
   path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/test",
   tags: ["business-finance"],
-  summary: "Test the saved key of an Adapty or AppsFlyer source (\"Dene\")",
+  summary: "Test the saved key of an Adapty, AppsFlyer, AdMob or DigitalOcean source (\"Dene\")",
   description:
     "Company owners only. Reads the saved key through the source's system binding (the vault records the read) and " +
     "makes one small read of yesterday's totals in the finance time zone (two provider requests). Answers 200 `{ ok: true, day, " +
@@ -16329,7 +16354,15 @@ registerForkRouteOptionalBody({
     "it, else `app_not_found`) and yesterday's UTC report (one day), and answers `{ ok: true, kind: \"attribution\", day, " +
     "appId, appName, currency, installs, clicks, impressions, costCents }` (`costCents` in the app's currency, null when " +
     "AppsFlyer sent none); an answer of an unexpected shape is `{ ok: false, code: \"response_shape\", message, seen: " +
-    "{ part, names } }` with only the CSV header or app-list field names it carried, never a value or a URL. A pass is " +
+    "{ part, names } }` with only the CSV header or app-list field names it carried, never a value or a URL. An AdMob " +
+    "source refreshes its Google access token, reads its AdMob account and the app's report of the last 90 Los Angeles " +
+    "days (no rows: `app_not_found`), and answers `{ ok: true, kind: \"admob\", day, appId, appName, currency, " +
+    "earningsCents, daysWithData, timeZone }`; a refused or revoked Google grant is `auth_rejected`. A DigitalOcean source " +
+    "first probes `GET /v2/droplets` (a token that can read Droplets has more than `billing:read`: `scope_too_broad`), then " +
+    "reads the invoice list, the latest invoice's and the daily preview's items, and answers `{ ok: true, kind: " +
+    "\"digitalocean\", projects, namesSeen, unassignedItems, invoice, estimate, previewReadable }` with only the chosen " +
+    "projects' amounts; a chosen project the items do not carry is `{ ok: false, code: \"project_not_found\", seen: { " +
+    "part: \"projects\", names } }` (project names only). A pass is " +
     "recorded (activation needs it) and reconnects a source in error " +
     "with a pull at once. At most 5 tests per source and minute (per process), " +
     `${BUSINESS_APPSFLYER_TESTS_PER_MINUTE} for an AppsFlyer source; the 409 checks come first and do not ` +
@@ -16342,8 +16375,8 @@ registerForkRouteOptionalBody({
     403: businessFinanceOwnerForbidden,
     404: businessFinanceSourceNotFound,
     409: codedError(
-      "Conflict. `source_wrong_mode`: only Adapty and AppsFlyer server-pull sources have a test read. `secret_missing`: " +
-        "no key is saved yet.",
+      "Conflict. `source_wrong_mode`: only Adapty, AppsFlyer, AdMob and DigitalOcean server-pull sources have a test read. " +
+        "`secret_missing`: no key is saved yet.",
       ["source_wrong_mode"],
       ["secret_missing"],
     ),
@@ -16367,10 +16400,13 @@ registerForkRoute({
     "Company owners only. Needs an active designated key, bound to this source only (an AppsFlyer source's key may " +
     "also be bound to the company's other AppsFlyer sources), and a passing test of its " +
     "current vault version. `backfill`: from the first day of yesterday's month in the finance time zone (`month`; " +
-    "UTC for an AppsFlyer source, whose days are UTC days), " +
+    "UTC for an AppsFlyer or DigitalOcean source and Los Angeles for an AdMob source, their report days), " +
     "or of the month five (`6m`) or eleven (`12m`) months before it. The source becomes `connected`, the pull queue " +
     "is woken and the first pull starts at once; days already pulled are not pulled again. The key value is not read " +
-    "here (only its vault status, version and bindings). Activity: `business_finance.source_activated` " +
+    "here (only its vault status, version and bindings). An AdMob or DigitalOcean source owns its money from that day: " +
+    "manual rows of the same money (AdMob: `in_app_ads` of its product or of none; DigitalOcean: `servers` of its " +
+    "replaced recurring key) answer 409 `manual_overlap` with `details: { sourceId, from, total, entries }` (at most 200, " +
+    "oldest first); void them and activate again. Activity: `business_finance.source_activated` " +
     "`{ sourceId, backfillFrom }` (an id and a day only).",
   body: businessSourceActivateSchema,
   responses: {
@@ -16386,13 +16422,91 @@ registerForkRoute({
         "archived or disabled on the vault page after its test (`\"inactive\"`); enter or pick a key again. " +
         "`business_finance_secret_shared`: the designated key is bound to an agent or another consumer too (the pull " +
         "would refuse it); enter a separate key for Finance. `binding_missing`: the source's own binding to the key is " +
-        "gone; save the key again. Both are checked from the vault's binding rows, without reading the value.",
+        "gone; save the key again. Both are checked from the vault's binding rows, without reading the value. " +
+        "`manual_overlap`: manual rows of the money the source will own (`details.entries`).",
       ["source_wrong_mode"],
       ["source_not_tested"],
       ["secret_missing", z.object({ code: z.literal("secret_missing"), reason: z.enum(["missing", "inactive"]) })],
       ["business_finance_secret_shared"],
       ["binding_missing"],
+      ["manual_overlap"],
     ),
+  },
+});
+
+// ─── Fork (finance) AdMob: Finance's own Google sign-in (§8.10.2) ────────────────────────────────────────────────
+//
+// routes/business-finance-oauth.ts. Owner only, like key entry; no agent path. Not the tool-access OAuth: its connections
+// reach agents. The start body carries the owner's client secret and the callback's query the code and the state, so
+// both are secret-sensitive for every method (§12.3).
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/oauth/google",
+  tags: ["business-finance"],
+  summary: "Read the redirect URI an AdMob source's Google web client lists",
+  description:
+    "Company owners only; works while the module is off. For an AdMob source: `{ available, redirectUri, code, scope }`. " +
+    "`redirectUri` is this server's callback under its configured https public address (never taken from request " +
+    "headers); the owner's own Google Cloud web client lists it as its only redirect URI. Without an https public " +
+    "address `available` is false with `code: \"oauth_public_url_missing\"`: the owner pastes the credentials JSON " +
+    `through \`connect\` instead. \`scope\` is \`${BUSINESS_ADMOB_OAUTH_SCOPE}\`. Read-only.`,
+  responses: {
+    200: businessFinanceBody("BusinessGoogleOauthInfo"),
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError("Conflict. `source_wrong_mode`: only AdMob sources sign in with Google.", ["source_wrong_mode"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/oauth/google/start",
+  tags: ["business-finance"],
+  summary: "Start \"Google'a bağlan\" for an AdMob source",
+  description:
+    "Company owners only. Body: the owner's own Google web client (`clientId`, `clientSecret`). Keeps the pending sign-in " +
+    "(company, source, user, client, PKCE verifier, redirect URI) in this server's memory under the SHA-256 of a random " +
+    "state, single use, for 10 minutes, and answers `{ authorizationUrl, redirectUri, expiresAt }`: Google's sign-in page " +
+    `with scope \`${BUSINESS_ADMOB_OAUTH_SCOPE}\`, \`access_type=offline\`, \`prompt=consent\` and PKCE S256. Nothing is ` +
+    "stored yet; the client secret is never echoed. A restart forgets pending sign-ins.",
+  body: businessGoogleOauthStartSchema,
+  responses: {
+    200: businessFinanceBody("BusinessGoogleOauthStartResult"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError(
+      "Conflict. `source_wrong_mode`: only AdMob sources sign in with Google. `oauth_public_url_missing`: this server has " +
+        "no https public address for the redirect URI; paste the credentials JSON through `connect` instead.",
+      ["source_wrong_mode"],
+      ["oauth_public_url_missing"],
+    ),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/business-finance/oauth/google/callback",
+  tags: ["business-finance"],
+  summary: "Finish \"Google'a bağlan\": Google sends the owner's browser back here",
+  description:
+    "The owner's browser, with its Paperclip session, coming back from Google's consent page. A cross-site navigation " +
+    "first gets a same-origin page that repeats the request. Then the state is taken once (unknown, used or older than " +
+    "10 minutes: `state_invalid`), the caller must be the user who started the sign-in and still own the company " +
+    "(`owner_required`), and the code is exchanged with the PKCE verifier; Google's answer must carry a refresh token " +
+    "(`refresh_token_missing`) and the AdMob report scope (`scope_missing`). The source's key is then saved like " +
+    "`connect` (the vault and the source binding; `business_finance.source_key_saved`): " +
+    "`{\"v\":1,\"clientId\",\"clientSecret\",\"refreshToken\"}`; access tokens are never stored. Every outcome is a 303 " +
+    "redirect to the source's key page with `?google=<result>`, one of " +
+    `${BUSINESS_GOOGLE_OAUTH_RESULTS.map((result) => `\`${result}\``).join(", ")} (an unknown state goes to Kaynaklar). ` +
+    "`Cache-Control: no-store`, `Referrer-Policy: no-referrer`; the query is never logged.",
+  request: { query: z.object({ state: z.string().optional(), code: z.string().optional(), error: z.string().optional(), scope: z.string().optional() }) },
+  responses: {
+    200: { description: "Same-origin continuation page (a cross-site navigation)" },
+    303: { description: "Back to the source's key page with `?google=<result>`" },
   },
 });
 
@@ -17172,7 +17286,9 @@ registerForkRoute({
     "USD with the day's rate, else the last known rate (marked estimated). A product left out is the area's product. A " +
     "day in a closed month needs `adjustsMonth` naming that month and is booked on the first day of the first open " +
     "month as a prior-period adjustment. The write holds the company's month lock (shared), so the day's month cannot " +
-    "close between the check and the insert. Activity: `business_finance.entry_created` `{ entryId, direction, " +
+    "close between the check and the insert. A day a connected AdMob source owns (`in_app_ads` of its product) or a " +
+    "DigitalOcean source owns (`servers` of its replaced recurring key) answers 409 `source_covers_entry`; correct a " +
+    "source's row with a void and a replacement. Activity: `business_finance.entry_created` `{ entryId, direction, " +
     "category, day, recurring }`.",
   body: businessEntryCreateSchema,
   responses: {
@@ -17183,9 +17299,11 @@ registerForkRoute({
     404: forkNotFound("a malformed or unknown company id, or an unknown area, product, campaign or invoice (`details.field`)."),
     409: codedError(
       "Conflict. `area_archived`: the area is archived. `month_closed`: the day's month is closed and `adjustsMonth` " +
-        "does not name it.",
+        "does not name it. `source_covers_entry`: a connected AdMob or DigitalOcean source owns this money on that day " +
+        "(`details: { sourceId, service, from }`).",
       ["area_archived"],
       ["month_closed"],
+      ["source_covers_entry"],
     ),
     422: businessFinanceEntryUnprocessable,
   },
@@ -18153,7 +18271,7 @@ registerForkRoute({
     "a draft). From the bank balance the owner typed (`PUT /cash/balance`; the balance at the start of its day): the " +
     "opening balance; the payouts dated in the month (the store pays a month's net subscription income " +
     "`storePayoutLagDays` days after that month's last day, in-app ad income is paid on day `inAppAdsPayoutDay` " +
-    "`inAppAdsPayoutMonthsLater` months later; defaults 34, 21 and 2 from the settings' `cashSettings`; a month that " +
+    "`inAppAdsPayoutMonthsLater` months later; defaults 34, 21 and 1 (owner decision 2026-12-01) from the settings' `cashSettings`; a month that " +
     "has not ended counts the last complete month's figures, `projected` and estimated); the outflows by group and " +
     "schedule (the scenario's marketing plan spread evenly over the days, servers on the 1st and the 15th, AI cost on " +
     "the last day, tools and subscriptions per day, salaries and fixed costs on the 1st while their switches are on; " +

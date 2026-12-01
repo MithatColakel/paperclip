@@ -14,6 +14,9 @@
  * Apple Ads row (`ledger-provenance.ts`), the same rows Kayıtlar's manual source filter lists.
  * Fork (finance) AppsFlyer (doc §8.9): an AppsFlyer card names its app (`providerApp`: the typed id, and the name and
  * currency the last passing "Dene" read), and its coverage reads its attribution rows, since it writes no ledger row.
+ * Fork (finance) AdMob and DigitalOcean (doc §8.10, §8.11): an AdMob card names its app the same way; a DigitalOcean card
+ * carries its project names, the recurring invoice it replaces, this and last UTC month's rows and what the last "Dene"
+ * or pull learnt (`digitalocean`); the replaced invoice stops reminding on the manual expenses card.
  */
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import {
@@ -37,8 +40,11 @@ import {
   BUSINESS_SOURCE_SERVICE_KEYS,
   addDays,
   asOfDay as financeAsOfDay,
+  businessAddMonths,
   businessDayStartUtc,
   businessMonthDays,
+  businessMonthFirstDay,
+  businessMonthOfDay,
   dayDiff,
   isBusinessDay,
   localDay,
@@ -61,6 +67,7 @@ import { financeError, type BusinessFinanceSettingsRow } from "./access.js";
 import { openDeviceSetupWhere } from "./device-setup.js";
 import { notReplacingSourceRowSql } from "./ledger-provenance.js";
 import { backfillProgress, resendProgress } from "./pull-schedule.js";
+import { loadBusinessCoveredRecurringKeys } from "./source-coverage.js";
 // The source's binding (target `system` / `business-finance-source:<sourceId>`, path `business_finance.api_key`)
 // and the tested-version rule are owned by the key-entry code; the cards read through the same definitions.
 import { BUSINESS_SOURCE_SECRET_CONFIG_PATH, businessSourceSecretTarget, businessSourceTestHolds } from "./source-credentials.js";
@@ -182,6 +189,8 @@ interface ViewLookups {
   resendRequests: Map<string, BusinessDay[]>;
   /** Per source with a re-read waiting: days of a system-logged gap the re-read has not read yet (decision 6). */
   unreadGapDays: Map<string, BusinessDay[]>;
+  /** Fork (finance) DigitalOcean: this source's month rows (dated the 1st) of the current and the previous UTC month. */
+  serverMonths: Map<string, Map<BusinessDay, string>>;
 }
 
 const ZERO_TOTALS = { entryCount: 0, usdCents: normalizeCents("0") };
@@ -215,6 +224,7 @@ async function loadViewLookups(
     connectionRequests: [],
     resendRequests: new Map(),
     unreadGapDays: new Map(),
+    serverMonths: new Map(),
   };
 
   if (projectIds.length > 0) {
@@ -405,6 +415,29 @@ async function loadViewLookups(
 
   if (rows.some((row) => row.service === "manual_expenses")) {
     lookups.reminders = await loadReminders(executor, companyId, clock);
+  }
+
+  // Fork (finance) DigitalOcean (doc §8.11): its rows of this and last UTC month, for the card.
+  const serverIds = rows.filter((row) => row.service === "digitalocean").map((row) => row.id);
+  if (serverIds.length > 0) {
+    const months = digitaloceanCardMonths(now);
+    const found = await executor
+      .select({ sourceId: businessLedgerEntries.sourceId, day: businessLedgerEntries.day, usdCents: sql<string>`sum(${businessLedgerEntries.usdCents})::text` })
+      .from(businessLedgerEntries)
+      .where(and(
+        eq(businessLedgerEntries.companyId, companyId),
+        inArray(businessLedgerEntries.sourceId, serverIds),
+        eq(businessLedgerEntries.entryKind, "source"),
+        isNull(businessLedgerEntries.voidedAt),
+        inArray(businessLedgerEntries.day, [businessMonthFirstDay(months.current), businessMonthFirstDay(months.previous)]),
+      ))
+      .groupBy(businessLedgerEntries.sourceId, businessLedgerEntries.day);
+    for (const row of found) {
+      if (!row.sourceId) continue;
+      const map = lookups.serverMonths.get(row.sourceId) ?? new Map<BusinessDay, string>();
+      map.set(row.day, normalizeCents(row.usdCents));
+      lookups.serverMonths.set(row.sourceId, map);
+    }
   }
 
   if (rows.some((row) => row.mode === "internal")) {
@@ -598,6 +631,9 @@ async function loadReminders(
     .from(businessMonthCloses)
     .where(and(eq(businessMonthCloses.companyId, companyId), eq(businessMonthCloses.month, monthDays.month)))
     .then((rows) => rows[0]?.keys ?? []);
+  // Fork (finance) DigitalOcean (design note §2.4): the invoice a connected DigitalOcean source replaces stops reminding.
+  const covered = await loadBusinessCoveredRecurringKeys(executor, companyId, monthDays.month);
+  if (covered.length > 0) dismissed.push(...covered.filter((key) => !dismissed.includes(key)));
   return recurringReminders(
     monthDays.month,
     today,
@@ -730,6 +766,34 @@ function toSourceView(row: BusinessDataSourceRow, lookups: ViewLookups, clock: V
     openSetupId,
     openConnectionRequest: request ? { interactionId: request.interactionId } : null,
     providerApp: providerAppOf(row),
+    digitalocean: digitaloceanOf(row, lookups, now),
+  };
+}
+
+/** Fork (finance) DigitalOcean: the card's months, this and last UTC month (its bill's months). */
+function digitaloceanCardMonths(now: Date): { current: BusinessMonth; previous: BusinessMonth } {
+  const current = businessMonthOfDay(localDay(now, "UTC"));
+  return { current, previous: businessAddMonths(current, -1) };
+}
+
+/**
+ * Fork (finance) DigitalOcean (doc §8.11): the project names, the replaced recurring invoice, this and last UTC month's
+ * rows, and from `scope_proof` (kind `digitalocean_projects`, written by "Dene" and the pull) the last invoiced month
+ * and whether the daily invoice preview could be read. Null for every other service.
+ */
+function digitaloceanOf(row: BusinessDataSourceRow, lookups: ViewLookups, now: Date): BusinessSourceView["digitalocean"] {
+  if (row.service !== "digitalocean") return null;
+  const months = digitaloceanCardMonths(now);
+  const rows = lookups.serverMonths.get(row.id);
+  const proof = row.scopeProof && row.scopeProof.kind === "digitalocean_projects" ? row.scopeProof : null;
+  const invoicedMonth = typeof proof?.invoicedMonth === "string" && /^\d{4}-\d{2}$/.test(proof.invoicedMonth) ? proof.invoicedMonth : null;
+  return {
+    projectNames: row.providerProjectNames ?? [],
+    replacesRecurringKey: row.replacesRecurringKey,
+    estimateAvailable: typeof proof?.estimateAvailable === "boolean" ? proof.estimateAvailable : null,
+    invoicedMonth,
+    currentMonth: { month: months.current, usdCents: rows?.get(businessMonthFirstDay(months.current)) ?? null },
+    previousMonth: { month: months.previous, usdCents: rows?.get(businessMonthFirstDay(months.previous)) ?? null },
   };
 }
 
@@ -738,8 +802,10 @@ function toSourceView(row: BusinessDataSourceRow, lookups: ViewLookups, clock: V
  * passing "Dene" stored (`scope_proof`, kind `appsflyer_app`); the currency falls back to the one the first batch locked.
  */
 function providerAppOf(row: BusinessDataSourceRow): BusinessSourceView["providerApp"] {
-  if (row.service !== "appsflyer" || !row.providerAppId) return null;
-  const proof = row.scopeProof && row.scopeProof.kind === "appsflyer_app" ? row.scopeProof : null;
+  if ((row.service !== "appsflyer" && row.service !== "admob") || !row.providerAppId) return null;
+  // AdMob (doc §8.10): its "Dene" keeps the app's name and the account currency the same way (`admob_app`).
+  const kind = row.service === "admob" ? "admob_app" : "appsflyer_app";
+  const proof = row.scopeProof && row.scopeProof.kind === kind ? row.scopeProof : null;
   const appName = typeof proof?.appName === "string" && proof.appName ? proof.appName : null;
   const currency = typeof proof?.currency === "string" && /^[A-Z]{3}$/.test(proof.currency) ? proof.currency : row.providerCurrency;
   return { appId: row.providerAppId, appName, currency: currency ?? null };

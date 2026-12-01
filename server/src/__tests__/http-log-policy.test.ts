@@ -229,6 +229,13 @@ describe("finance HTTP privacy", () => {
       "/api/me/business-finance/summary?month=2026-11",
       "/API/COMPANIES/company/BUSINESS-FINANCE/entries",
       "https://paperclip.test/api/me/business-finance/summary",
+      // Fork (finance) AdMob (§8.10.2): "Google'a bağlan" carries the owner's client secret, and Google's callback its code
+      // and state in the query, for every method; `/api/business-finance` is Finance's own namespace.
+      "/api/companies/company/business-finance/sources/source/oauth/google/start",
+      "/api/business-finance/oauth/google/callback?state=s&code=c",
+      "/api/Business-Finance/oauth/google/callback",
+      "https://paperclip.test/api/business-finance/oauth/google/callback?code=c",
+      "/api/business-finance",
     ]) {
       expect(isPrivateBusinessFinanceHttpRequest(path)).toBe(true);
       for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
@@ -243,7 +250,8 @@ describe("finance HTTP privacy", () => {
       "/api/companies/business-finance",
       "/api/companies/company/costs",
       "/api/me/business-finances",
-      "/api/business-finance",
+      "/api/business-finances/oauth/google/callback",
+      "/api/business-finance-extra",
       "/business-finance/device/ingest",
     ]) {
       expect(isPrivateBusinessFinanceHttpRequest(path)).toBe(false);

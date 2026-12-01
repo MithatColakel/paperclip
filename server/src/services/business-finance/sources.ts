@@ -17,13 +17,17 @@ import type { Db } from "@paperclipai/db";
 import { businessDataSources, projects } from "@paperclipai/db";
 import {
   BUSINESS_DEVICE_CHECK_CODES,
+  BUSINESS_DIGITALOCEAN_DEFAULT_REPLACED_KEY,
   BUSINESS_EXPIRY_WARNING_DAYS,
   BUSINESS_FINANCE_DEFAULT_TIME_ZONE,
   BUSINESS_SOURCE_CONNECTION_STATES,
   BUSINESS_SOURCE_SERVICES,
   businessSlug,
   businessSourceNeedsAppId,
-  isAppsflyerAppId,
+  businessSourceNeedsProjectNames,
+  cleanDigitaloceanProjectNames,
+  isBusinessServersRecurringKey,
+  isBusinessSourceAppId,
   isBusinessSourceServiceCreatable,
   type BusinessSourceConnectionState,
   type BusinessSourceCreateBody,
@@ -325,7 +329,11 @@ export async function ensureDefaultSources(tx: FinanceTx, companyId: string, use
  * already has a source of that service. Fork (finance) AppsFlyer (doc §8.9): an AppsFlyer source names its app
  * (`appId`, `id` + digits; the route's schema refuses it missing or malformed, and so does this function for a caller
  * without the schema); it is stored in `provider_app_id` and never changes; 409 `source_app_taken` when another live
- * source of the company reads that app.
+ * source of the company reads that app. Fork (finance) AdMob (doc §8.10): an AdMob source names its AdMob app
+ * (`ca-app-pub-…~…`) the same way. Fork (finance) DigitalOcean (doc §8.11): a DigitalOcean source names the
+ * DigitalOcean projects it books (`projectNames`, 1–10, `provider_project_names`) and the manual recurring invoice it
+ * replaces (`replacesRecurringKey`, default `servers:digitalocean`, or null); its product is optional (none = the
+ * company's shared cost) and a company has one live DigitalOcean source (409 `source_exists`).
  */
 export async function createBusinessSource(
   db: Db,
@@ -338,17 +346,28 @@ export async function createBusinessSource(
     throw financeError("service_not_available", "Bu servis bu aşamada kaynak olarak eklenemez");
   }
   const appId = businessSourceNeedsAppId(body.service) ? body.appId ?? null : null;
-  if (businessSourceNeedsAppId(body.service) !== (appId !== null) || (appId !== null && !isAppsflyerAppId(appId))) {
-    throw financeError("invalid_body", "AppsFlyer kaynağı uygulama kimliğiyle (id ve App Store numarası) eklenir", { field: "appId" });
+  if (businessSourceNeedsAppId(body.service) !== (appId !== null) || (appId !== null && !isBusinessSourceAppId(body.service, appId))) {
+    throw financeError(
+      "invalid_body",
+      body.service === "admob"
+        ? "AdMob kaynağı AdMob uygulama kimliğiyle (ca-app-pub-…~…) eklenir"
+        : "AppsFlyer kaynağı uygulama kimliğiyle (id ve App Store numarası) eklenir",
+      { field: "appId" },
+    );
   }
-  const project = await db
-    .select({ id: projects.id, companyId: projects.companyId, name: projects.name })
-    .from(projects)
-    .where(eq(projects.id, body.projectId))
-    .then((rows) => rows[0] ?? null);
-  if (!project) throw financeError("not_found", "Ürün bulunamadı");
-  if (project.companyId !== companyId) throw financeError("link_not_in_company", "Ürün bu şirkete ait değil");
+  const { projectNames, replacesRecurringKey } = digitaloceanFieldsOf(body);
   const meta = BUSINESS_SOURCE_SERVICES[body.service];
+  // Fork (finance) DigitalOcean: a company-wide cost may have no product; every other source names one.
+  if (!body.projectId && meta.perProduct) throw financeError("invalid_body", "Bu kaynak bir ürünle eklenir", { field: "projectId" });
+  const project = body.projectId
+    ? await db
+      .select({ id: projects.id, companyId: projects.companyId, name: projects.name })
+      .from(projects)
+      .where(eq(projects.id, body.projectId))
+      .then((rows) => rows[0] ?? null)
+    : null;
+  if (body.projectId && !project) throw financeError("not_found", "Ürün bulunamadı");
+  if (project && project.companyId !== companyId) throw financeError("link_not_in_company", "Ürün bu şirkete ait değil");
   const publications: ActivityPublication[] = [];
   const row = await db.transaction(async (tx) => {
     const existing = await tx
@@ -358,14 +377,15 @@ export async function createBusinessSource(
         and(
           eq(businessDataSources.companyId, companyId),
           eq(businessDataSources.service, body.service),
-          eq(businessDataSources.projectId, project.id),
+          // One per service and product; DigitalOcean: one per company, whatever its product.
+          ...(meta.perProduct && project ? [eq(businessDataSources.projectId, project.id)] : []),
           isNull(businessDataSources.archivedAt),
         ),
       )
       .then((rows) => rows[0] ?? null);
-    if (existing) throw financeError("source_exists", "Bu ürün için bu servisin kaynağı zaten var");
-    if (appId !== null && (await appIdTaken(tx, companyId, appId))) throw appTaken();
-    const base = businessSlug(`${body.service} ${project.name}`) || businessSlug(body.service);
+    if (existing) throw sourceExists(body.service);
+    if (appId !== null && (await appIdTaken(tx, companyId, appId))) throw appTaken(body.service);
+    const base = businessSlug(`${body.service} ${project?.name ?? ""}`) || businessSlug(body.service);
     let inserted: BusinessDataSourceRow | undefined;
     try {
       [inserted] = await tx
@@ -373,11 +393,13 @@ export async function createBusinessSource(
         .values({
           companyId,
           key: await freeSourceKey(tx, companyId, base),
-          name: typedName ?? defaultBusinessSourceName(meta.tr, project.name),
+          name: typedName ?? (project ? defaultBusinessSourceName(meta.tr, project.name) : cleanBusinessSourceName(meta.tr)),
           mode: meta.mode,
           service: body.service,
-          projectId: project.id,
+          projectId: project?.id ?? null,
           providerAppId: appId,
+          providerProjectNames: projectNames,
+          replacesRecurringKey,
           connectionStatus: "not_connected",
           createdByUserId: userId,
           createdAt: now,
@@ -385,8 +407,8 @@ export async function createBusinessSource(
         })
         .returning();
     } catch (error) {
-      if (isUniqueViolation(error, "business_data_sources_company_app_uq")) throw appTaken();
-      if (isUniqueViolation(error)) throw financeError("source_exists", "Bu ürün için bu servisin kaynağı zaten var");
+      if (isUniqueViolation(error, "business_data_sources_company_app_uq")) throw appTaken(body.service);
+      if (isUniqueViolation(error)) throw sourceExists(body.service);
       throw error;
     }
     if (!inserted) throw new Error("Source insert returned no row");
@@ -399,7 +421,7 @@ export async function createBusinessSource(
         action: "business_finance.source_created",
         entityType: "business_data_source",
         entityId: inserted.id,
-        details: { sourceId: inserted.id, service: body.service, projectId: project.id },
+        details: { sourceId: inserted.id, service: body.service, projectId: project?.id ?? null },
       },
       publications,
     );
@@ -419,8 +441,36 @@ async function appIdTaken(executor: FinanceDbExecutor, companyId: string, appId:
   return rows.length > 0;
 }
 
-function appTaken() {
-  return financeError("source_app_taken", "Bu AppsFlyer uygulaması bu şirkette başka bir kaynakta kullanılıyor", { field: "appId" });
+function appTaken(service: BusinessSourceService) {
+  const label = BUSINESS_SOURCE_SERVICES[service].tr;
+  return financeError("source_app_taken", `Bu ${label} uygulaması bu şirkette başka bir kaynakta kullanılıyor`, { field: "appId" });
+}
+
+function sourceExists(service: BusinessSourceService) {
+  return financeError(
+    "source_exists",
+    BUSINESS_SOURCE_SERVICES[service].perProduct ? "Bu ürün için bu servisin kaynağı zaten var" : "Bu şirketin bu servisten bir kaynağı zaten var",
+  );
+}
+
+/**
+ * Fork (finance) DigitalOcean (doc §8.11): the project names and the replaced recurring invoice of a new source, checked
+ * for a caller without the route's schema too (400 `invalid_body` with the field); null for every other service.
+ */
+function digitaloceanFieldsOf(body: BusinessSourceCreateBody): { projectNames: string[] | null; replacesRecurringKey: string | null } {
+  const needed = businessSourceNeedsProjectNames(body.service);
+  if (!needed) {
+    if (body.projectNames !== undefined) throw financeError("invalid_body", "Bu kaynak proje adı almaz", { field: "projectNames" });
+    if (body.replacesRecurringKey !== undefined) throw financeError("invalid_body", "Bu kaynak bir düzenli faturanın yerini almaz", { field: "replacesRecurringKey" });
+    return { projectNames: null, replacesRecurringKey: null };
+  }
+  const projectNames = cleanDigitaloceanProjectNames(body.projectNames ?? []);
+  if (!projectNames) throw financeError("invalid_body", "DigitalOcean kaynağı 1–10 proje adıyla eklenir", { field: "projectNames" });
+  const replacesRecurringKey = body.replacesRecurringKey === undefined ? BUSINESS_DIGITALOCEAN_DEFAULT_REPLACED_KEY : body.replacesRecurringKey;
+  if (replacesRecurringKey !== null && !isBusinessServersRecurringKey(replacesRecurringKey)) {
+    throw financeError("invalid_body", "Yerine geçilen fatura bir sunucu faturası anahtarı olmalı (servers:…)", { field: "replacesRecurringKey" });
+  }
+  return { projectNames, replacesRecurringKey };
 }
 
 function wrongMode(field: string, row: BusinessDataSourceRow): never {
@@ -473,6 +523,9 @@ export async function updateBusinessSource(
     if (body.expectedAccountCount !== undefined && row.mode !== "device_push") wrongMode("expectedAccountCount", row);
     if (body.lateAfterHours !== undefined && !automatic) wrongMode("lateAfterHours", row);
     if (body.resetProviderLocks !== undefined && !automatic) wrongMode("resetProviderLocks", row);
+    // Fork (finance) DigitalOcean (doc §8.11): its project names and replaced recurring invoice.
+    if (body.projectNames !== undefined && !businessSourceNeedsProjectNames(row.service as BusinessSourceService)) wrongMode("projectNames", row);
+    if (body.replacesRecurringKey !== undefined && !businessSourceNeedsProjectNames(row.service as BusinessSourceService)) wrongMode("replacesRecurringKey", row);
 
     const patch: Partial<typeof businessDataSources.$inferInsert> = {};
     const changed: string[] = [];
@@ -509,6 +562,24 @@ export async function updateBusinessSource(
       patch.providerCurrency = null;
       patch.providerTimeZone = null;
       changed.push("providerLocks");
+    }
+    if (body.projectNames !== undefined) {
+      const names = cleanDigitaloceanProjectNames(body.projectNames);
+      if (!names) throw financeError("invalid_body", "DigitalOcean kaynağı 1–10 proje adıyla çalışır", { field: "projectNames" });
+      if (!sameJson(names, row.providerProjectNames ?? [])) {
+        patch.providerProjectNames = names;
+        // "Dene" checks the names, so activation needs a new passing test; a connected source pulls the new names.
+        patch.lastTestOkAt = null;
+        patch.lastTestSecretVersion = null;
+        changed.push("projectNames");
+      }
+    }
+    if (body.replacesRecurringKey !== undefined && body.replacesRecurringKey !== row.replacesRecurringKey) {
+      if (body.replacesRecurringKey !== null && !isBusinessServersRecurringKey(body.replacesRecurringKey)) {
+        throw financeError("invalid_body", "Yerine geçilen fatura bir sunucu faturası anahtarı olmalı (servers:…)", { field: "replacesRecurringKey" });
+      }
+      patch.replacesRecurringKey = body.replacesRecurringKey;
+      changed.push("replacesRecurringKey");
     }
     if (changed.length === 0) return { row, changed };
     // §8.6: a new pull time may move the deadline earlier; the queue hears of it before the write.

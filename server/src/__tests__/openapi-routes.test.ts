@@ -124,6 +124,8 @@ const apiPrefixes: Record<string, string> = {
   "business-finance-long-term.ts": "/api",
   // Fork (finance) AppsFlyer: the attribution read (§8.9).
   "business-finance-attribution.ts": "/api",
+  // Fork (finance) AdMob: Finance's own Google sign-in and its callback (§8.10.2).
+  "business-finance-oauth.ts": "/api",
   "departments.ts": "/api",
   "my-decisions.ts": "/api",
   "password-reset-links.ts": "/api",
@@ -1696,7 +1698,7 @@ describe("fork business-finance OpenAPI contract", () => {
     // Fork (finance, review 1a D5): a designated key archived, disabled or deleted after its test answers secret_missing;
     // decision 7: a key bound elsewhere too, or no longer bound to the source, is refused from the binding rows.
     expect(codesOf(spec.paths[`${sources}/activate`].post.responses["409"]))
-      .toEqual(["source_wrong_mode", "source_not_tested", "secret_missing", "business_finance_secret_shared", "binding_missing"]);
+      .toEqual(["source_wrong_mode", "source_not_tested", "secret_missing", "business_finance_secret_shared", "binding_missing", "manual_overlap"]);
     expect(spec.paths[`${sources}/activate`].post.requestBody.content["application/json"].schema.properties.backfill.enum)
       .toEqual(["month", "6m", "12m"]);
     expect(codesOf(spec.paths[`${sources}/pull-now`].post.responses["409"]))
@@ -1915,7 +1917,8 @@ describe("fork business-finance OpenAPI contract", () => {
     expect(codesOf(entries.get.responses["400"])).toEqual(["invalid_query"]);
     expect(entries.get.description).toContain("`business_finance.entries_exported`");
     const entryCodes = ["category_not_manual", "area_required", "area_not_allowed", "area_channel_mismatch", "link_not_in_company", "vendor_required", "fx_rate_missing"];
-    expect(codesOf(entries.post.responses["409"])).toEqual(["area_archived", "month_closed"]);
+    // Fork (finance) AdMob and DigitalOcean (2026-12-01): a day a connected source owns is not typed again.
+    expect(codesOf(entries.post.responses["409"])).toEqual(["area_archived", "month_closed", "source_covers_entry"]);
     expect(codesOf(entries.post.responses["422"])).toEqual(entryCodes);
     const voiding = spec.paths[`${root}/entries/{entryId}/void`].post;
     expect(codesOf(voiding.responses["409"])).toEqual(["entry_already_voided", "month_closed", "area_archived"]);
@@ -2312,6 +2315,39 @@ describe("fork business-finance OpenAPI contract", () => {
     expect(spec.paths[`${root}/sources`].post.description).toContain("`appId`");
   });
 
+  // Fork (finance) AdMob (2026-12-01, §8.10.2): Finance's own Google sign-in, owner only, no agent path.
+  const google = `${root}/sources/{sourceId}/oauth/google`;
+  const callback = "/api/business-finance/oauth/google/callback";
+
+  it("lists the Google sign-in routes as board-only owner routes and documents the callback's outcomes", () => {
+    const { spec } = loadSpecRoutes();
+    for (const [method, path] of [["get", google], ["post", `${google}/start`]] as const) {
+      const operation = spec.paths[path][method];
+      expect(operation.tags, `${method} ${path}`).toEqual(["business-finance"]);
+      expect(operation.security, `${method} ${path}`).toEqual(board);
+      expect(operation["x-paperclip-authorization"], `${method} ${path}`).toEqual({ actor: "board" });
+      expect(codesOf(operation.responses["403"]), `${method} ${path}`).toEqual(["business_finance_owner_required", "business_finance_agent_forbidden"]);
+      expect(operation.responses["200"].headers["Cache-Control"].schema.enum, `${method} ${path}`).toEqual(["no-store"]);
+      expect(operation.description, `${method} ${path}`).toMatch(/^Company owners only/);
+    }
+    expect(codesOf(spec.paths[`${google}/start`].post.responses["409"])).toEqual(["source_wrong_mode", "oauth_public_url_missing"]);
+    expect(Object.keys(spec.paths[`${google}/start`].post.requestBody.content["application/json"].schema.properties).sort())
+      .toEqual(["clientId", "clientSecret"]);
+    const back = spec.paths[callback].get;
+    expect(back.tags).toEqual(["business-finance"]);
+    expect(back.security).toEqual(board);
+    // The 303 back to the key page and the same-origin continuation page (the board-only 403 is the generator's own).
+    expect(Object.keys(back.responses)).toEqual(expect.arrayContaining(["200", "303"]));
+    for (const text of ["`state_invalid`", "`owner_required`", "`refresh_token_missing`", "`scope_missing`", "access tokens are never stored", "never logged"]) {
+      expect(back.description, text).toContain(text);
+    }
+    // The other AdMob and DigitalOcean parts of the source routes.
+    expect(codesOf(spec.paths[`${root}/sources/{sourceId}/connect`].post.responses["400"])).toEqual(["invalid_body"]);
+    const test = spec.paths[`${root}/sources/{sourceId}/test`].post.description;
+    for (const text of ["`scope_too_broad`", "code: \"project_not_found\"", "kind: \"admob\"", "only the chosen projects' amounts"]) expect(test, text).toContain(text);
+    expect(spec.paths[`${root}/sources`].post.description).toContain("`projectNames`");
+  });
+
   it("keeps every finance operation out of failure logs (§12.3)", () => {
     const { spec } = loadSpecRoutes();
     const paths = Object.keys(spec.paths).filter((path) => path.includes("/business-finance"));
@@ -2326,6 +2362,10 @@ describe("fork business-finance OpenAPI contract", () => {
       longTerm,
       // AppsFlyer (§8.9): the attribution read sits under the company finance root too.
       attribution,
+      // AdMob (§8.10.2): the Google sign-in routes, and the callback outside the company root.
+      google,
+      `${google}/start`,
+      callback,
     ]));
     for (const path of paths) {
       const url = `${path.replace(/\{[^}]+\}/g, "00000000-0000-4000-8000-000000000001")}?month=2026-11`;

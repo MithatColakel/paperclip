@@ -21,7 +21,9 @@
  * AppsFlyer admin creates one API token for Finance, so the AppsFlyer sources of one company (one per app) may use the
  * same secret: a binding of another live AppsFlyer source of the same company is not foreign to an AppsFlyer source
  * (`appsflyerSiblingTargets`). Every other sharing stays refused as before: an agent, another consumer, or a source of
- * another service. Such a shared secret Finance created is not archived while a sibling still uses it.
+ * another service. Such a shared secret Finance created is not archived while a sibling still uses it. Fork (finance)
+ * AdMob (2026-12-01, doc §8.10): the same exception for AdMob sources (one Google sign-in for the AdMob account, so the
+ * second app's source picks the first one's vault entry); an AdMob and an AppsFlyer source never share.
  */
 import { randomBytes } from "node:crypto";
 import { and, eq, isNull, ne } from "drizzle-orm";
@@ -97,26 +99,36 @@ export function businessSourceBindingProblem(
 }
 
 /**
- * Fork (finance) AppsFlyer (doc §8.9): the binding target ids (`business-finance-source:<id>`) of the company's other live
- * AppsFlyer sources, when `source` is an AppsFlyer source; empty for every other source. Their bindings may share this
- * source's secret (one Finance token serves both apps); nothing else may.
+ * Services whose sources of one company may share one Finance secret (one per app, one credential for the account):
+ * AppsFlyer (one API token, doc §8.9) and, since 2026-12-01, AdMob (one Google sign-in for the AdMob account, doc §8.10:
+ * the second app's source picks the same vault entry). Only sources of the same service share; nothing else does.
+ */
+export const BUSINESS_SHARED_TOKEN_SERVICES: ReadonlySet<string> = new Set(["appsflyer", "admob"]);
+
+/**
+ * Fork (finance) AppsFlyer and AdMob (doc §8.9, §8.10): the binding target ids (`business-finance-source:<id>`) of the
+ * company's other live sources of the same shared-token service (`BUSINESS_SHARED_TOKEN_SERVICES`), when `source` is one;
+ * empty for every other source. Their bindings may share this source's secret (one Finance credential serves every app);
+ * nothing else may: never another service, another company or an agent.
  */
 export async function appsflyerSiblingTargets(
   executor: Db | DbTransaction,
   source: { id: string; companyId: string; service?: string | null },
 ): Promise<ReadonlySet<string>> {
-  if (source.service !== "appsflyer") return new Set();
+  if (!source.service || !BUSINESS_SHARED_TOKEN_SERVICES.has(source.service)) return new Set();
   const rows = await executor
     .select({ id: businessDataSources.id })
     .from(businessDataSources)
     .where(and(
       eq(businessDataSources.companyId, source.companyId),
-      eq(businessDataSources.service, "appsflyer"),
+      eq(businessDataSources.service, source.service),
       ne(businessDataSources.id, source.id),
       isNull(businessDataSources.archivedAt),
     ));
   return new Set(rows.map((row) => businessSourceSecretTarget(row.id).targetId));
 }
+/** The sibling rule under its general name (AppsFlyer and AdMob). */
+export const sharedTokenSiblingTargets = appsflyerSiblingTargets;
 
 /** A sibling AppsFlyer source's own designating binding (system target, Finance's config path). */
 function isSiblingBinding(binding: { targetType: string; targetId: string; configPath?: string }, siblings: ReadonlySet<string>): boolean {

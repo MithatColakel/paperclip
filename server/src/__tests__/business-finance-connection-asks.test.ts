@@ -277,6 +277,20 @@ describeEmbeddedPostgres("people's connection requests (routes + postgres)", () 
     expect(await linkOf((adaptyCompany.body as BusinessCardOpenedResult).link.id)).toMatchObject({ sourceId: null, requestedProjectId: null });
   });
 
+  // Fork (finance) AdMob and DigitalOcean (2026-12-01, doc §8.10, §8.11): both are askable; only the owner adds them,
+  // with the AdMob app id or the DigitalOcean project names, so an approval creates neither source.
+  it("lets a marketing decider ask for AdMob and DigitalOcean, and an approval creates neither source", async () => {
+    for (const [service, projectId] of [["admob", project.a], ["digitalocean", null]] as const) {
+      const res = await ask(actors.decider, { service, ...(projectId ? { projectId } : {}) });
+      expect(res.status, `${service} ${JSON.stringify(res.body)}`).toBe(201);
+      const card = res.body as BusinessCardOpenedResult;
+      expect((await routeOf(card.link.interactionId!)).card.ifYes, service).toContain("Kaynak ekle");
+      expect((await answer(card, "accept")).status).toBe(200);
+      expect(await linkOf(card.link.id)).toMatchObject({ state: "approved", sourceId: null });
+      expect(await sourcesOf(service)).toEqual([]);
+    }
+  });
+
   it("writes no name, product or note into any finance activity row", async () => {
     const rows = await db
       .select({ action: activityLog.action, details: activityLog.details })

@@ -72,12 +72,14 @@ export function isPrivateAgentObservabilityHttpRequest(url: string | undefined):
 /**
  * Fork (finance): finance bodies and errors carry the company's money figures (ingest rows, ledger lines,
  * budgets), so every finance route, including the device routes and rejected or unknown paths, keeps them out
- * of failure logs (doc/business-finance.md §12.3).
+ * of failure logs (doc/business-finance.md §12.3). Fork (finance) AdMob (2026-12-01, §8.10.2): Google's callback
+ * (`/api/business-finance/oauth/google/callback`, its query carries the code and the state) is one of them, for every
+ * method, and so is every other path under `/api/business-finance`.
  */
 export function isPrivateBusinessFinanceHttpRequest(url: string | undefined): boolean {
   if (!url) return false;
   const pathname = normalizePath(url).replace(/^https?:\/\/[^/]*/i, "");
-  return /^\/api\/(?:companies\/[^/]+|me)\/business-finance(?:\/|$)/i.test(pathname);
+  return /^\/api\/(?:(?:companies\/[^/]+|me)\/)?business-finance(?:\/|$)/i.test(pathname);
 }
 
 /** Muse OAuth and worker payloads stay private even on malformed/rejected paths. */

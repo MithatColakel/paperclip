@@ -83,6 +83,8 @@ const EXCLUDED: Record<string, string> = {
   // Signed device routes (§6.2.7, §9): counts, days and keys only, mounted before the actor middleware; the ingest answer
   // must echo the kit's window exactly (§9.6), so nothing rewrites these bodies.
   "business-finance-device.ts": "no money field",
+  // Fork (finance) AdMob (§8.10.2): Finance's own Google sign-in answers a redirect URI, Google's sign-in URL and redirects.
+  "business-finance-oauth.ts": "no money field",
 };
 
 const ID = "11111111-2222-4333-8444-555555555555";

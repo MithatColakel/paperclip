@@ -201,14 +201,19 @@ export const BUSINESS_SOURCE_SERVICES = {
   tiktok_ads:        { mode: "server_pull", phase: "3",  perProduct: true,  tr: "TikTok" },
   // Fork (finance) AppsFlyer (2026-11-30, doc §8.9): one source per app; attribution counts only, no ledger row.
   appsflyer:         { mode: "server_pull", phase: "3",  perProduct: true,  tr: "AppsFlyer" },
+  // Fork (finance) AdMob (2026-12-01, doc §8.10): one source per app; in-app ad income per Los Angeles day.
+  admob:             { mode: "server_pull", phase: "3",  perProduct: true,  tr: "AdMob" },
+  // Fork (finance) DigitalOcean (2026-12-01, doc §8.11): one source per company, split by DigitalOcean project; the
+  // product is optional (none = "Ortak", the company's shared cost).
+  digitalocean:      { mode: "server_pull", phase: "3",  perProduct: false, tr: "DigitalOcean" },
 } as const satisfies Record<string, BusinessSourceServiceMeta>;
 export type BusinessSourceService = keyof typeof BUSINESS_SOURCE_SERVICES;
 export const BUSINESS_SOURCE_SERVICE_KEYS = [
   "adapty", "apple_ads", "manual_expenses", "manual_income", "paperclip_costs", "app_store_payouts", "meta_ads", "google_ads", "tiktok_ads",
-  "appsflyer",
+  "appsflyer", "admob", "digitalocean",
 ] as const satisfies readonly BusinessSourceService[];
 /** Services an owner may add with `POST /sources` in the shipped phase; the others answer 422 `service_not_available`. */
-export const BUSINESS_CREATABLE_SOURCE_SERVICES = ["adapty", "apple_ads", "appsflyer"] as const satisfies readonly BusinessSourceService[];
+export const BUSINESS_CREATABLE_SOURCE_SERVICES = ["adapty", "apple_ads", "appsflyer", "admob", "digitalocean"] as const satisfies readonly BusinessSourceService[];
 export function isBusinessSourceServiceCreatable(service: BusinessSourceService): boolean {
   return (BUSINESS_CREATABLE_SOURCE_SERVICES as readonly string[]).includes(service);
 }
@@ -225,6 +230,8 @@ export const BUSINESS_SOURCE_ERROR_CODES = [
   "scope_too_broad", "account_count", "read_failed", "key_revoked",
   // Fork (finance) AppsFlyer (doc §8.9): the typed app id is not in the token's account (permanent).
   "app_not_found",
+  // Fork (finance) DigitalOcean (doc §8.11): "Dene" did not see a chosen project name in the invoice items (permanent).
+  "project_not_found",
 ] as const;
 export type BusinessSourceErrorCode = (typeof BUSINESS_SOURCE_ERROR_CODES)[number];
 export interface BusinessSourceProvision {
@@ -248,6 +255,10 @@ export const BUSINESS_SOURCE_PROVIDES = {
   app_store_payouts: { ledger: [], measures: [], campaigns: false, cohorts: false, storeReport: true },
   // Fork (finance) AppsFlyer (doc §8.9): attribution rows only; its cost is informational and never a ledger row.
   appsflyer: { ledger: [], measures: [], campaigns: false, cohorts: false, storeReport: false, attribution: true },
+  // Fork (finance) AdMob (doc §8.10): the app's in-app ad income, one row per Los Angeles day.
+  admob: { ledger: ["in_app_ads"], measures: [], campaigns: false, cohorts: false, storeReport: false },
+  // Fork (finance) DigitalOcean (doc §8.11): the chosen projects' server cost, one row per UTC month (dated its 1st).
+  digitalocean: { ledger: ["servers"], measures: [], campaigns: false, cohorts: false, storeReport: false },
   // phase 3 ad channels: same shape as apple_ads
 } as const satisfies Partial<Record<BusinessSourceService, BusinessSourceProvision>>;
 /** The allowed rows of a service; null for a service that writes no batches (manual, internal, not yet built). */
@@ -262,6 +273,33 @@ export function businessSourceProvision(service: BusinessSourceService): Busines
 export function businessSourceCarriesMoney(service: BusinessSourceService): boolean {
   const provision = businessSourceProvision(service);
   return provision !== null && (provision.ledger.length > 0 || provision.storeReport);
+}
+/**
+ * Fork (finance) AdMob and DigitalOcean (doc §8.10, §8.11): whether a service's data feeds Getiri (campaign returns):
+ * subscription or marketing rows, campaigns, cohorts or a store report. In-app ad income and server cost are company
+ * money outside campaign returns, so AdMob and DigitalOcean sources stay off Getiri's source list.
+ */
+export function businessSourceFeedsReturns(service: BusinessSourceService): boolean {
+  const provision = businessSourceProvision(service);
+  if (provision === null) return false;
+  if (provision.campaigns || provision.cohorts || provision.storeReport) return true;
+  return provision.ledger.some((category) => {
+    const meta = businessCategoryMeta(category);
+    return meta.subscription === true || meta.marketing === true;
+  });
+}
+/**
+ * Fork (finance) AdMob and DigitalOcean (doc §8.10, §8.11): the zone of a server-pull provider's report days, where it is
+ * not the finance time zone. The pull takes its yesterday and windows there, and activation its history range: AppsFlyer
+ * and DigitalOcean report UTC days, AdMob Los Angeles days. Absent = the finance time zone (Adapty asks in it).
+ */
+export const BUSINESS_SOURCE_REPORT_TIME_ZONES = {
+  appsflyer: "UTC",
+  admob: "America/Los_Angeles",
+  digitalocean: "UTC",
+} as const satisfies Partial<Record<BusinessSourceService, string>>;
+export function businessSourceReportTimeZone(service: BusinessSourceService): string | null {
+  return (BUSINESS_SOURCE_REPORT_TIME_ZONES as Partial<Record<BusinessSourceService, string>>)[service] ?? null;
 }
 
 export const BUSINESS_SECRET_ORIGINS = ["created", "selected"] as const;

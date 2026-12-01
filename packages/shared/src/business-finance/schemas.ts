@@ -6,7 +6,15 @@
 import { z } from "zod";
 import { centsToUnits, normalizeCents } from "../money.js";
 import { adaptyFieldMappingSchema } from "./adapty.js";
-import { BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH, BUSINESS_APPSFLYER_APP_ID_PATTERN, businessSourceNeedsAppId } from "./appsflyer.js";
+import { BUSINESS_ADMOB_APP_ID_MAX_LENGTH, BUSINESS_GOOGLE_CLIENT_ID_PATTERN } from "./admob.js";
+import { BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH, businessSourceNeedsAppId, isBusinessSourceAppId } from "./appsflyer.js";
+import {
+  BUSINESS_DIGITALOCEAN_MAX_PROJECTS,
+  BUSINESS_DIGITALOCEAN_PROJECT_NAME_MAX_LENGTH,
+  businessSourceNeedsProjectNames,
+  cleanDigitaloceanProjectNames,
+  isBusinessServersRecurringKey,
+} from "./digitalocean.js";
 import {
   BUSINESS_AREA_CHANNELS, BUSINESS_AREA_RETURN_MEASURES, BUSINESS_AREA_TEMPLATES, BUSINESS_BACKFILL_CHOICES,
   BUSINESS_CASH_SCENARIOS, BUSINESS_CERTAINTIES, BUSINESS_INGEST_LIMITS, BUSINESS_LEDGER_CATEGORIES,
@@ -97,22 +105,47 @@ export const businessFinanceSettingsUpdateSchema = z
 export type BusinessFinanceSettingsUpdate = z.infer<typeof businessFinanceSettingsUpdateSchema>;
 
 // §6.2.4–§6.2.5 sources and key entry
+/**
+ * Fork (finance) DigitalOcean (doc §8.11): the DigitalOcean project names a source books (1 to 10, each 1 to 175
+ * characters as DigitalOcean spells them; `cleanDigitaloceanProjectNames` trims, keeps NFC and drops duplicates).
+ */
+const digitaloceanProjectNamesSchema = z
+  .array(z.string().max(BUSINESS_DIGITALOCEAN_PROJECT_NAME_MAX_LENGTH * 2))
+  .min(1)
+  .max(BUSINESS_DIGITALOCEAN_MAX_PROJECTS)
+  .transform((values, ctx) => {
+    const names = cleanDigitaloceanProjectNames(values);
+    if (names === null) {
+      ctx.addIssue({ code: "custom", message: `Name 1 to ${BUSINESS_DIGITALOCEAN_MAX_PROJECTS} DigitalOcean projects, each 1 to ${BUSINESS_DIGITALOCEAN_PROJECT_NAME_MAX_LENGTH} characters on one line` });
+      return z.NEVER;
+    }
+    return names;
+  });
+/** Fork (finance) DigitalOcean (doc §8.11): the manual recurring invoice the source replaces, a `servers:` key, or null. */
+const replacedRecurringKeySchema = z
+  .string()
+  .trim()
+  .refine((value) => isBusinessServersRecurringKey(value), { message: "Use a servers recurring key such as servers:digitalocean" });
 export const businessSourceCreateSchema = z
   .object({
     /** Services not creatable in the shipped phase answer 422 `service_not_available` (`isBusinessSourceServiceCreatable`). */
     service: z.enum(BUSINESS_SOURCE_SERVICE_KEYS),
-    projectId: uuidSchema,
+    /**
+     * The product. Fork (finance) DigitalOcean (doc §8.11): optional for a DigitalOcean source only (none = the company's
+     * shared cost, "Ortak"); every other service needs it.
+     */
+    projectId: uuidSchema.optional(),
     name: z.string().trim().min(1).max(80).optional(),
     /**
      * Fork (finance) AppsFlyer (doc §8.9): the app id (`id` + the App Store number), required for an AppsFlyer source and
-     * refused for every other one; it never changes afterwards (`PATCH /sources` has no such field).
+     * refused for every other one; it never changes afterwards (`PATCH /sources` has no such field). Fork (finance) AdMob
+     * (doc §8.10): an AdMob source names its AdMob app (`ca-app-pub-…~…`) the same way.
      */
-    appId: z
-      .string()
-      .trim()
-      .max(BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH)
-      .regex(BUSINESS_APPSFLYER_APP_ID_PATTERN, "Use the app id as AppsFlyer names it: id followed by the App Store number")
-      .optional(),
+    appId: z.string().trim().max(BUSINESS_ADMOB_APP_ID_MAX_LENGTH).optional(),
+    /** Fork (finance) DigitalOcean (doc §8.11): required for a DigitalOcean source, refused for every other one. */
+    projectNames: digitaloceanProjectNamesSchema.optional(),
+    /** Fork (finance) DigitalOcean (doc §8.11): default `servers:digitalocean`; null = the source replaces no invoice. */
+    replacesRecurringKey: replacedRecurringKeySchema.nullable().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -122,6 +155,30 @@ export const businessSourceCreateSchema = z
     }
     if (!needsAppId && value.appId !== undefined) {
       ctx.addIssue({ code: "custom", path: ["appId"], message: `${value.service} sources take no app id` });
+    }
+    if (needsAppId && value.appId !== undefined && value.service === "appsflyer" && value.appId.length > BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH) {
+      ctx.addIssue({ code: "custom", path: ["appId"], message: "Use the app id as AppsFlyer names it: id followed by the App Store number" });
+    } else if (needsAppId && value.appId !== undefined && !isBusinessSourceAppId(value.service, value.appId)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["appId"],
+        message: value.service === "admob"
+          ? "Use the AdMob app id as AdMob shows it: ca-app-pub-<digits>~<digits>"
+          : "Use the app id as AppsFlyer names it: id followed by the App Store number",
+      });
+    }
+    const needsProjects = businessSourceNeedsProjectNames(value.service);
+    if (needsProjects && value.projectNames === undefined) {
+      ctx.addIssue({ code: "custom", path: ["projectNames"], message: `${value.service} sources need the DigitalOcean project names` });
+    }
+    if (!needsProjects && value.projectNames !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["projectNames"], message: `${value.service} sources take no project names` });
+    }
+    if (!needsProjects && value.replacesRecurringKey !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["replacesRecurringKey"], message: `${value.service} sources replace no recurring invoice` });
+    }
+    if (!needsProjects && value.projectId === undefined) {
+      ctx.addIssue({ code: "custom", path: ["projectId"], message: `${value.service} sources need the product` });
     }
   });
 export type BusinessSourceCreateBody = z.infer<typeof businessSourceCreateSchema>;
@@ -136,9 +193,27 @@ export const businessSourceUpdateSchema = z
     fieldMapping: adaptyFieldMappingSchema.optional(),
     expiresAt: isoDateTimeSchema.nullable().optional(),
     resetProviderLocks: z.literal(true).optional(),
+    /**
+     * Fork (finance) DigitalOcean (doc §8.11): the project names the source books, and the manual recurring invoice it
+     * replaces (null = none); DigitalOcean sources only (409 `source_wrong_mode` otherwise).
+     */
+    projectNames: digitaloceanProjectNamesSchema.optional(),
+    replacesRecurringKey: replacedRecurringKeySchema.nullable().optional(),
   })
   .strict();
 export type BusinessSourceUpdateBody = z.infer<typeof businessSourceUpdateSchema>;
+/**
+ * Fork (finance) AdMob (doc §8.10.2): `POST /sources/:id/oauth/google/start`, the owner's own Google Cloud web client.
+ * The secret is held in the server's memory for the 10-minute sign-in only and stored in the vault with the refresh token
+ * when Google answers; it is never echoed.
+ */
+export const businessGoogleOauthStartSchema = z
+  .object({
+    clientId: z.string().trim().max(200).regex(BUSINESS_GOOGLE_CLIENT_ID_PATTERN, "Use the client id ending in .apps.googleusercontent.com"),
+    clientSecret: z.string().trim().min(1).max(200).regex(/^\S+$/, "Use the client secret as Google shows it, without spaces"),
+  })
+  .strict();
+export type BusinessGoogleOauthStartBody = z.infer<typeof businessGoogleOauthStartSchema>;
 const credentialExpirySchema = isoDateTimeSchema.nullable().optional();
 /** Exactly one of a new value (stored in the company vault) or an existing vault secret (§7.3). Never echoed back. */
 export const businessSourceConnectSchema = z.union([

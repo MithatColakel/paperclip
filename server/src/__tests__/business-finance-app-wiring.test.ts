@@ -34,6 +34,7 @@ import { businessFinanceDeviceRoutes } from "../routes/business-finance-device.j
 import { businessFinanceDeviceSetupRoutes } from "../routes/business-finance-device-setup.js";
 import { businessFinanceKeyEntryRoutes } from "../routes/business-finance-key-entry.js";
 import { businessFinanceLedgerRoutes } from "../routes/business-finance-ledger.js";
+import { businessFinanceOauthRoutes } from "../routes/business-finance-oauth.js";
 import { businessFinanceSummaryRoutes } from "../routes/business-finance-summary.js";
 import { businessFinanceCampaignMoneyRoutes } from "../routes/business-finance-campaign-money.js";
 import { businessFinanceCampaignRoutes } from "../routes/business-finance-campaigns.js";
@@ -306,6 +307,14 @@ describe("each finance router answers no-store on its own refusals", () => {
       404,
       "not_found",
     );
+  });
+
+  // Fork (finance) AdMob (2026-12-01, §8.10.2): the Google sign-in router refuses before any read, `no-store` too.
+  it("the Google sign-in router", async () => {
+    const oauth = alone(businessFinanceOauthRoutes(untouchedDb, { authPublicBaseUrl: "https://paperclip.test" }));
+    // No money field passes this router, so it installs no money normalizer (like the device router).
+    await expectNoStoreRefusal(oauth, "get", "/api/companies/not-a-company/business-finance/sources/not-a-source/oauth/google", 404, "not_found", false);
+    await expectNoStoreRefusal(oauth, "post", "/api/companies/not-a-company/business-finance/sources/not-a-source/oauth/google/start", 404, "not_found", false);
   });
 });
 
@@ -935,6 +944,24 @@ describeEmbeddedPostgres("the app wires the finance routers", () => {
     await expectRefusals("marketing decider", (test) => as(deciderId, test), ownerOnly(403, "business_finance_owner_required"));
     await expectRefusals("agent", bearer(agentToken), [...ownerOnly(403, "business_finance_agent_forbidden"), ["get", longTerm, 403, "business_finance_forbidden"]]);
     await expectRefusals("authorized agent", bearer(reader.token), ownerOnly(403, "business_finance_agent_forbidden"));
+  });
+
+  // Fork (finance) AdMob (2026-12-01, §8.10.2): owner-only, no agent path; the callback comes back through the actor middleware.
+  it("wires the Google sign-in for owners only, and Google's callback through the app's actor middleware", async () => {
+    const google = `${financeBase}/sources/${randomUUID()}/oauth/google`;
+    const bearer = (token: string) => (test: request.Test) => test.set("Authorization", `Bearer ${token}`);
+    await expectRefusals("owner, unknown source", (test) => as(ownerId, test), [["get", google, 404, "not_found"]]);
+    const memberId = await person([[companyId, "operator"]]);
+    await expectRefusals("member", (test) => as(memberId, test), [
+      ["get", google, 403, "business_finance_owner_required"],
+      ["post", `${google}/start`, 403, "business_finance_owner_required"],
+    ]);
+    await expectRefusals("agent", bearer(agentToken), [
+      ["get", google, 403, "business_finance_agent_forbidden"],
+      ["post", `${google}/start`, 403, "business_finance_agent_forbidden"],
+    ]);
+    const back = await as(ownerId, request(server!).get("/api/business-finance/oauth/google/callback?state=unknown&code=c"));
+    expect([back.status, back.headers.location, back.headers["cache-control"]]).toEqual([303, "/finance/sources?google=state_invalid", "no-store"]);
   });
 
   it("answers the AppsFlyer attribution read under /api for owners, marketing deciders and authorized agents", async () => {

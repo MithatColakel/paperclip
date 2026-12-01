@@ -12,7 +12,12 @@ export const BUSINESS_VERDICT_DAY_OPTIONS = [30, 45, 60] as const;
 export type BusinessVerdictDays = (typeof BUSINESS_VERDICT_DAY_OPTIONS)[number];
 export const BUSINESS_REPORTING_CURRENCY = "USD";
 export const BUSINESS_FINANCE_DEFAULT_TIME_ZONE = "Europe/Istanbul";
-export const BUSINESS_CASH_SETTINGS_DEFAULTS = { storePayoutLagDays: 34, inAppAdsPayoutMonthsLater: 2, inAppAdsPayoutDay: 21 } as const;
+/**
+ * Fork (finance) AdMob (owner decision 2026-12-01, doc §8.10.6): in-app ad income is paid around the 21st of the next
+ * month (AdMob finalizes a month on the 3rd of the next and pays around its 21st), so `inAppAdsPayoutMonthsLater` is 1
+ * (it was 2).
+ */
+export const BUSINESS_CASH_SETTINGS_DEFAULTS = { storePayoutLagDays: 34, inAppAdsPayoutMonthsLater: 1, inAppAdsPayoutDay: 21 } as const;
 /** What a company without a settings row reads (`GET /settings` before the first `PUT` or `POST /enable`). */
 export const BUSINESS_FINANCE_SETTINGS_DEFAULTS = {
   reportingCurrency: BUSINESS_REPORTING_CURRENCY,

@@ -7,6 +7,7 @@ import {
   businessPullFailure,
   businessPullFailureShowsError,
   businessPullRetryAt,
+  monthAlignPullWindows,
   nextDailyPullAt,
   nextResendFrom,
   pullOutageGap,
@@ -297,5 +298,66 @@ describe("widenPullWindows (AppsFlyer's minimum range)", () => {
     const twoDays = pullWindows({ asOfDay, lastDataDay: addDays(asOfDay, -33), backfillFrom: null, backfillCursor: null });
     expect(widenPullWindows(twoDays, 3, { asOfDay }).map((window) => [window.from, window.to]))
       .toEqual([["2026-10-26", "2026-11-25"], ["2026-11-25", "2026-11-27"]]);
+  });
+});
+
+describe("monthAlignPullWindows (DigitalOcean's whole months, doc §8.11.4)", () => {
+  const months = (windows: readonly BusinessPullWindow[]) => windows.map((window) => `${window.kind}:${window.from}..${window.to}`);
+
+  it("reads this month to yesterday and the previous month every day, oldest first", () => {
+    const input = { asOfDay: "2026-12-09", lastDataDay: "2026-12-08", backfillFrom: null, backfillCursor: null };
+    expect(months(monthAlignPullWindows(pullWindows(input), input))).toEqual([
+      "regular:2026-11-01..2026-11-30",
+      "regular:2026-12-01..2026-12-09",
+    ]);
+    // On the 1st (UTC yesterday is the month's last day) the regular window is that month; the one before is re-read too.
+    const first = { asOfDay: "2026-11-30", lastDataDay: "2026-11-29", backfillFrom: null, backfillCursor: null };
+    expect(months(monthAlignPullWindows(pullWindows(first), first))).toEqual([
+      "regular:2026-10-01..2026-10-31",
+      "regular:2026-11-01..2026-11-30",
+    ]);
+  });
+
+  it("turns backfill chunks into whole months newest first, once each, and stops at the 400-day floor", () => {
+    const input = { asOfDay: "2026-12-09", lastDataDay: null, backfillFrom: "2026-06-01", backfillCursor: null, oldestDay: "2025-11-04" };
+    const aligned = monthAlignPullWindows(pullWindows(input), input);
+    expect(months(aligned)).toEqual([
+      "regular:2026-11-01..2026-11-30",
+      "regular:2026-12-01..2026-12-09",
+      "backfill:2026-10-01..2026-10-31",
+      "backfill:2026-09-01..2026-09-30",
+      "backfill:2026-08-01..2026-08-31",
+      "backfill:2026-07-01..2026-07-31",
+      "backfill:2026-06-01..2026-06-30",
+    ]);
+    // Every window is one month and starts on its 1st, so the backfill cursor stays a month's 1st and never skips one.
+    for (const window of aligned) {
+      expect(window.from.endsWith("-01"), window.from).toBe(true);
+      expect(window.to.slice(0, 7)).toBe(window.from.slice(0, 7));
+    }
+    const cursor = { ...input, backfillCursor: "2026-09-01" };
+    expect(months(monthAlignPullWindows(pullWindows(cursor), cursor)).filter((entry) => entry.startsWith("backfill"))).toEqual([
+      "backfill:2026-08-01..2026-08-31",
+      "backfill:2026-07-01..2026-07-31",
+      "backfill:2026-06-01..2026-06-30",
+    ]);
+    // A month whose 1st is older than the batch writer's floor cannot be written whole: it is left out.
+    const floor = { asOfDay: "2026-12-09", lastDataDay: null, backfillFrom: "2025-11-01", backfillCursor: null, oldestDay: "2025-11-04" };
+    expect(months(monthAlignPullWindows(pullWindows(floor), floor)).at(-1)).toBe("backfill:2025-12-01..2025-12-31");
+  });
+
+  it("re-reads a re-read request's months oldest first, and keeps the re-read cursor on a month's 1st", () => {
+    const input = { asOfDay: "2026-12-09", lastDataDay: "2026-12-08", backfillFrom: null, backfillCursor: null, resendFrom: "2026-08-17" };
+    const aligned = monthAlignPullWindows(pullWindows(input), input);
+    expect(months(aligned)).toEqual([
+      "regular:2026-11-01..2026-11-30",
+      "regular:2026-12-01..2026-12-09",
+      "resend:2026-08-01..2026-08-31",
+      "resend:2026-09-01..2026-09-30",
+      "resend:2026-10-01..2026-10-31",
+    ]);
+    // After a claim read the regular months and August, the cursor is September's 1st; with all read, the re-read is done.
+    expect(nextResendFrom({ resendFrom: pullResendFrom(input), windows: aligned, fetched: 3 })).toBe("2026-09-01");
+    expect(nextResendFrom({ resendFrom: pullResendFrom(input), windows: aligned, fetched: aligned.length })).toBeNull();
   });
 });

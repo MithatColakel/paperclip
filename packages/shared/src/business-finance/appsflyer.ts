@@ -5,7 +5,9 @@
  * sources behind each channel) stays with the server provider (`server/src/services/business-finance/providers/`).
  * Public through `../business-finance.ts`.
  */
+import { isAdmobAppId } from "./admob.js";
 import { BUSINESS_AD_CHANNELS, type BusinessAdChannel, type BusinessSourceService } from "./constants.js";
+import { businessSourceNeedsProjectNames } from "./digitalocean.js";
 
 /** An iOS app id as AppsFlyer names it: `id` and the App Store number ("iOS apps must start with ID", fact D1). */
 export const BUSINESS_APPSFLYER_APP_ID_PATTERN = /^id[0-9]+$/;
@@ -19,10 +21,28 @@ export function isAppsflyerAppId(value: unknown): value is string {
     && BUSINESS_APPSFLYER_APP_ID_PATTERN.test(value);
 }
 
-/** Services whose source is one provider app, named by the id the owner types (`provider_app_id`). */
-export const BUSINESS_APP_ID_SOURCE_SERVICES = ["appsflyer"] as const satisfies readonly BusinessSourceService[];
+/**
+ * Services whose source is one provider app, named by the id the owner types (`provider_app_id`). Fork (finance) AdMob
+ * (2026-12-01, doc §8.10): an AdMob source names its AdMob app (`ca-app-pub-…~…`).
+ */
+export const BUSINESS_APP_ID_SOURCE_SERVICES = ["appsflyer", "admob"] as const satisfies readonly BusinessSourceService[];
 export function businessSourceNeedsAppId(service: BusinessSourceService): boolean {
   return (BUSINESS_APP_ID_SOURCE_SERVICES as readonly string[]).includes(service);
+}
+
+/** Whether `value` is an app id of the service's form: AppsFlyer `id` + digits, AdMob `ca-app-pub-…~…`; false otherwise. */
+export function isBusinessSourceAppId(service: BusinessSourceService, value: unknown): value is string {
+  if (service === "appsflyer") return isAppsflyerAppId(value);
+  if (service === "admob") return isAdmobAppId(value);
+  return false;
+}
+
+/**
+ * Fork (finance) AdMob and DigitalOcean (doc §8.10, §8.11): a source the owner adds with details only they type (an app
+ * id, DigitalOcean project names). An approved connection request never creates such a source; the owner adds it.
+ */
+export function businessSourceNeedsOwnerInput(service: BusinessSourceService): boolean {
+  return businessSourceNeedsAppId(service) || businessSourceNeedsProjectNames(service);
 }
 
 /**

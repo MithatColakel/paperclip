@@ -33,7 +33,7 @@ describe("business finance constants", () => {
     expect(modes).toEqual({
       adapty: "server_pull", apple_ads: "device_push", manual_expenses: "manual", manual_income: "manual", paperclip_costs: "internal",
       app_store_payouts: "device_push", meta_ads: "server_pull", google_ads: "server_pull", tiktok_ads: "server_pull",
-      appsflyer: "server_pull",
+      appsflyer: "server_pull", admob: "server_pull", digitalocean: "server_pull",
     });
     expect(businessSourceProvision("apple_ads")?.ledger).toEqual(["ad_spend"]);
     expect(businessSourceProvision("adapty")?.ledger).not.toContain("ad_spend");
@@ -48,10 +48,11 @@ describe("business finance constants", () => {
     expect(businessSourceProvision("appsflyer")).toEqual({ ledger: [], measures: [], campaigns: false, cohorts: false, storeReport: false, attribution: true });
     expect(businessSourceProvision("adapty")?.attribution).toBeUndefined();
     expect(businessSourceProvision("apple_ads")?.attribution).toBeUndefined();
+    // Fork (finance) AdMob and DigitalOcean (2026-12-01): in-app ad income and server cost carry money too.
     expect(BUSINESS_SOURCE_SERVICE_KEYS.filter((service) => businessSourceCarriesMoney(service)))
-      .toEqual(["adapty", "apple_ads", "app_store_payouts"]);
+      .toEqual(["adapty", "apple_ads", "app_store_payouts", "admob", "digitalocean"]);
     expect(businessSourceCarriesMoney("appsflyer")).toBe(false);
-    expect(BUSINESS_SOURCE_SERVICE_KEYS.filter((service) => businessSourceNeedsAppId(service))).toEqual(["appsflyer"]);
+    expect(BUSINESS_SOURCE_SERVICE_KEYS.filter((service) => businessSourceNeedsAppId(service))).toEqual(["appsflyer", "admob"]);
     expect(BUSINESS_FINANCE_ERROR_CODES.source_app_taken).toBe(409);
   });
 

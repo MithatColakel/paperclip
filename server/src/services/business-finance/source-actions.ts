@@ -28,10 +28,12 @@ import {
   businessMonthFirstDay,
   businessMonthOfDay,
   businessResendRange,
+  businessSourceReportTimeZone,
   localDay,
   type BusinessBackfillChoice,
   type BusinessDay,
   type BusinessSourceConnectBody,
+  type BusinessSourceService,
   type BusinessSourceTestResult,
 } from "@paperclipai/shared";
 import { safeErrorCodes } from "../../db-errors.js";
@@ -43,6 +45,7 @@ import { financeError, type BusinessFinanceSettingsRow } from "./access.js";
 import { disconnectDevicePushSource } from "./device-setup.js";
 import { readAdaptyDayTotals, type AdaptyRequestSpacer } from "./providers/adapty.js";
 import { AppsflyerShapeError, readAppsflyerTest } from "./providers/appsflyer.js";
+import { parseAdmobCredentials } from "./providers/google-oauth.js";
 import { notifyBusinessPullSchedule } from "./pull-notifications.js";
 import {
   BUSINESS_SOURCE_ERROR_MESSAGES,
@@ -58,6 +61,8 @@ import {
   saveBusinessSourceKey,
   type BusinessSourceKeySaveMode,
 } from "./source-credentials.js";
+import { loadBusinessManualOverlap } from "./source-coverage.js";
+import { runAdmobTestRead, runDigitaloceanTestRead, serverSourceProofOf } from "./source-tests.js";
 import {
   cleanBusinessSourceName,
   financeTimeZone,
@@ -147,6 +152,7 @@ export async function connectBusinessSource(
     db.transaction(async (tx) => {
       const source = await loadBusinessSource(tx, companyId, sourceId, { forUpdate: true });
       if (source.mode !== "server_pull") wrongMode(source, "Anahtar yalnız Paperclip'in kendisinin çektiği kaynaklara girilir");
+      assertConnectBody(source, body);
       const saved = await saveBusinessSourceKey(tx, { companyId, source, userId, body, day });
       // §8.6: a stale deadline is dropped; the queue hears of it before the write.
       await notifyBusinessPullSchedule(tx);
@@ -179,6 +185,24 @@ export async function connectBusinessSource(
   return result;
 }
 
+/**
+ * Fork (finance) AdMob and DigitalOcean (doc §8.10.2, §8.11.2), before anything is written: a DigitalOcean key comes with
+ * its expiry date (the owner types the token's expiry, so "Süresi doluyor" warns in time); an AdMob value typed by hand
+ * (the paste fallback without an https address) must be Finance's credentials JSON
+ * `{"v":1,"clientId","clientSecret","refreshToken"}`. 400 `invalid_body` with the field; the value is never echoed.
+ */
+function assertConnectBody(source: BusinessDataSourceRow, body: BusinessSourceConnectBody): void {
+  if (source.service === "digitalocean" && !body.expiresAt) {
+    throw financeError("invalid_body", "DigitalOcean anahtarının son kullanma tarihini yazın", { field: "expiresAt" });
+  }
+  if (source.service === "admob" && "credentials" in body && parseAdmobCredentials(body.credentials.value) === null) {
+    throw financeError("invalid_body", "AdMob bağlantısı istemci kimliği, istemci sırrı ve yenileme anahtarından oluşan JSON ile girilir", {
+      field: "credentials",
+      reason: "admob_credentials",
+    });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // "Dene" (§7.3 step 4, §8.8.7)
 // ---------------------------------------------------------------------------
@@ -206,8 +230,11 @@ export function createBusinessSourceTestLimiter(limit = BUSINESS_SOURCE_TESTS_PE
 }
 export type BusinessSourceTestLimiter = ReturnType<typeof createBusinessSourceTestLimiter>;
 
-/** Services with a "Dene" read: Adapty (§8.8.7) and, since 2026-11-30, AppsFlyer (doc §8.9). */
-const TESTABLE_SERVICES: ReadonlySet<string> = new Set(["adapty", "appsflyer"]);
+/**
+ * Services with a "Dene" read: Adapty (§8.8.7), since 2026-11-30 AppsFlyer (doc §8.9), and since 2026-12-01 AdMob and
+ * DigitalOcean (doc §8.10.3, §8.11.3, `source-tests.ts`).
+ */
+const TESTABLE_SERVICES: ReadonlySet<string> = new Set(["adapty", "appsflyer", "admob", "digitalocean"]);
 
 /**
  * The source "Dene" may run on (checked before the limit counts the attempt): a server-pull Adapty or AppsFlyer source
@@ -263,6 +290,8 @@ async function runTestRead(
   const key = await resolveBusinessSourceKey(db, source, { actorType: "user", userId: input.userId });
   if (!key.ok) return { ok: false, code: key.code, message: BUSINESS_SOURCE_ERROR_MESSAGES[key.code] };
   if (source.service === "appsflyer") return runAppsflyerTestRead(source, key.value, input);
+  if (source.service === "admob") return runAdmobTestRead(source, key.value, input);
+  if (source.service === "digitalocean") return runDigitaloceanTestRead(source, key.value, input);
   try {
     const totals = await readAdaptyDayTotals({
       apiKey: key.value,
@@ -378,8 +407,9 @@ export async function testBusinessSource(
       && (await secretVersionOf(tx, companyId, locked.secretId)) === versionBefore
       ? versionBefore
       : null;
-    // AppsFlyer (doc §8.9): the app the test read shows on the card, whatever happened to the key meanwhile.
-    const proof = appsflyerProofOf(result, now);
+    // AppsFlyer (doc §8.9): the app the test read shows on the card, whatever happened to the key meanwhile; AdMob and
+    // DigitalOcean (doc §8.10, §8.11) the same way (the app, or the last invoiced month and whether the preview reads).
+    const proof = appsflyerProofOf(result, now) ?? serverSourceProofOf(result, now);
     if (proof && !(result.ok && testedVersion !== null)) {
       current = await updateSource(tx, companyId, source.id, { scopeProof: proof, updatedAt: now });
     }
@@ -455,8 +485,9 @@ export async function activateBusinessSource(
   const row = await db.transaction(async (tx) => {
     const source = await loadBusinessSource(tx, companyId, sourceId, { forUpdate: true });
     assertServerPull(source);
-    // AppsFlyer (doc §8.9): its days are UTC days, so the range starts from the pull's own yesterday.
-    const zone = source.service === "appsflyer" ? BUSINESS_APPSFLYER_REPORT_TIME_ZONE : financeTimeZone(input.settings);
+    // AppsFlyer (doc §8.9): its days are UTC days, so the range starts from the pull's own yesterday; AdMob's are Los
+    // Angeles days and DigitalOcean's UTC months (`BUSINESS_SOURCE_REPORT_TIME_ZONES`, doc §8.10, §8.11).
+    const zone = businessSourceReportTimeZone(source.service as BusinessSourceService) ?? financeTimeZone(input.settings);
     const backfillFrom = backfillFromChoice(input.backfill, asOfDay(now, zone));
     const secret = await designatedSecretOf(tx, companyId, source.secretId);
     if (source.secretId !== null && (!secret || secret.status === "deleted" || secret.deletedAt !== null)) {
@@ -485,6 +516,16 @@ export async function activateBusinessSource(
       throw financeError(
         "source_not_tested",
         "Önce anahtarı “Dene” ile deneyin; anahtarın şu anki sürümüyle başarılı bir deneme gerekir (kaydedilen ya da Kasa'da değiştirilen anahtar yeniden denenir)",
+      );
+    }
+    // Fork (finance) AdMob and DigitalOcean (design note §2.4): one record per money. Manual rows of the money the source
+    // will own from `backfillFrom` are listed; the screen voids them and activates again. Nothing is written meanwhile.
+    const overlap = await loadBusinessManualOverlap(tx, source, backfillFrom);
+    if (overlap) {
+      throw financeError(
+        "manual_overlap",
+        "Bu kaynağın getireceği para için elle girilmiş kayıtlar var; önce onları iptal edin, sonra yeniden bağlayın",
+        { ...overlap },
       );
     }
     await notifyBusinessPullSchedule(tx);

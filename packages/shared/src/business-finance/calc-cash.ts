@@ -11,10 +11,10 @@
  * - Payouts (§13.3 item 27): a month's subscription income ("elinize geçen": customers paid less store tax, refunds and
  *   store commission, whatever the income basis, because that is what the store pays out) reaches the bank
  *   `storePayoutLagDays` (34) days after the month's last day; its in-app ad income on day `inAppAdsPayoutDay` (21) of the
- *   month `inAppAdsPayoutMonthsLater` (2) months later, or on that month's last day when it is shorter. The owner changes
- *   the three numbers with `PUT /settings` `cashSettings`. A month's inflows are the payouts dated in it: with the
- *   defaults both come from the month two before (October's on 4 and 21 December, as the draft shows; the doc's "M−1"
- *   would date the store payout in the month after M).
+ *   month `inAppAdsPayoutMonthsLater` (1 since the owner's AdMob decision of 2026-12-01; it was 2) months later, or on that
+ *   month's last day when it is shorter. The owner changes the three numbers with `PUT /settings` `cashSettings`. A
+ *   month's inflows are the payouts dated in it: with the defaults October's store payout comes on 4 December and its
+ *   in-app ad income on 21 November (the doc's "M−1" would date the store payout in the month after M).
  * - The income of a month that has not ended (the current month or later) is not known yet: the last complete month's
  *   stands in for it, marked `projected` and always estimated. A complete month's income is its ledger's: `final` once
  *   the month is closed, else `estimated`.
@@ -107,7 +107,7 @@ export interface BusinessCashSettingsResolved {
 const CASH_SETTING_KEYS = ["storePayoutLagDays", "inAppAdsPayoutMonthsLater", "inAppAdsPayoutDay"] as const;
 
 /**
- * The stored `cash_settings` (`PUT /settings` `cashSettings`) with the defaults filled in (34 days, 2 months, day 21). A
+ * The stored `cash_settings` (`PUT /settings` `cashSettings`) with the defaults filled in (34 days, 1 month, day 21). A
  * stored value the settings schema would refuse (out of range, not a whole number, not a number) counts as missing.
  */
 export function resolveBusinessCashSettings(stored: unknown): BusinessCashSettingsResolved {
@@ -125,7 +125,7 @@ export function businessStorePayoutDay(month: BusinessMonth, settings: BusinessC
   return addDays(businessMonthLastDay(month), settings.storePayoutLagDays);
 }
 
-/** The day a month's in-app ad income is paid: day 21 of the month two months later (that month's last day when shorter). */
+/** The day a month's in-app ad income is paid: day 21 of the month one month later by default (its last day when shorter). */
 export function businessInAppAdsPayoutDay(month: BusinessMonth, settings: BusinessCashSettingsResolved): BusinessDay {
   const payMonth = businessAddMonths(month, settings.inAppAdsPayoutMonthsLater);
   return `${payMonth}-${pad2(Math.min(settings.inAppAdsPayoutDay, businessDaysInMonth(payMonth)))}`;
