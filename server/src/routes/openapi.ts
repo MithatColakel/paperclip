@@ -16321,15 +16321,17 @@ registerForkRoute({
     "with no passing test, no next pull and no lease; activation needs a passing test. A DigitalOcean key needs " +
     "`expiresAt`, the token's expiry date the owner types (400 `invalid_body`, `details.field: \"expiresAt\"`). An AdMob " +
     "value typed by hand (the fallback without an https public address) must be " +
-    "`{\"v\":1,\"clientId\",\"clientSecret\",\"refreshToken\"}` (400 `invalid_body`, `details.field: \"credentials\"`); " +
+    "`{\"v\":1,\"clientId\",\"clientSecret\",\"refreshToken\"}` (400 `invalid_body`, `details.field: \"credentials\"`), and a " +
+    "DigitalOcean token is one printable word (400 `invalid_body`, `reason: \"digitalocean_token\"`); " +
     "\"Google'a bağlan\" saves the same JSON itself. An AdMob source's key may be shared with the company's other AdMob " +
     "sources, like AppsFlyer's. Activity: `business_finance.source_key_saved` `{ sourceId, mode, secretVersion }`.",
   body: businessSourceConnectSchema,
   responses: {
     200: businessFinanceBody("BusinessSourceView"),
     400: codedError(
-      "Bad request: a body the schema refuses (no `code`), or `invalid_body`: a DigitalOcean key without `expiresAt`, or " +
-        "an AdMob value that is not Finance's credentials JSON (`details.field`).",
+      "Bad request: a body the schema refuses (no `code`), or `invalid_body`: a DigitalOcean key without `expiresAt`, a " +
+        "DigitalOcean token that is not one printable word of 20 to 500 characters (`details: { field: \"credentials\", " +
+        "reason: \"digitalocean_token\" }`), or an AdMob value that is not Finance's credentials JSON (`details.field`).",
       ["invalid_body", z.object({ code: z.literal("invalid_body"), field: z.enum(["expiresAt", "credentials"]) })],
     ),
     401: r.unauthorized,

@@ -79,7 +79,15 @@ and beyond 60 days.
   `feat/roadmap-products-room-info`, nothing committed): a server-pull source of attribution counts per app, with a typed
   app id, one Finance token both apps may share, "Dene" as the first real contact, no ledger row (the "carries money"
   filter keeps it out of the month close and Getiri's sources), the read `GET /attribution`, the finance-area screens and
-  the reusable `AttributionTable`, and migration 0390 (§8.9). Notes marked "decided in the build" record
+  the reusable `AttributionTable`, and migration 0390 (§8.9). AdMob and DigitalOcean (2026-12-01, branch
+  `feat/finance-admob-do`: the server and shared code `f82f2547c2`, the screens `474c8a11c8`, the review fixes
+  `f0cff5d47d` with their OpenAPI texts `7ab3f6123e`; not deployed): two more server-pull money sources, AdMob's in-app
+  ad income per app (a typed AdMob app id, Finance's own Google sign-in "Google'a bağlan", one `in_app_ads` row per Los
+  Angeles day, §8.10) and DigitalOcean's server cost split by DigitalOcean project (the company's project names, a
+  `billing:read` token with an expiry, one `servers` row per UTC month, §8.11), one record per money (the pull reads
+  nothing before a source's history start, a manual entry or replacement a source covers is refused, activation lists
+  the manual rows it would duplicate, the replaced invoice stops reminding), in-app ad income paid one month later by
+  default (owner decision), migration 0391 and the finance-area screens (§11.1). Notes marked "decided in the build" record
   where the built code differs from the first design.
   [§13](#13-open-items) names the documents that now override older text.
 - Related fork docs: [Rooms and the Decision Center](departments.md) (cards, routing, Kararlarım),
@@ -134,7 +142,7 @@ Every rule below is enforced in code and covered by a test (§12.5).
 |---|---|---|
 | H1 | **The server never calls Apple.** Apple Ads figures come only from the app's own Mac through the device channel. | No Apple host appears in server code. `BUSINESS_SOURCE_SERVICES.apple_ads.mode` is `device_push`; the pull scheduler only claims `server_pull` sources, and the provider registry has no Apple module. |
 | H2 | **No model writes or carries numbers.** Measured figures (ledger, measures, cohorts, card evidence) are produced by fixed code from provider data, manual entry by a person, or Paperclip's own records. Agents pass ids, never figures. | Agent-callable writes take ids only (overrun, stop, connection cards compute every number on the server). Agents may only save **drafts** of budget requests (a proposal, labelled "Ajan taslağı"); a person turns a draft into a card. Free text written by an agent (`reason` on drafts and connection requests; a person's own note on a connection request, since 2026-11-30, is a person's words and is not checked, like a budget request's reason) is refused when it contains a number character of any script (Unicode `\p{N}`: digits, fractions, numerals; 422 `reason_has_numbers`), decided by one shared helper, `businessTextHasNumbers` in `packages/shared/src/business-finance/format.ts`, for an agent's budget draft, budget request and connection request alike (round 8, decision 3; §6.3.5, §6.3.6). |
-| H3 | **Secrets are never shown.** No response, activity row, log line, run log or command line carries a key value or a private key. | Values enter only `POST /sources/:id/connect` (secret-sensitive route), are stored as company secrets, and are read only through the source's system binding: by the pull, and by the owner's "Dene" test read (as built in round 1, 2026-11-28); the vault records every read. The device channel stores only public keys. §12.3 lists the redaction additions. |
+| H3 | **Secrets are never shown.** No response, activity row, log line, run log or command line carries a key value or a private key. | Values enter only `POST /sources/:id/connect` (secret-sensitive route) and, since 2026-12-01, AdMob's Google sign-in (`POST /sources/:id/oauth/google/start` takes the owner's client secret, held in process memory for at most 10 minutes; the callback saves the credentials through the same `connectBusinessSource`; both secret-sensitive, §8.10.2, §12.3), are stored as company secrets, and are read only through the source's system binding: by the pull, and by the owner's "Dene" test read (as built in round 1, 2026-11-28); the vault records every read. The device channel stores only public keys. §12.3 lists the redaction additions. |
 | H4 | **Marketing budgets never stop anything.** | Finance budgets are rows in `business_budgets`; no code path pauses agents, runs or ad campaigns. Upstream `budget_policies` and its hard stop are not read or written. |
 | H5 | **Company boundary.** Every module table carries `company_id`; every query filters by it; a path company that differs from a row's company answers 404. | Shared helpers (§5.3) and per-query `eq(table.companyId, companyId)`. Device routes take the company from the key row and refuse a different path company (403). |
 | H6 | **The all-companies summary is a per-person read.** `GET /api/me/business-finance/summary` lists only companies where the caller is an active owner, reads each with that company's own checks, and writes nothing. | One service call per company with the owner check of that company (§6.3.7). AGENTS.md §5.1 gets an explicit exception paragraph (§12.4). |
@@ -148,13 +156,13 @@ Every rule below is enforced in code and covered by a test (§12.5).
 
 | Layer | Files (new unless marked) |
 |---|---|
-| Schema | `packages/db/src/schema/business_finance.ts` (all 13 tables; split into `business_finance_ledger.ts` and `business_finance_sources.ts` if it passes ~1,000 lines), exported from `packages/db/src/schema/index.ts` under a `// Fork (finance): …` block after the departments block (built at `index.ts:301-316`). AppsFlyer (2026-11-30, §8.9.5): `business_finance_attribution.ts` (`business_attribution_days`), exported right after that block; `business_finance.ts` gains `business_data_sources.provider_app_id` (two multi-line index definitions were put on one line to keep the file under 1,000 lines). |
-| Migration | `packages/db/src/migrations/0389_low_triton.sql` with `meta/0389_snapshot.json` (generated again on 2026-11-29 when `business_data_sources.last_test_secret_version` was added; final for phase 1a, while the number stays provisional until merge, §2.1). AppsFlyer (2026-11-30): `0390_fluffy_mac_gargan.sql` with `meta/0390_snapshot.json`, strictly additive (§8.9.5). |
-| Shared | `packages/shared/src/business-finance/`, re-exported by the barrel `packages/shared/src/business-finance.ts`, which `packages/shared/src/index.ts` exports in one `// Fork (finance):` line after the other fork exports, so importers use `@paperclipai/shared`. Files: `constants.ts` (§2.4), `errors.ts` (the §6.1 codes and their statuses), `device.ts` (device key and setup states, codes, headers, the canonical string and the kit command; §2.4.4, §9), `money.ts` (§3.2), `time.ts` (§3.4), `settings.ts` (settings defaults and the verdict rule), `format.ts` (§3.3, slugs, recurring keys and, since round 8, `businessTextHasNumbers`, the one H2 number rule), `areas.ts` (phase 1b: the area name cleaner, the default and free area keys and the `app_company` template items, `businessAreaTemplateItems`, so Kurulum previews the template with the server's rule; §6.3.1), `adapty.ts` (the Adapty field mapping, §8.8.3), `schemas.ts` (the zod schemas of §6), `calc-pnl.ts`, `calc-subscribers.ts`, `calc-budget.ts`, `calc-returns.ts` and, since phase 1b, `calc-attention.ts` (`attentionItems` with `BusinessAttentionItem`, §4.1.4) (the §4 rules), `types.ts` (§6.2, §6.6) and `types-views.ts` (§6.3–§6.5); `internal/` holds helpers the files share and is not re-exported. The barrel exports them in that order (constants, errors, device, money, time, settings, format, areas, adapty, schemas, the calculations, then the types), so imports run one way. The tests sit next to the files and import the barrel; `test-fixtures.ts` holds the sample month (§12.5). Decided in the build, 2026-11-28: the §4 rules live here rather than in server files, and round 3 split the single file (past 3,600 lines) by concern without changing an export. Phase 2 (round 10) adds, without a new file: `totalMethodVerdict` (§4.6) and `businessBasisIncomeCategories` (§4.9) in `calc-returns.ts`, `campaignMoney`'s optional `adCents` (§4.9), `businessAreaNeedsProduct` in `areas.ts` (§6.3.1), `area_product_required` in `errors.ts`, the `unmapped_spend` input of `attentionItems` (§4.1.4), `areaId` in `businessReturnsQuerySchema` and the screen refinement of `businessCampaignMoneySettingsSchema` (§6.4), and the phase-2 fields of `types-views.ts` (§6.3.5, §6.3.6, §6.4); its tests are `calc-returns-total-method.test.ts` and `campaign-money.test.ts` (new) next to the changed `areas.test.ts` and `calc-attention.test.ts` (§12.5). `BUSINESS_FINANCE_FEATURES` turns `returns` and `campaignMoney` on (§2.4.6). Round 12 adds the `stopCards` input of `attentionItems` (`BusinessAttentionStopInput`, §4.1.4), `BusinessCampaignBudgetEvidence` with the money block's `budgetRequest.campaign` (§2.3.3, §6.3.6) and the campaign rules of `businessBudgetRequestSchema` (no month, no ad campaigns, §6.3.5); round 13 adds `attribution_key_invalid` to `errors.ts` (§6.1), the optional `decision.reopenAfter` and `draft` fields of `types-views.ts` (§6.4), the month in a `stop_card` link (§4.1.4) and the data days of `campaignBaselinePerDay` (§4.9). Phase 3 (round 14) adds `calc-cash.ts` (the cash rules with their constants and types: payout days, the month's figures, the marketing plan of a scenario, the day-by-day projection and the payout table, `computeBusinessCashView`; §6.5) and `calc-long-term.ts` (the long-term multipliers, forecasts, measured curve and expected verdict, `longTermCampaignOutlook`; §6.5), each with its test, exported by the barrel with `calc-long-term.ts` after `calc-returns.ts` and `calc-cash.ts` after `calc-attention.ts`; the new cash constants live in `calc-cash.ts` rather than `constants.ts` (which keeps the phase-1a `BUSINESS_CASH_SCENARIOS` and `BUSINESS_LONG_TERM_AGES`). `types-views.ts` gains `BusinessMonthCloseSummary`, `BusinessMonthClose.closeBlocker` and `reopenBlocker`, the added fields of `BusinessCashView` and `BusinessLongTermView` (§6.5) and `BusinessFxRatesSetResult.adjustedEntries` (§3.5), and `constants.ts` switches the phase-3 flags on (§2.4.6). Round 15 adds the phase-3 refusal codes to `errors.ts` (decision 6, §6.1), `BUSINESS_LONG_TERM_READ_STATES` in `calc-long-term.ts` with `BusinessLongTermView.reads` (decision 2, §6.5), and makes the phase-3 view fields the server always sends required (decision 7, §6.5); `BusinessFxRatesSetResult.adjustedEntries` stays optional, because it is sent only when above 0. AppsFlyer (2026-11-30, §8.9) adds `appsflyer.ts` (the app id pattern, `businessSourceNeedsAppId`, the UTC report zone, the one-test-a-minute limit, the attribution channels and the top-campaign count; exported after `adapty.ts`), the `appsflyer` service, its provision (`attribution: true`), `app_not_found` and `businessSourceCarriesMoney` in `constants.ts`, `source_app_taken` in `errors.ts`, `appId` in `businessSourceCreateSchema` and `businessAttributionQuerySchema` in `schemas.ts`, `NormalizedBusinessBatch.attribution`, `BusinessIngestResult.attribution`, `BusinessSourceView.providerApp` and the AppsFlyer variants of `BusinessSourceTestResult` in `types.ts`, and `BusinessAttributionView` in `types-views.ts`. |
-| Server routes | `server/src/routes/business-finance.ts` (module, settings and source routes of §6.2.1–§6.2.4), `server/src/routes/business-finance-key-entry.ts` (key entry, §6.2.5) and `server/src/routes/business-finance-device-setup.ts` (device setup, §6.2.6), mounted in `server/src/app.ts` right after `myDecisionRoutes` as `api.use(businessFinanceRoutes(db, { pluginWorkerManager: workerManager }))`, `api.use(businessFinanceKeyEntryRoutes(db))` and `api.use(businessFinanceDeviceSetupRoutes(db, { pluginWorkerManager: workerManager, authPublicBaseUrl: opts.authPublicBaseUrl }))` (one file per flow, decided in the build, 2026-11-28); `server/src/routes/business-finance-device.ts` (the signed device routes, §6.2.7), mounted with `app.use("/api", businessFinanceDeviceRoutes(db))` right after `voiceWebhookRoutes` and before `actorMiddleware`. Phase 1b (round 7, one router file per agent, mounted in round 8 after the phase-1a company routers): `business-finance-areas.ts` (`businessFinanceAreaRoutes(db)`, §6.3.1), `business-finance-ledger.ts` (`businessFinanceLedgerRoutes(db)`: entries and exchange rates, §6.3.2, §6.3.3), `business-finance-budgets.ts` (`businessFinanceBudgetRoutes(db)`, §6.3.5), `business-finance-cards.ts` (`businessFinanceCardRoutes(db)`: budget requests, overrun cards, connection requests and the money block, §6.3.5, §6.3.6) and `business-finance-summary.ts` (`businessFinanceSummaryRoutes(db)`: the company summary and `GET /me/business-finance/summary`, §6.3.4, §6.3.7). Each sets `Cache-Control: no-store` on its own paths. Phase 2 (round 10, one router file per part, mounted in round 11 after the phase-1b routers, §12.2): `business-finance-returns.ts` (`businessFinanceReturnRoutes(db)`: `GET /returns` and `GET /returns/campaigns/:campaignId`), `business-finance-campaigns.ts` (`businessFinanceCampaignRoutes(db)`: `GET /campaigns`, `PATCH /campaigns/:campaignId`), `business-finance-stops.ts` (`businessFinanceStopRoutes(db)`: `POST /campaign-stops`) and `business-finance-campaign-money.ts` (`businessFinanceCampaignMoneyRoutes(db)`: `GET /roadmap-items/:roadmapItemId/money`, `PUT …/money-settings`), each with an optional `{ now }` for tests (§6.4), mounted with `api.use(…)` right after `businessFinanceSummaryRoutes`. The money normalizer of §3.1 is installed on both finance roots in `business-finance.ts`, which `app.ts` mounts before every other company finance router, and on each company finance router's own paths (round 11). Round 12 adds `PUT /budgets/campaigns/:roadmapItemId` to `business-finance-budgets.ts` and sends a campaign's `POST /budget-requests` to its own opener in `business-finance-cards.ts` (§6.3.5, §6.4); round 13 makes that file's three card openers settle first (§10.6) and passes the caller to Getiri's view in `business-finance-returns.ts` (decision A). Phase 3 (round 14, one router file per part, mounted in round 15 after the phase-2 routers, §12.2): `business-finance-month-close.ts` (`businessFinanceMonthCloseRoutes(db, { now? })`: `GET /month-closes/:month` and its close, reopen and dismiss posts), `business-finance-cash.ts` (`businessFinanceCashRoutes(db, { now? })`: `GET /cash`, `PUT /cash/balance`) and `business-finance-long-term.ts` (`businessFinanceLongTermRoutes(db, { now? })`: `GET /returns/long-term`, whose path the returns router's `/returns` routes do not match), each setting `Cache-Control: no-store` and the money normalizer on its own paths (§6.5). AppsFlyer (2026-11-30): `business-finance-attribution.ts` (`businessFinanceAttributionRoutes(db, { now? })`: `GET /attribution`, §8.9.7), mounted with `api.use(…)` right after the long-term router. |
-| Server services | `server/src/services/business-finance/`, built in phase 1a: `access.ts` (§5), `settings.ts` (§6.2.2, §6.2.3), `sources.ts` (sources and their computed statuses, §6.2.4, §7.2), `source-views.ts` (the `BusinessSourceView` cards, §6.2.4), `source-actions.ts` (the owner's actions on a source, §6.2.5), `source-credentials.ts` (the vault side and the pull's key read, §7.3; since round 6 also the binding rule that activation and the pull share, `businessSourceBindingProblem` and `designatedSecretBindingProblem`, §6.2.5), `ingest.ts` (the batch writer, §6.6) with `ingest-plan.ts` (its validation and plan, §6.6.3–§6.6.5, §6.6.9), `fx.ts` (§3.5), `device-setup.ts` (the setup lifecycle, §7.4), `device-report.ts` (the kit's report, §7.4.3, §9.3), `device-setup-view.ts` (setup views and candidates, and since round 5 the screen's choice of setup, `displayedDeviceSetup` with `latestDeviceSetup`, §6.2.6), `device-auth.ts` (§9.4), `device-channel.ts` (§9.5–§9.8), `device-history.ts` (round 5: the one copy of the device's 88-day floor, its report zone and its yesterday, which `device-channel.ts` and `ingest.ts` both import; §6.6.8, §9.8), `pull-schedule.ts`, `pull-work.ts`, `pull-service.ts`, `pull-notifications.ts` (§8), and `providers/adapty.ts` (the Adapty protocol, §8.8) with `providers/adapty-http.ts` (request spacing, the POST with its timeouts and retry, the bounded body read, error classification; §8.8.4–§8.8.6) and `providers/adapty-tax.ts` (the store tax and commission arithmetic, §3.2, §8.8.2). Built in phase 1b (round 7, 2026-11-29): `areas.ts` (§6.3.1; also `loadBusinessArea` and `assertBusinessAreaOpen`, which every budget writer uses), `ledger.ts` (the ledger reads, the CSV export and the virtual AI-cost rows, §6.3.2), `ledger-write.ts` (manual entries and voids, §6.3.2), `ledger-provenance.ts` (round 8: whether a replacement stands for a source's row, which Kayıtlar's source filter and Kaynaklar's manual cards share), `fx.ts` (now also `GET`/`PUT /fx-rates` and the recompute, §3.5, §6.3.3), `budgets.ts` (the one per-area month loader `loadBusinessBudgetMonth` and the `GET /budgets` view, §4.3, §6.3.5), `budget-writes.ts` (the owner's direct approval, drafts and the month copy, split from `budgets.ts`), `decision-cards.ts` (settle-on-read and the three card openers, §10), `decision-hook.ts` (the answer hook, `settleDecisionLink` and the budget-subject lock, §10.6), `decision-numbers.ts` (previous requests, budget views and names for the cards), `decision-money-block.ts` (`GET /decision-links`, §6.3.6), `card-texts.ts` (the Turkish card and host-task texts, §10) with `card-texts.test.ts`, `summary.ts` (`GET /summary`, §6.3.4) and `summary-companies.ts` (`GET /me/business-finance/summary`, §6.3.7). Round 9 (the phase-1b review, 2026-11-29) adds `card-task-guard.ts` (the issue routes' guards for an open finance card's host task, decision A, §10.1) and `ledger-default-area.ts` (the default area of ad spend that arrived before its area: the attach on area writes and the budget loader's read side, decision B, §6.3.1, §6.3.5); `decision-hook.ts` gains `settleStaleBudgetRequests` (§10.6). Built in phase 2 (round 10, 2026-11-29): `returns.ts` (Getiri: `buildBusinessReturnsView`, `buildBusinessReturnDetail`, `loadBusinessReturnsData`, `businessReturnsViewOf`; §6.4), `campaign-numbers.ts` (`loadBusinessCampaignNumbers`: one ad campaign's curve, payback, verdict, spend and paid subscribers with the shared rules, which Getiri, the stop card and the budget request card all read; §4.4–§4.5), `campaigns.ts` (campaign mapping and `loadBusinessUnmappedAdSpend`, §6.4, §4.1.4), `stop-cards.ts` (the stop card, its money block and each campaign's stop decision, §10.4) with `stop-decisions.ts` (the pure answer and 14-day-wait helpers the hook uses, §10.6), `request-results.ts` (expected against actual for `GET /budgets` and the cards, §4.8), `campaign-money.ts` (the "Para" tab's numbers and view, §4.9) with `campaign-money-settings.ts` (`PUT …/money-settings`, split to stay under 1,000 lines), `response-money.ts` (money at the response edge, §3.1), `pull-returns.ts` (the returns reads' campaign list, markers, per-process day progress and batches, §8.8.2) and `providers/adapty-returns.ts` (`adaptyReturnsReader`, the cohort and funnel reads; not re-exported from `providers/adapty.ts`, which would make an import cycle). Changed in phase 2: `ingest.ts` and `ingest-plan.ts` (the `replaces` option and the re-link of rows written before their campaign, §6.6.4, §6.6.6), `pull-service.ts` and `pull-schedule.ts` (the returns reads inside a claim, §8.3, §8.8.2), `providers/adapty.ts` (zero rows for cohort days without a segment), `decision-cards.ts` (`openFinanceDecisionCard` exported with an optional route; budget request evidence from `campaign-numbers.ts`), `decision-hook.ts` (the stop answer), `decision-numbers.ts` and `decision-money-block.ts` (phase-2 actuals and the stop variant), `budgets.ts` (`history`), `card-texts.ts` (`stopCardTexts`), `areas.ts` (`lockCompanyAreas` exported; the ad-channel product rule), `card-task-guard.ts` (`assertFinanceCardTreeCancellable`) and `summary.ts` (`unmapped_spend`). Round 11 adds `campaign-links.ts` (which campaign or screen an Adapty row belongs to, and the re-link of decision 3, §6.6.6) and `source-lock.ts` (the batch writer's per-source lock, moved out of `ingest.ts`, which re-exports it, so the two share it without an import cycle), and changes `pull-returns.ts`, `pull-schedule.ts`, `pull-service.ts`, `providers/adapty.ts` and `providers/adapty-returns.ts` (the screen revenue reads, decision 2), `ingest.ts` and `ingest-plan.ts` (`replaces.campaignKeys`; a mapping counts only while its area is live), `campaigns.ts` (the re-link), `campaign-numbers.ts`, `stop-cards.ts`, `stop-decisions.ts` and `card-texts.ts` (decisions 4 and 5). Round 12 adds `campaign-budgets.ts` (a Paperclip campaign's own budget: the owner's direct approval and the request card, §6.3.5, §6.4, §10.2), `budget-verdicts.ts` (Getiri's verdicts on Bütçe's campaign children, kept out of `budgets.ts` because `budgets.ts` → `campaign-money.ts` → `summary.ts` → `budgets.ts` would be an import cycle, §6.3.5) and `stop-attention.ts` (the stop cards of the attention list, §4.1.4); `loadBusinessMonthAdCampaignIds` moved from `returns.ts` to `campaign-numbers.ts` (no behaviour change; it avoids `summary.ts` → `returns.ts` → `summary.ts`), and the campaign budget lock (`businessCampaignBudgetLockKey`, `lockBusinessCampaignBudget`) lives in `decision-hook.ts`, which `budget-writes.ts` and `campaign-money-settings.ts` reuse. Round 13 adds `card-audience.ts` (read grants on a private card's host task, decision B, §10.1, §10.6) and changes `returns.ts` (source names, decision A; the row's wait, decision C), `stop-cards.ts` (`stopDecisionStands`), `campaigns.ts` and `campaign-links.ts` (`lockBusinessAttributionSources`, one lock order, and decision F), `source-actions.ts`, `pull-returns.ts`, `pull-schedule.ts`, `pull-service.ts` and `ingest.ts` (decision D), and `campaign-money.ts` with `campaign-money-settings.ts` (decision E and the baseline's data days). Built in phase 3 (round 14, 2026-11-29): `month-locks.ts` (the company's month lock, `lockBusinessMonths`, the closed-month lookups and the prior-period key helpers; a light file every ledger writer imports, §6.5), `month-adjustments.ts` (the closed-month helpers of the batch writer and the rate recompute, §6.6.6, §3.5), `month-close-rules.ts` (the pure checklist, evidence, diff, adjustment and summary rules) with `month-close-rules.test.ts`, `month-close.ts` (`getBusinessMonthClose`, `closeBusinessMonth`, `reopenBusinessMonth`, `dismissBusinessMonthReminder`, §6.5), `cash.ts` (`buildBusinessCashView`, `assertBusinessCashMonth`, `setBusinessCashBalance`, §6.5), `long-term.ts` (`buildBusinessLongTermView`, §6.5) and `pull-long-term.ts` (the long-term reads' plan, `loadBusinessLongTermItems`, §8.8.2) with `pull-long-term.test.ts`, plus `providers/adapty-long-term.test.ts`. Changed in phase 3: `ingest.ts` (the closed-month branch, §6.6.6), `fx.ts` (the month lock and the closed-month USD adjustments, §3.5), `ledger-write.ts` (the month lock in entries and voids, §6.3.2), `ledger-default-area.ts` (`lockBusinessChannelSources` and the month lock in the attach), `areas.ts` (the `PATCH /areas` lock order, §6.3.1), `summary.ts` (`loadSubscriberMeasures` and `pnlSwitches` exported for the close's summary), `pull-returns.ts`, `pull-schedule.ts`, `pull-service.ts`, `providers/adapty.ts` and `providers/adapty-returns.ts` (the long-term reads: `appCohorts`, `ages`, a cohort item without a campaign key, a cohort body without `attribution_campaign`; §8.8.2); round 15 adds `long-term-reads.ts` (the long-term reads' failure record and the view's `reads`, decision 2, §8.8.2) and `month-store-reports.ts` (`bookBusinessClosedStoreReport`, a closed month's store report, decision 4, §6.6.6), and changes `pull-service.ts` (decision 2) with `pull-returns.ts` (`BusinessReturnsBatch.longTerm`, so the pull tells a long-term batch from a phase-2 one), `pull-long-term.ts` (`isBusinessLongTermItem`) and `long-term.ts` (`reads`), `ingest.ts` (decision 4), `month-close.ts` (decision 4: the month's rows read once, grouped by the P&L columns only, with the store-report comparison a FILTER sum over the same groups that leaves the late store-report adjustments out; grouping by that condition answered 500, §12.5), `campaigns.ts` (the month lock, decision 3), `settings.ts` (`mergeBusinessCashSettings`, decision 5), `access.ts` (`parseFinanceBody`, decision 6) and the routes and services of the cash and the month close (coded refusals, decision 6). Decided in the build, 2026-11-28: `source-views.ts` was split out of `sources.ts`, the device code into four files (five with round 5's `device-history.ts`), the Adapty provider into three and, on 2026-11-29, the batch writer's validation and plan out of `ingest.ts` (rules/pull-request-review.mdc flags files over 1,000 lines; `device-setup.ts` had reached 1,213, `providers/adapty.ts` 1,198 and `ingest.ts` 998; round 5 moved two read helpers of `device-setup.ts` to `device-setup-view.ts`, which kept it at 962; round 6 brought it to 966); `providers/adapty.ts` re-exports the names it moved, so its importers are unchanged; `source-actions.ts` holds the source transactions so that `source-credentials.ts`, which the pull worker and the idle-sleep check import, stays light; and there is no `index.ts` barrel: callers import each file. AppsFlyer (2026-11-30, §8.9) adds `providers/appsflyer.ts`, `providers/appsflyer-http.ts` and `providers/rfc4180.ts` (the provider), `ingest-attribution.ts` (the batch writer's attribution rows) and `attribution.ts` (`GET /attribution`), and changes `pull-schedule.ts` and `pull-service.ts` (the provider contract's report zone, claim budget, minimum window and app id), `ingest-plan.ts` and `ingest.ts` (attribution rows), `source-credentials.ts` (the shared-token exception), `sources.ts` (the app id), `source-actions.ts` (the AppsFlyer "Dene", UTC activation), `source-views.ts` (`providerApp`, attribution coverage), `month-close.ts` and `returns.ts` (`businessSourceCarriesMoney`) and `decision-hook.ts` (no AppsFlyer source created on a connection approval). Owner request 2026-11-30: `connection-asks.ts` (a marketing decider's connection request, §6.3.6, §7.7). |
-| UI | Pages `ui/src/pages/departments/finance/`, components `ui/src/components/departments/finance/`, API client `ui/src/api/business-finance.ts`, query keys under `businessFinance` in `ui/src/lib/queryKeys.ts`, texts `ui/src/i18n/fork/{tr,en}/finance.json` (top-level key `finance`; the key is free, `mergeForkMessages` throws on duplicates). Phase 1b adds one text file per screen group under its own top-level key, picked up by the same `fork/*.json` glob: `finance-overview.json` (`financeOverview`: Genel bakış, the phone summary, Tüm şirketler), `finance-budget.json` (`financeBudget`: Bütçe, the request dialog, the money block), `finance-entries.json` (`financeEntries`: Kayıtlar, the entry dialog, the rate editor) and `finance-settings.json` (`financeSettings`: Ayarlar, Kurulum), each with the page rules in a pure model file next to the components (`overview-model.ts`, `budget-model.ts`, `entries-model.ts`, `settings-model.ts`). Phase 2 (round 10) adds three text files the same way, `finance-returns.json` (`financeReturns`: Getiri, the verdict pills and links on Bütçe, Bütçe isteği and Kayıtlar, campaign mapping), `finance-tabs.json` (`financeTabs`: the campaign and the marketing room's "Para" tabs) and `finance-history.json` (`financeHistory`: Bütçe's history, the stop card's money block, the phone's and Ayarlar's Getiri parts), with the model files `returns-model.ts`, `money-tabs-model.ts` and `history-model.ts`; the page `FinanceReturnsPage.tsx` and the components of §11.1 (round 11 adds the hook `useStopCardLinks.ts`, which finds open stop cards through their decision links; round 12 adds `CampaignBudgetPanel.tsx` with its rules in `campaign-budget-model.ts`, the campaign's own budget on its "Para" tab, and `CampaignRequestFigures.tsx`, the money block's campaign request variant). Phase 3 (round 14) adds three text files the same way, `finance-close.json` (`financeClose`: Ay kapanışı, its links and the entry dialog's correction mode), `finance-cash.json` (`financeCash`: Nakit) and `finance-long-term.json` (`financeLongTerm`: 60 günden sonrası), with the model files `close-model.ts`, `cash-model.ts` (plus the wording in `cash-text.ts`) and `long-term-model.ts`, the pages `FinanceMonthClosePage.tsx`, `FinanceCashPage.tsx` and `FinanceLongTermPage.tsx` and their components (§11.1). AppsFlyer (2026-11-30, §8.9.8) adds `finance-attribution.json` (`financeAttribution`), `AttributionTable.tsx` with `attribution-model.ts` and `AppsflyerKeyFlowParts.tsx`, with marked edits in `AddSourceDialog.tsx`, `SourceCard.tsx`, `source-text.ts`, `SourceKeyFlowPage.tsx`, `ui/src/api/business-finance.ts` and `ui/src/lib/queryKeys.ts`. §11 maps every screen. Owner request 2026-11-30 (§7.7): `finance-guides.json` (`financeGuides`) with the guide data `connection-guides.ts` and the disclosure `ConnectionGuide.tsx`, with marked edits in `AddSourceDialog.tsx`, `FinanceDecisionBlock.tsx`, `SetupSteps.tsx`, `settings-model.ts`, `finance-model.ts`, `FinanceSourcesPage.tsx`, `FinanceSetupPage.tsx` and the room's `room-info-model.ts` and `RoomConnectionsBlock.tsx`. |
-| Existing files touched (small edits, each marked `// Fork (finance):` and explained in the PR, rules/module-boundaries.mdc) | Upstream, built in phase 1a: `packages/db/src/schema/index.ts` (the export block), `packages/shared/src/index.ts` (the barrel export), `packages/shared/src/constants.ts` (the two issue origin kinds, §11.1), `packages/adapter-utils/src/command-redaction.ts` (§12.3), `server/src/app.ts` (four routers: the device router before `actorMiddleware`, three company routers after it), `server/src/index.ts` (worker registration), `server/src/services/delivery-work-notifications.ts` (queue name), `server/src/services/idle-sleep-safety.ts` (blocker), `server/src/services/companies.ts` (two notifies), `server/src/middleware/http-log-redaction.ts`, `server/src/middleware/http-log-policy.ts` and `server/src/middleware/logger.ts` (§12.3), `server/src/routes/secrets.ts` (catalog filter), `server/src/routes/openapi.ts` (§12.2), `ui/src/App.tsx`, `ui/src/lib/company-routes.ts`, `ui/src/lib/queryKeys.ts`, `ui/src/components/Sidebar.tsx`, `ui/src/components/CommandPalette.tsx`, `ui/src/pages/IssueDetail.tsx` (the origin badge) and `doc/idle-sleep-safety.md`; upstream tests with a finance block: `server/src/__tests__/openapi-routes.test.ts`, `http-log-policy.test.ts`, `http-log-redaction.test.ts`, `secrets-routes.test.ts` and `packages/adapter-utils/src/command-redaction.test.ts`. Fork files: `ui/src/components/departments/nav/fork-nav-model.ts`, `ForkSidebar.tsx`, `ForkCommandPages.tsx` and their tests (with `ForkShellParts.test.tsx`). Built in phase 1b (round 7): `server/src/services/departments/decision-outcome.ts` (the answer hook, one marked call after the design-approval step, §10.6), `ui/src/components/departments/DecisionCenterCard.tsx` (the money block between the card's rows and its buttons, §10.7) and a third issue origin kind, `business_finance_card`, in `packages/shared/src/constants.ts` (the host tasks of finance cards, §10.1). Round 9: `server/src/routes/issues.ts` (the import of `card-task-guard.ts` and three marked calls: the delete, the status change and the review approval that closes a task; decision A, §10.1). Built in phase 2 (round 10): `ui/src/pages/departments/RoadmapItemPage.tsx` (the campaign's `money` tab) and `ui/src/pages/departments/RoomPage.tsx` (the marketing room's `money` tab), both fork files with marked edits (§11.1); `server/src/routes/issue-tree-control.ts` (upstream: one marked import and one marked guard call, so a tree cancel holding an open finance card's host task is for owners only, §10.1); further marked edits in `ui/src/components/departments/DecisionCenterCard.tsx` (the owners' chip, §10.7), `ui/src/App.tsx` (the Getiri route), `ui/src/lib/queryKeys.ts` and the phase-2 functions of `ui/src/api/business-finance.ts` (§11.1). Round 11: `server/src/app.ts` (the four phase-2 routers), `server/src/routes/openapi.ts` (§12.2) and, for decision 6, fork-marked edits in `ui/src/components/departments/decisions/decision-list-model.ts`, `DecisionTodayRail.tsx`, `DecisionFilters.tsx`, `DecisionHistory.tsx` and `ui/src/pages/departments/DecisionCenter.tsx` (§10.7). Phase 3: marked edits in `ui/src/App.tsx` (the routes `finance/returns/long-term`, `finance/cash` and `finance/close/:month`, before `finance/*`), `ui/src/lib/queryKeys.ts` and the phase-3 functions of `ui/src/api/business-finance.ts` (round 14, §11.1); `server/src/app.ts` (the three phase-3 routers) and `server/src/routes/openapi.ts` (§12.2) in round 15. AppsFlyer (2026-11-30, §8.9): marked edits in `server/src/app.ts` (the attribution router), `server/src/routes/openapi.ts` (its entry and the AppsFlyer texts of the source and key routes), `packages/db/src/schema/index.ts` (the new table's export), and the finance blocks of `openapi-routes.test.ts` and `http-log-policy.test.ts`. |
+| Schema | `packages/db/src/schema/business_finance.ts` (all 13 tables; split into `business_finance_ledger.ts` and `business_finance_sources.ts` if it passes ~1,000 lines), exported from `packages/db/src/schema/index.ts` under a `// Fork (finance): …` block after the departments block (built at `index.ts:301-316`). AppsFlyer (2026-11-30, §8.9.5): `business_finance_attribution.ts` (`business_attribution_days`), exported right after that block; `business_finance.ts` gains `business_data_sources.provider_app_id` (two multi-line index definitions were put on one line to keep the file under 1,000 lines). AdMob and DigitalOcean (2026-12-01, §2.3.8): `business_finance.ts` gains `business_data_sources.provider_project_names` and `replaces_recurring_key` with their checks and the partial unique index `business_data_sources_company_digitalocean_uq`, and stays at 996 lines because several multi-line check and index definitions were put on one line. |
+| Migration | `packages/db/src/migrations/0389_low_triton.sql` with `meta/0389_snapshot.json` (generated again on 2026-11-29 when `business_data_sources.last_test_secret_version` was added; final for phase 1a, while the number stays provisional until merge, §2.1). AppsFlyer (2026-11-30): `0390_fluffy_mac_gargan.sql` with `meta/0390_snapshot.json`, strictly additive (§8.9.5). AdMob and DigitalOcean (2026-12-01): `0391_bitter_hex.sql` with `meta/0391_snapshot.json` (0386's snapshot pruned), additive (§2.1). |
+| Shared | `packages/shared/src/business-finance/`, re-exported by the barrel `packages/shared/src/business-finance.ts`, which `packages/shared/src/index.ts` exports in one `// Fork (finance):` line after the other fork exports, so importers use `@paperclipai/shared`. Files: `constants.ts` (§2.4), `errors.ts` (the §6.1 codes and their statuses), `device.ts` (device key and setup states, codes, headers, the canonical string and the kit command; §2.4.4, §9), `money.ts` (§3.2), `time.ts` (§3.4), `settings.ts` (settings defaults and the verdict rule), `format.ts` (§3.3, slugs, recurring keys and, since round 8, `businessTextHasNumbers`, the one H2 number rule), `areas.ts` (phase 1b: the area name cleaner, the default and free area keys and the `app_company` template items, `businessAreaTemplateItems`, so Kurulum previews the template with the server's rule; §6.3.1), `adapty.ts` (the Adapty field mapping, §8.8.3), `schemas.ts` (the zod schemas of §6), `calc-pnl.ts`, `calc-subscribers.ts`, `calc-budget.ts`, `calc-returns.ts` and, since phase 1b, `calc-attention.ts` (`attentionItems` with `BusinessAttentionItem`, §4.1.4) (the §4 rules), `types.ts` (§6.2, §6.6) and `types-views.ts` (§6.3–§6.5); `internal/` holds helpers the files share and is not re-exported. The barrel exports them in that order (constants, errors, device, money, time, settings, format, areas, adapty, schemas, the calculations, then the types), so imports run one way. The tests sit next to the files and import the barrel; `test-fixtures.ts` holds the sample month (§12.5). Decided in the build, 2026-11-28: the §4 rules live here rather than in server files, and round 3 split the single file (past 3,600 lines) by concern without changing an export. Phase 2 (round 10) adds, without a new file: `totalMethodVerdict` (§4.6) and `businessBasisIncomeCategories` (§4.9) in `calc-returns.ts`, `campaignMoney`'s optional `adCents` (§4.9), `businessAreaNeedsProduct` in `areas.ts` (§6.3.1), `area_product_required` in `errors.ts`, the `unmapped_spend` input of `attentionItems` (§4.1.4), `areaId` in `businessReturnsQuerySchema` and the screen refinement of `businessCampaignMoneySettingsSchema` (§6.4), and the phase-2 fields of `types-views.ts` (§6.3.5, §6.3.6, §6.4); its tests are `calc-returns-total-method.test.ts` and `campaign-money.test.ts` (new) next to the changed `areas.test.ts` and `calc-attention.test.ts` (§12.5). `BUSINESS_FINANCE_FEATURES` turns `returns` and `campaignMoney` on (§2.4.6). Round 12 adds the `stopCards` input of `attentionItems` (`BusinessAttentionStopInput`, §4.1.4), `BusinessCampaignBudgetEvidence` with the money block's `budgetRequest.campaign` (§2.3.3, §6.3.6) and the campaign rules of `businessBudgetRequestSchema` (no month, no ad campaigns, §6.3.5); round 13 adds `attribution_key_invalid` to `errors.ts` (§6.1), the optional `decision.reopenAfter` and `draft` fields of `types-views.ts` (§6.4), the month in a `stop_card` link (§4.1.4) and the data days of `campaignBaselinePerDay` (§4.9). Phase 3 (round 14) adds `calc-cash.ts` (the cash rules with their constants and types: payout days, the month's figures, the marketing plan of a scenario, the day-by-day projection and the payout table, `computeBusinessCashView`; §6.5) and `calc-long-term.ts` (the long-term multipliers, forecasts, measured curve and expected verdict, `longTermCampaignOutlook`; §6.5), each with its test, exported by the barrel with `calc-long-term.ts` after `calc-returns.ts` and `calc-cash.ts` after `calc-attention.ts`; the new cash constants live in `calc-cash.ts` rather than `constants.ts` (which keeps the phase-1a `BUSINESS_CASH_SCENARIOS` and `BUSINESS_LONG_TERM_AGES`). `types-views.ts` gains `BusinessMonthCloseSummary`, `BusinessMonthClose.closeBlocker` and `reopenBlocker`, the added fields of `BusinessCashView` and `BusinessLongTermView` (§6.5) and `BusinessFxRatesSetResult.adjustedEntries` (§3.5), and `constants.ts` switches the phase-3 flags on (§2.4.6). Round 15 adds the phase-3 refusal codes to `errors.ts` (decision 6, §6.1), `BUSINESS_LONG_TERM_READ_STATES` in `calc-long-term.ts` with `BusinessLongTermView.reads` (decision 2, §6.5), and makes the phase-3 view fields the server always sends required (decision 7, §6.5); `BusinessFxRatesSetResult.adjustedEntries` stays optional, because it is sent only when above 0. AppsFlyer (2026-11-30, §8.9) adds `appsflyer.ts` (the app id pattern, `businessSourceNeedsAppId`, the UTC report zone, the one-test-a-minute limit, the attribution channels and the top-campaign count; exported after `adapty.ts`), the `appsflyer` service, its provision (`attribution: true`), `app_not_found` and `businessSourceCarriesMoney` in `constants.ts`, `source_app_taken` in `errors.ts`, `appId` in `businessSourceCreateSchema` and `businessAttributionQuerySchema` in `schemas.ts`, `NormalizedBusinessBatch.attribution`, `BusinessIngestResult.attribution`, `BusinessSourceView.providerApp` and the AppsFlyer variants of `BusinessSourceTestResult` in `types.ts`, and `BusinessAttributionView` in `types-views.ts`. AdMob and DigitalOcean (2026-12-01, §8.10, §8.11) add `admob.ts` (the app id pattern `BUSINESS_ADMOB_APP_ID_PATTERN` with `isAdmobAppId` and `admobPublisherId`, the Los Angeles report zone, the scope `admob.report`, the Google client id pattern, the 10-minute sign-in and its results `BUSINESS_GOOGLE_OAUTH_RESULTS`) and `digitalocean.ts` (the project-name cleaner `cleanDigitaloceanProjectNames` with its limits, `businessSourceNeedsProjectNames`, the UTC report zone, the default replaced key `servers:digitalocean` and `isBusinessServersRecurringKey`), both exported after `appsflyer.ts`; in `constants.ts` the two services, their provisions, `project_not_found`, `BUSINESS_SOURCE_REPORT_TIME_ZONES` with `businessSourceReportTimeZone`, and `businessSourceFeedsReturns`; in `appsflyer.ts` `admob` in `BUSINESS_APP_ID_SOURCE_SERVICES`, `isBusinessSourceAppId` and `businessSourceNeedsOwnerInput`; `oauth_public_url_missing`, `source_covers_entry` and `manual_overlap` in `errors.ts`; in `schemas.ts` the optional `projectId` (DigitalOcean only), the per-service `appId`, `projectNames` and `replacesRecurringKey` of `businessSourceCreateSchema` and `businessSourceUpdateSchema`, and `businessGoogleOauthStartSchema`; in `types.ts` `BusinessSourceView.digitalocean`, `providerApp` for AdMob, `BusinessAdmobTestPass`, `BusinessDigitaloceanTestPass`, the parts `token`, `account`, `invoices`, `items` and `projects` of `BusinessProviderShapeSeen`, `BusinessGoogleOauthInfo`, `BusinessGoogleOauthStartResult` and `BusinessManualOverlapDetails`; and the `inAppAdsPayoutMonthsLater` default 1 in `settings.ts` (owner decision, §8.10.6). Their test is `admob-digitalocean.test.ts` (§12.5). |
+| Server routes | `server/src/routes/business-finance.ts` (module, settings and source routes of §6.2.1–§6.2.4), `server/src/routes/business-finance-key-entry.ts` (key entry, §6.2.5) and `server/src/routes/business-finance-device-setup.ts` (device setup, §6.2.6), mounted in `server/src/app.ts` right after `myDecisionRoutes` as `api.use(businessFinanceRoutes(db, { pluginWorkerManager: workerManager }))`, `api.use(businessFinanceKeyEntryRoutes(db))` and `api.use(businessFinanceDeviceSetupRoutes(db, { pluginWorkerManager: workerManager, authPublicBaseUrl: opts.authPublicBaseUrl }))` (one file per flow, decided in the build, 2026-11-28); `server/src/routes/business-finance-device.ts` (the signed device routes, §6.2.7), mounted with `app.use("/api", businessFinanceDeviceRoutes(db))` right after `voiceWebhookRoutes` and before `actorMiddleware`. Phase 1b (round 7, one router file per agent, mounted in round 8 after the phase-1a company routers): `business-finance-areas.ts` (`businessFinanceAreaRoutes(db)`, §6.3.1), `business-finance-ledger.ts` (`businessFinanceLedgerRoutes(db)`: entries and exchange rates, §6.3.2, §6.3.3), `business-finance-budgets.ts` (`businessFinanceBudgetRoutes(db)`, §6.3.5), `business-finance-cards.ts` (`businessFinanceCardRoutes(db)`: budget requests, overrun cards, connection requests and the money block, §6.3.5, §6.3.6) and `business-finance-summary.ts` (`businessFinanceSummaryRoutes(db)`: the company summary and `GET /me/business-finance/summary`, §6.3.4, §6.3.7). Each sets `Cache-Control: no-store` on its own paths. Phase 2 (round 10, one router file per part, mounted in round 11 after the phase-1b routers, §12.2): `business-finance-returns.ts` (`businessFinanceReturnRoutes(db)`: `GET /returns` and `GET /returns/campaigns/:campaignId`), `business-finance-campaigns.ts` (`businessFinanceCampaignRoutes(db)`: `GET /campaigns`, `PATCH /campaigns/:campaignId`), `business-finance-stops.ts` (`businessFinanceStopRoutes(db)`: `POST /campaign-stops`) and `business-finance-campaign-money.ts` (`businessFinanceCampaignMoneyRoutes(db)`: `GET /roadmap-items/:roadmapItemId/money`, `PUT …/money-settings`), each with an optional `{ now }` for tests (§6.4), mounted with `api.use(…)` right after `businessFinanceSummaryRoutes`. The money normalizer of §3.1 is installed on both finance roots in `business-finance.ts`, which `app.ts` mounts before every other company finance router, and on each company finance router's own paths (round 11). Round 12 adds `PUT /budgets/campaigns/:roadmapItemId` to `business-finance-budgets.ts` and sends a campaign's `POST /budget-requests` to its own opener in `business-finance-cards.ts` (§6.3.5, §6.4); round 13 makes that file's three card openers settle first (§10.6) and passes the caller to Getiri's view in `business-finance-returns.ts` (decision A). Phase 3 (round 14, one router file per part, mounted in round 15 after the phase-2 routers, §12.2): `business-finance-month-close.ts` (`businessFinanceMonthCloseRoutes(db, { now? })`: `GET /month-closes/:month` and its close, reopen and dismiss posts), `business-finance-cash.ts` (`businessFinanceCashRoutes(db, { now? })`: `GET /cash`, `PUT /cash/balance`) and `business-finance-long-term.ts` (`businessFinanceLongTermRoutes(db, { now? })`: `GET /returns/long-term`, whose path the returns router's `/returns` routes do not match), each setting `Cache-Control: no-store` and the money normalizer on its own paths (§6.5). AppsFlyer (2026-11-30): `business-finance-attribution.ts` (`businessFinanceAttributionRoutes(db, { now? })`: `GET /attribution`, §8.9.7), mounted with `api.use(…)` right after the long-term router. AdMob (2026-12-01, §8.10.2): `business-finance-oauth.ts` (`businessFinanceOauthRoutes(db, { authPublicBaseUrl })`: `GET /sources/:sourceId/oauth/google`, `POST /sources/:sourceId/oauth/google/start` and Google's callback `GET /api/business-finance/oauth/google/callback`, outside the company root), mounted with `api.use(…)` right after the key-entry router, after `actorMiddleware`; it sets `Cache-Control: no-store` on its paths (the callback also `Referrer-Policy: no-referrer`) and installs no money normalizer, since no money field passes it. |
+| Server services | `server/src/services/business-finance/`, built in phase 1a: `access.ts` (§5), `settings.ts` (§6.2.2, §6.2.3), `sources.ts` (sources and their computed statuses, §6.2.4, §7.2), `source-views.ts` (the `BusinessSourceView` cards, §6.2.4), `source-actions.ts` (the owner's actions on a source, §6.2.5), `source-credentials.ts` (the vault side and the pull's key read, §7.3; since round 6 also the binding rule that activation and the pull share, `businessSourceBindingProblem` and `designatedSecretBindingProblem`, §6.2.5), `ingest.ts` (the batch writer, §6.6) with `ingest-plan.ts` (its validation and plan, §6.6.3–§6.6.5, §6.6.9), `fx.ts` (§3.5), `device-setup.ts` (the setup lifecycle, §7.4), `device-report.ts` (the kit's report, §7.4.3, §9.3), `device-setup-view.ts` (setup views and candidates, and since round 5 the screen's choice of setup, `displayedDeviceSetup` with `latestDeviceSetup`, §6.2.6), `device-auth.ts` (§9.4), `device-channel.ts` (§9.5–§9.8), `device-history.ts` (round 5: the one copy of the device's 88-day floor, its report zone and its yesterday, which `device-channel.ts` and `ingest.ts` both import; §6.6.8, §9.8), `pull-schedule.ts`, `pull-work.ts`, `pull-service.ts`, `pull-notifications.ts` (§8), and `providers/adapty.ts` (the Adapty protocol, §8.8) with `providers/adapty-http.ts` (request spacing, the POST with its timeouts and retry, the bounded body read, error classification; §8.8.4–§8.8.6) and `providers/adapty-tax.ts` (the store tax and commission arithmetic, §3.2, §8.8.2). Built in phase 1b (round 7, 2026-11-29): `areas.ts` (§6.3.1; also `loadBusinessArea` and `assertBusinessAreaOpen`, which every budget writer uses), `ledger.ts` (the ledger reads, the CSV export and the virtual AI-cost rows, §6.3.2), `ledger-write.ts` (manual entries and voids, §6.3.2), `ledger-provenance.ts` (round 8: whether a replacement stands for a source's row, which Kayıtlar's source filter and Kaynaklar's manual cards share), `fx.ts` (now also `GET`/`PUT /fx-rates` and the recompute, §3.5, §6.3.3), `budgets.ts` (the one per-area month loader `loadBusinessBudgetMonth` and the `GET /budgets` view, §4.3, §6.3.5), `budget-writes.ts` (the owner's direct approval, drafts and the month copy, split from `budgets.ts`), `decision-cards.ts` (settle-on-read and the three card openers, §10), `decision-hook.ts` (the answer hook, `settleDecisionLink` and the budget-subject lock, §10.6), `decision-numbers.ts` (previous requests, budget views and names for the cards), `decision-money-block.ts` (`GET /decision-links`, §6.3.6), `card-texts.ts` (the Turkish card and host-task texts, §10) with `card-texts.test.ts`, `summary.ts` (`GET /summary`, §6.3.4) and `summary-companies.ts` (`GET /me/business-finance/summary`, §6.3.7). Round 9 (the phase-1b review, 2026-11-29) adds `card-task-guard.ts` (the issue routes' guards for an open finance card's host task, decision A, §10.1) and `ledger-default-area.ts` (the default area of ad spend that arrived before its area: the attach on area writes and the budget loader's read side, decision B, §6.3.1, §6.3.5); `decision-hook.ts` gains `settleStaleBudgetRequests` (§10.6). Built in phase 2 (round 10, 2026-11-29): `returns.ts` (Getiri: `buildBusinessReturnsView`, `buildBusinessReturnDetail`, `loadBusinessReturnsData`, `businessReturnsViewOf`; §6.4), `campaign-numbers.ts` (`loadBusinessCampaignNumbers`: one ad campaign's curve, payback, verdict, spend and paid subscribers with the shared rules, which Getiri, the stop card and the budget request card all read; §4.4–§4.5), `campaigns.ts` (campaign mapping and `loadBusinessUnmappedAdSpend`, §6.4, §4.1.4), `stop-cards.ts` (the stop card, its money block and each campaign's stop decision, §10.4) with `stop-decisions.ts` (the pure answer and 14-day-wait helpers the hook uses, §10.6), `request-results.ts` (expected against actual for `GET /budgets` and the cards, §4.8), `campaign-money.ts` (the "Para" tab's numbers and view, §4.9) with `campaign-money-settings.ts` (`PUT …/money-settings`, split to stay under 1,000 lines), `response-money.ts` (money at the response edge, §3.1), `pull-returns.ts` (the returns reads' campaign list, markers, per-process day progress and batches, §8.8.2) and `providers/adapty-returns.ts` (`adaptyReturnsReader`, the cohort and funnel reads; not re-exported from `providers/adapty.ts`, which would make an import cycle). Changed in phase 2: `ingest.ts` and `ingest-plan.ts` (the `replaces` option and the re-link of rows written before their campaign, §6.6.4, §6.6.6), `pull-service.ts` and `pull-schedule.ts` (the returns reads inside a claim, §8.3, §8.8.2), `providers/adapty.ts` (zero rows for cohort days without a segment), `decision-cards.ts` (`openFinanceDecisionCard` exported with an optional route; budget request evidence from `campaign-numbers.ts`), `decision-hook.ts` (the stop answer), `decision-numbers.ts` and `decision-money-block.ts` (phase-2 actuals and the stop variant), `budgets.ts` (`history`), `card-texts.ts` (`stopCardTexts`), `areas.ts` (`lockCompanyAreas` exported; the ad-channel product rule), `card-task-guard.ts` (`assertFinanceCardTreeCancellable`) and `summary.ts` (`unmapped_spend`). Round 11 adds `campaign-links.ts` (which campaign or screen an Adapty row belongs to, and the re-link of decision 3, §6.6.6) and `source-lock.ts` (the batch writer's per-source lock, moved out of `ingest.ts`, which re-exports it, so the two share it without an import cycle), and changes `pull-returns.ts`, `pull-schedule.ts`, `pull-service.ts`, `providers/adapty.ts` and `providers/adapty-returns.ts` (the screen revenue reads, decision 2), `ingest.ts` and `ingest-plan.ts` (`replaces.campaignKeys`; a mapping counts only while its area is live), `campaigns.ts` (the re-link), `campaign-numbers.ts`, `stop-cards.ts`, `stop-decisions.ts` and `card-texts.ts` (decisions 4 and 5). Round 12 adds `campaign-budgets.ts` (a Paperclip campaign's own budget: the owner's direct approval and the request card, §6.3.5, §6.4, §10.2), `budget-verdicts.ts` (Getiri's verdicts on Bütçe's campaign children, kept out of `budgets.ts` because `budgets.ts` → `campaign-money.ts` → `summary.ts` → `budgets.ts` would be an import cycle, §6.3.5) and `stop-attention.ts` (the stop cards of the attention list, §4.1.4); `loadBusinessMonthAdCampaignIds` moved from `returns.ts` to `campaign-numbers.ts` (no behaviour change; it avoids `summary.ts` → `returns.ts` → `summary.ts`), and the campaign budget lock (`businessCampaignBudgetLockKey`, `lockBusinessCampaignBudget`) lives in `decision-hook.ts`, which `budget-writes.ts` and `campaign-money-settings.ts` reuse. Round 13 adds `card-audience.ts` (read grants on a private card's host task, decision B, §10.1, §10.6) and changes `returns.ts` (source names, decision A; the row's wait, decision C), `stop-cards.ts` (`stopDecisionStands`), `campaigns.ts` and `campaign-links.ts` (`lockBusinessAttributionSources`, one lock order, and decision F), `source-actions.ts`, `pull-returns.ts`, `pull-schedule.ts`, `pull-service.ts` and `ingest.ts` (decision D), and `campaign-money.ts` with `campaign-money-settings.ts` (decision E and the baseline's data days). Built in phase 3 (round 14, 2026-11-29): `month-locks.ts` (the company's month lock, `lockBusinessMonths`, the closed-month lookups and the prior-period key helpers; a light file every ledger writer imports, §6.5), `month-adjustments.ts` (the closed-month helpers of the batch writer and the rate recompute, §6.6.6, §3.5), `month-close-rules.ts` (the pure checklist, evidence, diff, adjustment and summary rules) with `month-close-rules.test.ts`, `month-close.ts` (`getBusinessMonthClose`, `closeBusinessMonth`, `reopenBusinessMonth`, `dismissBusinessMonthReminder`, §6.5), `cash.ts` (`buildBusinessCashView`, `assertBusinessCashMonth`, `setBusinessCashBalance`, §6.5), `long-term.ts` (`buildBusinessLongTermView`, §6.5) and `pull-long-term.ts` (the long-term reads' plan, `loadBusinessLongTermItems`, §8.8.2) with `pull-long-term.test.ts`, plus `providers/adapty-long-term.test.ts`. Changed in phase 3: `ingest.ts` (the closed-month branch, §6.6.6), `fx.ts` (the month lock and the closed-month USD adjustments, §3.5), `ledger-write.ts` (the month lock in entries and voids, §6.3.2), `ledger-default-area.ts` (`lockBusinessChannelSources` and the month lock in the attach), `areas.ts` (the `PATCH /areas` lock order, §6.3.1), `summary.ts` (`loadSubscriberMeasures` and `pnlSwitches` exported for the close's summary), `pull-returns.ts`, `pull-schedule.ts`, `pull-service.ts`, `providers/adapty.ts` and `providers/adapty-returns.ts` (the long-term reads: `appCohorts`, `ages`, a cohort item without a campaign key, a cohort body without `attribution_campaign`; §8.8.2); round 15 adds `long-term-reads.ts` (the long-term reads' failure record and the view's `reads`, decision 2, §8.8.2) and `month-store-reports.ts` (`bookBusinessClosedStoreReport`, a closed month's store report, decision 4, §6.6.6), and changes `pull-service.ts` (decision 2) with `pull-returns.ts` (`BusinessReturnsBatch.longTerm`, so the pull tells a long-term batch from a phase-2 one), `pull-long-term.ts` (`isBusinessLongTermItem`) and `long-term.ts` (`reads`), `ingest.ts` (decision 4), `month-close.ts` (decision 4: the month's rows read once, grouped by the P&L columns only, with the store-report comparison a FILTER sum over the same groups that leaves the late store-report adjustments out; grouping by that condition answered 500, §12.5), `campaigns.ts` (the month lock, decision 3), `settings.ts` (`mergeBusinessCashSettings`, decision 5), `access.ts` (`parseFinanceBody`, decision 6) and the routes and services of the cash and the month close (coded refusals, decision 6). Decided in the build, 2026-11-28: `source-views.ts` was split out of `sources.ts`, the device code into four files (five with round 5's `device-history.ts`), the Adapty provider into three and, on 2026-11-29, the batch writer's validation and plan out of `ingest.ts` (rules/pull-request-review.mdc flags files over 1,000 lines; `device-setup.ts` had reached 1,213, `providers/adapty.ts` 1,198 and `ingest.ts` 998; round 5 moved two read helpers of `device-setup.ts` to `device-setup-view.ts`, which kept it at 962; round 6 brought it to 966); `providers/adapty.ts` re-exports the names it moved, so its importers are unchanged; `source-actions.ts` holds the source transactions so that `source-credentials.ts`, which the pull worker and the idle-sleep check import, stays light; and there is no `index.ts` barrel: callers import each file. AppsFlyer (2026-11-30, §8.9) adds `providers/appsflyer.ts`, `providers/appsflyer-http.ts` and `providers/rfc4180.ts` (the provider), `ingest-attribution.ts` (the batch writer's attribution rows) and `attribution.ts` (`GET /attribution`), and changes `pull-schedule.ts` and `pull-service.ts` (the provider contract's report zone, claim budget, minimum window and app id), `ingest-plan.ts` and `ingest.ts` (attribution rows), `source-credentials.ts` (the shared-token exception), `sources.ts` (the app id), `source-actions.ts` (the AppsFlyer "Dene", UTC activation), `source-views.ts` (`providerApp`, attribution coverage), `month-close.ts` and `returns.ts` (`businessSourceCarriesMoney`) and `decision-hook.ts` (no AppsFlyer source created on a connection approval). Owner request 2026-11-30: `connection-asks.ts` (a marketing decider's connection request, §6.3.6, §7.7). AdMob and DigitalOcean (2026-12-01, §8.10, §8.11) add `providers/provider-http.ts` (the JSON providers' transport), `providers/google-oauth.ts` (Finance's own Google OAuth), `providers/admob.ts`, `providers/digitalocean.ts`, `google-oauth-flow.ts` (the pending sign-ins, the start and the callback), `source-tests.ts` (the two "Dene" reads and their card proofs) and `source-coverage.ts` (one record per money), and change `pull-schedule.ts` (the window input's `sourceId` and `projectNames`, `BusinessPulledBatch` with an optional `replaces` and `proof`, the provider flag `monthAlignedWindows` and the pure `monthAlignPullWindows`, the `project_not_found` message), `pull-service.ts` (both providers registered, the month alignment, the forwarded `replaces`, a window's `proof` merged into `scope_proof`, a month-aligned provider's regular months moving the backfill cursor), `source-credentials.ts` (`BUSINESS_SHARED_TOKEN_SERVICES`, AppsFlyer and AdMob, with `sharedTokenSiblingTargets` as the rule's general name), `sources.ts` (the create and update rules), `source-actions.ts` (the connect checks, the "Dene" dispatch, the report-zone map in activation and `manual_overlap`), `source-views.ts` (AdMob's `providerApp`, the `digitalocean` block, the replaced invoice left out of the reminders), `ledger-write.ts` (`source_covers_entry` in `createBusinessEntry`), `month-close.ts` (the in-app check counts typed rows; the replaced invoices are dismissed), `returns.ts` (`businessSourceFeedsReturns`), and `decision-hook.ts` with `card-texts.ts` (no source created for a service that needs the owner's input; the two permission texts). The review fixes (`f0cff5d47d`) change `pull-schedule.ts` (the provider flag `readsFromHistoryStart`, the pure `clipPullWindowsToHistory` and `monthAlignPullWindows`' `historyFrom`) with `pull-service.ts`, `source-coverage.ts` (coverage from the earlier of the history start and the first row, a disconnected source covering what it holds), `ledger-write.ts` (a void's replacement checked too), `sources.ts` (new project names pause a working source; a replaced invoice set over manual rows answers `manual_overlap`), `source-actions.ts` (the DigitalOcean token's shape; a "Dene" of old names records no pass), `source-credentials.ts` (the last source to leave archives a picked Finance key), `month-close.ts` (`writer_kind`), `google-oauth-flow.ts` and `providers/google-oauth.ts` (three pending sign-ins a person, the source checked before the exchange, an odd token answer's field names), `providers/digitalocean.ts` (paging and the preview), and `decision-cards.ts` with `connection-asks.ts` (the company's one DigitalOcean source whatever its product). |
+| UI | Pages `ui/src/pages/departments/finance/`, components `ui/src/components/departments/finance/`, API client `ui/src/api/business-finance.ts`, query keys under `businessFinance` in `ui/src/lib/queryKeys.ts`, texts `ui/src/i18n/fork/{tr,en}/finance.json` (top-level key `finance`; the key is free, `mergeForkMessages` throws on duplicates). Phase 1b adds one text file per screen group under its own top-level key, picked up by the same `fork/*.json` glob: `finance-overview.json` (`financeOverview`: Genel bakış, the phone summary, Tüm şirketler), `finance-budget.json` (`financeBudget`: Bütçe, the request dialog, the money block), `finance-entries.json` (`financeEntries`: Kayıtlar, the entry dialog, the rate editor) and `finance-settings.json` (`financeSettings`: Ayarlar, Kurulum), each with the page rules in a pure model file next to the components (`overview-model.ts`, `budget-model.ts`, `entries-model.ts`, `settings-model.ts`). Phase 2 (round 10) adds three text files the same way, `finance-returns.json` (`financeReturns`: Getiri, the verdict pills and links on Bütçe, Bütçe isteği and Kayıtlar, campaign mapping), `finance-tabs.json` (`financeTabs`: the campaign and the marketing room's "Para" tabs) and `finance-history.json` (`financeHistory`: Bütçe's history, the stop card's money block, the phone's and Ayarlar's Getiri parts), with the model files `returns-model.ts`, `money-tabs-model.ts` and `history-model.ts`; the page `FinanceReturnsPage.tsx` and the components of §11.1 (round 11 adds the hook `useStopCardLinks.ts`, which finds open stop cards through their decision links; round 12 adds `CampaignBudgetPanel.tsx` with its rules in `campaign-budget-model.ts`, the campaign's own budget on its "Para" tab, and `CampaignRequestFigures.tsx`, the money block's campaign request variant). Phase 3 (round 14) adds three text files the same way, `finance-close.json` (`financeClose`: Ay kapanışı, its links and the entry dialog's correction mode), `finance-cash.json` (`financeCash`: Nakit) and `finance-long-term.json` (`financeLongTerm`: 60 günden sonrası), with the model files `close-model.ts`, `cash-model.ts` (plus the wording in `cash-text.ts`) and `long-term-model.ts`, the pages `FinanceMonthClosePage.tsx`, `FinanceCashPage.tsx` and `FinanceLongTermPage.tsx` and their components (§11.1). AppsFlyer (2026-11-30, §8.9.8) adds `finance-attribution.json` (`financeAttribution`), `AttributionTable.tsx` with `attribution-model.ts` and `AppsflyerKeyFlowParts.tsx`, with marked edits in `AddSourceDialog.tsx`, `SourceCard.tsx`, `source-text.ts`, `SourceKeyFlowPage.tsx`, `ui/src/api/business-finance.ts` and `ui/src/lib/queryKeys.ts`. §11 maps every screen. Owner request 2026-11-30 (§7.7): `finance-guides.json` (`financeGuides`) with the guide data `connection-guides.ts` and the disclosure `ConnectionGuide.tsx`, with marked edits in `AddSourceDialog.tsx`, `FinanceDecisionBlock.tsx`, `SetupSteps.tsx`, `settings-model.ts`, `finance-model.ts`, `FinanceSourcesPage.tsx`, `FinanceSetupPage.tsx` and the room's `room-info-model.ts` and `RoomConnectionsBlock.tsx`. AdMob and DigitalOcean (2026-12-01, `474c8a11c8` and `f0cff5d47d`, §11.1) add `finance-admob.json` (`financeAdmob`) and `finance-digitalocean.json` (`financeDigitalocean`) with the rules in `admob-digitalocean-model.ts`, the key flow's per-service texts `key-flow-profiles.ts` (Adapty, AppsFlyer, AdMob, DigitalOcean), `AdmobKeyFlowParts.tsx`, `DigitaloceanKeyFlowParts.tsx`, `DigitaloceanSourceParts.tsx`, `ManualOverlapParts.tsx` and `KeyFlowTestPass.tsx`, with marked edits in `SourceKeyFlowPage.tsx`, `FinanceSourcesPage.tsx`, `AddSourceDialog.tsx`, `SourceCard.tsx`, `source-text.ts`, `finance-errors.ts`, `connection-guides.ts`, `FinanceDecisionBlock.tsx`, `MonthCloseEntryBits.tsx`, `AppsflyerKeyFlowParts.tsx`, `CashPayoutDaysForm.tsx`, the room's `room-info-model.ts`, `ui/src/api/business-finance.ts` (`googleOauthInfo`, `startGoogleOauth`), `ui/src/lib/queryKeys.ts` (`googleOauth`) and the texts of `finance.json`, `finance-guides.json`, `finance-budget.json`, `finance-cash.json` and `finance-attribution.json`. |
+| Existing files touched (small edits, each marked `// Fork (finance):` and explained in the PR, rules/module-boundaries.mdc) | Upstream, built in phase 1a: `packages/db/src/schema/index.ts` (the export block), `packages/shared/src/index.ts` (the barrel export), `packages/shared/src/constants.ts` (the two issue origin kinds, §11.1), `packages/adapter-utils/src/command-redaction.ts` (§12.3), `server/src/app.ts` (four routers: the device router before `actorMiddleware`, three company routers after it), `server/src/index.ts` (worker registration), `server/src/services/delivery-work-notifications.ts` (queue name), `server/src/services/idle-sleep-safety.ts` (blocker), `server/src/services/companies.ts` (two notifies), `server/src/middleware/http-log-redaction.ts`, `server/src/middleware/http-log-policy.ts` and `server/src/middleware/logger.ts` (§12.3), `server/src/routes/secrets.ts` (catalog filter), `server/src/routes/openapi.ts` (§12.2), `ui/src/App.tsx`, `ui/src/lib/company-routes.ts`, `ui/src/lib/queryKeys.ts`, `ui/src/components/Sidebar.tsx`, `ui/src/components/CommandPalette.tsx`, `ui/src/pages/IssueDetail.tsx` (the origin badge) and `doc/idle-sleep-safety.md`; upstream tests with a finance block: `server/src/__tests__/openapi-routes.test.ts`, `http-log-policy.test.ts`, `http-log-redaction.test.ts`, `secrets-routes.test.ts` and `packages/adapter-utils/src/command-redaction.test.ts`. Fork files: `ui/src/components/departments/nav/fork-nav-model.ts`, `ForkSidebar.tsx`, `ForkCommandPages.tsx` and their tests (with `ForkShellParts.test.tsx`). Built in phase 1b (round 7): `server/src/services/departments/decision-outcome.ts` (the answer hook, one marked call after the design-approval step, §10.6), `ui/src/components/departments/DecisionCenterCard.tsx` (the money block between the card's rows and its buttons, §10.7) and a third issue origin kind, `business_finance_card`, in `packages/shared/src/constants.ts` (the host tasks of finance cards, §10.1). Round 9: `server/src/routes/issues.ts` (the import of `card-task-guard.ts` and three marked calls: the delete, the status change and the review approval that closes a task; decision A, §10.1). Built in phase 2 (round 10): `ui/src/pages/departments/RoadmapItemPage.tsx` (the campaign's `money` tab) and `ui/src/pages/departments/RoomPage.tsx` (the marketing room's `money` tab), both fork files with marked edits (§11.1); `server/src/routes/issue-tree-control.ts` (upstream: one marked import and one marked guard call, so a tree cancel holding an open finance card's host task is for owners only, §10.1); further marked edits in `ui/src/components/departments/DecisionCenterCard.tsx` (the owners' chip, §10.7), `ui/src/App.tsx` (the Getiri route), `ui/src/lib/queryKeys.ts` and the phase-2 functions of `ui/src/api/business-finance.ts` (§11.1). Round 11: `server/src/app.ts` (the four phase-2 routers), `server/src/routes/openapi.ts` (§12.2) and, for decision 6, fork-marked edits in `ui/src/components/departments/decisions/decision-list-model.ts`, `DecisionTodayRail.tsx`, `DecisionFilters.tsx`, `DecisionHistory.tsx` and `ui/src/pages/departments/DecisionCenter.tsx` (§10.7). Phase 3: marked edits in `ui/src/App.tsx` (the routes `finance/returns/long-term`, `finance/cash` and `finance/close/:month`, before `finance/*`), `ui/src/lib/queryKeys.ts` and the phase-3 functions of `ui/src/api/business-finance.ts` (round 14, §11.1); `server/src/app.ts` (the three phase-3 routers) and `server/src/routes/openapi.ts` (§12.2) in round 15. AppsFlyer (2026-11-30, §8.9): marked edits in `server/src/app.ts` (the attribution router), `server/src/routes/openapi.ts` (its entry and the AppsFlyer texts of the source and key routes), `packages/db/src/schema/index.ts` (the new table's export), and the finance blocks of `openapi-routes.test.ts` and `http-log-policy.test.ts`. AdMob and DigitalOcean (2026-12-01, §8.10, §8.11): marked edits in `server/src/app.ts` (the Google sign-in router), `server/src/routes/openapi.ts` (its three operations and the AdMob and DigitalOcean texts of the source, key-entry, entry and cash routes, §12.2), `server/src/middleware/http-log-policy.ts` (`/api/business-finance/...` private and secret-sensitive, §12.3), and the finance blocks of `openapi-routes.test.ts` and `http-log-policy.test.ts`; the review fixes add one marked line to `server/src/middleware/auth.ts` (the session-failure log line without the query string, §12.3). |
 
 ---
 
@@ -187,6 +195,14 @@ Every rule below is enforced in code and covered by a test (§12.5).
   compatible, so the image before it still runs on it: the two service CHECKs re-added with `appsflyer`,
   `provider_app_id` with its CHECK and partial unique index, and `business_attribution_days`. It names an existing
   table (`business_data_sources`), unlike 0389, because 0389 is applied and is never edited.
+- **Migration 0391 (AdMob and DigitalOcean, 2026-12-01, §8.10, §8.11):** `0391_bitter_hex.sql`, generated with
+  `pnpm db:generate` (snapshot `meta/0391_snapshot.json`; 0386's snapshot pruned). Additive and backward compatible like
+  0390, so the image before it still runs on it: it drops and re-adds `business_data_sources_service_check` and
+  `_service_mode_check` with `admob` and `digitalocean` under `server_pull`, re-adds `_provider_app_check` for AppsFlyer
+  and AdMob (each service with its own pattern), adds `provider_project_names text[]` with `_provider_projects_check`
+  and `replaces_recurring_key text` with `_replaces_recurring_check`, and creates the partial unique index
+  `business_data_sources_company_digitalocean_uq` (§2.3.8). The image before it never writes the new services and never
+  reads the new columns. Not deployed yet (no receipt).
 - **Receipts:** once production applies the migration, add it to `deployedForkMigrations` in
   `packages/db/src/fork-migration-receipts.test.ts`. From then on the file is immutable (rename and retag only).
 - **Hand edits:** none expected. If drizzle emits a foreign key before the key it references (the 0387 problem),
@@ -251,7 +267,7 @@ Every table has a `/** Fork (finance): … doc/business-finance.md §2.3 */` doc
 | `stop_card_suggestions_enabled` | `boolean` | no | `true` | Allow stop cards for losing campaigns (phase 2). |
 | `agent_reader_ids` | `jsonb` (`string[]`) | no | `'[]'` | Authorized agents (§5.1). Same-company agent ids, validated on write. |
 | `target_confirmed_at` | `timestamp tz` | yes | | When the owner saved the return target in Kurulum step 4. |
-| `cash_settings` | `jsonb` | no | `'{}'` | Phase 3 cash view: `{ storePayoutLagDays?: number (default 34), inAppAdsPayoutMonthsLater?: number (default 2), inAppAdsPayoutDay?: number (default 21) }`. As built (rounds 14 and 15): `PUT /settings` merges a partial `cashSettings` into the stored object, so a key the body leaves out keeps its stored value (decision 5, §6.2.2); the cash view fills each missing key with its default and treats a stored value the settings schema would refuse as missing (`resolveBusinessCashSettings`). |
+| `cash_settings` | `jsonb` | no | `'{}'` | Phase 3 cash view: `{ storePayoutLagDays?: number (default 34), inAppAdsPayoutMonthsLater?: number (default 1 since the owner's AdMob decision of 2026-12-01, §8.10.6; it was 2), inAppAdsPayoutDay?: number (default 21) }`. As built (rounds 14 and 15): `PUT /settings` merges a partial `cashSettings` into the stored object, so a key the body leaves out keeps its stored value (decision 5, §6.2.2); the cash view fills each missing key with its default and treats a stored value the settings schema would refuse as missing (`resolveBusinessCashSettings`). |
 | `cash_balance_cents` | `numeric(24,7)` | yes | | Phase 3: last bank balance the owner typed (USD). |
 | `cash_balance_day` | `date` | yes | | Phase 3: day of that balance. |
 | `cash_balance_entered_by_user_id` | `text` | yes | | Phase 3: who typed it. |
@@ -538,7 +554,7 @@ and there is no country column, so per-country returns stay empty (§13.3 item 1
 | `name` | `text` | no | | "Adapty · Örnek uygulama A". Stored cleaned and at most 80 characters, typed or default (§6.2.4, round 5). |
 | `mode` | `text` | no | | `server_pull`, `device_push`, `manual`, `internal`. |
 | `service` | `text` | no | | `BUSINESS_SOURCE_SERVICES` key; fixes `mode` (CHECK) and what the source may write. |
-| `project_id` | `uuid` FK `projects.id` set null | yes | | Product (Adapty and Apple sources are per app, plan §8.9 rule 4). |
+| `project_id` | `uuid` FK `projects.id` set null | yes | | Product (Adapty and Apple sources are per app, plan §8.9 rule 4). DigitalOcean (2026-12-01): optional; null = "Ortak", the company's shared cost (§8.11.2). |
 | `connection_status` | `text` | no | `'not_connected'` | Stored state: `not_connected`, `setting_up`, `connected`, `error`. "Gecikti" and "Süresi doluyor" are computed (§7.2). |
 | `status_code` | `text` | yes | | Last error or check code (`BUSINESS_SOURCE_ERROR_CODES`). |
 | `last_error` | `text` | yes | | Mapped message only; never a key, header or payload. |
@@ -546,7 +562,7 @@ and there is no country column, so per-country returns stay empty (§13.3 item 1
 | `secret_origin` | `text` | yes | | `created` (finance created it) or `selected` (picked from the vault). |
 | `last_test_ok_at` | `timestamp tz` | yes | | Last passing "Dene" since the key was saved (connect and disconnect clear it). Activation needs it together with `last_test_secret_version` (next row). |
 | `last_test_secret_version` | `integer` | yes | | The vault version (`company_secrets.latest_version`) of the designated secret that the last passing "Dene" read. Activation (`businessSourceTestHolds`) needs `last_test_ok_at` set and this version equal to the secret's latest version, so a key rotated on the vault page after its test needs a new "Dene" (409 `source_not_tested`, §7.3); before that rule it needs the designated secret itself to be active (409 `secret_missing` for a secret that was deleted, archived or disabled, round 5). The source card shows the comparison as `secret.testedVersionMatches` (§6.2.4). Cleared with `last_test_ok_at` by connect and disconnect. Added on 2026-11-29: comparing the secret's rotation time with the test time would have mixed the vault's clock with the application's. |
-| `expires_at` | `timestamp tz` | yes | | Credential expiry (typed for Adapty; reported by the device for the Apple client secret). |
+| `expires_at` | `timestamp tz` | yes | | Credential expiry (typed for Adapty; reported by the device for the Apple client secret). Since 2026-12-01 a DigitalOcean key needs it at connect (§8.11.2). |
 | `late_after_hours` | `integer` | no | `36` | Hours without new data before "Gecikti". CHECK `between 1 and 744`. |
 | `pull_local_time` | `text` | no | `'07:00'` | Server pull: daily local time in the finance time zone. CHECK `~ '^(0[4-9]\|10):[0-5][0-9]$'` (04:00–10:59, which never hits a DST gap). |
 | `next_pull_at` | `timestamp tz` | yes | | Server pull deadline; null = nothing scheduled. |
@@ -564,8 +580,10 @@ and there is no country column, so per-country returns stay empty (§13.3 item 1
 | `environment_id` | `uuid` FK `environments.id` set null | yes | | Device push: the environment the agent is pinned to. |
 | `device_id` | `uuid` FK `ai_account_hosts.id` set null | yes | | Device push: the device (display and the Apple guard, §7.4). |
 | `expected_account_count` | `integer` | no | `1` | Device check: number of provider accounts the key may see. CHECK `between 1 and 20`. |
-| `scope_proof` | `jsonb` | yes | | Last accepted device check, normalized, no provider ids (§9.5). |
-| `provider_app_id` | `text` | yes | | AppsFlyer (migration 0390, §8.9.2): the app id the owner typed (`id` + digits, at most 32 characters); set on create, never changed; null for every other service. |
+| `scope_proof` | `jsonb` | yes | | Last accepted device check, normalized, no provider ids (§9.5). A server pull's last passing "Dene" keeps its normalized result here the same way (names, a currency, months and flags; never a key or an amount): AppsFlyer `appsflyer_app` (§8.9.2), AdMob `admob_app` (§8.10.3), DigitalOcean `digitalocean_projects` (§8.11.3), which each DigitalOcean pull also updates (§8.11.4). |
+| `provider_app_id` | `text` | yes | | AppsFlyer (migration 0390, §8.9.2): the app id the owner typed (`id` + digits, at most 32 characters); since migration 0391 also AdMob's (`ca-app-pub-<digits>~<digits>`, §8.10.2); set on create, never changed; null for every other service. |
+| `provider_project_names` | `text[]` | yes | | DigitalOcean (migration 0391, §8.11.2): the DigitalOcean project names the source books (1–10, each as DigitalOcean spells it); set on create, changed with `PATCH`; null for every other service. |
+| `replaces_recurring_key` | `text` | yes | | DigitalOcean (migration 0391, §8.11.5): the manual recurring invoice the source replaces (a `servers:` recurring key, default `servers:digitalocean`; null = none). |
 | `provider_currency` | `text` | yes | | Locked by the first batch (§6.6.7). |
 | `provider_time_zone` | `text` | yes | | Locked by the first batch (Apple account time zone). |
 | `connected_at` | `timestamp tz` | yes | | Last move to `connected`. |
@@ -575,15 +593,18 @@ and there is no country column, so per-country returns stay empty (§13.3 item 1
 | `created_at`, `updated_at` | `timestamp tz` | no | `now()` | |
 
 Checks: `_mode_check`, `_service_check`, `_connection_status_check`, `_secret_origin_check`,
-`_service_mode_check` (`(service in ('adapty','meta_ads','google_ads','tiktok_ads','appsflyer') and mode = 'server_pull') or (service in ('apple_ads','app_store_payouts') and mode = 'device_push') or (service in ('manual_expenses','manual_income') and mode = 'manual') or (service = 'paperclip_costs' and mode = 'internal')`; `appsflyer` since migration 0390),
-`_provider_app_check` (0390: `(service = 'appsflyer') = (provider_app_id is not null) and (provider_app_id is null or (provider_app_id ~ '^id[0-9]+$' and char_length(provider_app_id) <= 32))`),
+`_service_mode_check` (`(service in ('adapty','meta_ads','google_ads','tiktok_ads','appsflyer','admob','digitalocean') and mode = 'server_pull') or (service in ('apple_ads','app_store_payouts') and mode = 'device_push') or (service in ('manual_expenses','manual_income') and mode = 'manual') or (service = 'paperclip_costs' and mode = 'internal')`; `appsflyer` since migration 0390, `admob` and `digitalocean` since 0391, which also adds both to `_service_check`),
+`_provider_app_check` (0390: `(service = 'appsflyer') = (provider_app_id is not null) and (provider_app_id is null or (provider_app_id ~ '^id[0-9]+$' and char_length(provider_app_id) <= 32))`; 0391: `(service in ('appsflyer','admob')) = (provider_app_id is not null) and (provider_app_id is null or (service = 'appsflyer' and provider_app_id ~ '^id[0-9]+$' and char_length(provider_app_id) <= 32) or (service = 'admob' and provider_app_id ~ '^ca-app-pub-[0-9]{1,20}~[0-9]{1,20}$'))`),
+`_provider_projects_check` (0391: `(service = 'digitalocean') = (provider_project_names is not null) and (provider_project_names is null or (cardinality(provider_project_names) between 1 and 10 and array_position(provider_project_names, null) is null and not ('' = any(provider_project_names)) and char_length(array_to_string(provider_project_names, '')) <= 1750))`),
+`_replaces_recurring_check` (0391: `replaces_recurring_key is null or (mode = 'server_pull' and replaces_recurring_key ~ '^[a-z_]+:[a-z0-9-]{1,80}$')`; the `servers:` prefix and the DigitalOcean-only rule are the application's, §6.2.4),
 `_secret_mode_check` (`secret_id is null or mode = 'server_pull'`), `_device_mode_check`
 (`(device_agent_id is null and environment_id is null and device_id is null) or mode = 'device_push'`),
 `_late_after_check`, `_pull_time_check`, `_expected_accounts_check`.
 
 Indexes: unique `business_data_sources_company_key_uq (company_id, key)`;
 unique `business_data_sources_company_service_project_uq (company_id, service, project_id) where archived_at is null and project_id is not null`;
-unique `business_data_sources_company_app_uq (company_id, provider_app_id) where archived_at is null and provider_app_id is not null` (0390);
+unique `business_data_sources_company_app_uq (company_id, provider_app_id) where archived_at is null and provider_app_id is not null` (0390; AppsFlyer and, since 0391, AdMob apps);
+unique `business_data_sources_company_digitalocean_uq (company_id) where service = 'digitalocean' and archived_at is null` (0391: one live DigitalOcean source per company);
 `business_data_sources_next_pull_idx (next_pull_at) where mode = 'server_pull' and next_pull_at is not null`;
 `business_data_sources_company_mode_idx (company_id, mode)`.
 
@@ -898,7 +919,18 @@ that carries tap installs passes the batch writer's row check (§6.6.3), while a
 `POST /sources` accepts; the others answer 422 `service_not_available`. AppsFlyer (§8.9) adds the service
 `appsflyer: { mode: "server_pull", phase: "3", perProduct: true, tr: "AppsFlyer" }`, the error code `app_not_found`
 (permanent), `BUSINESS_SOURCE_PROVIDES.appsflyer` (no ledger category, no measure, `attribution: true`) and
-`businessSourceCarriesMoney` (a service whose batches carry ledger rows or a store report; §8.9.6).
+`businessSourceCarriesMoney` (a service whose batches carry ledger rows or a store report; §8.9.6). AdMob and
+DigitalOcean (2026-12-01, §8.10, §8.11) add the services `admob: { mode: "server_pull", phase: "3", perProduct: true,
+tr: "AdMob" }` and `digitalocean: { mode: "server_pull", phase: "3", perProduct: false, tr: "DigitalOcean" }`, both
+creatable (`BUSINESS_CREATABLE_SOURCE_SERVICES` is now `adapty`, `apple_ads`, `appsflyer`, `admob`, `digitalocean`);
+`BUSINESS_SOURCE_PROVIDES.admob` (`ledger: ["in_app_ads"]`) and `.digitalocean` (`ledger: ["servers"]`), with no
+measure, campaign, cohort or store report, so both carry money; the error code `project_not_found` (permanent, given by
+DigitalOcean's "Dene" only); `BUSINESS_SOURCE_REPORT_TIME_ZONES = { appsflyer: "UTC", admob: "America/Los_Angeles",
+digitalocean: "UTC" }` with `businessSourceReportTimeZone(service)` (null = the finance time zone), which activation
+reads for its history range instead of AppsFlyer's special case (the pull reads each provider's own `reportTimeZone`);
+and `businessSourceFeedsReturns(service)`: true for campaigns, cohorts, a store report or a subscription or marketing
+ledger category (Adapty, Apple Ads, the store payout report), which Getiri's source list reads instead of
+`businessSourceCarriesMoney`, so in-app ad income and server cost stay off it (§8.10.6).
 
 #### 2.4.5 Measures and returns
 
@@ -1236,7 +1268,10 @@ is never created automatically ("kayıt kendiliğinden açılmaz"). Output per r
 `{ recurringKey, vendor, category, lastEnteredDay, lastUsdCents }`. As built in phase 3: the dismissal is Ay
 kapanışı's "Girildi say" (`POST /month-closes/:month/reminders/:key/dismiss`, §6.5); the manual source cards read the
 month's `dismissed_reminders` (`source-views.ts`), so a dismissed invoice also leaves Kaynaklar's card, Genel bakış's
-freshness line and its `missing_invoice` attention item.
+freshness line and its `missing_invoice` attention item. Since 2026-12-01 the cards also leave out the `servers:` key a
+DigitalOcean source replaces, for a month whose 1st the source covers (`loadBusinessCoveredRecurringKeys` in
+`source-coverage.ts`, §8.11.5), so that invoice stops reminding in the same three places; the pure function is
+unchanged (the key joins `dismissedKeys`).
 
 #### 4.1.4 Attention items ("Dikkat isteyenler")
 
@@ -1706,7 +1741,7 @@ DK = device key, SA = the setup agent's run. "R" read, "W" write, "D" draft only
 | `GET/PUT /settings`, `POST /enable`, `POST /disable` | W | — | — | — | — | — | — |
 | `GET /areas` | R | R | R | — | — | — | — |
 | `POST /areas`, `PATCH /areas/:id`, `POST /areas/:id/archive`, `DELETE /areas/:id`, `POST /areas/apply-template` | W | — | — | — | — | — | — |
-| `GET /sources`, `POST /sources`, `PATCH /sources/:id`, `GET /sources/:id/secret-options`, `POST /sources/:id/{connect,test,activate,pull-now,disconnect,resend}`, `GET /sources/:id/{device-candidates,setup}`, `POST /sources/:id/device-setup` | W | — | — | — | — | — | — |
+| `GET /sources`, `POST /sources`, `PATCH /sources/:id`, `GET /sources/:id/secret-options`, `POST /sources/:id/{connect,test,activate,pull-now,disconnect,resend}`, `GET /sources/:id/{device-candidates,setup}`, `POST /sources/:id/device-setup`, and since 2026-12-01 `GET /sources/:id/oauth/google`, `POST /sources/:id/oauth/google/start` (§8.10.2) | W | — | — | — | — | — | — |
 | `POST /device-setups/:id/{provider-done,recheck,cancel}` | W | — | — | — | — | — | — |
 | `POST /device-setups/:id/report` | — | — | — | — | — | — | W (bound run only) |
 | `POST /device/check` | — | — | — | — | — | W (pending or active key) | — |
@@ -1728,6 +1763,7 @@ DK = device key, SA = the setup agent's run. "R" read, "W" write, "D" draft only
 | `PUT /roadmap-items/:id/money-settings` (phase 2) | W | W | — | — | — | — | — |
 | `GET /month-closes/:month`, `POST /month-closes/:month/{close,reopen}`, `POST /month-closes/:month/reminders/:key/dismiss`, `GET /cash`, `PUT /cash/balance` (phase 3) | W | — | — | — | — | — | — |
 | `GET /api/me/business-finance/summary` | R (owned companies) | — | — | R (empty list) | — | — | — |
+| `GET /api/business-finance/oauth/google/callback` (2026-12-01, §8.10.2) | W (the owner who started the sign-in, still an owner) | — (a redirect with `owner_required`) | — | — (a redirect with `owner_required`) | — | — | — |
 
 Notes:
 
@@ -1875,7 +1911,7 @@ Common codes (`BUSINESS_FINANCE_ERROR_CODES` in shared, with the status each one
 | 401 | `agent_run_required`; device: `device_signature_missing`, `device_key_unknown`, `device_key_revoked`, `device_timestamp_skew`, `device_signature_invalid`, `device_nonce_reused` |
 | 403 | `business_finance_owner_required`, `business_finance_forbidden`, `business_finance_agent_forbidden`, `setup_agent_required`, `device_key_pending`, `device_key_wrong_company`, `device_sole_credential`, `source_scope` |
 | 404 | `not_found` |
-| 409 | `business_finance_disabled`, `source_exists`, `source_wrong_mode`, `source_not_tested`, `source_not_connected`, `secret_missing`, `source_pull_running`, `source_not_accepting`, `business_finance_secret_shared`, `device_setup_open`, `device_setup_closed`, `device_setup_wrong_state`, `device_keys_already_reported`, `device_key_in_use`, `device_provider_key_in_use`, `device_recheck_open`, `area_key_taken`, `area_channel_product_taken` (round 8), `area_archived`, `area_has_open_request`, `area_in_use`, `budget_request_open`, `overrun_card_exists`, `overrun_cards_off`, `no_overrun`, `stop_card_exists`, `stop_cards_off`, `stop_card_too_soon`, `not_losing`, `connection_request_open`, `source_already_connected`, `entry_already_voided`, `month_closed`, `month_not_ready`, `previous_month_open`, `next_month_closed`, `currency_changed`, `timezone_changed`, `cash_balance_missing`, `source_app_taken` (AppsFlyer, 2026-11-30, §8.9.2) |
+| 409 | `business_finance_disabled`, `source_exists`, `source_wrong_mode`, `source_not_tested`, `source_not_connected`, `secret_missing`, `source_pull_running`, `source_not_accepting`, `business_finance_secret_shared`, `device_setup_open`, `device_setup_closed`, `device_setup_wrong_state`, `device_keys_already_reported`, `device_key_in_use`, `device_provider_key_in_use`, `device_recheck_open`, `area_key_taken`, `area_channel_product_taken` (round 8), `area_archived`, `area_has_open_request`, `area_in_use`, `budget_request_open`, `overrun_card_exists`, `overrun_cards_off`, `no_overrun`, `stop_card_exists`, `stop_cards_off`, `stop_card_too_soon`, `not_losing`, `connection_request_open`, `source_already_connected`, `entry_already_voided`, `month_closed`, `month_not_ready`, `previous_month_open`, `next_month_closed`, `currency_changed`, `timezone_changed`, `cash_balance_missing`, `source_app_taken` (AppsFlyer, 2026-11-30, §8.9.2), `oauth_public_url_missing`, `source_covers_entry`, `manual_overlap` (AdMob and DigitalOcean, 2026-12-01, §8.10, §8.11) |
 | 413 | `device_body_too_large` |
 | 415 | not JSON (device ingest) |
 | 422 | `link_not_in_company`, `invalid_time_zone`, `reporting_currency_fixed`, `thresholds_invalid`, `agent_not_in_company`, `agent_not_pinned`, `agent_inactive`, `environment_not_allowed`, `apple_device_in_use`, `secret_not_selectable`, `service_not_available`, `source_name_invalid` (round 6), `vendor_required`, `category_not_manual`, `area_required`, `area_not_allowed`, `area_channel_mismatch`, `area_product_required` (phase 2), `campaign_not_in_area`, `attribution_key_invalid` (round 13), `budget_month_past`, `reason_has_numbers`, `fx_rate_missing`, `fx_recompute_too_large`, `ingest_rows_invalid`, `device_report_invalid`, `decision_card_invalid`, `month_not_past` |
@@ -1946,6 +1982,24 @@ Phase 3 adds (round 14, 2026-11-29; round 15 for decision 6):
   the company, or a viewer's write) and the JSON parser's 400 "Invalid JSON body" for a body that is not JSON.
 - A batch's store report for a closed month refuses the batch with 422 `fx_rate_missing` when the report's currency
   has no rate on or before the month's last day (decision 4, §6.6.6 step 9).
+
+AdMob and DigitalOcean add (2026-12-01, §8.10, §8.11):
+
+- 409 `oauth_public_url_missing` (`POST /sources/:id/oauth/google/start` on a server without an https public address;
+  `GET /sources/:id/oauth/google` names the same code in its 200 body), 409 `source_covers_entry` (`POST /entries`, and
+  a void's replacement that is new money, for money a connected AdMob or DigitalOcean source covers on that day,
+  `details: { sourceId, service, from }`, §6.3.2) and 409 `manual_overlap` (activation over manual rows of the money the
+  source will own, and `PATCH /sources/:id` setting a replaced invoice over manual rows of it, `details`
+  `BusinessManualOverlapDetails`, §6.2.4, §6.2.5).
+- 400 `invalid_body` from `connect` with `details.field`: `"expiresAt"` (a DigitalOcean key without its expiry) or
+  `"credentials"` with `reason: "admob_credentials"` (an AdMob value that is not Finance's credentials JSON) or
+  `reason: "digitalocean_token"` (a DigitalOcean token that is not one printable word of 20 to 500 characters; the value
+  is never echoed), and from `createBusinessSource` for a caller without the route's schema (`appId`, `projectNames`,
+  `replacesRecurringKey`, `projectId`); the routes' strict schemas answer their zod 400 first.
+- The source error code `project_not_found` (permanent; DigitalOcean's "Dene" only, §8.11.3) is, like `binding_missing`,
+  not in this table.
+- Google's callback answers no code: every outcome is a 303 to the source's key page with `?google=<result>`
+  (`BUSINESS_GOOGLE_OAUTH_RESULTS`, §8.10.2).
 
 ### 6.2 Phase 1a: module, sources and connections
 
@@ -2064,8 +2118,8 @@ Decided in the build, 2026-11-28:
 | Route | Body / query | Response | Errors | Activity |
 |---|---|---|---|---|
 | `GET /sources?month=` | | `{ month, asOfDay, financeTimeZone, sources: BusinessSourceView[] }` | | — |
-| `POST /sources` | `businessSourceCreateSchema`: `{ service: "adapty" \| "apple_ads" \| "appsflyer" (phase 3 adds the others), projectId: Uuid, name?: string(1..80), appId?: string }`; `appId` (`^id[0-9]+$`, at most 32 characters) is required for `appsflyer` and refused for every other service (a 400 from the schema; §8.9.2) | 201 `BusinessSourceView`; key from service and product name, the name cleaned (below) | 422 `source_name_invalid` (details `{ field: "name" }`; round 6, before: a 400 without `code`) for a typed name that cleans to empty, before any row is read; 409 `source_exists` (one per service and product), 409 `source_app_taken` (`{ field: "appId" }`: another live source of the company reads that AppsFlyer app), 422 `service_not_available`, 404 unknown product, 422 `link_not_in_company` | `business_finance.source_created` `{ sourceId, service, projectId }` |
-| `PATCH /sources/:sourceId` | `businessSourceUpdateSchema`: `{ name?, pullLocalTime? ("HH:MM", 04:00–10:59), lateAfterHours?, expectedAccountCount?, fieldMapping? (Adapty only, §8.8.3), expiresAt?: ISO \| null, resetProviderLocks?: true }` | `BusinessSourceView` | 422 `source_name_invalid` for a `name` that cleans to empty (as above), 409 `source_wrong_mode` (field rules below), 404 for an archived source | `business_finance.source_updated` `{ sourceId, changed }` |
+| `POST /sources` | `businessSourceCreateSchema`: `{ service: "adapty" \| "apple_ads" \| "appsflyer" \| "admob" \| "digitalocean" (phase 3 adds the others), projectId?: Uuid, name?: string(1..80), appId?: string, projectNames?: string[], replacesRecurringKey?: string \| null }`; `projectId` is required for every service but `digitalocean` (2026-12-01: optional, none = "Ortak"); `appId` is required for `appsflyer` (`^id[0-9]+$`, at most 32 characters; §8.9.2) and `admob` (`^ca-app-pub-[0-9]{1,20}~[0-9]{1,20}$`, at most 52; §8.10.2) and refused for every other service; `projectNames` (1–10 DigitalOcean project names, each 1–175 characters after NFC and trimming, on one line, duplicates dropped) is required for `digitalocean` and refused for the others; `replacesRecurringKey` (a `servers:` recurring key or null, default `servers:digitalocean`) is DigitalOcean's only (§8.11.2); each refusal a 400 from the schema | 201 `BusinessSourceView`; key from service and product name, the name cleaned (below) | 422 `source_name_invalid` (details `{ field: "name" }`; round 6, before: a 400 without `code`) for a typed name that cleans to empty, before any row is read; 409 `source_exists` (one per service and product; a DigitalOcean source one per company, also from the partial unique index), 409 `source_app_taken` (`{ field: "appId" }`: another live source of the company reads that AppsFlyer or AdMob app), 422 `service_not_available`, 404 unknown product, 422 `link_not_in_company` | `business_finance.source_created` `{ sourceId, service, projectId }` (`projectId` null for a DigitalOcean source without a product) |
+| `PATCH /sources/:sourceId` | `businessSourceUpdateSchema`: `{ name?, pullLocalTime? ("HH:MM", 04:00–10:59), lateAfterHours?, expectedAccountCount?, fieldMapping? (Adapty only, §8.8.3), expiresAt?: ISO \| null, resetProviderLocks?: true, projectNames?: string[], replacesRecurringKey?: string \| null }` (the last two DigitalOcean only, 2026-12-01) | `BusinessSourceView` | 422 `source_name_invalid` for a `name` that cleans to empty (as above), 409 `source_wrong_mode` (field rules below), 409 `manual_overlap` (a replaced invoice set over manual rows of it on a DigitalOcean source that owns its history, below), 404 for an archived source | `business_finance.source_updated` `{ sourceId, changed }` |
 
 `BusinessSourceView`:
 
@@ -2088,7 +2142,11 @@ Decided in the build, 2026-11-28:
   providerLocks: { currency: string | null; timeZone: string | null; timeZoneDiffersFromFinance: boolean };
   monthTotals: { entryCount: number; usdCents: Cents } | null;                                 // manual and internal sources
   reminders: Array<{ recurringKey: string; vendor: string; category: string; lastEnteredDay: Day }>;   // manual_expenses only
-  openSetupId: Uuid | null; openConnectionRequest: { interactionId: Uuid } | null }
+  openSetupId: Uuid | null; openConnectionRequest: { interactionId: Uuid } | null;
+  providerApp: { appId: string; appName: string | null; currency: string | null } | null;   // AppsFlyer, AdMob (§8.9.2, §8.10.2)
+  digitalocean: { projectNames: string[]; replacesRecurringKey: string | null; estimateAvailable: boolean | null;
+                  invoicedMonth: Month | null; currentMonth: { month: Month; usdCents: Cents | null };
+                  previousMonth: { month: Month; usdCents: Cents | null } } | null }        // DigitalOcean only (§8.11.2)
 ```
 
 Decided in the build, 2026-11-28:
@@ -2106,11 +2164,24 @@ Decided in the build, 2026-11-28:
   answers 422 `source_name_invalid` with `details.field: "name"` before any row is read (round 6, decision 8: before, a
   400 without a code; "Kaynak ekle" shows the code's text under the name field, §11.1). A typed name that is empty,
   blank or over 80 characters is still refused by the strict schema with a 400 without a code. Existing rows are not
-  rewritten. The device tasks no longer carry the name in any case (§7.4.2).
+  rewritten. The device tasks no longer carry the name in any case (§7.4.2). A DigitalOcean source without a product
+  (2026-12-01) takes the key `digitalocean` (`-2`, … after archived ones) and the service label alone as its default
+  name, "DigitalOcean".
 - **PATCH field rules** (409 `source_wrong_mode` with `{ field, mode }`): `pullLocalTime` and `expiresAt` only for
   server-pull sources (the device reports the Apple expiry); `fieldMapping` only for Adapty; `expectedAccountCount`
   only for device sources; `lateAfterHours` and `resetProviderLocks` only for server-pull and device sources; `name` for
   any source. A request that changes nothing writes nothing; a lock reset is listed as `providerLocks` in `changed`.
+  Since 2026-12-01 `projectNames` and `replacesRecurringKey` only for DigitalOcean sources (`changed` lists
+  `projectNames` and `replacesRecurringKey`, never the names or the key). New names, compared after cleaning, clear the
+  stored passing "Dene" (`last_test_ok_at`, `last_test_secret_version`), because other names change money already
+  booked; since the review fixes (`f0cff5d47d`) a working source (stored `connected` or `error`) also pauses like a new
+  key does (stored `setting_up`, no deadline, the lease and the failure state cleared, the pull queue notified first)
+  until "Dene" and activation, and `resend_from` moves back to `backfill_from`, so after activation its whole history
+  is read again with the new names. A replaced invoice (not null) set on a source that already owns its history
+  (`backfill_from` set, and stored other than `not_connected` or holding data) answers 409 `manual_overlap` with the
+  manual rows of that invoice on or after `backfill_from`, as activation does, and changes nothing. A list or key the
+  service refuses answers 400 `invalid_body` with its `field` (the strict schema's zod 400 comes first). An AdMob or
+  AppsFlyer app id is never changed (no such field).
 - **`secret`** is read through the source's system binding (`system` / `business-finance-source:<id>`, path
   `business_finance.api_key`; `source-views.ts` imports both constants from `source-credentials.ts`, so they are defined
   once). Only the secret's status, version and rotation time are selected, never a value or version material;
@@ -2133,7 +2204,16 @@ Decided in the build, 2026-11-28:
   in Kayıtlar). Day boundaries are computed with `Intl` and passed to the database as instants (`width_bucket`), so
   Postgres never needs the zone name.
 - **`reminders`** use expense-direction manual entries only, look back at most 400 days before the month, and leave out
-  keys dismissed in `business_month_closes`.
+  keys dismissed in `business_month_closes` and, since 2026-12-01, the `servers:` key a DigitalOcean source replaces
+  for a month whose 1st it covers (§4.1.3, §8.11.5).
+- **`providerApp`** (AppsFlyer since 2026-11-30, AdMob since 2026-12-01): the typed app id, and the app's name and
+  currency as the last passing "Dene" stored them in `scope_proof` (kind `appsflyer_app` or `admob_app`); the currency
+  falls back to the one the first batch locked. Null for every other service (§8.9.2, §8.10.2).
+- **`digitalocean`** (2026-12-01, §8.11.2): a DigitalOcean source only, null for every other: its `projectNames` and
+  `replacesRecurringKey`; `invoicedMonth` and `estimateAvailable` from `scope_proof` (kind `digitalocean_projects`,
+  written by "Dene" and merged by each pull; null before either); `currentMonth` and `previousMonth` are this and last
+  UTC month with the sum of the source's own non-voided rows of each (dated the 1st; `usdCents` null while there is
+  none). The previous month's row is an estimate until its invoice is read.
 - **`device`:** while a setup is open, the agent and device fall back to the open setup's. The key shown is the active
   key, else the newest pending key. `openSetupId` follows the setup expiry rule (`openDeviceSetupWhere`, round 5): an
   `active` setup is open even past `expires_at`, any other open state past it is not (§7.4.5). `lastCheck` (round 5,
@@ -2170,25 +2250,29 @@ Code: `server/src/routes/business-finance-key-entry.ts` (router factory `busines
 `/api` right after `businessFinanceRoutes`, after `actorMiddleware`; one router, so one "Dene" limiter per process),
 services `source-actions.ts` (the actions) and `source-credentials.ts` (the vault side). Every route is owner-only
 (agents 403 `business_finance_agent_forbidden`, other people 403 `business_finance_owner_required`, both before the body
-is read) and works while the module is off, like the other owner routes.
+is read) and works while the module is off, like the other owner routes. Since 2026-12-01 AdMob's Google sign-in has
+its own router, `business-finance-oauth.ts`, owner-only the same way (below and §8.10.2).
 
 | Route | Body | Response | Errors | Activity |
 |---|---|---|---|---|
 | `GET /sources/:sourceId/secret-options` | | `{ options: Array<{ secretId, name, key, latestVersion, lastRotatedAt, createdAt, designatedForFinance: boolean, usedByAgents: number, usedElsewhere: number, selectable: boolean, reason: null \| "bound_to_agent" \| "in_use" }> }`: the company's **active** company-scope secrets; selectable ones first, then Finance-designated, then by name. `usedByAgents` counts agent bindings and `usedElsewhere` every other binding; this source's own binding counts for neither | 409 `source_wrong_mode` | — |
-| `POST /sources/:sourceId/connect` | `businessSourceConnectSchema`, exactly one of `{ credentials: { value: string } , expiresAt?: string \| null }` (value trimmed, 1–20,000 characters) or `{ secretId: Uuid, expiresAt?: string \| null }`; a missing `expiresAt` stores no expiry | `BusinessSourceView` (status `setting_up`) | 409 `source_wrong_mode`, 409 `business_finance_secret_shared`, 422 `secret_not_selectable`, 404 `not_found` (unknown or another company's secret) | `business_finance.source_key_saved` `{ sourceId, mode: "created" \| "rotated" \| "selected", secretVersion }` |
-| `POST /sources/:sourceId/test` | `{}` | 200 `{ ok: true; day: Day; customersPaidCents; proceedsCents; netCents }` or 200 `{ ok: false; code: SourceErrorCode; message: string }`; an AppsFlyer source answers `{ ok: true; kind: "attribution"; day; appId; appName; currency; installs; clicks; impressions; costCents }` or a failure with `seen: { part, names }` (only the names an odd answer carried, §8.9.3) | 409 `source_wrong_mode` (not an Adapty or AppsFlyer server-pull source), 409 when no key is saved (`secret_missing`), 429 with `Retry-After` (seconds) and **no `code`** after 5 tests per minute per source, 1 for an AppsFlyer source (in-memory, per process; the 409 checks come first and do not count) | `business_finance.source_tested` `{ sourceId, ok, code }` (`code` null on a pass) |
-| `POST /sources/:sourceId/activate` | `{ backfill: "month" \| "6m" \| "12m" }` | `BusinessSourceView` (`connected`) | 409 `source_wrong_mode`; 409 `secret_missing` (round 5, checked first: the designated secret was deleted, `details.reason: "missing"`, or archived or disabled on the vault page after its test, `"inactive"`); 409 `business_finance_secret_shared` (round 6: the key is bound anywhere but this source) and 409 `binding_missing` (round 6: the source's own binding is gone; a source error code, §6.1), both read from the vault's binding rows, never the value; 409 `source_not_tested` (no passing test of the key's current vault version: none since the key was saved, or the key was rotated on the vault page after its test; below) | `business_finance.source_activated` `{ sourceId, backfillFrom }` |
+| `POST /sources/:sourceId/connect` | `businessSourceConnectSchema`, exactly one of `{ credentials: { value: string } , expiresAt?: string \| null }` (value trimmed, 1–20,000 characters) or `{ secretId: Uuid, expiresAt?: string \| null }`; a missing `expiresAt` stores no expiry (a DigitalOcean key must carry it, 2026-12-01) | `BusinessSourceView` (status `setting_up`) | 409 `source_wrong_mode`, 409 `business_finance_secret_shared`, 422 `secret_not_selectable`, 404 `not_found` (unknown or another company's secret); since 2026-12-01 400 `invalid_body` before anything is written: a DigitalOcean key without `expiresAt` (`details.field: "expiresAt"`), an AdMob value that is not `{"v":1,"clientId","clientSecret","refreshToken"}` (`details: { field: "credentials", reason: "admob_credentials" }`, never echoed; §8.10.2, §8.11.2); since `f0cff5d47d` a typed DigitalOcean token that is not one printable word of 20 to 500 characters (no space, line break or brace; `details: { field: "credentials", reason: "digitalocean_token" }`) | `business_finance.source_key_saved` `{ sourceId, mode: "created" \| "rotated" \| "selected", secretVersion }` |
+| `POST /sources/:sourceId/test` | `{}` | 200 `{ ok: true; day: Day; customersPaidCents; proceedsCents; netCents }` or 200 `{ ok: false; code: SourceErrorCode; message: string }`; an AppsFlyer source answers `{ ok: true; kind: "attribution"; day; appId; appName; currency; installs; clicks; impressions; costCents }` or a failure with `seen: { part, names }` (only the names an odd answer carried, §8.9.3); since 2026-12-01 an AdMob source answers `{ ok: true; kind: "admob"; day; appId; appName; currency; earningsCents; daysWithData; timeZone }` (§8.10.3) and a DigitalOcean source `{ ok: true; kind: "digitalocean"; projects: Array<{ name; seen }>; namesSeen; unassignedItems; invoice: { month; cents } \| null; estimate: { month; cents } \| null; previewReadable }` or `{ ok: false; code: "project_not_found"; message; seen: { part: "projects"; names } }` (project names only, §8.11.3) | 409 `source_wrong_mode` (not an Adapty, AppsFlyer, AdMob or DigitalOcean server-pull source), 409 when no key is saved (`secret_missing`), 429 with `Retry-After` (seconds) and **no `code`** after 5 tests per minute per source (AdMob and DigitalOcean too), 1 for an AppsFlyer source (in-memory, per process; the 409 checks come first and do not count) | `business_finance.source_tested` `{ sourceId, ok, code }` (`code` null on a pass) |
+| `POST /sources/:sourceId/activate` | `{ backfill: "month" \| "6m" \| "12m" }` | `BusinessSourceView` (`connected`) | 409 `source_wrong_mode`; 409 `secret_missing` (round 5, checked first: the designated secret was deleted, `details.reason: "missing"`, or archived or disabled on the vault page after its test, `"inactive"`); 409 `business_finance_secret_shared` (round 6: the key is bound anywhere but this source) and 409 `binding_missing` (round 6: the source's own binding is gone; a source error code, §6.1), both read from the vault's binding rows, never the value; 409 `source_not_tested` (no passing test of the key's current vault version: none since the key was saved, or the key was rotated on the vault page after its test; below); since 2026-12-01 409 `manual_overlap` after all of these (manual rows of the money an AdMob or DigitalOcean source will own from `backfillFrom`, `details` `BusinessManualOverlapDetails`; nothing is written; §8.10.5, §8.11.5) | `business_finance.source_activated` `{ sourceId, backfillFrom }` |
 | `POST /sources/:sourceId/pull-now` | `{}` | `BusinessSourceView` | 409 `source_wrong_mode`, 409 `source_not_connected` (stored state other than `connected`; a source in error is retried with "Dene"), 409 `source_pull_running` (lease held and not expired) | `business_finance.source_pull_requested` `{ sourceId }` |
 | `POST /sources/:sourceId/disconnect` | `businessSourceDisconnectSchema` `{ reason?: "leak_suspected" }` (device sources, §7.5; ignored for a server pull) | `BusinessSourceView` (`not_connected`) | 409 `source_wrong_mode` (manual, internal) | `business_finance.source_disconnected` `{ sourceId, secretArchived, keysRevoked, setupCancelled }` |
 | `POST /sources/:sourceId/resend` ("Şu günden yeniden çek", phase 1a since 2026-11-28) | `businessSourceResendSchema` `{ from: Day }` | `BusinessSourceView` (with `resend` progress) | 400 (no `code`; details `{ field: "from", min, max }`) when `from` lies outside `businessResendRange(mode, asOfDay)`: after yesterday (finance time zone), or more than 400 days back for a server pull (`BUSINESS_INGEST_LIMITS.maxPastDays`; `from ≥ yesterday − 399`) or 88 days for a device (`BUSINESS_DEVICE_BACKFILL_DAYS`, Apple's report history); 409 `source_not_connected` (server pull not stored `connected` or `error`), 409 `source_wrong_mode` (manual, internal) | `business_finance.resend_requested` `{ sourceId, from, requestedAt }` (the asked day; since round 13 `requestedAt`, the instant of the request on the application clock, which the returns re-reads read, §8.8.2) |
 
-`connect` and `test` are secret-sensitive routes (§12.3). No response ever carries a value or a raw secret row.
+`connect` and `test` are secret-sensitive routes (§12.3), and since 2026-12-01 so are the Google sign-in's start and
+callback (below). No response ever carries a value or a raw secret row.
 
 **Tested version** (decided in the build, 2026-11-29): a passing `test` stores the vault version it read
 (`last_test_secret_version`) with `last_test_ok_at`, and `activate` needs both, with that version equal to the
 designated secret's current `latest_version` (`businessSourceTestHolds` in `source-credentials.ts`). So a key rotated
 on the vault page (Kasa) after its test answers 409 `source_not_tested` until `test` passes on the new version, and
-nothing changes meanwhile; `connect` and `disconnect` clear both columns. Round 5 (D5): the activation transaction
+nothing changes meanwhile; `connect` and `disconnect` clear both columns (since 2026-12-01 so does a DigitalOcean
+`PATCH` with new project names, §6.2.4, and a DigitalOcean "Dene" records no pass when the source's project names
+changed while it read). Round 5 (D5): the activation transaction
 reads the designated secret's version, status and deletion `FOR SHARE` after the source lock (a concurrent vault
 rotation or archive waits or is seen) and first answers 409 `secret_missing` for a secret that is gone or deleted
 (`details.reason: "missing"`) or archived or disabled (`"inactive"`); a source with no key at all still gets
@@ -2219,6 +2303,23 @@ the days the re-read has not reached as covered (§7.2). Since round 13 (decisio
 pull's re-pull also re-reads the returns data from that day (cohorts of the install days from 60 days before it, the
 funnel and the screen revenue from it, the cohorts and the funnel within the 120-day returns look-back; §8.8.2), right
 after the re-read ledger windows; the card's `resend` progress covers the ledger days only.
+
+**History range** (2026-12-01): activation's `backfillFrom` counts from yesterday in the source's report zone,
+`businessSourceReportTimeZone` (UTC for AppsFlyer and DigitalOcean, America/Los_Angeles for AdMob, the finance time zone
+for Adapty; one map instead of AppsFlyer's special case, §2.4.4). An AdMob or DigitalOcean activation then refuses 409
+`manual_overlap` while manual rows of the money it will own lie on or after that day (§8.10.5, §8.11.5); the owner
+voids them and activates again.
+
+**AdMob's Google sign-in** (2026-12-01, `business-finance-oauth.ts` with `google-oauth-flow.ts`; §8.10.2 has the flow).
+The two company routes are owner-only like key entry (agents 403 `business_finance_agent_forbidden`, other people 403
+`business_finance_owner_required`, before the body is read) and work while the module is off; the callback lives outside
+the company root and is the owner's browser coming back with its session.
+
+| Route | Body / query | Response | Errors | Activity |
+|---|---|---|---|---|
+| `GET /sources/:sourceId/oauth/google` | | `BusinessGoogleOauthInfo` `{ available, redirectUri, code: "oauth_public_url_missing" \| null, scope }`: the callback under the configured https public address, or why there is none | 409 `source_wrong_mode` (not an AdMob source) | — |
+| `POST /sources/:sourceId/oauth/google/start` | `businessGoogleOauthStartSchema` `{ clientId, clientSecret }` (strict: a client id ending in `.apps.googleusercontent.com`, a secret without spaces, at most 200 characters each) | `BusinessGoogleOauthStartResult` `{ authorizationUrl, redirectUri, expiresAt }` (single use, 10 minutes) | 400 (schema), 409 `source_wrong_mode`, 409 `oauth_public_url_missing` | — (nothing is stored but the pending sign-in in memory) |
+| `GET /api/business-finance/oauth/google/callback` | query `state`, `code`, `error` (from Google) | 303 to `/<prefix>/finance/sources/<sourceId>/connect?google=<result>` (an unknown state: `/finance/sources?google=state_invalid`); a cross-site navigation first gets a same-origin continuation page (200) | none: the `google` result names the outcome | `business_finance.source_key_saved` on `connected` (the save is `connectBusinessSource`'s) |
 
 #### 6.2.6 Device setup (device-push sources; §7.4 has the flow)
 
@@ -2550,6 +2651,20 @@ As built in phase 1b (round 7, 2026-11-29; `ledger.ts` reads, `ledger-write.ts` 
   409 `month_closed`. Roadmap links are checked for the company only (any kind of roadmap item). Since phase 3 the
   void takes the company's month lock shared before both (§6.5); a void in a closed month stays 409 `month_closed`.
 
+AdMob and DigitalOcean (2026-12-01, `assertEntryNotCovered` in `source-coverage.ts`; §8.10.5, §8.11.5): `POST /entries`
+answers 409 `source_covers_entry` (`details: { sourceId, service, from }`) after every other check of the entry, inside
+the month lock and before the insert, when a covering source owns its money on the typed `day`: an `in_app_ads` entry
+of the product of an AdMob source (an entry without a product is not refused), or a `servers` entry whose
+`servers:<vendor slug>` (whether or not it repeats) is a DigitalOcean source's `replaces_recurring_key`, whatever its
+product. A source of either service that is not archived and has `backfill_from` covers from its history start, the
+earlier of `backfill_from` and its first non-voided row; while it is stored `setting_up`, `connected` or `error` it
+covers on, and once disconnected it keeps covering the days it holds, through its `last_data_day` (DigitalOcean: through
+that day's month, its row being dated the 1st), so nothing it booked is typed again, while later days are the owner's to
+type (review fixes, `f0cff5d47d`). A void with a replacement stays the way to correct a source's row (a voided source
+key is never rewritten): since the review fixes the void checks its replacement the same way, unless it corrects the
+covering source's own row (the voided row, or the first row of its replacement chain, is that source's), so new money
+typed as a replacement on a covered day answers 409 `source_covers_entry` too.
+
 #### 6.3.3 Exchange rates
 
 | Route | Who | Body / query | Response | Errors | Activity |
@@ -2814,7 +2929,8 @@ verdicts and campaign budgets):
 
 - **`POST /connection-requests`**: authorized agents and the bound device agent of the named source, with a run;
   since 2026-11-30 also a marketing decider (a person, below and §7.7). Agent body
-  `{ service: "adapty" | "apple_ads"; projectId: Uuid; reason?: string(≤300, no number characters) }`; a person's body
+  `{ service: "adapty" | "apple_ads"; projectId: Uuid; reason?: string(≤300, no number characters) }` (`service` takes
+  every creatable service: `appsflyer` too since 2026-11-30, `admob` and `digitalocean` since 2026-12-01); a person's body
   `businessConnectionAskSchema` `{ service; projectId?: Uuid; reason?: string(≤300) }`. Response 201
   `{ link; issue }`. Errors: 409 `connection_request_open`, 409 `source_already_connected`, 422
   `service_not_available`, 422 `reason_has_numbers`. Activity `business_finance.connection_requested`
@@ -2863,7 +2979,11 @@ As built in phase 1b (round 7: `decision-money-block.ts`, `decision-cards.ts`, r
   `{ linkId, service, projectId }` (`projectId` null without a product) with the person as actor. The approval keeps
   each service's behaviour (`ensureRequestedSource`): a named Adapty or Apple Ads product without a source gets one
   (`not_connected`), AppsFlyer (its app id) and a request without a product get none, and the money block then links
-  to "Kaynak ekle" on the service (§10.7).
+  to "Kaynak ekle" on the service (§10.7). Since 2026-12-01 the services whose source needs what only the owner types
+  get none either, for an agent's request as for a person's (`businessSourceNeedsOwnerInput`: AppsFlyer and AdMob, the
+  app id; DigitalOcean, the project names; §7.6). For DigitalOcean, one source per company, both paths look up the
+  company's source whatever product the request names, or none (review fixes, `f0cff5d47d`): once it is stored
+  `connected`, every DigitalOcean request answers 409 `source_already_connected`.
 
 As built in phase 2 (round 10: `stop-cards.ts`, `decision-money-block.ts`, `decision-numbers.ts`):
 
@@ -3172,7 +3292,9 @@ Phase 3 rules:
 
 - **Close** is allowed for a month before the current one whose previous month is closed (or precedes the module's
   first data). It needs: every connected source complete for the month, every recurring invoice entered or
-  dismissed, a store report from every `app_store_payouts` source, and the month's in-app ad income marked final.
+  dismissed, a store report from every `app_store_payouts` source, and the month's in-app ad income marked final
+  (since 2026-12-01 the in-app rows a person typed: an AdMob source's rows stay estimated until the close turns them
+  final, H7).
   It writes one `close_adjustment` row per line where the final figure differs from the estimate (same category,
   `dedupe_key = close:<month>:<category>:<projectId|->:<areaId|->`, dated the month's last day, `certainty = final`,
   `adjusts_month = month`), sets `certainty = final` on every row of the month, stores `checklist`, `diff` and
@@ -3182,9 +3304,11 @@ Phase 3 rules:
   update) by the next close.
 - **Cash** (`cash.ts`): opening balance = the owner's typed balance; inflows in month M = the payouts dated in M:
   a month X's subscription income (final when closed, else estimated) is paid on `lastDay(X) + storePayoutLagDays`
-  (34), and its in-app ad income on day `inAppAdsPayoutDay` (21) of X + `inAppAdsPayoutMonthsLater` (2), clamped to
-  that month's last day, so with the defaults both of M's inflows come from M−2 (31 October + 34 = 4 December; 21
-  December); outflows = the scenario's effective marketing plans spread evenly per day, servers of M−1 split on the
+  (34), and its in-app ad income on day `inAppAdsPayoutDay` (21) of X + `inAppAdsPayoutMonthsLater` (1 since the owner's
+  AdMob decision of 2026-12-01, §8.10.6; it was 2), clamped to that month's last day, so with the defaults M's store
+  payout comes from M−2 and its in-app ad payout from M−1 (31 October + 34 = 4 December; November's in-app income on
+  21 December; with the earlier default of 2 both came from M−2); AdMob's `in_app_ads` rows count as in-app ad income
+  like typed ones; outflows = the scenario's effective marketing plans spread evenly per day, servers of M−1 split on the
   1st and the 15th, AI cost of M−1 on the last day, tools and subscriptions of M−1 spread per day, salaries and fixed
   costs of M−1 on the 1st when their switches are on; weekly balances at the end of days 7, 14, 21 and the last day;
   the low point is the lowest daily closing balance. (As built in round 14; the first design paid M−1's income on
@@ -3211,21 +3335,30 @@ As built in phase 3 (round 14, 2026-11-29; round 15 for decisions 3 to 7):
   owes no day of the month is not listed. An owed day is missing when it is after the last data day, an outage day not
   read again yet, a history day the backfill has not reached, or a day the source is reading again ("Şu günden yeniden
   çek"). `daysInMonth` counts the owed days, so "{daysWithData}/{daysInMonth} gün" is full exactly when the source is
-  complete.
+  complete. Since 2026-12-01 AdMob and DigitalOcean sources are checked like the others (they carry money). The close
+  does not wait for a DigitalOcean invoice: a month closed on the preview's estimate takes the invoice's difference as a
+  prior-period adjustment in the first open month (§6.6.6, §13.3).
 - **Invoices check.** Every recurring invoice whose latest manual entry before the month (within 400 days) is marked
   recurring (§4.1.3), plus the invoices first marked recurring in the month; replacements of source rows are left out.
-  `entered` when the month has an entry of it, `dismissed` after "Girildi say".
+  `entered` when the month has an entry of it, `dismissed` after "Girildi say". Since 2026-12-01 the `servers:` keys that
+  DigitalOcean sources replace for the month (sources that cover the month's 1st, §8.11.5) join the dismissed keys, so
+  such an invoice is listed `dismissed: true` and never blocks (`loadBusinessCoveredRecurringKeys`); every other
+  recurring invoice is asked as before.
 - **Store report check.** Each `app_store_payouts` source owes a report every month it closes (no owed-months rule; such
   a source cannot be created yet, `BUSINESS_CREATABLE_SOURCE_SERVICES`, so today the check always passes and the
   subscription line's final equals its estimate). A report's lines are read in the ledger's sign convention (a
   positive deduction line counts as negative), converted at the rate of the month's last day, and `diffPercent` has one
   decimal.
 - **In-app ad check** reads stored certainty: the month has no non-final `in_app_ads` row (a month with none counts as
-  final).
+  final). Since 2026-12-01 only rows a person typed count (`writer_kind = 'user'`: manual entries, replacements and a
+  person's prior-period corrections; a FILTER count in the month's one ledger read, `manual` and `replacement` entry
+  kinds before the review fixes): an AdMob source's rows stay estimated until the close turns them final with every
+  other row, so they never hold the close up, and the line's final figure includes them as they stand.
 - **Estimated against final.** "Tahmini" is the month as it showed before evidence came in (its rows, each final
   replacement counted as the estimated row it replaced: the draft's in-app 1.130 → 1.162); "Kesin" is the month with
   the close adjustments the store reports give. A line's final stays null until its evidence is in: subscription income
-  after every source is complete and every report came, in-app ads once every row of it is final, ad spend once the
+  after every source is complete and every report came, in-app ads once every row of it is final (since 2026-12-01
+  every row a person typed, above), ad spend once the
   sources are complete, other expenses once the invoices are entered or dismissed, and profit when all four are in.
 - **Close adjustments** come only from store reports (the only final evidence that exists): one `close_adjustment` row
   per line and product/area where a report differs, in USD, with no source (writer `system`), dated the month's last day,
@@ -3253,7 +3386,8 @@ As built in phase 3 (round 14, 2026-11-29; round 15 for decisions 3 to 7):
 
 Cash (`cash.ts`, rules in the shared `calc-cash.ts`):
 
-- **Settings** come from `cash_settings` with the defaults 34 days, 2 months and day 21 (§2.3.1); a stored value the
+- **Settings** come from `cash_settings` with the defaults 34 days, 1 month (2 before the owner's AdMob decision of
+  2026-12-01, §8.10.6; a stored value is kept) and day 21 (§2.3.1); a stored value the
   settings schema would refuse counts as missing.
 - **Months that have not ended.** A month's inflows are the payouts dated in it; the income of a month that has not
   ended (the current month or later) is the last complete month's, marked `projected` and always estimated ("Henüz
@@ -3366,7 +3500,8 @@ step 6), so the `source_pulled` and `device_ingested` counts can carry a non-zer
 `ad_spend` ledger rows, `ad_impressions` / `ad_taps` / `ad_installs` / `ad_tap_installs` measures and campaigns: a
 leaked device key can never fake income. Adapty may write the four subscription categories, its measures and cohorts.
 AppsFlyer (§8.9.5) may write attribution rows only (`batch.attribution`, `provision.attribution`): never a ledger row, and
-no other service may write attribution rows.
+no other service may write attribution rows. Since 2026-12-01 AdMob may write only `in_app_ads` ledger rows and
+DigitalOcean only `servers` ledger rows, no measure, campaign or cohort (§8.10.4, §8.11.4).
 A row outside the list refuses the whole batch (device: 403 `source_scope`; pull: a provider bug, the source shows
 Hata). Decided in the build, 2026-11-28: every ledger row of a source that writes campaigns (an ad channel) must
 carry `campaignExternalId` (else 422 `ingest_rows_invalid`).
@@ -3399,6 +3534,12 @@ scoped to some campaigns zeroes only their rows and another screen's rows of the
 this a funnel or cohort batch would zero the phase-1a window's ledger and measures of the same days, and the reverse.
 The device and the phase-1a window pass no `replaces`.
 
+Since 2026-12-01 a pull window may name what it replaces too (`BusinessPulledBatch.replaces` in `pull-schedule.ts`,
+forwarded by `pull-service.ts` to `ingestBusinessBatch`): a DigitalOcean month with neither an invoice nor a readable
+preview answers no row and `replaces: { ledger: false, measures: [] }`, so the month's existing row (its estimate) is
+neither rewritten nor zeroed (§8.11.4). Every other window of AdMob and DigitalOcean passes none, so the ledger of its
+days is replaced as before (an AdMob day the report no longer carries goes to zero on a re-read).
+
 #### 6.6.5 Server-built dedupe keys
 
 The client never supplies a key; every key starts with the source id, so one source can never overwrite another
@@ -3409,6 +3550,7 @@ source's rows.
 | Adapty ledger | `src:<sourceId>:l:<day>:<category>:<kind\|->:<acquisition\|->:<country\|->` |
 | Apple Ads ledger (any ad channel) | `src:<sourceId>:l:<day>:<category>:<campaignExternalId>:<country\|->` (built with `<category>`, decided in the build, 2026-11-28; Apple may write only `ad_spend`, so its keys are unchanged) |
 | Measure | `src:<sourceId>:m:<day>:<metric>:<campaignExternalId\|->:<country\|->:<acquisition\|->` |
+| AdMob and DigitalOcean ledger (2026-12-01, §8.10.4, §8.11.4) | the Adapty form without kind, acquisition or country: `src:<sourceId>:l:<day>:in_app_ads:-:-:-` (an AdMob Los Angeles day) and `src:<sourceId>:l:<YYYY-MM-01>:servers:-:-:-` (a DigitalOcean UTC month, dated its 1st) |
 | Attribution (AppsFlyer, §8.9.5) | `src:<sourceId>:a:<day>:<sha256 of agency, media source and campaign, 32 hex>` |
 | Cohort | `src:<sourceId>:c:<scope>:<campaignKey\|->:<installDay>:<ageDays>` |
 | Manual and replacement | `manual:<random uuid>` |
@@ -3612,9 +3754,11 @@ the body limit binding first, the account's shape no longer matters.
 | `app_store_payouts` (phase 3) | `device_push` | owner | the store payout report for the month close | device setup with an App Store Connect finance key |
 | `meta_ads`, `google_ads`, `tiktok_ads` (phase 3) | `server_pull` | owner | ad spend per day and campaign | key entry |
 | `appsflyer` (one per app, 2026-11-30) | `server_pull` | owner (Kaynaklar, with the app id) | installs, clicks, impressions and AppsFlyer's cost per UTC day, agency, media source and campaign; no money (§8.9) | key entry (one Finance token may serve every app's source) |
+| `admob` (one per app, 2026-12-01) | `server_pull` | owner (Kaynaklar, with the AdMob app id; an approved connection request creates none) | the app's in-app ad income (AdMob Network estimated earnings) per Los Angeles day, in the account's currency (§8.10) | key entry through "Google'a bağlan", Finance's own Google sign-in, or the credentials JSON pasted without https (one sign-in may serve every app's source) |
+| `digitalocean` (one per company, 2026-12-01) | `server_pull` | owner (Kaynaklar, with the DigitalOcean project names; the product optional; an approved connection request creates none) | the server cost of the chosen DigitalOcean projects per UTC month, one `servers` row dated the 1st: the invoice once invoiced, else the daily preview's estimate (§8.11) | key entry (a `billing:read` token with its expiry; another company may paste the same token into its own vault) |
 
 As built in phase 3 (round 14): neither `app_store_payouts` nor the other ad channels can be created yet
-(`BUSINESS_CREATABLE_SOURCE_SERVICES` stays `adapty` and `apple_ads`, with `appsflyer` added on 2026-11-30; their flows and providers are not built), so the
+(`BUSINESS_CREATABLE_SOURCE_SERVICES` stays `adapty` and `apple_ads`, with `appsflyer` added on 2026-11-30 and `admob` and `digitalocean` on 2026-12-01; their flows and providers are not built), so the
 month close's store-report check finds no payout source and passes, and a month's subscription income is final when
 its sources are complete (§6.5, §13.4).
 
@@ -3716,7 +3860,12 @@ transactions, the source row, the queue notice and the activity rows). Precedent
      consumer is never shared, plan §8.9 rules 3 and 4). The one exception (owner decision of 2026-11-30, §8.9.2): an
      AppsFlyer source may use the secret another live AppsFlyer source of the same company uses (one Finance token for
      every app); a value typed again on the source that created the secret rotates it in place for both, while on the
-     source that picked it the value becomes that source's own new secret. Finance never rotates, archives or deletes a selected secret.
+     source that picked it the value becomes that source's own new secret. Since 2026-12-01 the same holds for AdMob
+     sources (one Google sign-in for the AdMob account; §8.10.2): `BUSINESS_SHARED_TOKEN_SERVICES` is `appsflyer` and
+     `admob`, and only sources of the same service share (`sharedTokenSiblingTargets`), so an AdMob and an AppsFlyer
+     source never do. A DigitalOcean source is the company's only one; another company pastes the same token into its
+     own vault (§8.11.2). Finance never rotates or deletes a selected secret, and archives one only when it is a
+     Finance key that nothing is bound to any more (the last of sibling sources to leave, since `f0cff5d47d`; below).
      Picking the source's own finance-created secret again keeps `secret_origin = 'created'`. The screen preselects
      no vault entry (round 5, review finding #4: a preselected unrelated secret would have gone to Adapty on "Dene"):
      "Yeni anahtar yaz" is the default, and "Kasada kayıtlı değeri kullan" shows the list with nothing checked until
@@ -3769,7 +3918,11 @@ transactions, the source row, the queue notice and the activity rows). Precedent
    state cleared, notified first; the first pass pulls the last 7 days, then fills history newest to oldest with
    visible progress ("183 günün 41'i tamam"). After a stop (for example a revoked key, then a new one) the regular
    window reaches back to the day after the last data, at most 92 days, and since round 5 older missed days follow as
-   resend windows before the backfill, even when the backfill cursor is already below the chosen range (§8.4).
+   resend windows before the backfill, even when the backfill cursor is already below the chosen range (§8.4). Since
+   2026-12-01 "yesterday" is the source's report zone's (UTC for AppsFlyer and DigitalOcean, Los Angeles for AdMob;
+   §6.2.5), and an AdMob or DigitalOcean source answers 409 `manual_overlap` after the checks above while manual rows
+   of the money it will own lie on or after the chosen day (§8.10.5, §8.11.5); nothing changes, and the owner voids
+   them and activates again.
 6. **Bağlı.** The pull runs every morning at `pull_local_time` (07:00 in the finance time zone). **"Şimdi çek"**
    (`POST /sources/:id/pull-now`) sets `next_pull_at = now` for a connected source whose lease is free.
 7. **"Şu günden yeniden çek"** (`POST /sources/:id/resend { from }`, owner decision of 2026-11-28 that moves the phase-3
@@ -3786,8 +3939,10 @@ transactions, the source row, the queue notice and the activity rows). Precedent
 **Disconnect** (`POST /sources/:id/disconnect`), in the same lock and transaction: notify the queue; remove the binding
 (`syncSecretRefsForTarget(…, [], { replaceAll: true })`, so reads fail at once with `binding_missing`); archive a
 finance-created active (or disabled) secret with `update(id, { status: "archived", name: "<name> · kesildi <YYYY-MM-DD>" })`
-(archive, never delete: its access history stays; archived whatever else it is bound to, since it is Finance's key); leave
-a selected secret alone; set `not_connected`, `secret_id = null`, `secret_origin = null`, `last_test_ok_at = null`,
+(archive, never delete: its access history stays; archived whatever else it is bound to, since it is Finance's key; since
+2026-11-30 not while a sibling AppsFlyer source, and since 2026-12-01 a sibling AdMob source, still reads it, §8.9.2); leave
+a selected secret alone (since `f0cff5d47d`, unless it is a Finance-designated secret that nothing is bound to any more:
+a sibling's shared key whose creator left first is archived by the last source to leave); set `not_connected`, `secret_id = null`, `secret_origin = null`, `last_test_ok_at = null`,
 `last_test_secret_version = null`, `expires_at = null`, `next_pull_at = null`, clear the lease, `failure_count = 0`,
 `status_code = null`, `last_error = null`, `disconnected_at = now` (`backfill_from`, `backfill_cursor`, `resend_from`
 and the provider locks stay for a later reconnect). A pull already in flight finishes its HTTP calls and its final write
@@ -4043,7 +4198,8 @@ cancel refuses it, §7.5). While it is open, the check and the re-check accept i
   yalnız Finans'ın kullandığı ayrı anahtar"), the device (for a device flow: the requesting agent's pinned device
   when it has one) and the flow (key entry or device setup).
 - Approving ("Kurulumu başlat") creates the source row for that service and product when it is missing
-  (`not_connected`) and the answered card links to the flow; the owner still runs the flow. "Şimdi değil" closes the
+  (`not_connected`) and the answered card links to the flow; the owner still runs the flow (for AppsFlyer, AdMob and
+  DigitalOcean no row is created: below). "Şimdi değil" closes the
   link. While a request for the same service and product is open, a second one gets 409 `connection_request_open`.
 - As built in phase 1b (round 7): on approval `createBusinessSource` runs as the deciding owner (so
   `business_finance.source_created` names that owner as actor) and the link's `source_id` is set. Only a stored
@@ -4053,6 +4209,13 @@ cancel refuses it, §7.5). While it is open, the check and the re-check accept i
 - Round 9 (review #9 and #19 of phase 1b, 2026-11-29): a run outside upstream's company-wide read boundary (a low-trust
   run) is refused with 403 `business_finance_forbidden`, the bound device agent's included (§5.1, §6.3.6); the money
   block's permission is worded on the screen in the UI language from the service (§10.7).
+- Since 2026-12-01 `admob` and `digitalocean` can be asked for too (every creatable service can, by agents and people
+  alike). An approval creates neither source, because only the owner types what it needs: the AdMob app id or the
+  DigitalOcean project names (`businessSourceNeedsOwnerInput`, as for AppsFlyer's app id); the answered card links to
+  "Kaynak ekle" on that service (§10.7), and the card's permission line is the server's text (§10.5). DigitalOcean has
+  one source per company, so the 409 `source_already_connected` check looks up the company's DigitalOcean source
+  whatever product the request names, or none, for agents and people alike (review fixes, `f0cff5d47d`): once that
+  source is stored `connected`, nobody asks for it again.
 
 ### 7.7 Connection guides and optional connections (owner request 2026-11-30)
 
@@ -4076,9 +4239,11 @@ Paperclip step names the screen's own button or step label through `refs` (anoth
 | `apple_ads` | Cihazda kurulum | an admin of the Apple Ads account adds the "API Account Read Only" user (`financeGuides.who.apple_ads`) | each app's Mac talks only to that app's Apple Ads account (`financeGuides.apple.ownMac`), then `finance.device.provider_user.i1Generic`, `i2`–`i4` and `note` (Hesap Ayarları › Kullanıcı Yönetimi, the API tab, Client ID, Team ID, Key ID) | "Kaynak ekle" → Apple Ads and the product → "Ekle ve bağla" → "Cihazı seç" / "Bu cihazda başlat" → "Açık anahtar" → "Apple Ads'te okuma kullanıcısını aç" / "Yaptım" → "Kimlikleri cihazda yaz" → "Kontrol et" |
 | `appsflyer` | Anahtar girişi | an AppsFlyer admin (`financeAttribution.key.s1.a1`) | `financeAttribution.key.s1.a2` (the "Paperclip Finans" API V2 token in Security Center), `financeGuides.appsflyer.menu` (Security Center from the account menu at the top right, AppsFlyer API tokens; from the agent-integrations catalog), `a3`, `a4`, the ROI360 note | as Adapty with "AppsFlyer uygulama kimliği" before "Ekle ve bağla", and `a5` (the second app picks the same vault entry) |
 
-A service without a guide shows none (manual and internal sources need no connection). AdMob and DigitalOcean get theirs
-as data only, one entry and its strings, once their sources are built; `marketing: false` keeps a guide out of the
-marketing room (DigitalOcean is a server cost, AdMob company income).
+A service without a guide shows none (manual and internal sources need no connection). AdMob and DigitalOcean got
+theirs with their sources (2026-12-01), as data only (one entry and its strings each) with `marketing: false`, which
+keeps a guide out of the marketing room (DigitalOcean is a server cost, AdMob company income), so neither is offered
+there as an optional connection, and the room's owner cards (`ownerSourceCards` in `room-info-model.ts`) leave a source
+of such a service out too; their steps are listed with the screens (§11.1).
 
 **Where the guide shows.** In "Kaynak ekle" (`AddSourceDialog.tsx`), under the service choice, for the chosen service,
 readable before anything is added (the dialog scrolls; reading it sends nothing). In the marketing room's "Bilgiler" tab
@@ -4137,6 +4302,10 @@ one fork queue on the shared delivery-work coordinator, durable per-source deadl
 | `server/src/services/business-finance/pull-long-term.ts` | Phase 3 (round 14): the long-term cohort reads of a claim (`businessLongTermReturnsPlan`, `loadBusinessLongTermItems`, `businessLongTermFloor`, `businessLongTermHeldKey`, and since round 15 `isBusinessLongTermItem`, which tells the pull a long-term read from a phase-2 one; constants `BUSINESS_LONG_TERM_COHORT_AGES` [60, 120, 180, 270, 365], `BUSINESS_LONG_TERM_FIRST_AGE` 120, `BUSINESS_LONG_TERM_FLOOR_MARGIN_DAYS` 2, `BUSINESS_LONG_TERM_APP_KEY` `"app"`), §8.8.2. The reader contract (`pull-schedule.ts`) gains `appCohorts?` and `campaignCohorts`' `ages?`; a cohort item's `campaignKey` may be null (the app's every install) and carries `ages?`, with the keys `app:<from>:<to>` and `cohort:<key>:<from>:<to>:long`; `providers/adapty.ts` builds a cohort body without `attribution_campaign` (scope `all` rows), and `adaptyReturnsReader({ longTerm })` adds `appCohorts`. |
 | `server/src/services/business-finance/providers/appsflyer.ts`, `appsflyer-http.ts`, `rfc4180.ts` | AppsFlyer (2026-11-30, §8.9.4): the protocol (report URL, strict CSV header, media source → channel, app list, the provider with `reportTimeZone`, `claimRequestBudget` and `minWindowDays`, the "Dene" read), the transport (the GET, the redirect followed by hand without the token, bounded reads, classification) and the RFC 4180 reader. `pull-schedule.ts` gains the provider contract's optional `reportTimeZone`, `claimRequestBudget`, `minWindowDays`, the window input's `appId` and `widenPullWindows`; `pull-service.ts` registers `appsflyer` and applies them. |
 | `server/src/services/business-finance/ingest-attribution.ts`, `attribution.ts` | AppsFlyer (§8.9.5, §8.9.7): the batch writer's attribution rows and the `GET /attribution` read. |
+| `server/src/services/business-finance/providers/provider-http.ts` | AdMob and DigitalOcean (2026-12-01): the transport both JSON providers share: one request with a timeout and no redirect followed (`redirect: "manual"`, so a redirect is an unexpected answer), the bounded body read, the JSON parse, the wait before the next try (`Retry-After` in seconds or as a date, else DigitalOcean's `ratelimit-reset`) and `ProviderShapeError`, which carries only the names an odd answer held (`seen`). Each provider classifies its own answers; nothing here logs. |
+| `server/src/services/business-finance/providers/google-oauth.ts`, `admob.ts` | AdMob (§8.10): Finance's own Google OAuth (the sign-in URL, the code exchange that keeps only the refresh token and the granted scopes, the access-token refresh, the credentials JSON v1) and the AdMob protocol (the report body and its strict parse, micros to cents, the provider with `reportTimeZone` and `claimRequestBudget`, the "Dene" read). |
+| `server/src/services/business-finance/providers/digitalocean.ts` | DigitalOcean (§8.11): the invoice list, an invoice's or the preview's items summed for the chosen projects, the provider with `monthAlignedWindows`, the preview's once-a-day memory and the "Dene" read with its scope probe. `pull-schedule.ts` gains the window input's `sourceId` and `projectNames`, `BusinessPulledBatch` (a batch with an optional `replaces` and `proof`), the provider flag `monthAlignedWindows` and the pure `monthAlignPullWindows` (§8.4); `pull-service.ts` registers `admob` and `digitalocean`, aligns the windows, forwards `replaces`, merges a window's `proof` into `scope_proof` and lets a month-aligned provider's regular months move the backfill cursor. The review fixes (`f0cff5d47d`) add the provider flag `readsFromHistoryStart` (both providers set it), the pure `clipPullWindowsToHistory` and the `historyFrom` bound of `monthAlignPullWindows` (§8.4). |
+| `server/src/services/business-finance/google-oauth-flow.ts`, `source-tests.ts`, `source-coverage.ts` | AdMob and DigitalOcean (§8.10.2, §8.10.3, §8.11.3, §8.10.5, §8.11.5): the pending Google sign-ins with the start and the callback; the two "Dene" reads and their card proofs (`serverSourceProofOf`); one record per money (`assertEntryNotCovered`, `loadBusinessManualOverlap`, `loadBusinessCoveredRecurringKeys`). |
 | `server/src/services/business-finance/long-term-reads.ts` | Round 15 (decision 2): the state of a source's long-term reads, kept apart from its status: `recordBusinessLongTermReadFailure` (the activity row `business_finance.long_term_read_failed`, `BUSINESS_LONG_TERM_READ_FAILED_ACTION`), which `pull-service.ts` calls in the claim's outcome transaction, and `loadBusinessLongTermReads`, the view's `reads` (§6.5, §8.8.2). |
 
 ### 8.2 Durable state and the pending-work predicate
@@ -4269,6 +4438,26 @@ next pass. Phase 1a uses 10 requests per window whatever its length (`ADAPTY_REQ
 confirmed the series shape, every Adapty window is a 31-day chunk at most, and `pullWindows` keeps a smaller chunk size
 only as an option (`maxWindowDays`, 1 to 31).
 
+**Month-aligned windows** (DigitalOcean, 2026-12-01, §8.11.4). A provider with `monthAlignedWindows` books one row per
+month, so after `pullWindows` the claim's windows pass through `monthAlignPullWindows(windows, { asOfDay, oldestDay })`
+(pure, `pull-schedule.ts`): each window becomes the months it touches, from the month's 1st to its last day or
+`asOfDay`, whichever is earlier; the regular windows also take the month before `asOfDay`'s month, so it is re-read
+every day until its invoice comes (an invoiced month reads the same total again and writes nothing); a month is planned
+once, the first window's kind winning; regular and resend months run oldest first and backfill months newest first, so
+the backfill cursor (the oldest first day fetched) and the re-read cursor (the first unread resend window's first day)
+stay first days and never skip a month; months whose 1st lies before `oldestDay` (UTC today − 400) are dropped. Because
+regular months reach below the regular window, a month-aligned provider's regular windows also move the backfill
+cursor (`pull-service.ts`, only once `backfill_from` is set). AdMob (§8.10.4) keeps the ordinary windows, in Los Angeles
+days (its `reportTimeZone`), at most 14 a claim.
+
+**History start** (AdMob and DigitalOcean, review fixes `f0cff5d47d`). A provider with `readsFromHistoryStart` owns its
+money from the source's `backfill_from` (§8.10.5, §8.11.5), so the claim reads nothing before it: not the regular week,
+an outage gap or a re-read, and not DigitalOcean's previous month. The pull passes `backfill_from` as `historyFrom` to
+`monthAlignPullWindows`, which plans no month before that day's month, and for other providers clips the windows with
+the pure `clipPullWindowsToHistory(windows, from)` (a window that ends before the day is dropped, one that starts before
+it starts at it; without a history start nothing changes). So a source never books a day it does not cover, and days
+the owner may still have typed by hand before the history start stay theirs.
+
 **Outage longer than 92 days** (round 5, review finding #2). Before, the days from `lastDataDay + 1` to
 `asOfDay − 92` were never read: the backfill reads only below its cursor, and the regular windows moved
 `last_data_day` past them, while the card showed full coverage. Now the claim plans them as resend windows (above),
@@ -4323,8 +4512,8 @@ export function businessPullRetryAt(f: PullFailure, failureCount: number, now: D
 
 | Class | Cases | Code |
 |---|---|---|
-| Permanent (`next_pull_at = null`, status `error`) | HTTP 401/403; secret missing, inactive, unbound or shared; currency or time-zone lock broken; expired credential; a service with no provider | `auth_rejected`, `secret_missing`, `secret_inactive`, `binding_missing`, `secret_shared`, `currency_changed`, `timezone_changed`, `credential_expired`, `bad_request` (no provider only). The device-only check codes are listed as permanent too, so an unexpected use cannot loop. |
-| Transient (5, 10, 20, 40, 80, 160, 320 min, then 6 h; `Retry-After` honored up to 24 h) | HTTP 429, 5xx, network errors, timeouts (the 8-minute claim timeout too), a key read that failed, a missing exchange rate | `rate_limited`, `provider_unavailable`, `key_read_failed`, `fx_rate_missing` (shows Hata while it is retried) |
+| Permanent (`next_pull_at = null`, status `error`) | HTTP 401/403; secret missing, inactive, unbound or shared; currency or time-zone lock broken; expired credential; a service with no provider; since 2026-11-30 an app the token's account does not hold (HTTP 404, AppsFlyer and since 2026-12-01 AdMob); since 2026-12-01 Google's `invalid_grant`, `invalid_client` or `unauthorized_client` (an AdMob token refresh; a 400 that is not `bad_request`) and an AdMob vault value that is not the credentials JSON; in DigitalOcean's "Dene" only, a chosen project the invoice items do not carry and a token that can read Droplets | `auth_rejected`, `secret_missing`, `secret_inactive`, `binding_missing`, `secret_shared`, `currency_changed`, `timezone_changed`, `credential_expired`, `bad_request` (no provider only), `app_not_found`, `project_not_found`, `scope_too_broad`. The device-only check codes are listed as permanent too, so an unexpected use cannot loop. |
+| Transient (5, 10, 20, 40, 80, 160, 320 min, then 6 h; `Retry-After` honored up to 24 h, since 2026-12-01 DigitalOcean's `ratelimit-reset` when it sends no `Retry-After`) | HTTP 429, 5xx, network errors, timeouts (the 8-minute claim timeout too), a key read that failed, a missing exchange rate | `rate_limited`, `provider_unavailable`, `key_read_failed`, `fx_rate_missing` (shows Hata while it is retried) |
 | Straight to the 6-hour cap, status `error` while retried | HTTP 400/422, unknown response shape (and any error the provider did not classify), body over the limit | `bad_request`, `response_shape`, `response_too_large` |
 | Batch-writer refusal (nothing of the claim is written) | `currency_changed`, `timezone_changed` → permanent; `fx_rate_missing` → transient; `source_scope`, `ingest_rows_invalid` → `response_shape` (a provider bug); `business_finance_disabled`, `source_not_accepting`, `not_found` → the lease is cleared and no failure is counted | as mapped |
 | Infrastructure | the database throws in `runDue` or `nextDeadline` | the coordinator retries at 60 s; expired leases are reclaimed |
@@ -4343,12 +4532,13 @@ Every write that makes a source eligible, moves its deadline earlier or cancels 
 
 | Producer | Write |
 |---|---|
-| `POST /sources/:id/connect` | `next_pull_at = null` (a stale deadline is dropped), lease cleared |
+| `POST /sources/:id/connect` (since 2026-12-01 also AdMob's Google callback, which saves through the same `connectBusinessSource`) | `next_pull_at = null` (a stale deadline is dropped), lease cleared |
 | `POST /sources/:id/test` passing on an `error` source | `connected`, `next_pull_at = now` |
 | `POST /sources/:id/activate` | `connected`, `next_pull_at = now`, backfill set |
 | `POST /sources/:id/pull-now` | `next_pull_at = now` (409 while leased, so the pull's own write cannot overwrite it) |
 | `POST /sources/:id/resend` on a server-pull source | `resend_from` (the earlier day), `next_pull_at = now`; not refused while leased: the pull's outcome write keeps the earlier of a day asked meanwhile and its own cursor and sets `next_pull_at = now` itself (§8.4). A device source's re-read has no server deadline and does not notify |
 | `PATCH /sources/:id` with a changed `pullLocalTime` | a waiting daily pull (connected, `failure_count = 0`, `next_pull_at` in the future) moves to the new time; a due or overdue pull, a backfill in progress and a retry keep their deadline (`rescheduledDailyPull`, §6.2.2) |
+| `PATCH /sources/:id` with new DigitalOcean `projectNames` on a working source (`f0cff5d47d`) | the source pauses: `setting_up`, `next_pull_at = null`, the lease cleared (§6.2.4) |
 | `POST /sources/:id/disconnect` (server pull), source archive | `next_pull_at = null`, lease cleared (a device disconnect has no server deadline and does not notify) |
 | `PUT /settings` with a changed `timeZone` | the waiting daily pull of each connected server-pull source of the company moves to the new zone, by the same rule; the others keep their deadline |
 | `POST /enable`, `POST /disable` | eligibility changes |
@@ -4384,6 +4574,9 @@ Every write that makes a source eligible, moves its deadline earlier or cancels 
 - Phase 2 (rounds 10 and 11) adds no trigger, deadline, timer or idle-sleep blocker: the returns reads (cohorts,
   funnel and screen revenue) run only inside claims of eligible sources, after their windows and within their request
   and time budget (§8.3), so the statement above and the quiet condition are unchanged.
+- AdMob and DigitalOcean (2026-12-01) add none either: both are providers inside the same claims and deadlines. The
+  pending Google sign-ins live in the router's memory with no timer (an expired one is dropped when the store is next
+  used), and DigitalOcean's preview memory (one UTC day per source) is per process and read only inside claims.
 
 ### 8.8 The Adapty provider
 
@@ -4777,7 +4970,8 @@ articles 207034346, 360005437257, 4409128270481, 34053592094737, 4406016140817, 
   "Dene". Every other sharing stays refused as before: an agent, another consumer, an Adapty or Apple source, another
   company (`business-finance-appsflyer-sources.test.ts` proves each). Disconnecting one AppsFlyer source does not
   archive a Finance-created token its sibling still reads; the last one lets it go (a token picked from the vault is
-  never archived, §7.3).
+  never archived, §7.3, except, since 2026-12-01, a Finance token nothing is bound to any more: when the creator left
+  first, the last sibling to leave archives it).
 - **No agent ever gets the token.** It is typed only on the key screen and read only by the server; agents read the
   figures through `GET /attribution` as authorized agent readers (§5.1). A token bound to an agent is refused for
   every source (`secret_shared`).
@@ -4870,7 +5064,8 @@ lines). Columns: `id`; `company_id` (cascade); `source_id` and `project_id` (set
 - AppsFlyer writes no ledger row; its cost is informational only. Apple Ads spend stays the device's `ad_spend`, other
   networks stay manual until their phase-3 sources exist, revenue stays Adapty's: nothing counts twice.
 - `businessSourceCarriesMoney(service)` (shared): true for a service whose batches carry ledger rows or a store report.
-  The month close's source check (`month-close.ts`) and Getiri's source list (`returns.ts`) keep only those, so a late
+  The month close's source check (`month-close.ts`) and Getiri's source list (`returns.ts`; since 2026-12-01 through the
+  narrower `businessSourceFeedsReturns`, which leaves AdMob and DigitalOcean out too, §8.10.6) keep only those, so a late
   or failing AppsFlyer source never holds up a month close and is never listed as a money source. Its errors and
   lateness still show on Kaynaklar and in "Dikkat isteyenler" like any source.
 
@@ -4925,6 +5120,409 @@ app currency's amount; its USD at the owner's typed rates (§3.5, the currency's
 Not done in this build: the marketing room's placement of `AttributionTable` (another change), the device's Apple
 spend and Adapty's installs beside AppsFlyer's figures (the research note's suggestion; the owner's read lists
 AppsFlyer's own figures only), and any ledger use of AppsFlyer cost (default no, owner decision 4).
+
+### 8.10 The AdMob provider (in-app ad income, built 2026-12-01)
+
+AdMob is a server-pull source of **in-app ad income**: one app's AdMob Network estimated earnings, one `in_app_ads`
+income row per Los Angeles day for the source's product, in the AdMob account's currency. It carries money: the P&L's
+in-app line, the month close and the cash view count it, and Getiri does not list it (§8.10.6). The research is the
+design note `doc/plans/2026-11-30-admob-digitalocean.md` (§1.1, §1.2, §2.2, §2.4, §2.5); its §5 owner decisions of
+2026-12-01 override its §2, and its other defaults stand until the owner says otherwise. Built: one source per app with
+a typed AdMob app id, Finance's own Google sign-in (never the tool-access OAuth), one sign-in for the company's AdMob
+sources, "Dene" as the first real contact, one record per money (§8.10.5), in-app ad income paid one month later by
+default (owner decision 1) and migration 0391 (§2.1). The screens are in §11.1.
+
+#### 8.10.1 Facts and their sources
+
+From the design note's research of 2026-11-30; **(U)** marks what the note calls unverified, plan-dependent or
+unofficial. The build called no Google or AdMob endpoint, so every fact is unverified against the owner's account until
+the first real "Dene" (§8.10.8).
+
+| Fact | Source |
+|---|---|
+| The report: `POST https://admob.googleapis.com/v1/accounts/{pub-id}/networkReport:generate` with `reportSpec { dateRange { startDate, endDate: { year, month, day } }, dimensions, metrics, dimensionFilters, localizationSettings, maxReportRows (at most 100,000), timeZone }`; it streams a `header`, `row`s and a `footer` (with `warnings`). `DATE` is `YYYYMMDD`, `APP` the app id `ca-app-pub-…~…`. | A1 |
+| `ESTIMATED_EARNINGS` is a `microsValue`, a decimal string (one million to a unit), in `localizationSettings.currencyCode`, by default the account currency; another currency uses "the daily average rate" and warns `REPORT_CURRENCY_NOT_ACCOUNT_CURRENCY`, "a weaker estimate of the final payment". | A1, A3–A5 |
+| The network report holds the AdMob Network's own earnings; `mediationReport:generate` adds third-party ad sources (`AD_SOURCE`), which the note reads as paid by those networks (U). | A2 |
+| Without `timeZone` the account's default zone applies, and "America/Los_Angeles is the only supported value"; app reports use the account's changeable zone, but **finalized earnings and payments are calculated in America/Los_Angeles**. `accounts.get` answers `reportingTimeZone` and `currencyCode`. | A1, A13, A6 |
+| Most data arrives within four hours; a month freezes after 3 AM Pacific on the 1st; estimates move for about 48 hours (U, a search excerpt). A month's earnings are finalized on the 3rd of the next month and paid around its 21st when the payment threshold is met. No API reads payments (`admob.readonly` excludes them). | A11, A12, A9 |
+| 900 reporting reads a minute per Google Cloud project, then `429 RESOURCE_EXHAUSTED`; documented errors 400, 401, 403 (the API off, or a user without access) and 429. | A7, A8 |
+| OAuth 2.0 only; AdMob API staff said service accounts are unsupported (forum, U). `admob.report` (reports, the publisher id, its zone and currency) is narrower than `admob.readonly`; reports and `accounts.get` accept either, `apps.list` only `readonly`. Consent screen External, Published or Testing. | A9, A10, A1, A6 |
+| Google's sign-in: `https://accounts.google.com/o/oauth2/v2/auth` with `access_type=offline`, `state` and `prompt=consent`; the code and every refresh at `https://oauth2.googleapis.com/token`; a refresh token comes on first consent or with `prompt=consent`; `invalid_grant` means expired or revoked; users may untick scopes; redirect URIs are https (localhost excepted), exact, never a raw IP. PKCE S256 is documented for installed apps, not on the web-server page (U). | G1, G5 |
+| Refresh tokens die when revoked, unused for six months, past 100 per account and client, or by admin policy; an External consent screen left in "Testing" gives tokens that expire after 7 days. Internal needs a Cloud organization. Unverified apps asking sensitive scopes show a warning (100-user cap); whether AdMob scopes count as sensitive is not public (U). | G2, G3, G4, G6 |
+
+Sources: A1 developers.google.com/admob/api/v1/reference/rest/v1/accounts.networkReport/generate; A2
+…/accounts.mediationReport/generate; A3 …/v1/LocalizationSettings; A4 …/v1/ReportRow; A5 …/v1/ReportFooter; A6
+…/v1/accounts, …/accounts/get; A7 developers.google.com/admob/api/limits; A8 developers.google.com/admob/api/v1/errors;
+A9 developers.google.com/admob/api/v1/auth, …/getting-started; A10
+groups.google.com/g/google-admob-api-developer-forum/c/FupUkRnJ2TI; A11 support.google.com/admob/answer/2751663; A12
+support.google.com/admob/answer/2772140; A13 support.google.com/admob/answer/7276705; G1
+developers.google.com/identity/protocols/oauth2/web-server; G2 developers.google.com/identity/protocols/oauth2#expiration;
+G3 support.google.com/cloud/answer/15549945; G4 support.google.com/cloud/answer/7454865; G5
+developers.google.com/identity/protocols/oauth2/native-app; G6 developers.google.com/identity/protocols/oauth2/scopes.
+
+#### 8.10.2 The source, its app id and the Google sign-in
+
+- `admob: { mode: "server_pull", phase: "3", perProduct: true, tr: "AdMob" }` in `BUSINESS_SOURCE_SERVICES`, creatable,
+  and `BUSINESS_SOURCE_PROVIDES.admob` = `ledger: ["in_app_ads"]` (no measure, campaign, cohort or store report). One
+  source per app (product), like Adapty.
+- **App id.** "Kaynak ekle" takes `appId`, the app as AdMob shows it under App settings (`ca-app-pub-<publisher
+  digits>~<app digits>`, at most 52 characters, `isAdmobAppId`; refused missing, malformed or for another service with a
+  400). It is stored in `provider_app_id` and never changes; a live source of the company reads one app (409
+  `source_app_taken`, `details.field: "appId"`; the per-company unique index), while another company may read the same
+  app. The publisher id the reports are read from is its `pub-` part (`admobPublisherId`: `ca-app-pub-123~456` →
+  `pub-123`); "Dene" checks it against the account (§8.10.3).
+- **The key** is Finance's credentials JSON v1, `{"v":1,"clientId","clientSecret","refreshToken"}`: the owner's own
+  Google Cloud web client and a refresh token for `admob.report` (`parseAdmobCredentials` accepts nothing else: a client
+  id ending in `.apps.googleusercontent.com`, a secret of at most 200 and a refresh token of at most 2,048 characters,
+  without spaces, and no other key). Access tokens are never stored: each claim and each "Dene" asks for one, kept in a
+  local variable or the claim's state and refreshed a minute before Google says it expires.
+- **"Google'a bağlan"** (owner only; `google-oauth-flow.ts`, `providers/google-oauth.ts`, router
+  `business-finance-oauth.ts`). It is not the tool-access OAuth (`server/src/services/tool-access/oauth/`): that one's
+  states belong to tool connections, which reach agents, while a Finance key is the owner's and never bound to an agent.
+  It reuses `randomOauthToken` and `base64UrlSha256`, `resolveBaseUrl`, the repository's OAuth browser-return page and
+  `connectBusinessSource`.
+  1. `GET /sources/:id/oauth/google` answers `BusinessGoogleOauthInfo` `{ available, redirectUri, code, scope }`. The
+     redirect URI is `<public address>/api/business-finance/oauth/google/callback`, the public address the runtime
+     canonical origin, else `authPublicBaseUrl` (`resolveBaseUrl`), never a request header, so a forged `Host` cannot
+     choose where Google sends the code; https only and without user info, else `available: false` with
+     `code: "oauth_public_url_missing"`. The owner's web client lists it as its only redirect URI.
+  2. `POST /sources/:id/oauth/google/start` `{ clientId, clientSecret }` answers `{ authorizationUrl, redirectUri,
+     expiresAt }` (409 `oauth_public_url_missing`, 409 `source_wrong_mode` for another service, 400 for the schema). The
+     pending sign-in (company, source, user, the client id and secret, a PKCE verifier, the redirect URI) is kept in the
+     process's memory under the base64url SHA-256 of a random state (the state itself is never kept), single use, for
+     10 minutes (`BUSINESS_GOOGLE_OAUTH_STATE_TTL_MS`), at most 3 a person (their oldest goes first, so nobody pushes
+     other companies' sign-ins out by pressing start again and again) and 200 in all (the oldest goes first), with no
+     timer: expired entries, each holding a client secret, are dropped whenever the store is used (review fixes).
+     The URL is Google's sign-in page with the owner's client id, `response_type=code`, the scope
+     `https://www.googleapis.com/auth/admob.report` only, `access_type=offline`, `prompt=consent` and
+     `code_challenge_method=S256`. Nothing is stored; the secret is never echoed.
+  3. `GET /api/business-finance/oauth/google/callback`, mounted under `/api` after `actorMiddleware`, so the owner's
+     session comes with it. A cross-site navigation (`Sec-Fetch-Site: cross-site`, `Sec-Fetch-Mode: navigate`, an HTML
+     `Accept`) first gets the same-origin continuation page of `lib/oauth-browser-return.ts` (a meta refresh) without
+     taking the state. Then, in order: the state is taken once (unknown, used or expired: `state_invalid`); the caller
+     must be the user who started it and still own the company (`resolveFinanceViewer`; else `owner_required`);
+     Google's `error` → `denied`; no code → `exchange_failed`; the source must still be the company's AdMob source, checked
+     before Google is asked anything (since the review fixes, so a source gone meanwhile never makes Google mint a
+     refresh token that would be dropped; else `save_failed`); the code is exchanged with the verifier (refused or odd:
+     `exchange_failed`; only the refresh token and the granted scopes are kept, the access token is dropped); no refresh
+     token → `refresh_token_missing`; no `admob.report` among the granted scopes → `scope_missing`; then
+     `connectBusinessSource` saves the credentials JSON as `connect` does (the vault, the source binding,
+     `business_finance.source_key_saved`; the source moves to `setting_up` and needs "Dene"), else `save_failed` (logged
+     with the source id and the error's name only); then `connected`. Every outcome is a 303 to
+     `/<issuePrefix>/finance/sources/<sourceId>/connect?google=<result>` (an unknown state: `/finance/sources?google=…`)
+     with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+- **Without an https address** the owner pastes the same JSON through `connect` (for example a refresh token from
+  Google's OAuth Playground with the owner's own client); another shape answers 400 `invalid_body` with
+  `details: { field: "credentials", reason: "admob_credentials" }`, never echoing the value.
+- **One sign-in for the company's apps.** AdMob joins AppsFlyer in `BUSINESS_SHARED_TOKEN_SERVICES`: a live AdMob
+  source may use the secret another live AdMob source of the same company uses (the second app's source picks the first
+  one's vault entry) in the vault picker, `connect`, activation and the key read, and disconnecting one keeps a
+  Finance-created secret its sibling still reads (§7.3, §8.9.2); when the source that created it leaves first, the
+  last source to leave archives it (review fixes). An AdMob and an AppsFlyer source never share; every other sharing
+  stays refused.
+- **No agent ever gets the credentials.** The three routes are owner-only (agents 403
+  `business_finance_agent_forbidden`, other people 403 `business_finance_owner_required`, before the body is read),
+  board-only in OpenAPI and absent from the run bridge's allowlist; the callback is the owner's own browser and session.
+- **The card**: `providerApp` (the app id, and the app's name and the account currency from the last passing "Dene",
+  `scope_proof` kind `admob_app`; the currency falls back to the one the first batch locked). Its days are Los Angeles
+  days.
+
+#### 8.10.3 "Dene"
+
+`POST /sources/:id/test` on an AdMob source (`runAdmobTestRead` in `source-tests.ts`, `readAdmobTest` in
+`providers/admob.ts`), at most 5 tests a minute per source, like Adapty's:
+
+1. An access token from the stored refresh token (a vault value that is not the credentials JSON is `auth_rejected`
+   before any request; since the review fixes a token answer of another shape is `response_shape` with
+   `seen: { part: "token", names }`, its field names only, never a value).
+2. The AdMob account of the app id's publisher, `GET https://admob.googleapis.com/v1/accounts/{pub-id}`: a 404 is
+   `app_not_found`; an answer that names another `publisherId` is `response_shape` with `seen.part: "account"`.
+3. One report of the 90 Los Angeles days up to yesterday (`ADMOB_TEST_DAYS`): no row at all is `app_not_found`.
+
+A pass answers `BusinessAdmobTestPass` `{ ok: true, kind: "admob", day, appId, appName, currency, earningsCents,
+daysWithData, timeZone: "America/Los_Angeles" }`: yesterday's (Los Angeles) estimated earnings in the account currency,
+the number of days the report had, and the app's name from the first `displayLabel` the rows carry, cleaned like a
+source name. It stores the tested version like any pass and `scope_proof` `{ kind: "admob_app", appName, currency,
+checkedAt }`. An answer of an unknown shape is `response_shape` with `seen: { part: "token" | "account" | "report",
+names }`, field names only; the log carries the source id, the code and the part. Refusals map as in the pull
+(§8.10.4).
+
+#### 8.10.4 The pull
+
+- **Files.** `providers/admob.ts` (the report body and its parse, the provider object, the "Dene" read) with
+  `providers/google-oauth.ts` (the token refresh) and `providers/provider-http.ts` (the transport).
+- **Days and budget.** `reportTimeZone: "America/Los_Angeles"` (the claim's yesterday and windows are Los Angeles days,
+  and activation's history range starts from Los Angeles' yesterday), `readsFromHistoryStart` (since the review fixes
+  the claim reads no day before `backfill_from`, not even the regular week: `clipPullWindowsToHistory`, §8.4), windows
+  of at most 31 days, one report call each,
+  `claimRequestBudget: 14` (fourteen 31-day windows cover the 400-day history in one claim) plus one token refresh a
+  claim (kept in the claim's state, refreshed when it is about to expire). Steady state: 2 calls an app a day (the
+  refresh and the regular 7-day window).
+- **The request.** `Authorization: Bearer <access token>`, body `{ reportSpec: { dateRange, dimensions: ["DATE", "APP"],
+  metrics: ["ESTIMATED_EARNINGS"], dimensionFilters: [{ dimension: "APP", matchesAny: { values: [appId] } }],
+  sortConditions: [{ dimension: "DATE", order: "ASCENDING" }], timeZone: "America/Los_Angeles" } }`; no
+  `localizationSettings`, so the amounts are in the account currency and the report never warns about a converted
+  currency. 60 seconds a request, at most 5 MB (`response_too_large`), no redirect followed.
+- **Parsing (strict).** A JSON array of messages: the `header` must carry a three-letter
+  `localizationSettings.currencyCode` and, when it sends `reportingTimeZone`, America/Los_Angeles; each `row` must be the
+  asked app, a `DATE` inside the window and a whole non-negative `microsValue` of at most 20 digits; a `footer` is
+  skipped, and an answer without a header is refused too. Anything else is `response_shape` naming only the fields it
+  saw.
+- **Rows.** One `in_app_ads` income row per day with earnings, for the source's product, without an area,
+  `amountCents = micros ÷ 10,000` exactly (`unitsToCents(micros × 1000)`), key `src:<sourceId>:l:<day>:in_app_ads:-:-:-`
+  (§6.6.5). A day without a row is not carried, so a re-read zeroes it (§6.6.4). The batch's currency is the account's
+  and its zone America/Los_Angeles; the first batch locks both (§6.6.7). A non-USD account is priced at the owner's
+  typed rates like any foreign amount (§3.5: the day's rate, else the last known one, marked estimated; with none at all
+  the batch is refused with `fx_rate_missing` and retried). Rows stay "Tahmini" until the month close (H7), and the
+  7-day re-read follows the estimates' drift. AdMob's finalized figure (invalid traffic removed) has no API: the owner
+  corrects a month with a void and a replacement when it differs.
+- **Errors.** Google's `invalid_grant`, `invalid_client` and `unauthorized_client`, a token 401 or 403, and AdMob's 401
+  and 403 → permanent `auth_rejected` (the owner signs in again); a refresh whose granted scopes lack `admob.report` →
+  `auth_rejected`; 429 → `rate_limited` (its `Retry-After` honoured); another 400 → `bad_request`; AdMob's 404 →
+  `app_not_found`; 5xx, network errors and timeouts → `provider_unavailable`; a refresh answer without an access token
+  (since the review fixes a shape error naming only its field names, `part: "token"`), a redirect and anything else →
+  `response_shape`. The credentials, the access token and every figure stay out of logs, errors and activity rows
+  (§8.8.5's hygiene).
+
+#### 8.10.5 One record per money (`source-coverage.ts`)
+
+The rows live in `business_ledger_entries` like every source's (no new table; migration 0391 only lets
+`provider_app_id` hold an AdMob app id, §2.1). An AdMob source owns its product's in-app ad income from its history
+start, so the same income is never booked twice, once by the source and once by hand; the pull reads nothing before
+`backfill_from` (§8.4), so the source never books a day it does not cover. A source that is not archived and has
+`backfill_from` covers from the earlier of `backfill_from` and its first non-voided row (a later activation with a
+shorter range keeps the days it already holds); while it is stored `setting_up`, `connected` or `error` it covers on, and
+once disconnected it keeps covering the days it holds, through its `last_data_day`, while later days are the owner's to
+type (the coverage rules of the review fixes, `f0cff5d47d`).
+
+1. `POST /entries` refuses a manual `in_app_ads` entry of the source's product on a covered day (409
+   `source_covers_entry`, `details: { sourceId, service: "admob", from }`); an entry without a product is not refused.
+   A source's row is corrected with a void and a replacement; the void refuses a replacement that is new money for a
+   covered day, unless it corrects that source's own row (§6.3.2).
+2. Activation lists the manual rows of the same money on the days the source will own: `in_app_ads` rows of its
+   product and, at the first activation only (no `last_data_day` yet), rows **of no product** too (in-app income typed
+   before AdMob had a product; once the source holds data such a row is another network's, which the owner may type, so
+   a new Google consent never asks to void it); `manual` or a `replacement` that does not stand for a source's row, not
+   voided, at most 200, oldest first, with their `total` (409 `manual_overlap`, `BusinessManualOverlapDetails`). Nothing
+   changes; the owner voids them (the screen with a fixed reason) and activates again.
+
+#### 8.10.6 Money rules
+
+- **P&L.** In-app ad income in the in-app line (`inAppAdsCents`), "Tahmini" until the month close.
+- **Month close.** The AdMob source joins the sources check (`businessSourceCarriesMoney`). The in-app check counts only
+  rows a person typed (`writer_kind = 'user'` since the review fixes: manual entries, replacements and a person's
+  prior-period corrections), so AdMob's estimated rows never hold the close up; the close turns them
+  final with every other row, and a later change for a closed month books a prior-period adjustment in the first open
+  month (§6.5, §6.6.6).
+- **Cash (owner decision 1 of 2026-12-01).** `in_app_ads` rows feed `inAppAdsCents`, paid on day `inAppAdsPayoutDay`
+  (21) of the month `inAppAdsPayoutMonthsLater` later, **default 1** (it was 2; AdMob finalizes a month on the 3rd of
+  the next and pays around its 21st, §8.10.1): November's income on 21 December. A stored
+  `cashSettings.inAppAdsPayoutMonthsLater` keeps its value. Los Angeles months are the months AdMob pays by.
+- **Getiri.** In-app ad income is company income outside campaign returns, Bütçe and verdicts:
+  `businessSourceFeedsReturns` (campaigns, cohorts, a store report, or subscription or marketing ledger categories)
+  leaves AdMob and DigitalOcean off Getiri's source list, which read `businessSourceCarriesMoney` before.
+
+#### 8.10.7 What the owner does
+
+1. Decide which Google account reads AdMob (it must see the AdMob account's reports) and whose Google Cloud project
+   Finance uses.
+2. In that project: turn on the AdMob API; set the OAuth consent screen to External and **In production** (left in
+   Testing, its tokens die after 7 days); create a **Web application** OAuth client whose only redirect URI is the one
+   Paperclip names (`GET /sources/:id/oauth/google`); keep the client id and secret out of chats, tasks, comments and
+   agents.
+3. "Google'a bağlan" needs Paperclip's https public address (`authPublicBaseUrl` or the runtime canonical origin).
+   Without one, get a refresh token for `admob.report` with the same client (for example in Google's OAuth Playground)
+   and paste the credentials JSON.
+4. In Finans › Kaynaklar add one AdMob source per app with its AdMob app id (`ca-app-pub-…~…`, under App settings in
+   AdMob), sign in with "Google'a bağlan" on the first (leave the AdMob scope ticked), pick the same vault entry on the
+   second, press "Dene" on each, then "Geçmişi doldur"; if activation lists manually typed in-app rows
+   (`manual_overlap`), void them and activate again.
+
+#### 8.10.8 Not verified
+
+No Google or AdMob endpoint was called: the tests use invented answers through injected fetchers (§12.5). Unverified
+until the first real sign-in and "Dene": the report's exact JSON (an array of header, rows and footer, as documented);
+`displayLabel` on `APP`; Google's PKCE on a web client; whether AdMob scopes show an unverified-app screen; a consent
+screen left in Testing (tokens die in 7 days); and an account whose reporting zone is not Los Angeles (app reports use
+the account's zone, finalized earnings Los Angeles'; Finance asks for Los Angeles days). Mediation earnings of
+third-party networks are not read (the network report only, §8.10.1).
+
+### 8.11 The DigitalOcean provider (server cost, built 2026-12-01)
+
+DigitalOcean is a server-pull source of **server cost**, split by DigitalOcean project (owner decision 2 of 2026-12-01:
+each company's servers are a separate DigitalOcean project). A company's source books only the invoice items whose
+`project_name` is one of the project names chosen for it: one `servers` expense row per UTC month, dated its 1st, in
+USD. The account-wide `month_to_date_usage` of `GET /v2/customers/my/balance` is never read: it holds every project's
+money. Several companies may paste the same `billing:read` token into their own vaults. This replaces the design note's
+§2.3 (one source per company with the whole invoice); its other parts stand. Built: one source per company with its
+project names and the manual invoice it replaces, a `billing:read` token with an expiry, "Dene" with a scope probe,
+month-aligned pull windows, one record per money (§8.11.5) and migration 0391 (§2.1). The screens are in §11.1.
+
+#### 8.11.1 Facts and their sources
+
+Read on 2026-12-01 in DigitalOcean's API reference (D1) and the `digitalocean/openapi` sources (D7), and on 2026-11-30
+for the design note (D1–D6). No DigitalOcean API was called in the build.
+
+| Fact | Source |
+|---|---|
+| `GET /v2/customers/my/invoices` answers `invoices` and `invoice_preview` in one model: `invoice_uuid`, `invoice_id`, `amount` ("This will reflect month-to-date usage in the invoice preview"), `invoice_period` (`YYYY-MM`), `updated_at`; `per_page` 1–200. | D1, D7 |
+| `GET /v2/customers/my/invoices/{invoice_uuid}` answers `invoice_items`: `product`, `resource_uuid`, `resource_id`, `group_description`, `description`, `amount`, `duration`, `duration_unit`, `start_time`, `end_time` and `project_name` ("Name of the DigitalOcean Project this resource belongs to."); "All resources will be shown on invoices, regardless of permissions." | D1, D7 |
+| **The preview's items.** The billing reference says: "An invoice preview is generated daily, which can be accessed with the `preview` keyword in place of `$INVOICE_UUID`." The OpenAPI sources do not repeat that sentence, and nothing says that the preview's own `invoice_uuid` works in that path. Finance therefore reads `/v2/customers/my/invoices/preview` and takes a 404 or 400 there as "no estimate yet". Which read works is **unsettled until the first real "Dene"**, whose `previewReadable` says whether the keyword answered. | D1, D7 |
+| Amounts are USD strings ("We bill exclusively in USD"). What an item without a project looks like is not documented: Finance treats a missing, null and empty `project_name` alike. | D1, D7 |
+| `billing:read` covers the balance, the invoice list and an invoice; `GET /v2/droplets` needs `droplet:read`; the status for a missing scope is not documented. | D1, D3 |
+| Errors are `{ id, message, request_id }`; the headers `ratelimit-limit`, `ratelimit-remaining` and `ratelimit-reset`; 5,000 requests an hour and 250 a minute per token; 429 `too_many_requests`. `retry-after` is not documented in the reference read on 2026-12-01 (the note's reading of 2026-11-30 named it). | D1, D2 |
+| Invoiced "on the first day of each month … for the previous month's usage"; taxes in some countries; since 18 November 2026 each Inference and Agents top-up has its own paid invoice. The billing months' zone is not stated (UTC assumed). | D5 |
+| Tokens: Custom Scopes, Read Only, or Full Access (every scope, future ones too: control of the infrastructure); shown once; scopes fixed and expiry set at creation; bounded by and tied to the creator's team role. Teams bill separately unless they are in an organization; Owner and Biller see billing. | D3, D4, D6 |
+
+Sources: D1 docs.digitalocean.com/reference/api/reference/billing/; D2 …/reference/api/reference/public-apis/; D3
+…/reference/api/scopes/; D4 …/reference/api/create-personal-access-token/; D5 docs.digitalocean.com/platform/billing/,
+…/billing/invoices/; D6 docs.digitalocean.com/platform/teams/, …/teams/roles/predefined/; D7 the billing specification
+in the `digitalocean/openapi` repository.
+
+#### 8.11.2 The source, its project names and its token
+
+- `digitalocean: { mode: "server_pull", phase: "3", perProduct: false, tr: "DigitalOcean" }` in
+  `BUSINESS_SOURCE_SERVICES`, creatable, and `BUSINESS_SOURCE_PROVIDES.digitalocean` = `ledger: ["servers"]` only.
+- **One live source per company** (409 `source_exists`; the partial unique index
+  `business_data_sources_company_digitalocean_uq`). The product is optional: none means "Ortak", the company's shared
+  cost; a product makes it that product's cost. Default name "DigitalOcean" ("DigitalOcean · <product>" with a
+  product), key `digitalocean` (`digitalocean-<product slug>`).
+- **Project names.** `projectNames`, required at add: 1–10 names, each 1–175 characters as DigitalOcean spells it (NFC
+  and trimmed, case kept, no control or line-break character, duplicates dropped; `cleanDigitaloceanProjectNames`),
+  stored in `provider_project_names`. `PATCH /sources/:id` changes them: new names clear the stored passing "Dene"
+  (`last_test_ok_at`, `last_test_secret_version`) and, since the review fixes (`f0cff5d47d`), pause a working source
+  (stored `setting_up`, no deadline) until "Dene" sees them and the owner activates it again; `resend_from` moves back
+  to `backfill_from`, so its whole history is then read again with the new names (other names change money already
+  booked). A "Dene" that read the old names while they changed records no pass.
+- **The replaced invoice.** `replacesRecurringKey` (default `servers:digitalocean`, the recurring key of a manual
+  "DigitalOcean" invoice; any other `servers:` key, or null for none; changeable with `PATCH`): the manual recurring
+  invoice the source stands for (§8.11.5). Set on a source that already owns its history, a key answers 409
+  `manual_overlap` while manual rows of it lie on or after `backfill_from` (since the review fixes, as at activation).
+- **The token.** One field: a team Owner or Biller creates a **Custom Scopes** token with only `billing:read` and an
+  expiry. `connect` needs `expiresAt` (400 `invalid_body`, `details.field: "expiresAt"`), so "Süresi doluyor" warns
+  before it dies, and, since the review fixes, a typed token must be one printable word of 20 to 500 characters (no
+  space, line break or brace, which a header could not carry; 400 `invalid_body`, `details: { field: "credentials",
+  reason: "digitalocean_token" }`; DigitalOcean's tokens start with `dop_v1_`). Nothing shares it inside a company (one
+  source); another company pastes the same token into its own vault (vault secrets are per company). No agent ever gets
+  it: the key routes are owner-only, as for every source.
+- **The card**: the `digitalocean` block of `BusinessSourceView` (§6.2.4): the project names, the replaced invoice, the
+  last invoiced month and whether the preview could be read (`scope_proof` kind `digitalocean_projects`, written by
+  "Dene" and merged by each pull), and the source's own row of this and last UTC month.
+
+#### 8.11.3 "Dene"
+
+`POST /sources/:id/test` on a DigitalOcean source (`runDigitaloceanTestRead` in `source-tests.ts`,
+`readDigitaloceanTest` in `providers/digitalocean.ts`), at most 5 tests a minute per source:
+
+1. **The scope probe.** `GET /v2/droplets?per_page=1`, the body discarded. A 200 means the token can read Droplets, more
+   than `billing:read` (a Read Only or Full Access token): permanent `scope_too_broad`, refused like a device's scope
+   proof (H9) before any bill is read. 401, 429 and 5xx answer their failures; any other answer (a billing-only token's
+   403 is expected; the status for a missing scope is not documented) means the token cannot read the infrastructure,
+   and the read goes on.
+2. The invoice list (`per_page=200`, at most 5 pages), the items of every invoice of the latest invoiced period (at
+   most 20 pages of 200, else `response_too_large`: never a partial sum) and the preview's items
+   (`/v2/customers/my/invoices/preview`; a 404 or 400 means `previewReadable: false`). Since the review fixes a next
+   page is read only when the answer names one (`links.pages.next`; a short page is not taken for the last), and a
+   preview entry the list cannot read means no preview (`previewReadable: false`), never a failure.
+3. Every chosen name must be among the project names those items carried, else `project_not_found` with
+   `seen: { part: "projects", names }`: the names seen, sorted, at most 50; names only, never another project's amount.
+
+A pass answers `BusinessDigitaloceanTestPass`: `projects` (each chosen name, seen), `namesSeen`, `unassignedItems` (items
+without a project, which no source books), `invoice` (the chosen projects' total of the latest invoiced month) and
+`estimate` (their month to date from the preview; null when the preview cannot be read, `previewReadable: false`), each
+booked like a month's row (a credit larger than the usage as 0). It stores the tested version like any pass, unless the
+source's project names changed while it read (then no pass is recorded), and `scope_proof` `{ kind:
+"digitalocean_projects", invoicedMonth, estimateAvailable, checkedAt }`. An answer of an unknown shape names field names
+only (`seen.part` `invoices` or `items`).
+
+#### 8.11.4 The pull
+
+- **Files.** `providers/digitalocean.ts` with `providers/provider-http.ts` (the transport).
+- **Whole UTC months.** `reportTimeZone: "UTC"`, `monthAlignedWindows: true`: the claim's windows pass through
+  `monthAlignPullWindows` (§8.4): each becomes the months it touches, from the 1st to the last day or UTC's yesterday;
+  the regular windows also take the month before yesterday's month, so it is re-read every day (an invoiced month reads
+  the same total again and writes nothing; the day its invoice appears, the invoice replaces the estimate in place); a
+  month is planned once; regular and resend months run oldest first and backfill months newest first; months whose 1st
+  lies before the 400-day floor are dropped, and since the review fixes so are months before the month of the source's
+  history start (`readsFromHistoryStart`: not even the previous month is read before it); a month-aligned provider's
+  regular months also move the backfill cursor. `claimRequestBudget: 45`, 3 requests a window
+  (`DIGITALOCEAN_REQUESTS_PER_WINDOW`): a 13-month history fits in one claim, and the steady state is about 3 requests a
+  day (the list, the previous month's items, the preview's).
+- **One month window.** The invoice list is read once a claim (the claim's state; at most 5 pages, each next page only
+  when the answer names one, so invoices beyond them are not read and their months book nothing; an invoice entry of
+  another shape fails the read, while an unreadable preview entry is no preview). The invoices whose
+  `invoice_period` is the month (an Inference or Agents top-up has its own invoice since 18 November 2026: all of them
+  are summed) give the sum of the items whose `project_name`, NFC and trimmed, is a chosen name. Else, for the month the
+  preview names, the preview's items give the estimate; after a 404 or 400 the preview is tried again at most once a UTC
+  day per source (`digitaloceanPreviewMisses`, per process: a restart tries again). Else the window answers no row and
+  `replaces: { ledger: false, measures: [] }`: nothing is written or zeroed, so the previous month keeps its estimate on
+  the 1st, before its invoice (§6.6.4). Item amounts must be decimal USD strings, else `response_shape`.
+- **The row.** `servers`, expense, USD, dated the month's 1st, key `src:<sourceId>:l:<YYYY-MM-01>:servers:-:-:-`, the
+  source's product or none; a month whose chosen items sum below zero (a credit larger than the usage) books 0. The
+  invoice updates the estimate in place (`revision + 1`, with history); a closed month's change books a prior-period
+  adjustment in the first open month (§6.6.6). The first batch locks USD and UTC (§6.6.7). The window's `proof`
+  (`invoicedMonth`, and `estimateAvailable` when the preview was tried) is merged into `scope_proof` with `pulledAt`.
+  `/v2/customers/my/balance` is never read.
+- **Errors.** 401 and 403 → permanent `auth_rejected`; 429 → `rate_limited` (`Retry-After`, else `ratelimit-reset`);
+  400 → `bad_request`; 5xx, network errors and timeouts → `provider_unavailable`; more than 20 pages of items, or a body
+  over 2 MB (the list) or 5 MB (items) → `response_too_large`; anything else, a redirect included → `response_shape`
+  (field names only, parts `invoices` and `items`). The token travels only in the `Authorization` header to
+  `api.digitalocean.com`, 60 seconds a request; nothing here logs.
+
+#### 8.11.5 One record per money (`source-coverage.ts`)
+
+The rows live in `business_ledger_entries`; migration 0391 adds `provider_project_names` and `replaces_recurring_key`
+to the source (§2.1, §2.3.8). A DigitalOcean source owns the invoice it replaces from its history start; the pull reads
+no month before `backfill_from`'s (§8.4). It covers, like an AdMob source (§8.10.5), from the earlier of `backfill_from`
+and its first non-voided row, on while it is stored `setting_up`, `connected` or `error`, and once disconnected through
+the month of its `last_data_day` (its row is dated the 1st), so nothing it booked is typed again (the coverage rules of
+the review fixes, `f0cff5d47d`):
+
+1. `POST /entries` refuses a manual `servers` entry whose `servers:<vendor slug>` (whether or not it repeats) is the
+   source's `replaces_recurring_key`, on a covered day, whatever its product (409 `source_covers_entry`, `details: {
+   sourceId, service: "digitalocean", from }`); a void refuses such a replacement too unless it corrects that source's
+   own row (§6.3.2).
+2. Activation lists the `servers` rows of the replaced key on or after the new `backfill_from` (`manual` or a
+   `replacement` that does not stand for a source's row, not voided, at most 200, oldest first, with their `total`;
+   409 `manual_overlap`). Nothing changes; the owner voids them and activates again. Since the review fixes a replaced
+   invoice set with `PATCH` on a source that already owns its history is checked the same way (§6.2.4).
+3. The replaced key stops reminding: for a month whose 1st the source covers, `loadBusinessCoveredRecurringKeys` adds it
+   to the dismissed keys of `recurringReminders` (Kaynaklar's manual expenses card, Genel bakış's freshness line and its
+   `missing_invoice` attention item) and of `monthCloseInvoices` (listed `dismissed: true`, never blocking); the pure
+   functions are unchanged. Every other recurring server invoice keeps reminding.
+
+With `replacesRecurringKey: null` the source replaces no invoice and none of the three applies.
+
+#### 8.11.6 Money rules
+
+- **P&L.** Server cost in the servers line, "Tahmini" until the month close; without a product it is shared cost
+  ("Ortak").
+- **Month close.** The source joins the sources check (`businessSourceCarriesMoney`), and its replaced invoice is listed
+  as handled (§8.11.5). The close does not wait for the invoice (the design note's default, §4 question 9): a month
+  closed on the preview's estimate takes the invoice's difference as a prior-period adjustment in the first open month.
+- **Cash.** The month's `servers` rows, DigitalOcean's included, leave on the 1st and the 15th of the next month (§6.5).
+- **Getiri.** Not listed (`businessSourceFeedsReturns`, §8.10.6).
+
+#### 8.11.7 What the owner does
+
+1. In each DigitalOcean team that bills these servers, a team Owner or Biller creates a **Custom Scopes** token with
+   only `billing:read` and an expiry (never Read Only or Full Access: "Dene" refuses a token that can read Droplets)
+   and hands it over outside Paperclip, never to an agent or into a chat, task or comment.
+2. Note the expiry and each company's project names exactly as DigitalOcean shows them.
+3. In Finans › Kaynaklar add one DigitalOcean source per company with its project names (a product only when the cost
+   belongs to one), keep or change the replaced invoice (`servers:digitalocean` by default), enter the token with its
+   expiry date, press "Dene" (every chosen project must appear in the latest invoice or the preview), then "Geçmişi
+   doldur"; if activation lists manually typed server rows of the replaced invoice (`manual_overlap`), void them and
+   activate again. Another company of the same DigitalOcean account adds its own source with its own projects and
+   pastes the same token.
+4. Before the expiry, create a new token and enter it ("Süresi doluyor" warns).
+
+#### 8.11.8 Not verified
+
+No DigitalOcean API was called: the tests use invented answers through injected fetchers (§12.5). Unverified until the
+first real "Dene" and pulls: the `preview` keyword (and whether the preview's own uuid would work instead), what an item
+without a project looks like, the status `/v2/droplets` answers for a token without `droplet:read`, the billing months'
+zone (UTC assumed), what a top-up invoice's items carry, and what an invoice's amounts include (taxes, credits).
 
 ---
 
@@ -5770,6 +6368,14 @@ yalnız bağlantı ister", the guide's place and "Bağlamak isteğe bağlı; ba�
 çalışır."; the host task reads "Bağlantı isteği: {servis}" without a product. An agent's card is unchanged. The hook
 applies the mapping above to both.
 
+AdMob and DigitalOcean (2026-12-01, §7.6) are key-entry cards. The "Yetki:" line of the technical details (and the money
+block's `connection.permission`) is the server's text from `connectionPermissionText`: AdMob "Google'da yalnız AdMob
+raporlarını okuma izni (admob.report), sahibin kendi Google Cloud istemcisiyle", DigitalOcean "yalnız billing:read
+kapsamlı, süresi olan özel DigitalOcean anahtarı"; the money block words both itself in the UI language, as it does for
+Apple Ads, Adapty and AppsFlyer (§10.7, §11.1). The hook creates no source for either
+(`businessSourceNeedsOwnerInput`, as for AppsFlyer), so a person's card says in `ifYes` that the owner adds the source
+in "Kaynak ekle"; an agent's card keeps its key-flow `ifYes` unchanged, as for AppsFlyer.
+
 ### 10.6 Links, the answer hook and settle-on-read
 
 - `business_decision_links` holds one row per card; its partial unique indexes refuse a second open card for the
@@ -5891,7 +6497,9 @@ Finans'ın kullandığı ayrı anahtar" / "An app-specific key that only Finance
 permission is worded as the one Finance token its apps may share, a key-entry card without a product shows "Ürün:
 Seçilmedi; Kaynak ekle'de seçilir", a person's card says "Anahtar istenmez; anahtarı yalnız sen girersin." instead of
 the agents' line, and an answered card whose service has no source for it yet links "Kurulum ekranını aç" to "Kaynak
-ekle" on that service (`/finance/sources?add=<service>`).
+ekle" on that service (`/finance/sources?add=<service>`). Since 2026-12-01 AdMob's and DigitalOcean's permission is
+worded on the screen too ("Yalnız AdMob raporlarını okur (Google izni: admob.report), …"; "Yalnız billing:read izni
+olan, bitiş tarihli Custom Scopes anahtarı"; §11.1).
 
 As built in phase 2 (round 10: `FinanceDecisionBlock.tsx` with `history-model.ts`; round 11: decision 6):
 
@@ -6539,6 +7147,78 @@ the keys `monthClose(companyId, month)`, `cash(companyId, month, scenario)` with
 `business-finance-cash.test.ts` and `business-finance-long-term.test.ts`, so the shared `business-finance.test.ts` is
 not edited.
 
+**AdMob and DigitalOcean** (2026-12-01, `474c8a11c8` with the UI parts of `f0cff5d47d`; §8.10, §8.11; finance area
+only). Texts `finance-admob.json` (`financeAdmob`) and `finance-digitalocean.json` (`financeDigitalocean`), Turkish and
+English; the rules in the pure `admob-digitalocean-model.ts`; the key flow's per-service texts in `key-flow-profiles.ts`
+(step 1's lines, the day boundary, whether an expiry is asked, the intro of "Dene" and the side panel of Adapty,
+AppsFlyer, AdMob and DigitalOcean); the API client's `googleOauthInfo` and `startGoogleOauth` with the query key
+`googleOauth(companyId, sourceId)`.
+
+- **Kaynak ekle** (`AddSourceDialog.tsx`). AdMob ("Uygulama içi reklam geliri · Paperclip çeker · anahtar girişi
+  (Google'a bağlan)") asks "AdMob uygulama kimliği", checked at once with the shared `isBusinessSourceAppId("admob", …)`;
+  a taken app is said at the field ("Bu AdMob uygulaması bu şirkette başka bir kaynakta kullanılıyor."). DigitalOcean
+  ("Sunucu gideri, DigitalOcean projesine göre · Paperclip çeker · anahtar girişi"): the product is optional, "Ortak
+  (şirketin ortak sunucu gideri)" by default (the body then leaves `projectId` out); "DigitalOcean proje adları" one per
+  line, cleaned like the shared rule, with its problems said at the field (none, more than 10, longer than 175
+  characters, an invisible character); "Yerini aldığı elle girilen fatura", a choice of `servers:digitalocean` (the
+  default), the `servers:` keys of the manual expenses card's reminders and "Hiçbiri" (null); a DigitalOcean source the
+  company already has is said before anything is sent ("Bu şirketin zaten bir DigitalOcean kaynağı var. …").
+- **Anahtar girişi, AdMob** (`SourceKeyFlowPage.tsx` with `AdmobKeyFlowParts.tsx`). Six steps: the owner's own Google
+  Cloud project; the AdMob API on; the consent screen External and "In production", never Testing (its tokens die
+  after 7 days); a Web client whose only redirect URI is the one shown; the client id and secret, then "Google'a
+  bağlan"; the second app's source picks the same vault entry. The redirect URI comes from `GET …/oauth/google`, with a
+  copy button. The key step takes "Client ID" (checked against Google's pattern) and "Client secret"; "Google'a bağlan"
+  starts the sign-in and sends the browser to the address the server answered, only when it is
+  `https://accounts.google.com`. Without an https address the step says why and offers "Bağlantı bilgilerini
+  yapıştır": five steps through Google's OAuth 2.0 Playground with the owner's own client, then a textarea whose
+  credentials JSON is checked for its shape on the screen, sent through `connect`, cleared and never shown; a 409
+  `oauth_public_url_missing` from the start switches to the paste. `?google=<result>` is read once, its text shown (the
+  eight results of `financeAdmob.google.*`) and dropped from the address; a sign-in that saved nothing opens on the key
+  step. No expiry is asked. The day boundary reads "Los Angeles (AdMob'un gün sınırı)"; "Dene" shows the app, its
+  currency, yesterday's Los Angeles estimated earnings and the days with data; a refused key (`auth_rejected`) reads
+  "…Google'a yeniden bağlan." in the flow and on the card, and the connected view offers "Google'a yeniden bağlan".
+- **Anahtar girişi, DigitalOcean** (`DigitaloceanKeyFlowParts.tsx`). Five steps: a team Owner or Biller; a Custom
+  Scopes token with only billing:read; an expiry; the hand-over outside Paperclip; the chosen projects. The expiry date
+  is required ("Anahtarın bitiş tarihini yaz."); a token the server refuses as not one piece reads "Anahtarı boşluksuz ve
+  tek parça olarak yapıştır (DigitalOcean anahtarı dop_v1_ ile başlar)."; the boundary reads "UTC (DigitalOcean'ın ay
+  sınırı)". "Dene" (a pass is shown in each service's words by `KeyFlowTestPass.tsx`) lists each chosen project as found
+  or not, the project names seen (names only), the items without a project, the chosen projects' last invoice, and this
+  month's estimate or "Ay içi tahmin yok; bu ayın tutarı faturayla gelir."; `project_not_found` shows the projects seen with an editor of the names
+  (`PATCH … { projectNames }`), then "Dene" again; `scope_too_broad` has DigitalOcean's own wording.
+- **Manual rows at activation** (`ManualOverlapParts.tsx`, both services). A 409 `manual_overlap` in "Geçmişi doldur"
+  lists the rows under "Bu günlerde elle girilmiş kayıtlar var" (day, vendor, line, amount; the first 200 with the
+  total); "Kayıtları iptal et ve bağla" voids each with the fixed reason "Yerini {service} kaynağı aldı"
+  (`POST /entries/:id/void`; `entry_already_voided` counts as done) and activates again; another refusal stops and says
+  how many rows were voided.
+- **Source card** (`SourceCard.tsx`, `source-text.ts`, `DigitaloceanSourceParts.tsx`). An AdMob card names the app (its
+  id, name and currency) and "Gün sınırı: Los Angeles". A DigitalOcean card shows its projects, "Yerini aldığı fatura:
+  Sunucular · digitalocean" (or "yok"), "Ay sınırı: UTC", this month (the estimate, or "bu ayın tutarı yalnız faturayla
+  gelir" while the preview cannot be read or there is no row), the previous month (its invoice, or the estimate while
+  the invoice is awaited) and an older last invoice; owners change the projects and the replaced invoice there
+  ("Projeleri ve faturayı değiştir": the `PATCH` sends only what changed, and the note says that new names stop the
+  source until "Dene" and activation and read the past months again with them; a refusal stays open with its code's
+  text). The generic "Gün sınırı farklı" warning is not shown for a service with its own report zone, and after a
+  disconnect the reminder says where the access is taken back (the Google account's security page; DigitalOcean's API ›
+  Tokens). The cards come after AppsFlyer's, before the payout report and the manual sources.
+- **Kaynaklar** says once a Google sign-in it could not place (`?google=state_invalid`) and drops it from the address.
+- **Guides** (`connection-guides.ts`, `finance-guides.json`): AdMob and DigitalOcean entries with `marketing: false`,
+  the provider steps reusing `financeAdmob.key.s1.*` and `financeDigitalocean.key.s1.*`, the Paperclip steps naming the
+  buttons through `refs`. The marketing room's owner cards (`ownerSourceCards` in `room-info-model.ts`) leave AdMob and
+  DigitalOcean sources out.
+- **Connection card** (`FinanceDecisionBlock.tsx`): the permission in the UI language, AdMob "Yalnız AdMob raporlarını
+  okur (Google izni: admob.report), sahibin kendi Google Cloud istemcisiyle", DigitalOcean "Yalnız billing:read izni
+  olan, bitiş tarihli Custom Scopes anahtarı".
+- **Entry dialog** (`MonthCloseEntryBits.tsx`): `source_covers_entry` reads "{day} gününden beri bu para {service}
+  kaynağından gelir; elle ikinci kez girilmez. … "Düzeltme kaydı ekle" ile iptal edip yerine yenisini yaz."
+- **Nakit** (`CashPayoutDaysForm.tsx`): the default text names one month (plural-aware).
+- **Texts of refusals**: `finance-errors.ts`'s `sourceCodeText(code, message, t, service?)` takes a service's own
+  wording (AdMob's `auth_rejected` and `app_not_found`, DigitalOcean's `scope_too_broad`); `oauth_public_url_missing`,
+  `source_covers_entry`, `manual_overlap` and `project_not_found` have texts; an odd answer's names are labelled per
+  service and part (`ProviderShapeSeen` in `AppsflyerKeyFlowParts.tsx`, for example "AdMob raporunda görülen alanlar").
+- Not done: no browser or end-to-end run; the replaced-invoice choices come only from the manual expenses card's
+  reminders, which list `servers:` keys not yet entered in the month shown (a key already entered is not offered, and
+  reminders show from the 25th of a month, §4.1.3).
+
 ### 11.2 Menu entry and the costs row
 
 - `ForkMenuRow` (`ui/src/components/departments/nav/fork-nav-model.ts:73`) gains `"finance"`, placed right after
@@ -6755,6 +7435,14 @@ AppsFlyer (2026-11-30, §8.9): an AppsFlyer batch's `business_finance.source_pul
 AppsFlyer source writes the usual `.source_created` `{ sourceId, service, projectId }` (no app id), and its "Dene" the
 usual `.source_tested` `{ sourceId, ok, code }`; `GET /attribution` writes no activity row.
 
+AdMob and DigitalOcean (2026-12-01, §8.10, §8.11) add no action. `.source_created` keeps `{ sourceId, service,
+projectId }` (no app id, project name or recurring key; `projectId` null for a DigitalOcean source without a product);
+`.source_updated`'s `changed` may hold `projectNames` and `replacesRecurringKey` (field names only); the Google callback
+saves the key through `connectBusinessSource`, so a `connected` outcome writes the usual `.source_key_saved` `{ sourceId,
+mode, secretVersion }` with the owner as actor, while `GET …/oauth/google`, `POST …/oauth/google/start` and every other
+outcome of the callback write none; a 409 `source_covers_entry` or `manual_overlap` writes nothing; "Dene" writes the
+usual `.source_tested` and each pull the usual `.source_pulled` (counts only).
+
 ### 12.2 OpenAPI registration
 
 - Every route is registered with `registerForkRoute` (`registerForkRouteOptionalBody` when the JSON body may be left
@@ -6764,7 +7452,10 @@ usual `.source_tested` `{ sourceId, ok, code }`; `GET /attribution` writes no ac
   or 503 documents it with `Retry-After`. Other refusals carry the header too (§6.1) without listing it.
 - **Board-only** (`BOARD_ONLY_OPERATIONS`, a `// Fork (finance):` block): every owner-only route of §5.2 and, from
   phase 1b, `GET /api/me/business-finance/summary`; phase 2's one owner-only route,
-  `PUT /budgets/campaigns/{roadmapItemId}` (round 12), joins them.
+  `PUT /budgets/campaigns/{roadmapItemId}` (round 12), joins them; since 2026-12-01 so do AdMob's three Google sign-in
+  operations, `GET /sources/{sourceId}/oauth/google`, `POST /sources/{sourceId}/oauth/google/start` and
+  `GET /api/business-finance/oauth/google/callback` (the owner's browser coming back from Google with its session; no
+  agent path, §8.10.2).
 - **Board or agent** (left `authenticated`): `GET /access` and `POST /device-setups/{setupId}/report` (only the setup
   agent's bound run passes it; everyone else gets 403 `setup_agent_required`); from phase 1b on, `GET /areas`,
   `GET /budgets`, `PUT /budget-drafts`, `POST /budgets/copy-month`, `POST /budget-requests` (agents get 403 at run time;
@@ -6965,6 +7656,28 @@ days open to its readers; the refusal codes, bodies, queries and activity detail
 older texts); the code-table test expects an empty exempt list, and the log-privacy test covers the phase-3 paths
 (§12.3).
 
+AdMob and DigitalOcean (2026-12-01, §8.10, §8.11). A block `// ─── Fork (finance) AdMob: Finance's own Google sign-in`
+registers the two company operations with `registerForkRoute` (owner only, `no-store`; `GET …/oauth/google` "works
+while the module is off", 409 `source_wrong_mode`; `POST …/oauth/google/start` with `businessGoogleOauthStartSchema`,
+409 `source_wrong_mode` and `oauth_public_url_missing`) and the callback with `registry.registerPath` (its query
+`state`, `code`, `error`, `scope`; a 200 continuation page and the 303 back to the key page, whose description lists
+`BUSINESS_GOOGLE_OAUTH_RESULTS` and says that access tokens are never stored and the query is never logged); all three
+are in `BOARD_ONLY_OPERATIONS`. The older texts gain their AdMob and DigitalOcean sentences: `POST /sources` (`admob`
+with its app id, `digitalocean` with `projectNames`, the optional product and `replacesRecurringKey`; `source_exists`
+and `source_app_taken` worded for both), `PATCH /sources/{sourceId}` (the project names and the replaced key),
+`connect` (a coded 400 `invalid_body` with `details.field` `expiresAt` or `credentials`; the shared AdMob sign-in),
+`test` (both pass shapes, `scope_too_broad`, `project_not_found` with project names only), `activate` (the report
+zones, and 409 `manual_overlap` last in its list), `POST /entries` (409 `source_covers_entry`) and `GET /cash` (the
+defaults now "34, 21 and 1"). `openapi-routes.test.ts` has `business-finance-oauth.ts` in `apiPrefixes`, asserts the
+three operations board-only with their 403 and 409 codes, the start body's two fields and the callback's outcomes, the
+`connect` 400 code and the new `test` and `POST /sources` texts, `manual_overlap` in the activation list and
+`source_covers_entry` in the entry list, and the log-privacy test covers the three paths. The review fixes' texts
+(`7ab3f6123e`): `PATCH /sources/{sourceId}` says that new project names pause a working source until "Dene" and
+activation and read its history from `backfill_from` again, and lists 409 `manual_overlap` (a replaced invoice set over
+manual rows of it); the void lists 409 `source_covers_entry` (a replacement that is new money on a covered day);
+`openapi-routes.test.ts` pins both 409 lists. `connect`'s text and its 400 also name the DigitalOcean token shape
+(`details.reason: "digitalocean_token"`; the 400's `field` enum already allows `credentials`).
+
 ### 12.3 Redaction and logging additions
 
 | Where | Change | State (2026-11-28) |
@@ -7019,6 +7732,18 @@ As built (round 3, 2026-11-28):
 - **Phase 3** adds none either: `/month-closes/…`, `/cash`, `/cash/balance` and `/returns/long-term` sit under the same
   root, so the classifier keeps their bodies (the typed bank balance included) and errors out of the log lines, and
   none takes a credential.
+- **AdMob and DigitalOcean** (2026-12-01, §8.10.2): `isPrivateBusinessFinanceHttpRequest` also matches
+  `/api/business-finance/...`, Finance's own namespace outside a company (one case-insensitive pattern,
+  `^/api/(?:(?:companies/[^/]+|me)/)?business-finance(?:/|$)`), so Google's callback, whose query carries the code and
+  the state, is private and secret-sensitive for every method; the logger already leaves query strings out, so neither
+  reaches a log line, and adjacent paths (`/api/business-finances/…`, `/api/business-finance-extra`) stay ordinary.
+  The start route, whose body carries the owner's client secret, was already covered by the company root. No new
+  redaction rule: a pasted AdMob credential travels under `credentials.value` like any key, and the callback builds its
+  value inside the server; the callback's own log line names the source id and an error's name only.
+  `http-log-policy.test.ts` pins both lists. The review fixes (`f0cff5d47d`) also strip the query string from upstream's
+  session-failure warning in `actorMiddleware` (`server/src/middleware/auth.ts`, "Failed to resolve auth session from
+  request headers", through `stripSecretBearingUrlParts`), so a callback whose session cannot be read never logs Google's
+  code or state.
 
 ### 12.4 Docs, maps and skills (plan §9.6)
 
@@ -7068,7 +7793,11 @@ As built (round 3, 2026-11-28):
   records the phase-3 parts of `access` (the owner's `cash` tab), `ledger` and `fx-rates` (the month lock and the
   closed-month adjustments), `areas` (the `PATCH` lock order), `campaigns` (decision 3), `settings` (decision 5),
   `sources` and `device-ingest` (prior-period adjustments, the long-term reads and decision 2) and `room-money`
-  (decision 9).
+  (decision 9). AdMob and DigitalOcean (2026-12-01) add no capability: they record the two services (`sources`), the
+  Google sign-in routes, owner-only with no agent path, the shared AdMob sign-in and `manual_overlap` (`key-entry`),
+  the askable services whose approval creates no source (`decision-cards`), `source_covers_entry` (`ledger`), the month
+  close's in-app and invoice checks (`month-close`) and the one-month in-app payout default (`cash`); the run bridge's
+  allowlist is unchanged.
 - Agent skill: `skills/paperclip/references/business-finance.md` — how authorized agents read budgets and returns, save
   drafts, open overrun, stop and connection cards with ids only, and that they never write or carry numbers (H2); linked
   from the paperclip skill's reference list. Added on 2026-11-29 with the phase-1b routes (budgets, areas, drafts, the
@@ -7086,7 +7815,10 @@ As built (round 3, 2026-11-28):
   named by their service only, a row's `decision.reopenAfter` and its null after the wait, which campaign budget routes
   an agent may not use, and a campaign draft as the agent's proposal. Phase 3 (round 15) added reading the long-term
   returns (`GET /returns/long-term`: measured and forecast points, the 12-month expectation as an estimate only) and
-  that the month close and the cash view are owner-only (403 `business_finance_agent_forbidden`).
+  that the month close and the cash view are owner-only (403 `business_finance_agent_forbidden`). AdMob and
+  DigitalOcean (2026-12-01) add to the reference: `admob` and `digitalocean` in the connection request's services (an
+  approval creates no source: the owner adds it with the AdMob app id or the DigitalOcean project names), and that no
+  agent ever gets either key.
 - Release notes for the deploy that ships each phase (`releases/`), per the fork's release practice.
 
 ### 12.5 Test plan
@@ -7143,7 +7875,7 @@ and campaign ids made up (`1500000001`, `1500000002`, plus Apple's test id where
 | Expected effect | "yaklaşık 2.600 $" | Δ (2.500 $) |
 | Black Friday | cost 410 $ (70 manual + 340 agent), budget use %68, 190 $ left, revenue 3.260 $, extra 2.120 $, ratio 7,95 $, extra ratio 5,17 $, payback day 1; Kreatif area counts 70 $ | Δ (payback "2. günde"; 230 $ on Kreatif) |
 | Month close (whole November) | subscription net 24.980 → 25.140 (+160), in-app 1.130 → 1.162 (+32), ad spend 6.420 → 6.447 (+27), other expense 8.490 → 8.490, profit 11.200 → 11.365 (+165); marketing 7.177 $; areas over plan counted from each area's final spend (the fixture has no per-area final split) | ✓ except "5 alandan 1'i bütçesini aştı", which the fixture cannot reproduce (I2) |
-| Cash (December) | month end 25.040 $ (approved) / 21.840 $ (proposal); weekly balances and low point by the §6.5 rules. As built (round 14; 18.400 $ on 1 December, October's 22.480 $ subscriptions and 1.020 $ in-app ads paid on 4 and 21 December, November's servers 4.960 $, AI 1.640 $ and tools 1.160 $, a marketing plan of 9.100 $ or 12.300 $): weeks 36.083,23 / 33.766,45 / 29.989,68 / 25.040 $ and the low point 3 December 14.927,10 $ (approved); 35.360,65 / 32.321,29 / 27.821,94 / 21.840 $ (proposal) | ✓ month end; Δ weekly values by up to about 70 $ (approved) and 90 $ (proposal), low point 14.920 $ in the draft |
+| Cash (December) | month end 25.040 $ (approved) / 21.840 $ (proposal); weekly balances and low point by the §6.5 rules. As built (round 14; 18.400 $ on 1 December, October's 22.480 $ subscriptions and 1.020 $ in-app ads paid on 4 and 21 December, November's servers 4.960 $, AI 1.640 $ and tools 1.160 $, a marketing plan of 9.100 $ or 12.300 $): weeks 36.083,23 / 33.766,45 / 29.989,68 / 25.040 $ and the low point 3 December 14.927,10 $ (approved); 35.360,65 / 32.321,29 / 27.821,94 / 21.840 $ (proposal). The draft predates the owner's one-month in-app payout default of 2026-12-01, so since then the tests pin `inAppAdsPayoutMonthsLater: 2` for this sample (`calc-cash.test.ts`, `business-finance-cash.test.ts`) | ✓ month end; Δ weekly values by up to about 70 $ (approved) and 90 $ (proposal), low point 14.920 $ in the draft |
 | Long term | 60-day values equal Getiri; 12-month expectations by §4.5 thresholds (Türkiye 1,35 → Kârlı bekleniyor; ABD 0,80 → Sınırda) | ✓ (the screen's fixture, `long-term-test-fixtures.ts`; the server's tests use their own cohorts) |
 | Comparison | built from same-day October rows in the test (the drafts used the whole of October) | Δ (method) |
 
@@ -7924,6 +8656,74 @@ Connection guides, optional connections and people's requests (owner request 202
   "Bağla", deciders' "Bağlanmasını iste" with its pending, asked, already-open and failed states, no "Eksik", a failed
   attribution read).
 
+AdMob and DigitalOcean (2026-12-01, §8.10, §8.11; the review fixes `f0cff5d47d` add to the server suites). Every
+answer is invented (ids, app ids, project names and amounts); no test reaches Google, AdMob or DigitalOcean: every call
+goes through an injected fetcher, and the three embedded-Postgres files replace the global `fetch` with a guard and
+check at the end that it was never called. All pass, one file per run.
+
+- Shared: `admob-digitalocean.test.ts` (new, 8: two creatable server-pull sources with one ledger category each and off
+  Getiri, one report-zone map for the pull and activation, an approved request adding neither, the one-month payout
+  default, the AdMob app id and its publisher, the project names and the replaced key, the create bodies, the Google
+  start body that never echoes the secret), `constants.test.ts` (the services' modes, `businessSourceCarriesMoney`,
+  `businessSourceNeedsAppId`) and `calc-cash.test.ts` (day 21 of the next month by default; the draft's sample keeps
+  two months).
+- Server, pure: `providers/admob.test.ts` (new, 10: the credentials JSON v1, the sign-in URL with the one scope,
+  offline, consent and S256, the code exchange keeping only the refresh token and the scopes, the report body, micros
+  to exact cents, the parse naming only fields on an odd answer, one token refresh a claim and one row per Los Angeles
+  day, the error classes and, since the review fixes, an odd token answer named by its field names only, "Dene" over 90
+  days and its `app_not_found`), `providers/digitalocean.test.ts` (new, 9: an invoiced month from every invoice of the
+  period, the preview's estimate and a refused preview tried once a day, no row and nothing replaced for a month
+  without either, paging, a credit booked as zero and odd windows refused, the error classes without the token, the
+  scope probe before any bill, the chosen projects' figures and the names seen, `project_not_found`, and since the
+  review fixes the next page followed even after a short page and an unreadable preview read as no estimate) and
+  `pull-schedule.test.ts` (now 29: three for `monthAlignPullWindows`, this month and the previous one every day,
+  backfill months newest first down to the 400-day floor, a re-read's months oldest first with the cursor on a 1st;
+  and two for the history start of the review fixes, windows before it dropped and one across it started at it, and no
+  month before its month, not even the previous one).
+- Server, embedded Postgres: `business-finance-admob-do-sources.test.ts` (new, 10: migration 0391's checks, adding an
+  AdMob source once per app and a DigitalOcean source once per company with its projects, connect with the expiry and
+  the credentials JSON only, both "Dene" reads and the card, one AdMob sign-in shared and nothing else, activation in
+  each provider's zone only after the overlapping manual rows are voided, `source_covers_entry`, the replaced invoice
+  no longer reminding while another vendor's does, and since the review fixes one record per money through later
+  changes: keys, replacements, names, a new Google consent and disconnects), `business-finance-admob-do-data.test.ts`
+  (new, 8: the AdMob pull and its locks, a EUR account at the owner's rate, a refused grant kept out of every row and
+  log, the DigitalOcean estimate left alone on the 1st and replaced in place by the invoice, a closed month's late
+  invoice as a prior-period adjustment, the month close's sources, in-app and invoice checks, a correction by
+  replacement on a covered day, November's AdMob income paid on 21 December, Getiri without either, and since the
+  review fixes nothing read before a source's history start, neither AdMob's week nor DigitalOcean's previous month) and
+  `business-finance-google-oauth.test.ts` (new, 7: the redirect URI and why there is none, owner only and https, PKCE
+  and the one scope, the credentials saved through connect, an unknown, used or expired state, another person, lost
+  ownership and Google's error, a missing refresh token or scope, the interstitial and the log policy, and since the
+  review fixes at most three pending sign-ins a person and nothing asked of Google for a source gone meanwhile).
+- Changed: `openapi-routes.test.ts` (§12.2, with the `PATCH` and void 409 lists of `7ab3f6123e`), `http-log-policy.test.ts`
+  (§12.3), `business-finance-app-wiring.test.ts` (the sign-in router's `no-store` refusals; owners only, members and
+  agents refused, the callback through the app's actor middleware), `business-finance-money-coverage.test.ts` (the
+  sign-in router carries no money field), `business-finance-cash.test.ts` (the draft's December pins two months) and
+  `business-finance-connection-asks.test.ts` (3; a marketing decider asks for AdMob and DigitalOcean, an approval creates
+  neither source, and since the review fixes a working DigitalOcean source refuses a request with or without a product).
+- UI (`474c8a11c8`, `f0cff5d47d`; mocked API calls and made-up figures only; no browser or end-to-end run): new
+  `admob-digitalocean-model.test.ts` (18: the report zones' names, the app id fields, the project names and their
+  problems, the replaced-invoice options and labels, the card's month lines, Google's results and their texts in both
+  languages, the sign-in address, the client id and the pasted credentials' shape, the overlap rows and their fixed void
+  reason, the services' wording of source codes, every key-flow line in both languages), `AdmobKeyFlow.page.test.tsx`
+  (7: the owner's Google Cloud steps with the one redirect URI and the browser sent to Google, never to another address,
+  a sign-in that saved the key said once and dropped from the address before "Dene", why one saved nothing on the key
+  step, the pasted credentials checked and never shown, a refused paste and a server without https, a rejected key asked
+  to connect with Google again), `DigitaloceanKeyFlow.page.test.tsx` (7: the token with its required expiry in UTC
+  months, "Dene"'s projects, names seen, items without a project, invoice and estimate, a project name fixed in place
+  and tested again, a token refused as not one piece, a too-wide token in DigitalOcean's words, the manual rows voided on
+  the owner's word before activating again, and the stop that says how many were voided) and
+  `FinanceSourcesServers.page.test.tsx` (6: an AdMob card's app, currency and Los Angeles boundary, an AdMob source in
+  Hata and where its access is taken back, a DigitalOcean card's projects, replaced invoice, UTC months and amounts, the
+  owner's change of the projects and the invoice among the company's server keys, a refused change kept open with its
+  code's text, a Google sign-in Kaynaklar could not place said once and dropped); changed `AddSourceDialog.test.tsx` (8),
+  `connection-guides.test.ts` (8), `cash-model.test.ts` (22), `FinanceCashForms.page.test.tsx` (10),
+  `FinanceDecisionBlock.test.tsx` (13), `EntryDialog.test.tsx` (12) and `room-info-model.test.ts` (23), with the
+  fixtures `cash-test-fixtures.ts` (the draft's two months) and `finance-test-fixtures.ts`; and the suites around them
+  still pass: `FinanceCash.page.test.tsx` (16), `EntryDialogAdjustment.test.tsx` (4), `SourceKeyFlow.page.test.tsx`
+  (21), `FinanceSources.page.test.tsx` (30), `FinanceSourcesAdd.page.test.tsx` (3), `finance-model.test.ts` (50),
+  `fork-locales.test.ts` (3) and `RoomInfoTab.page.test.tsx` (19).
+
 **Exit criteria** stay the plan's (§10): November and December income within 2% of the Adapty dashboard and ad spend
 within 2% of the Apple Ads invoice; a budget request approved by card shows on Bütçe; a stopped source shows "Gecikti";
 screens checked in a browser on a local instance at desktop and phone width; phase 2: two campaigns' verdicts match a hand
@@ -7974,7 +8774,8 @@ item.
   `credentialExpiresAt: null`; a run with a second currency stops; and it reads the account roles on every run and
   sends nothing while they are wider than the allowed roles. Still open until a live run: the exact read-only role
   string Apple returns (`BUSINESS_DEVICE_ALLOWED_ROLES`).
-- **In-app ad income source** (plan §11 item 10): manual at month end until a source is chosen.
+- **In-app ad income source** (plan §11 item 10): manual at month end until a source is chosen. Since 2026-12-01 an
+  AdMob source per app brings the AdMob Network's earnings (§8.10); other in-app ad income stays manual.
 - **The November trial (item 9): done 2026-11-28** (document `november-pnl-trial` on VPN-1294). Every subscription
   line of §4.1 maps to Adapty (rule 1); not in Adapty: Apple Ads spend (the device pack), in-app ad income (manual at
   month end) and Apple's real payout (the store report at month close, phase 3).
@@ -7985,6 +8786,15 @@ item.
   and hands it over outside Paperclip (never to an agent); the admin adds the server's IP when the API IP allowlist is
   on; check whether ROI360 is active (else no Apple Ads cost); then add one AppsFlyer source per app with its app id,
   type the token on the first, pick the same vault entry on the second, and press "Dene" on each.
+- AdMob (§8.10.7): decide which Google account reads AdMob and whose Google Cloud project Finance uses; in it turn on
+  the AdMob API, set the consent screen to External and "In production" (never Testing), and create a Web client whose
+  only redirect URI is the one Paperclip names; give Paperclip an https public address (else paste the credentials
+  JSON); then add one AdMob source per app with its AdMob app id, sign in with "Google'a bağlan" on the first, pick the
+  same vault entry on the second, press "Dene" on each, and void any manual in-app rows activation lists.
+- DigitalOcean (§8.11.7): a team Owner or Biller creates a Custom Scopes token with only `billing:read` and an expiry
+  and hands it over outside Paperclip (never to an agent); add one DigitalOcean source per company with its project
+  names (and the replaced invoice), enter the token with its expiry date, press "Dene", void any manual server rows of
+  the replaced invoice that activation lists, and renew the token before it expires.
 - Create a separate Adapty key for each app (Finans only) and type it in Kaynaklar, or pick a vault secret that no agent
   uses.
 - For each app, on that app's own device: create the Apple Ads read-only user, paste the public key, type the ids into the
@@ -8080,6 +8890,8 @@ Choices made in this document (each can be changed before its phase is built):
     falls back to the product's, needs 180 days of history and has no annual-renewal model. As built in round 14:
     every one of these; a month's cash inflows are the payouts dated in it (so with the defaults both come from M−2),
     and the 12-month expectation is always the forecast `r60 × m(365)`, never the measured 365-day point (§6.5).
+    Superseded for in-app ads by the owner's decision of 2026-12-01 (§8.10.6): day 21 of the **next** month
+    (`inAppAdsPayoutMonthsLater` default 1), so with the defaults a month's in-app ad payout comes from M−1.
 28. **Setup details**: the fixed task text (§7.4.2), setup expiry after 7 days (only for setups that have not
     activated, round 5), the per-IP (60/min) and per-key (120/hour) limits, the 2 MB device body limit, the 10-minute
     rotation grace.
@@ -8272,6 +9084,50 @@ Decisions on round 14's open items (phase 3), taken by the orchestrator on 2026-
     "remove an unused source" action. The column names, the media-source values behind each channel and the redirect
     host are unverified until the first real "Dene" (§8.9.1, §8.9.4).
 
+Choices made while building AdMob and DigitalOcean (2026-12-01, §8.10, §8.11) that the owner did not confirm (the two
+owner decisions of 2026-12-01, the one-month in-app payout and the split by DigitalOcean project, are not among them):
+
+73. **One DigitalOcean source per company** (§8.11.2): a partial unique index; its product is optional ("Ortak" without
+    one). Companies that share a DigitalOcean account each add their own source with their own project names and paste
+    the same token.
+74. **Project names are typed at add and editable** (`PATCH`, §6.2.4): new names clear the stored "Dene" and, since the
+    review fixes, pause a working source until "Dene" sees them and the owner activates it again; its whole history is
+    then read again with the new names (`resend_from` moves back to `backfill_from`).
+75. **A strict "Dene"** (§8.11.3): every chosen name must appear among the project names of the latest invoiced period's
+    items or the preview's, else `project_not_found` with the names seen; a project newer than the last invoice passes
+    only once the preview is readable and carries it.
+76. **The `preview` keyword** (§8.11.1, §8.11.4): the preview's items are read as `/v2/customers/my/invoices/preview`, the
+    billing reference's sentence; a 404 or 400 means "no estimate yet", tried again at most once a UTC day per source
+    (process memory), and this month's row then comes with the invoice.
+77. **A month whose chosen items sum below zero is booked as 0** (a credit larger than the usage; servers are an
+    expense), and items without a project are booked by no source ("Dene" counts them as `unassignedItems`).
+78. **Covered invoices read as handled** (§8.11.5): the month close lists the replaced `servers:` key `dismissed: true`
+    and never blocks on it, and the manual expenses card, Genel bakış's freshness line and the attention list stop
+    reminding; only that key, so every other recurring server invoice keeps reminding.
+79. **The close does not wait for the DigitalOcean invoice** (the design note's default, its §4 question 9): a month
+    closed on the preview's estimate takes the invoice's difference as a prior-period adjustment (§8.11.6).
+80. **AdMob reads the AdMob Network report only** (no mediation report, §8.10.1), in the account currency (priced in USD
+    at the owner's typed rates) and in Los Angeles days, the zone AdMob finalizes and pays in, whatever the account's
+    reporting zone (§8.10.8). Its app id is immutable like AppsFlyer's (item 72).
+81. **The pending Google sign-ins live in process memory** (§8.10.2: single use, 10 minutes, at most 3 a person and
+    200 in all): a restart
+    forgets them (the owner presses "Google'a bağlan" again), and two server processes would not share them (the fork
+    runs one). The consent asks for `admob.report` only, the narrower scope.
+82. **A manual in-app entry without a product is not refused** on a covered day (`source_covers_entry` needs the AdMob
+    source's product), and since the review fixes activation lists such rows only at the first activation (in-app
+    income typed before AdMob had a product); once the source holds data, a row without a product is another network's,
+    so a new Google consent never asks to void it (§8.10.5).
+83. **A DigitalOcean connection request finds the company's one source** (§7.6): since the review fixes the
+    `source_already_connected` check looks up the company's DigitalOcean source whatever product the request names, or
+    none, so nobody asks for it again once it works.
+84. **The scope probe** (§8.11.3, design note §4 question 7): "Dene" refuses a DigitalOcean token that can list
+    Droplets (`scope_too_broad`), so only a Custom Scopes token passes.
+85. **The replaced invoice defaults to `servers:digitalocean`** and activation asks to void the overlapping manual
+    history instead of keeping both (design note §4 question 8; §8.11.5).
+86. **A disconnected AdMob or DigitalOcean source keeps covering what it holds** (§6.3.2, review fixes): from the earlier
+    of `backfill_from` and its first row through its `last_data_day` (DigitalOcean: that month), so nothing it booked is
+    typed again, while later days are the owner's to type; and the pull reads nothing before `backfill_from` (§8.4).
+
 Choices made while building phase 3 (round 14, 2026-11-29), each recorded where it applies: one company month lock that
 every ledger writer takes shared and the close, the reopen and a dismissal exclusive, with one lock order (§6.5); a
 source owes the days from its first data day, and a re-read or unread day is missing (§6.5); "Tahmini" counts a final
@@ -8324,6 +9180,14 @@ typed name that cleans to empty answers 422 `source_name_invalid` (8, §6.2.4); 
 
 ### 13.4 Not verified
 
+- **AdMob (2026-12-01, §8.10.8).** No Google or AdMob endpoint was called. Unverified: the report's exact JSON (an
+  array of header, rows and footer, as documented), `displayLabel` on `APP`, Google's PKCE on a web client, whether
+  AdMob scopes show an unverified-app screen, a consent screen left in Testing (tokens die in 7 days), and how an
+  account's reporting zone other than Los Angeles relates to its app reports (finalized earnings are Los Angeles').
+- **DigitalOcean (2026-12-01, §8.11.8).** No DigitalOcean API was called. Unverified: the `preview` keyword (and whether
+  the preview's own uuid would work instead), what an item without a project looks like, the status `/v2/droplets`
+  answers for a token without `droplet:read`, the billing months' zone (UTC assumed), what a top-up invoice's items
+  carry, and what an invoice's amounts include (taxes, credits).
 - **Provider menu paths in the connection guides (2026-11-30, §7.7).** The guides reuse the repository's texts and add
   nothing a provider was not already said to show. Not checked against the live provider screens: who may create an
   Adapty API key (the guide says "someone who can open the app's App settings"; Adapty's role names are not in the

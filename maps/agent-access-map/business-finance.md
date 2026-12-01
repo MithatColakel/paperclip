@@ -4,7 +4,7 @@ Product map: [Finance (Finans)](../feature-map/business-finance.md).
 
 Feature ID: `business-finance`.
 
-Review date: 2026-11-28, updated 2026-11-30 (phase 1a: sources and connections; phases 1b to 3: below). Source: the uncommitted working tree
+Review date: 2026-11-28, updated 2026-12-01 (phase 1a: sources and connections; phases 1b to 3, AppsFlyer, AdMob and DigitalOcean: below). Source: the uncommitted working tree
 of the fork branch `feat/departments-roadmap` (base `2edf1257c7`), including the round-3 mounts in `server/src/app.ts`,
 the OpenAPI registration in `server/src/routes/openapi.ts`, the round-4 device decisions of 2026-11-28 (re-check of
 a connected source, `device_provider_key_in_use`, `keyState` on every check answer, no rejection row for
@@ -74,6 +74,22 @@ like `GET /returns`. The AppsFlyer changes to existing capabilities are recorded
 with its app id and the "carries money" filter (`sources`), and the one Finance token both apps' sources may share, with
 every other sharing still refused (`key-entry`). No agent ever gets the AppsFlyer token. An authorized agent gained one
 read (`attribution`); no agent gained a write.
+
+AdMob and DigitalOcean (reviewed 2026-12-01, branch `feat/finance-admob-do`, commit `f82f2547c2`; doc §8.10, §8.11) add
+no capability. AdMob's three Google sign-in routes (`GET`/`POST …/sources/{sourceId}/oauth/google[/start]` and
+`GET /api/business-finance/oauth/google/callback`) are owner-only, in `BOARD_ONLY_OPERATIONS` and absent from the run
+bridge's allowlist: there is **no agent path** (`key-entry`). The rest is recorded where it applies: the two services
+with an AdMob app id or DigitalOcean project names and the Getiri filter `businessSourceFeedsReturns` (`sources`), the
+AdMob sources' shared sign-in, the DigitalOcean token's expiry and `manual_overlap` (`key-entry`), the askable services
+whose approval creates no source (`decision-cards`, `connection-request`), `source_covers_entry` (`ledger`), the month
+close's in-app and invoice checks (`month-close`) and the one-month in-app payout default (`cash`). No agent ever gets
+either key; nothing was added to the run bridge's allowlist; no agent gained a read or a write (an authorized agent's
+connection request now also takes `admob` and `digitalocean`). The review fixes (`f0cff5d47d`, with the OpenAPI texts of
+`7ab3f6123e`) and the screens (`474c8a11c8`) change no access either: they are recorded under `sources` (new project
+names pause a working source; a replaced invoice set over manual rows is refused), `key-entry` (the DigitalOcean token's
+shape, three pending Google sign-ins a person, the last source to leave archiving a shared key), `ledger` (a void's
+replacement checked, coverage through a disconnect) and `connection-request` (the company's one DigitalOcean source
+whatever the product).
 
 Finance has three kinds of caller. People and agents arrive through `req.actor` and get a finance role from
 [the role resolver](../../server/src/services/business-finance/access.ts): owner (an active owner membership or the
@@ -171,7 +187,16 @@ changes), and a server pull's claims also make the long-term cohort reads (older
 deadline, so it never shows on the card as Hata. Since 2026-11-30 (AppsFlyer, doc §8.9) `appsflyer` can be created too,
 with its `appId` (required for it, refused for others: 400 from the strict schema; 409 `source_app_taken` when another
 live source of the company reads that app; never changed afterwards), and an AppsFlyer source carries no money: the
-month close's source check and Getiri's source list leave it out (`businessSourceCarriesMoney`).
+month close's source check and Getiri's source list leave it out (`businessSourceCarriesMoney`). Since 2026-12-01 (doc
+§8.10, §8.11) `admob` can be created with its `appId` (the AdMob pattern, the same app rules) and `digitalocean` once
+per company (409 `source_exists`, also from a partial unique index), its `projectId` optional, `projectNames` required
+and `replacesRecurringKey` optional, both changeable with `PATCH` (new names clear the stored test and, since the review
+fixes, pause a working source until "Dene" and activation, its history then read again from `backfill_from`; a replaced
+invoice set on a source that owns its history answers 409 `manual_overlap` while manual rows of it wait on its days;
+`changed` names the fields only). Both carry money, so the month close checks them; Getiri's source list, now
+`businessSourceFeedsReturns`, leaves them out. Since the review fixes the pull reads nothing before an AdMob or
+DigitalOcean source's `backfill_from`. `source_created` keeps ids only (`projectId` null for a DigitalOcean source
+without a product).
 
 Evidence: `source-only` — [company routes](../../server/src/routes/business-finance.ts),
 [key-entry routes](../../server/src/routes/business-finance-key-entry.ts),
@@ -190,7 +215,11 @@ reaching cohorts, funnel and screen days, and only the recent days after a resta
 refused long-term read kept off the source's status and shown in the long-term view only), and since 2026-11-30 the
 [AppsFlyer sources suite](../../server/src/__tests__/business-finance-appsflyer-sources.test.ts) (the app id's database
 checks and route rules) and the [AppsFlyer data suite](../../server/src/__tests__/business-finance-appsflyer-data.test.ts)
-(the month close and Getiri without AppsFlyer).
+(the month close and Getiri without AppsFlyer), and since 2026-12-01 the
+[AdMob and DigitalOcean sources suite](../../server/src/__tests__/business-finance-admob-do-sources.test.ts) (migration
+0391's checks, one AdMob source per app and one DigitalOcean source per company) and the
+[AdMob and DigitalOcean data suite](../../server/src/__tests__/business-finance-admob-do-data.test.ts) (both in the month
+close's sources check, neither in Getiri).
 
 Verification: `not-run` — with an authorized agent's key, call `GET /sources` and `POST /sources/{sourceId}/resend` and
 assert 403 `business_finance_agent_forbidden` with nothing written; as a member who is not an owner assert 403
@@ -213,10 +242,16 @@ API: `present` — representative operation IDs:
 - `POST /api/companies/{companyId}/business-finance/sources/{sourceId}/test` ("Dene", secret-sensitive).
 - `POST /api/companies/{companyId}/business-finance/sources/{sourceId}/activate`.
 - `POST /api/companies/{companyId}/business-finance/sources/{sourceId}/pull-now`.
+- Since 2026-12-01, AdMob's Google sign-in: `GET /api/companies/{companyId}/business-finance/sources/{sourceId}/oauth/google`,
+  `POST /api/companies/{companyId}/business-finance/sources/{sourceId}/oauth/google/start` (secret-sensitive) and
+  `GET /api/business-finance/oauth/google/callback` (secret-sensitive for every method).
 
 Agent access: `restricted` — owner-only routes listed in `BOARD_ONLY_OPERATIONS`; agents get 403
 `business_finance_agent_forbidden`. No agent ever receives the Finance key: the scheduled pull reads it inside the
-server through the source's system binding, and no run delivers it.
+server through the source's system binding, and no run delivers it. The three Google sign-in routes have **no agent
+path**: the two company routes refuse agents like the others, the callback is in `BOARD_ONLY_OPERATIONS` and answers
+only redirects (an agent caller reads `owner_required` or `state_invalid`), and none of the three is on the run
+bridge's allowlist. An agent that needs AdMob or DigitalOcean data asks for a connection (`decision-cards`).
 
 Policy: the key is typed once and stored in the company vault (`finans/<sourceKey>-<8 hex>`, key
 `business-finance.<sourceId>.<8 hex>`) with a system binding `business-finance-source:<sourceId>` /
@@ -243,6 +278,19 @@ that created the secret rotates it in place for both, and disconnecting one keep
 consumer, a source of another service, another company) is refused as before, and a token bound to an agent is refused
 for every source (`secret_shared`). "Dene" on an AppsFlyer source reads AppsFlyer's app list and yesterday's UTC report
 (one test a minute), and an answer of an unexpected shape returns only the names it carried, never a value or a URL.
+Since 2026-12-01 (doc §8.10.2, §8.11.2): AdMob sources share one secret the same way (`BUSINESS_SHARED_TOKEN_SERVICES`,
+AppsFlyer and AdMob; an AdMob and an AppsFlyer source never share); AdMob's key is Finance's own Google sign-in, not the
+tool-access OAuth whose connections reach agents: the start (owner only; the body's client secret is held in process
+memory, single use, 10 minutes, at most three pending sign-ins a person) answers Google's URL for `admob.report` with
+PKCE, and the callback needs the same user to still own the company and the source to still be the company's AdMob
+source (checked before Google is asked anything) before it saves only `{"v":1,"clientId","clientSecret","refreshToken"}`
+through `connect` (access tokens are never stored); without an https public address the owner pastes that JSON (400
+`invalid_body`, `details.field: "credentials"`, for another shape). A DigitalOcean key needs `expiresAt` and, typed,
+must be one printable word (400 `invalid_body`, `reason: "digitalocean_token"`); its "Dene" refuses a token that can
+read Droplets (`scope_too_broad`) and names only project names, never another project's amount (`project_not_found`).
+Activation of either answers 409 `manual_overlap` while manual rows of the money it will own exist (nothing written).
+Since the review fixes a selected Finance key nothing is bound to any more (a sibling's shared key whose creator left
+first) is archived by the last source to leave.
 
 Evidence: `source-only` — [key-entry routes](../../server/src/routes/business-finance-key-entry.ts),
 [source actions](../../server/src/services/business-finance/source-actions.ts),
@@ -257,16 +305,30 @@ Evidence: `source-only` — [key-entry routes](../../server/src/routes/business-
 catalog for board and agent callers) and, since 2026-11-30, the
 [AppsFlyer sources suite](../../server/src/__tests__/business-finance-appsflyer-sources.test.ts) (one token for both
 AppsFlyer sources; refused for an Adapty source, another company and once an agent is bound; rotation in place; a
-disconnect that keeps the sibling's token; "Dene" naming only an odd answer's names).
+disconnect that keeps the sibling's token; "Dene" naming only an odd answer's names) and, since 2026-12-01, the
+[Google sign-in suite](../../server/src/__tests__/business-finance-google-oauth.test.ts) (owner only, https, PKCE, a
+single-use expiring state, another user and a lost ownership refused, the vault value, the log policy, and since the
+review fixes three pending sign-ins a person and nothing asked of Google for a source gone meanwhile), the
+[AdMob and DigitalOcean sources suite](../../server/src/__tests__/business-finance-admob-do-sources.test.ts) (connect
+rules, both "Dene" reads, one AdMob sign-in shared and nothing else, `manual_overlap`, and since the review fixes one
+record per money through later keys, replacements, names, a new consent and disconnects), the
+[app wiring suite](../../server/src/__tests__/business-finance-app-wiring.test.ts) (the sign-in routes: 403 for members
+and agents, the callback through the actor middleware) and the
+[OpenAPI suite](../../server/src/__tests__/openapi-routes.test.ts) (the three operations board-only).
 
 Verification: `not-run` — with an agent key assert 403 on `GET …/secret-options` and `POST …/connect`; after the owner
 connects a disposable test key, confirm the agent's `GET /api/companies/{companyId}/secrets/catalog` does not list it
 and its run environment never contains the value; as the owner bind the same secret to an agent and assert the next
-"Dene" answers `ok: false` with `secret_shared`.
+"Dene" answers `ok: false` with `secret_shared`. Since 2026-12-01: with an agent key assert 403
+`business_finance_agent_forbidden` on `GET …/oauth/google` and `POST …/oauth/google/start`, and that the run bridge
+refuses both; a callback reached with an agent's credentials ends in a redirect with `owner_required` or
+`state_invalid` and saves nothing.
 
 Gaps: the vault does not stop a binding made by an agent's own configuration edit where policy allows it; the pull,
 "Dene" and (since round 6) activation then refuse the shared key (`secret_shared`, 409
-`business_finance_secret_shared` on activation), so this is convention plus refusal, not prevention.
+`business_finance_secret_shared` on activation), so this is convention plus refusal, not prevention. The pending
+Google sign-ins live in one process's memory (a restart forgets them; a second replica would not see them); no live
+Google, AdMob or DigitalOcean call was made (doc §8.10.8, §8.11.8).
 
 ## `device-setup`
 
@@ -889,6 +951,12 @@ the service. Since round 13 the route settles the company's cards after the body
 marketing room with `{ service, projectId?, reason? }` (`businessConnectionAskSchema`; without a product the request is
 for the company, and the note is the person's own words); one open request per service and product, an agent's and a
 person's alike, so either may answer the other's 409 `connection_request_open`. The agents' rules are unchanged.
+Since 2026-12-01 (doc §7.6, §8.10, §8.11) `service` may also be `admob` or `digitalocean` (every creatable service; the
+body schema is unchanged). An approval creates neither source (`businessSourceNeedsOwnerInput`: only the owner types the
+AdMob app id or the DigitalOcean project names), so the owner adds it on Kaynaklar; the card's permission line names
+the `admob.report` read or the `billing:read` token with an expiry. For DigitalOcean, one source per company,
+`source_already_connected` looks up the company's source whatever product the request names (review fixes, both the
+agents' and the people's path), so once it works nobody asks for it again. No key reaches the agent in any case.
 
 Evidence: `source-only` — [card routes](../../server/src/routes/business-finance-cards.ts),
 [card service](../../server/src/services/business-finance/decision-cards.ts),
@@ -897,7 +965,8 @@ Evidence: `source-only` — [card routes](../../server/src/routes/business-finan
 device agent, the source created on approval, closed on a no; agents without a run), the
 [people's requests suite](../../server/src/__tests__/business-finance-connection-asks.test.ts) (a marketing decider
 allowed with and without a product, owners, members and viewers refused, the agents' rules unchanged, duplicates,
-the card's texts and each service's approval) and the
+the card's texts and each service's approval; since 2026-12-01 AdMob and DigitalOcean asked and approved without a
+source) and the
 [access suite](../../server/src/__tests__/business-finance-access.test.ts) (low-trust runs of a listed agent and of
 the bound device agent refused, standard runs still served).
 
@@ -1031,14 +1100,20 @@ entries follow the category, area, link, vendor, currency and closed-month rules
 neutralizes formula text and writes `business_finance.entries_exported` with filters only. Activity rows carry ids and
 keys, never amounts, vendors or names. Since phase 3 an entry and a void take the company's month lock shared first: a
 day of a closed month needs `adjustsMonth` (409 `month_closed` otherwise) and is booked on the first day of the first
-open month as a `prior_period_adjustment`, and a void in a closed month is 409 `month_closed`.
+open month as a `prior_period_adjustment`, and a void in a closed month is 409 `month_closed`. Since 2026-12-01 (doc
+§6.3.2) a new entry for money an AdMob or DigitalOcean source covers on its day answers 409 `source_covers_entry` with
+`{ sourceId, service, from }` (ids and a day only); a void with a replacement still corrects a source's own row, and
+since the review fixes a replacement that is new money on a covered day is refused the same way, and a disconnected
+source keeps covering the days it holds.
 
 Evidence: `source-only` — [ledger routes](../../server/src/routes/business-finance-ledger.ts),
 [ledger reads](../../server/src/services/business-finance/ledger.ts),
 [ledger writes](../../server/src/services/business-finance/ledger-write.ts) and the
 [ledger suite](../../server/src/__tests__/business-finance-ledger.test.ts) (owner-only before any body or query), and
 since phase 3 the [month close suite](../../server/src/__tests__/business-finance-month-close.test.ts) (a closed month's
-correction landing in the next open month and a refused void).
+correction landing in the next open month and a refused void), and since 2026-12-01 the
+[AdMob and DigitalOcean sources suite](../../server/src/__tests__/business-finance-admob-do-sources.test.ts) (an entry a
+connected source covers refused, every other kept).
 
 Verification: `not-run` — with an authorized agent's key assert 403 on `GET /entries` and `POST /entries` with no row
 written.
@@ -1466,7 +1541,10 @@ books one USD close adjustment per line a store report changes (no source, write
 of the month final, stores the checklist, the lines and the summary, and writes
 `business_finance.month_closed { month, adjustments }` (a count; no amounts or names, H11). After it, every ledger
 writer (batches, entries, voids, rates, the area attach, `PATCH /campaigns`) leaves the month untouched and books later
-changes in the first open month.
+changes in the first open month. Since 2026-12-01 (doc §6.5) AdMob and DigitalOcean sources join the sources check,
+the in-app check counts only rows a person typed (AdMob's rows turn final with the close), the invoice a DigitalOcean
+source replaces is listed `dismissed: true`, and a late DigitalOcean invoice for a closed month books a prior-period
+adjustment; the boundary is unchanged.
 
 Evidence: `source-only` — [month close service](../../server/src/services/business-finance/month-close.ts),
 [month lock](../../server/src/services/business-finance/month-locks.ts), the
@@ -1476,7 +1554,9 @@ never counted against the month it is booked in, activity rows without amounts, 
 [month lock suite](../../server/src/__tests__/business-finance-month-locks.test.ts) (a close waiting for a writer that
 holds the month lock) and the
 [closed store report suite](../../server/src/__tests__/business-finance-closed-store-reports.test.ts) (round 15: a
-report that arrives after the close books its difference in the first open month).
+report that arrives after the close books its difference in the first open month), and since 2026-12-01 the
+[AdMob and DigitalOcean data suite](../../server/src/__tests__/business-finance-admob-do-data.test.ts) (the sources,
+in-app and invoice checks with both sources, a closed month's late invoice).
 
 Verification: `not-run` — with an authorized agent's key assert 403 and the month still open; as the owner close a past
 month whose checks pass and see `state: "closed"` with one `business_finance.month_closed` row.
@@ -1549,7 +1629,9 @@ month more than 12 months after the current one), then 409 `cash_balance_missing
 `details.reason: "balance_after_month"` for a month that ends before the balance's day); those refusals come before
 the read settles the company's ended finance cards (system actor `business-finance-decisions`), so the proposal
 scenario counts each card as it settled. One read-only snapshot, every query filtered by the company; AI cost from
-`cost_events`; no activity row of its own; `Cache-Control: no-store` and canonical cents.
+`cost_events`; no activity row of its own; `Cache-Control: no-store` and canonical cents. Since 2026-12-01 (owner
+decision, doc §8.10.6) in-app ad income, AdMob's rows included, is paid on day 21 of the next month by default
+(`inAppAdsPayoutMonthsLater` 1, was 2; a stored value is kept).
 
 Evidence: `source-only` — [cash routes](../../server/src/routes/business-finance-cash.ts),
 [cash service](../../server/src/services/business-finance/cash.ts), the shared
