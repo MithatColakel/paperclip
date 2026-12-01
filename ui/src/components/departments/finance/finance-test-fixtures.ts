@@ -72,8 +72,10 @@ export function sourceView(base: SourceBase, overrides: Partial<BusinessSourceVi
     reminders: [],
     openSetupId: null,
     openConnectionRequest: null,
-    // Fork (finance) AppsFlyer (§8.9): only an AppsFlyer source names its app.
+    // Fork (finance) AppsFlyer (§8.9): only an AppsFlyer source names its app (AdMob too, since 2026-12-01).
     providerApp: null,
+    // Fork (finance) AdMob/DigitalOcean (§8.11): only a DigitalOcean source carries its projects and months.
+    digitalocean: null,
     ...base,
     ...overrides,
   };

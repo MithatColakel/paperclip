@@ -1,0 +1,98 @@
+{
+  "financeAdmob": {
+    "add": {
+      "appId": "AdMob app ID",
+      "appIdPlaceholder": "ca-app-pub-0000000000000000~0000000000",
+      "appIdHelp": "The app's ID in AdMob, shown on the app's App settings page in AdMob: ca-app-pub-, digits, ~ and digits again. It can't be changed once the source is added.",
+      "appIdInvalid": "The ID starts with ca-app-pub-, then digits, a ~ sign and digits again (for example ca-app-pub-1234567890123456~1234567890).",
+      "appIdTaken": "This AdMob app is already used by another source in this company."
+    },
+    "key": {
+      "s1": {
+        "summary": "6 steps read",
+        "a1": "With the Google sign-in that owns the AdMob account, open the Google Cloud Console and create your own Google Cloud project for this (or pick one of your own projects).",
+        "a2": "Turn on the AdMob API in that project: APIs & Services › Library › AdMob API › Enable.",
+        "a3": "Set up the OAuth consent screen as External and set its publishing status to \"In production\". Never leave it in Testing: in Testing, Google's permission expires after 7 days and pulling stops.",
+        "a4": "Under Credentials › Create credentials › OAuth client ID, create a client of type Web application. Add only the address this screen shows to its Authorized redirect URIs; add no other address.",
+        "a5": "Paste the client's Client ID and Client secret into the next step, press \"Connect with Google\" and allow access with the AdMob account's Google sign-in.",
+        "a6": "The second app's AdMob source does not need to connect with Google again: pick the same entry under \"Use a value saved in the vault\"."
+      },
+      "redirect": {
+        "label": "Redirect address (Authorized redirect URI)",
+        "loading": "Reading the redirect address…",
+        "loadError": "The redirect address could not be read: {{reason}}",
+        "missing": "This Paperclip has no public address served over https, so Google cannot come back to this server. Instead of \"Connect with Google\", you connect by pasting the connection details in the next step."
+      },
+      "s2": {
+        "summaryGoogle": "The Google connection was saved in the vault",
+        "google": "Allow access in Google",
+        "googleHelp": "The client details are sent only for this Google sign-in; the secret is not kept on the screen. Once you allow access in Google, you come back to this screen.",
+        "clientId": "Client ID",
+        "clientIdPlaceholder": "…apps.googleusercontent.com",
+        "clientIdInvalid": "A Client ID ends in .apps.googleusercontent.com; copy it as it is from the client's page in Google Cloud.",
+        "clientSecret": "Client secret",
+        "clientSecretPlaceholder": "Paste the secret here",
+        "connect": "Connect with Google",
+        "connecting": "Going to Google…",
+        "urlUnexpected": "The Google address Paperclip gave is not of the expected form; Paperclip did not go to Google.",
+        "paste": "Paste the connection details",
+        "pasteIntro": "\"Connect with Google\" does not work on this server (no public address served over https). Get the details yourself and paste them here:",
+        "paste1": "Add https://developers.google.com/oauthplayground to your Web client's Authorized redirect URIs.",
+        "paste2": "Open the OAuth 2.0 Playground; in the gear at the top right choose \"Use your own OAuth credentials\" and type the Client ID and Client secret (keep Access type: Offline).",
+        "paste3": "Type only {{scope}} as the scope, allow access with \"Authorize APIs\" using the AdMob account's Google sign-in, then get the Refresh token with \"Exchange authorization code for tokens\".",
+        "paste4": "Paste one JSON of this form: {\"v\":1,\"clientId\":\"…\",\"clientSecret\":\"…\",\"refreshToken\":\"…\"}",
+        "paste5": "The Refresh token is a secret: paste it only into this field and never into a chat, task or comment; clear the clipboard afterwards.",
+        "pastePlaceholder": "{\"v\":1,\"clientId\":\"…\",\"clientSecret\":\"…\",\"refreshToken\":\"…\"}",
+        "pasteHelp": "The value you paste is saved in the vault and never shown again.",
+        "pasteInvalid": "The pasted details are not of the expected form. Paste one JSON with the fields v, clientId, clientSecret and refreshToken.",
+        "timeZoneValue": "{{zone}} (AdMob's day boundary)"
+      },
+      "s3": {
+        "intro": "Paperclip gets short-lived access from Google and reads the AdMob account and this app's report for the last 90 days; it changes nothing.",
+        "okDay": "Yesterday ({{day}}, {{zone}})",
+        "app": "App",
+        "currency": "Currency",
+        "earnings": "Estimated earnings",
+        "days": "Days with data (last 90 days)",
+        "okNote": "These are AdMob's estimated earnings; the entries stay Estimated until the month is closed."
+      },
+      "side": {
+        "b1": "The app's AdMob ad income, by Los Angeles day",
+        "b2": "In-app ad income in P&L; a currency other than the dollar is converted with Finance's rates",
+        "b3": "Company income; not part of Returns or Budget",
+        "schedule": "Every morning at {{time}} · Los Angeles days · the last 7 days are pulled again each time.",
+        "whereText": "Google's refresh token stays in the vault with the client details; only the Paperclip server uses it and no agent sees it.",
+        "r4": "To take the access back, remove this client's permission on the Google account's security page; the screen reminds you."
+      },
+      "done": {
+        "reconnect": "Connect with Google again"
+      }
+    },
+    "google": {
+      "connected": "The Google connection was saved in the vault. Now read AdMob with Test.",
+      "state_invalid": "This Google sign-in was not recognised: it was used already or is older than 10 minutes. Connect with Google again from the source's connection screen.",
+      "owner_required": "The Google sign-in was not completed as the company's owner (someone else completed it, or you no longer own the company); nothing was saved.",
+      "denied": "Google did not grant access; it may have been refused on the consent screen. Connect with Google again and allow access.",
+      "exchange_failed": "Google did not accept the sign-in's code. Check the Client ID, the Client secret and the redirect address, then connect with Google again.",
+      "refresh_token_missing": "Google gave no lasting refresh token. Connect with Google again and allow access on the consent screen.",
+      "scope_missing": "Google did not grant the AdMob report permission. Connect with Google again and keep the AdMob permission ticked.",
+      "save_failed": "The details Google gave could not be saved in the vault. Connect with Google again; if it keeps failing, check the vault."
+    },
+    "sourceErrors": {
+      "auth_rejected": "Google refused access: the permission may have been taken back, the client deleted, or the consent screen left in Testing. Connect with Google again.",
+      "app_not_found": "This app ID is not in the connected Google account's AdMob, or it had no report rows in the last 90 days. Check the ID and the Google account."
+    },
+    "seen": {
+      "token": "Fields seen in Google's token answer",
+      "account": "Fields seen in the AdMob account answer",
+      "report": "Fields seen in the AdMob report"
+    },
+    "card": {
+      "revoke": "Removing the access at Google is up to you: remove this client's permission on the Google account's security page."
+    },
+    "guide": {
+      "how": "You connect with Google once; the token Google gives stays in the vault and Paperclip pulls every day by itself.",
+      "who": "Whoever holds the AdMob account's Google sign-in does it: they set up the Google Cloud project and the client with that account and allow access with it in the \"Connect with Google\" step. The company owner runs the steps in Paperclip."
+    }
+  }
+}

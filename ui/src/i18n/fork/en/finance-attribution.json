@@ -48,8 +48,7 @@
       "appId": "App ID: {{appId}}",
       "appName": "{{name}} · {{currency}}",
       "appNameOnly": "{{name}}",
-      "currencyOnly": "Currency: {{currency}}",
-      "dayBoundary": "Day boundary: UTC"
+      "currencyOnly": "Currency: {{currency}}"
     },
     "table": {
       "title": "Counted by AppsFlyer · not part of P&L",

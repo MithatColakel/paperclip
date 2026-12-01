@@ -29,7 +29,7 @@ export const BUSINESS_FINANCE_ERROR_CODES = {
   // Fork (finance) AppsFlyer (2026-11-30): another live AppsFlyer source of the company already reads this app id.
   source_app_taken: 409,
   // Fork (finance) AdMob and DigitalOcean (2026-12-01, doc §8.10, §8.11): "Google'a bağlan" needs an https public
-  // address; a manual entry on a day a connected source covers (`details: { sourceId, from }`); activation over manual
+  // address; a manual entry on a day a connected source covers (`details: { sourceId, service, from }`); activation over manual
   // rows of the same money (`details: { entries, total }`, the screen voids them and activates again).
   oauth_public_url_missing: 409, source_covers_entry: 409, manual_overlap: 409,
   device_body_too_large: 413,

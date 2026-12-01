@@ -1,5 +1,10 @@
 import { Check } from "lucide-react";
-import { formatCurrencyCents, type BusinessAttributionTestPass, type BusinessProviderShapeSeen } from "@paperclipai/shared";
+import {
+  formatCurrencyCents,
+  type BusinessAttributionTestPass,
+  type BusinessProviderShapeSeen,
+  type BusinessSourceService,
+} from "@paperclipai/shared";
 import { useForkTranslation } from "../../../i18n";
 import { ToneBox } from "./FinanceBits";
 import { useFinanceFormat } from "./finance-format";
@@ -8,13 +13,9 @@ import { useFinanceFormat } from "./finance-format";
  * Fork (finance) AppsFlyer (doc §8.9): the AppsFlyer parts of "Anahtar girişi" (`SourceKeyFlowPage`). The steps an
  * AppsFlyer admin takes (the token is created in Security Center as "Paperclip Finans" and handed to the owner outside
  * Paperclip, never to an agent; one token serves both apps), the "Dene" result (the app AppsFlyer named and yesterday's
- * UTC counts and cost) and the names an answer of an unexpected shape carried (never a value).
+ * UTC counts and cost) and the names an answer of an unexpected shape carried (never a value). The steps and the side
+ * panel's lines are in `key-flow-profiles.ts` with the other services'.
  */
-
-/** The steps of step 1, in order. */
-export const APPSFLYER_KEY_STEPS = ["a1", "a2", "a3", "a4", "a5"] as const;
-/** What the side panel says the source brings. */
-export const APPSFLYER_BRINGS = ["b1", "b2", "b3"] as const;
 
 /** A passing "Dene" of an AppsFlyer source: the app, then yesterday's (UTC) counts and cost in the app's currency. */
 export function AppsflyerTestPass({ result }: { result: BusinessAttributionTestPass }) {
@@ -55,14 +56,36 @@ export function AppsflyerTestPass({ result }: { result: BusinessAttributionTestP
   );
 }
 
-/** The names an unexpected answer carried (the report's CSV header or the app list's fields), for the developer. */
-export function ProviderShapeSeen({ seen }: { seen: BusinessProviderShapeSeen }) {
+/**
+ * What the names of a part are called: AppsFlyer's report header and app list; Fork (finance) AdMob/DigitalOcean: AdMob's
+ * token, account and report answers, DigitalOcean's invoice list, items and the projects the items carried.
+ */
+function seenLabelKey(part: BusinessProviderShapeSeen["part"], service: BusinessSourceService | null): string {
+  if (service === "admob" && (part === "token" || part === "account" || part === "report")) return `financeAdmob.seen.${part}`;
+  if (service === "digitalocean" && (part === "invoices" || part === "items" || part === "projects")) return `financeDigitalocean.seen.${part}`;
+  if (part === "report") return "financeAttribution.key.s3.seenReport";
+  if (part === "app_list") return "financeAttribution.key.s3.seenAppList";
+  return "finance.key.s3.seenFields";
+}
+
+/**
+ * The names an unexpected answer carried (the report's CSV header or the app list's fields), for the developer. A
+ * DigitalOcean `projects` list is the project names the invoice items carried: the owner fixes a chosen name from it,
+ * so its note says that instead (`note`).
+ */
+export function ProviderShapeSeen({
+  seen,
+  service = null,
+  note,
+}: {
+  seen: BusinessProviderShapeSeen;
+  service?: BusinessSourceService | null;
+  note?: string;
+}) {
   const { t } = useForkTranslation();
   return (
     <div className="flex flex-col gap-1.5" data-finance-test-seen={seen.part}>
-      <span className="text-(length:--text-compact) font-medium text-foreground">
-        {t(seen.part === "report" ? "financeAttribution.key.s3.seenReport" : "financeAttribution.key.s3.seenAppList")}
-      </span>
+      <span className="text-(length:--text-compact) font-medium text-foreground">{t(seenLabelKey(seen.part, service))}</span>
       {seen.names.length > 0 ? (
         <ul className="flex flex-wrap gap-1.5">
           {seen.names.map((name, index) => (
@@ -72,7 +95,7 @@ export function ProviderShapeSeen({ seen }: { seen: BusinessProviderShapeSeen })
           ))}
         </ul>
       ) : null}
-      <span className="text-xs leading-relaxed text-muted-foreground">{t("financeAttribution.key.s3.seenNote")}</span>
+      <span className="text-xs leading-relaxed text-muted-foreground">{note ?? t("financeAttribution.key.s3.seenNote")}</span>
     </div>
   );
 }

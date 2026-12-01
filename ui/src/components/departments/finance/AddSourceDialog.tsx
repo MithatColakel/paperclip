@@ -2,11 +2,12 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import {
-  BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH,
   BUSINESS_CREATABLE_SOURCE_SERVICES,
+  BUSINESS_DIGITALOCEAN_DEFAULT_REPLACED_KEY,
   BUSINESS_SOURCE_SERVICES,
   businessSourceNeedsAppId,
-  isAppsflyerAppId,
+  businessSourceNeedsProjectNames,
+  isBusinessSourceAppId,
   type BusinessSourceView,
 } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
@@ -17,8 +18,10 @@ import { projectsApi } from "../../../api/projects";
 import { useForkTranslation } from "../../../i18n";
 import { queryKeys } from "../../../lib/queryKeys";
 import { ConnectionGuideDisclosure } from "./ConnectionGuide";
+import { ProjectNamesField, ReplacedKeyField } from "./DigitaloceanSourceParts";
 import { ErrorNote } from "./FinanceBits";
 import { FinanceRadioGroup } from "./FinanceRadioGroup";
+import { appIdFieldTexts, parseProjectNames, replacedKeyOptions } from "./admob-digitalocean-model";
 import { financeErrorCode, financeErrorText } from "./finance-errors";
 
 export type CreatableSourceService = (typeof BUSINESS_CREATABLE_SOURCE_SERVICES)[number];
@@ -31,7 +34,10 @@ export type CreatableSourceService = (typeof BUSINESS_CREATABLE_SOURCE_SERVICES)
  * (doc §8.9): an AppsFlyer source also takes the app id as AppsFlyer names it (`id` and the App Store number), checked
  * here with the server's pattern and never changed afterwards; another live source of the same app (409
  * `source_app_taken`) is said under that field. Fork (finance, owner request 2026-11-30): under the choice, "Nasıl
- * bağlanır?" shows the chosen service's connection guide (doc §7.7), readable before anything is added.
+ * bağlanır?" shows the chosen service's connection guide (doc §7.7), readable before anything is added. Fork (finance)
+ * AdMob/DigitalOcean (doc §8.10, §8.11): an AdMob source takes its AdMob app id (`ca-app-pub-…~…`) the same way; a
+ * DigitalOcean source is the company's one (its product optional, "Ortak" by default), books the DigitalOcean projects
+ * typed one per line and replaces a manual `servers:` recurring invoice (`servers:digitalocean` by default, or none).
  */
 export function AddSourceDialog({
   open,
@@ -61,6 +67,8 @@ export function AddSourceDialog({
   const [projectId, setProjectId] = useState("");
   const [name, setName] = useState("");
   const [appId, setAppId] = useState("");
+  const [projectNames, setProjectNames] = useState("");
+  const [replacedKey, setReplacedKey] = useState<string | null>(BUSINESS_DIGITALOCEAN_DEFAULT_REPLACED_KEY);
 
   useEffect(() => {
     if (!open) return;
@@ -68,6 +76,8 @@ export function AddSourceDialog({
     setProjectId("");
     setName("");
     setAppId("");
+    setProjectNames("");
+    setReplacedKey(BUSINESS_DIGITALOCEAN_DEFAULT_REPLACED_KEY);
   }, [initialService, open]);
 
   const projectsQuery = useQuery({
@@ -79,24 +89,35 @@ export function AddSourceDialog({
     () => (projectsQuery.data ?? []).filter((project) => !project.archivedAt && !project.personalOwnerUserId),
     [projectsQuery.data],
   );
+  // Fork (finance) AdMob/DigitalOcean: a company-wide service (DigitalOcean) has one live source whatever its product.
+  const companyWide = !BUSINESS_SOURCE_SERVICES[service].perProduct;
   const taken = useMemo(
-    () => new Set(sources.filter((source) => source.service === service && source.projectId).map((source) => source.projectId)),
-    [service, sources],
+    () =>
+      companyWide
+        ? new Set<string | null>()
+        : new Set(sources.filter((source) => source.service === service && source.projectId).map((source) => source.projectId)),
+    [companyWide, service, sources],
   );
+  const companySource = companyWide ? sources.find((source) => source.service === service) ?? null : null;
   const selectedProduct = products.find((product) => product.id === projectId) ?? null;
   const productTaken = selectedProduct ? taken.has(selectedProduct.id) : false;
 
   const needsAppId = businessSourceNeedsAppId(service);
+  const appIdTexts = appIdFieldTexts(service);
   const typedAppId = appId.trim();
-  const appIdValid = !needsAppId || isAppsflyerAppId(typedAppId);
+  const appIdValid = !needsAppId || isBusinessSourceAppId(service, typedAppId);
+  const needsProjects = businessSourceNeedsProjectNames(service);
+  const parsedProjects = parseProjectNames(projectNames);
+  const replaceOptions = useMemo(() => replacedKeyOptions(sources), [sources]);
 
   const create = useMutation({
     mutationFn: () =>
       businessFinanceApi.createSource(companyId, {
         service,
-        projectId,
+        ...(projectId ? { projectId } : {}),
         ...(name.trim() ? { name: name.trim() } : {}),
         ...(needsAppId ? { appId: typedAppId } : {}),
+        ...(needsProjects && parsedProjects.ok ? { projectNames: parsedProjects.names, replacesRecurringKey: replacedKey } : {}),
       }),
     onSuccess: async (source) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.businessFinance.all(companyId) });
@@ -105,12 +126,15 @@ export function AddSourceDialog({
   });
 
   const serviceName = BUSINESS_SOURCE_SERVICES[service].tr;
-  const canSubmit = Boolean(selectedProduct) && !productTaken && appIdValid && !create.isPending;
+  const productChosen = companyWide ? !companySource : Boolean(selectedProduct) && !productTaken;
+  const canSubmit = productChosen && appIdValid && (!needsProjects || parsedProjects.ok) && !create.isPending;
   // The typed name itself was refused: told at the field, not at the foot of the form.
   const nameInvalid = create.isError && financeErrorCode(create.error) === "source_name_invalid";
-  // AppsFlyer: a typed id of the wrong form is said at once; one another source already reads is said after the server.
+  // AppsFlyer, AdMob: a typed id of the wrong form is said at once; one another source already reads is said after the server.
   const appIdTaken = create.isError && financeErrorCode(create.error) === "source_app_taken";
   const appIdMalformed = needsAppId && typedAppId !== "" && !appIdValid;
+  // DigitalOcean: the company's source exists already (seen in the list, or refused by the server meanwhile).
+  const companySourceRefused = companyWide && create.isError && financeErrorCode(create.error) === "source_exists";
 
   return (
     <Dialog
@@ -149,6 +173,8 @@ export function AddSourceDialog({
               value={service}
               onChange={(value) => {
                 setService(value);
+                // An app id is of its service's form (AppsFlyer `id…`, AdMob `ca-app-pub-…`): another service starts empty.
+                if (value !== service) setAppId("");
                 create.reset();
               }}
               options={BUSINESS_CREATABLE_SOURCE_SERVICES.map((key) => ({
@@ -160,13 +186,19 @@ export function AddSourceDialog({
             <ConnectionGuideDisclosure service={service} />
           </div>
 
+          {companySource ? (
+            <p role="status" data-finance-add-exists="" className="text-sm text-foreground">
+              {t("financeDigitalocean.add.exists")}
+            </p>
+          ) : null}
+
           <div className="flex flex-col gap-2">
             <label htmlFor={productId} className="text-sm font-medium text-foreground">
               {t("finance.add.product")}
+              {companyWide ? <span className="font-normal text-muted-foreground"> {t("financeDigitalocean.add.productOptional")}</span> : null}
             </label>
-            {projectsQuery.isError ? (
-              <ErrorNote>{t("finance.add.projectsError")}</ErrorNote>
-            ) : projectsQuery.isSuccess && products.length === 0 ? (
+            {projectsQuery.isError ? <ErrorNote>{t("finance.add.projectsError")}</ErrorNote> : null}
+            {!companyWide && projectsQuery.isError ? null : !companyWide && projectsQuery.isSuccess && products.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("finance.add.noProducts")}</p>
             ) : (
               <select
@@ -178,7 +210,7 @@ export function AddSourceDialog({
                 }}
                 className="h-10 rounded-md border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
               >
-                <option value="">{t("finance.add.productNone")}</option>
+                <option value="">{t(companyWide ? "financeDigitalocean.add.productShared" : "finance.add.productNone")}</option>
                 {products.map((product) => (
                   <option key={product.id} value={product.id} disabled={taken.has(product.id)}>
                     {taken.has(product.id) ? t("finance.add.productTaken", { name: product.name }) : product.name}
@@ -186,20 +218,21 @@ export function AddSourceDialog({
                 ))}
               </select>
             )}
+            {companyWide ? <span className="text-xs leading-relaxed text-muted-foreground">{t("financeDigitalocean.add.productHelp")}</span> : null}
           </div>
 
           {needsAppId ? (
-            <div className="flex flex-col gap-2" data-finance-app-id="">
+            <div className="flex flex-col gap-2" data-finance-app-id={service}>
               <label htmlFor={appIdId} className="text-sm font-medium text-foreground">
-                {t("financeAttribution.add.appId")}
+                {t(appIdTexts.label)}
               </label>
               <Input
                 id={appIdId}
                 value={appId}
-                maxLength={BUSINESS_APPSFLYER_APP_ID_MAX_LENGTH}
+                maxLength={appIdTexts.maxLength}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder={t("financeAttribution.add.appIdPlaceholder")}
+                placeholder={t(appIdTexts.placeholder)}
                 aria-invalid={appIdMalformed || appIdTaken || undefined}
                 aria-describedby={appIdMalformed || appIdTaken ? `${appIdHelpId} ${appIdErrorId}` : appIdHelpId}
                 onChange={(event) => {
@@ -208,11 +241,26 @@ export function AddSourceDialog({
                 }}
               />
               <span id={appIdHelpId} className="text-xs leading-relaxed text-muted-foreground">
-                {t("financeAttribution.add.appIdHelp")}
+                {t(appIdTexts.help)}
               </span>
-              {appIdMalformed ? <ErrorNote id={appIdErrorId}>{t("financeAttribution.add.appIdInvalid")}</ErrorNote> : null}
-              {appIdTaken ? <ErrorNote id={appIdErrorId}>{financeErrorText(create.error, t)}</ErrorNote> : null}
+              {appIdMalformed ? <ErrorNote id={appIdErrorId}>{t(appIdTexts.invalid)}</ErrorNote> : null}
+              {appIdTaken ? (
+                <ErrorNote id={appIdErrorId}>{appIdTexts.taken ? t(appIdTexts.taken) : financeErrorText(create.error, t)}</ErrorNote>
+              ) : null}
             </div>
+          ) : null}
+
+          {needsProjects ? (
+            <>
+              <ProjectNamesField
+                value={projectNames}
+                onChange={(value) => {
+                  setProjectNames(value);
+                  if (create.isError) create.reset();
+                }}
+              />
+              <ReplacedKeyField value={replacedKey} onChange={setReplacedKey} options={replaceOptions} />
+            </>
           ) : null}
 
           <div className="flex flex-col gap-2">
@@ -231,13 +279,17 @@ export function AddSourceDialog({
               }}
               placeholder={t("finance.add.namePlaceholder", {
                 service: serviceName,
-                product: selectedProduct?.name ?? t("finance.add.product"),
+                product: selectedProduct?.name ?? t(companyWide ? "financeDigitalocean.add.sharedName" : "finance.add.product"),
               })}
             />
             {nameInvalid ? <ErrorNote id={nameErrorId}>{financeErrorText(create.error, t)}</ErrorNote> : null}
           </div>
 
-          {create.isError && !nameInvalid && !appIdTaken ? <ErrorNote>{financeErrorText(create.error, t)}</ErrorNote> : null}
+          {companySourceRefused ? (
+            <ErrorNote>{t("financeDigitalocean.add.exists")}</ErrorNote>
+          ) : create.isError && !nameInvalid && !appIdTaken ? (
+            <ErrorNote>{financeErrorText(create.error, t)}</ErrorNote>
+          ) : null}
 
           <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
             <DialogClose asChild>

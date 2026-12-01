@@ -9,8 +9,11 @@
  * Every line is an i18n key of the fork namespace. The provider steps reuse the texts the connection flows already
  * show (`finance.key.s1.*` for Adapty, `finance.device.provider_user.*` for Apple Ads, `financeAttribution.key.s1.*` for
  * AppsFlyer); a Paperclip step names the real button or step through `refs` (other i18n keys), so the guide always says
- * what the screen says. Adding a service (AdMob, DigitalOcean) is data only: one entry here and its strings in
- * `finance-guides.json`; a service without an entry shows no guide.
+ * what the screen says. Adding a service is data only: one entry here and its strings in `finance-guides.json`; a
+ * service without an entry shows no guide. Fork (finance) AdMob/DigitalOcean (doc §8.10, §8.11): AdMob (the owner's own
+ * Google Cloud client and "Google'a bağlan", `financeAdmob.key.s1.*`) and DigitalOcean (a billing:read token with an
+ * expiry, `financeDigitalocean.key.s1.*`) are guides like the others, kept out of the marketing room (`marketing: false`:
+ * AdMob is company income, DigitalOcean a server cost).
  */
 import { BUSINESS_SOURCE_SERVICES } from "@paperclipai/shared";
 
@@ -49,6 +52,8 @@ const SUBMIT: GuideLine = { key: "financeGuides.steps.submit", refs: { submit: "
 const PASTE_KEY: GuideLine = { key: "financeGuides.steps.pasteKey", refs: { fresh: "finance.key.s2.fresh", save: "finance.key.s2.save" } };
 const TEST: GuideLine = { key: "financeGuides.steps.test", refs: { test: "finance.key.s3.run" } };
 const FILL: GuideLine = { key: "financeGuides.steps.fill", refs: { start: "finance.key.s4.start" } };
+
+const STEP_TEST_PROJECTS: GuideLine = { key: "financeGuides.steps.checkProjects" };
 
 const NO_CHAT: GuideLine = { key: "financeGuides.safety.noChat" };
 const NO_AGENT: GuideLine = { key: "financeGuides.safety.noAgent" };
@@ -115,6 +120,60 @@ export const CONNECTION_GUIDES: readonly ConnectionGuide[] = [
       { key: "financeAttribution.key.s1.a5" },
     ],
     safety: [NO_CHAT, NO_AGENT, VAULT, { key: "financeAttribution.key.side.r4" }],
+  },
+  {
+    service: "admob",
+    marketing: false,
+    how: { key: "financeGuides.how", refs: { title: "finance.sources.howTo.keyTitle", text: "financeAdmob.guide.how" } },
+    brings: { key: "finance.card.brings.admob" },
+    who: { key: "financeAdmob.guide.who" },
+    provider: [
+      { key: "financeAdmob.key.s1.a1" },
+      { key: "financeAdmob.key.s1.a2" },
+      { key: "financeAdmob.key.s1.a3" },
+      { key: "financeAdmob.key.s1.a4" },
+      { key: "financeAdmob.key.s1.a5" },
+    ],
+    paperclip: [
+      OPEN_ADD,
+      CHOOSE,
+      { key: "financeGuides.steps.admobAppId", refs: { field: "financeAdmob.add.appId" } },
+      SUBMIT,
+      {
+        key: "financeGuides.steps.googleConnect",
+        refs: { clientId: "financeAdmob.key.s2.clientId", clientSecret: "financeAdmob.key.s2.clientSecret", connect: "financeAdmob.key.s2.connect" },
+      },
+      TEST,
+      FILL,
+      { key: "financeAdmob.key.s1.a6" },
+    ],
+    safety: [NO_CHAT, NO_AGENT, VAULT, { key: "financeAdmob.key.side.r4" }],
+  },
+  {
+    service: "digitalocean",
+    marketing: false,
+    how: KEY_WAY,
+    brings: { key: "finance.card.brings.digitalocean" },
+    who: { key: "financeDigitalocean.key.s1.a1" },
+    provider: [
+      { key: "financeDigitalocean.key.s1.a2" },
+      { key: "financeDigitalocean.key.s1.a3" },
+      { key: "financeDigitalocean.key.s1.a4" },
+    ],
+    paperclip: [
+      OPEN_ADD,
+      { key: "financeGuides.steps.chooseShared", refs: { shared: "financeDigitalocean.add.sharedName" } },
+      { key: "financeGuides.steps.doProjects", refs: { field: "financeDigitalocean.add.projects" } },
+      SUBMIT,
+      {
+        key: "financeGuides.steps.pasteKeyExpiry",
+        refs: { fresh: "finance.key.s2.fresh", expiry: "finance.key.s2.expiry", save: "finance.key.s2.save" },
+      },
+      TEST,
+      STEP_TEST_PROJECTS,
+      FILL,
+    ],
+    safety: [NO_CHAT, NO_AGENT, VAULT, { key: "financeDigitalocean.key.side.r4" }],
   },
 ];
 

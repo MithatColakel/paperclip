@@ -571,8 +571,9 @@ function StopBlock({
 /**
  * The connection's permission in the UI language (review 1b #19): `permission` is Turkish text the server builds on each
  * read, not a stored card text (§11.3), so the screen words it from the service. Apple Ads names its read-only role (the
- * one the device check allows), Adapty its own key, and (2026-11-30) AppsFlyer the one Finance token its apps may share;
- * another service keeps the server's text.
+ * one the device check allows), Adapty its own key, and (2026-11-30) AppsFlyer the one Finance token its apps may share,
+ * AdMob its report-only Google scope and DigitalOcean its billing:read token (2026-12-01); another service keeps the
+ * server's text.
  */
 function connectionPermission(block: Pick<NonNullable<BusinessDecisionMoneyBlock["connection"]>, "service" | "permission">, t: Translate): string {
   if (block.service === "apple_ads") {
@@ -580,6 +581,10 @@ function connectionPermission(block: Pick<NonNullable<BusinessDecisionMoneyBlock
   }
   if (block.service === "adapty") return t("financeBudget.block.connection.permissionAdapty");
   if (block.service === "appsflyer") return t("financeBudget.block.connection.permissionAppsflyer");
+  // Fork (finance) AdMob/DigitalOcean (doc §8.10, §8.11): AdMob reads reports only (Google scope admob.report);
+  // DigitalOcean's token is a Custom Scopes one with only billing:read and an expiry.
+  if (block.service === "admob") return t("financeBudget.block.connection.permissionAdmob");
+  if (block.service === "digitalocean") return t("financeBudget.block.connection.permissionDigitalocean");
   return block.permission;
 }
 

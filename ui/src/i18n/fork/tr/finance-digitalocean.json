@@ -1,0 +1,99 @@
+{
+  "financeDigitalocean": {
+    "add": {
+      "productOptional": "(isteğe bağlı)",
+      "productShared": "Ortak (şirketin ortak sunucu gideri)",
+      "productHelp": "Sunucular tek bir ürünün değilse Ortak kalsın.",
+      "sharedName": "Ortak",
+      "projects": "DigitalOcean proje adları",
+      "projectsHelp": "Her satıra bir proje adı, DigitalOcean'da yazdığı gibi (büyük-küçük harf dahil). Bu kaynak yalnız bu projelerin fatura kalemlerini yazar; en çok {{max}} proje.",
+      "projectsPlaceholder": "Örnek proje",
+      "problems": {
+        "empty": "En az bir proje adı yaz.",
+        "tooMany": "En çok {{max}} proje adı yazılır.",
+        "tooLong": "Bir proje adı en çok {{max}} karakter olur.",
+        "invalid": "Proje adında sekme ya da görünmeyen bir işaret var; adı DigitalOcean'dan yeniden kopyala."
+      },
+      "replaces": "Yerini aldığı elle girilen fatura",
+      "replacesHelp": "Kaynak bağlanınca bu faturanın aylık hatırlatması susar ve aynı fatura elle girilmez; sunucu gideri iki kez sayılmaz.",
+      "replacesNone": "Hiçbiri",
+      "exists": "Bu şirketin zaten bir DigitalOcean kaynağı var. Proje adlarını Kaynaklar'da o kaynağın kartından değiştir."
+    },
+    "key": {
+      "s1": {
+        "summary": "5 adım okundu",
+        "a1": "DigitalOcean ekibinde (team) Owner ya da Biller rolü olan kişiyi bul; faturaları yalnız bu roller görür.",
+        "a2": "Bu kişi API › Tokens sayfasında \"Generate New Token\" ile Custom Scopes türünde bir anahtar oluşturur ve yalnız billing:read iznini seçer. Full Access ya da Read Only seçilmez: bunlar sunuculara da erişir ve Dene onları reddeder.",
+        "a3": "Anahtara bir bitiş süresi (Expiration) seçilir; aynı bitiş tarihini sonraki adımda yazarsın, süresi dolmadan Paperclip uyarır.",
+        "a4": "Anahtar sana Paperclip dışından iletilir; hiçbir ajana verilmez, sohbete, göreve ya da yoruma yazılmaz. Başka şirketler aynı anahtarı kendi kasalarına yapıştırabilir.",
+        "a5": "Bu kaynak yalnız şu DigitalOcean projelerinin fatura kalemlerini yazar: {{projects}}. Dene'den sonra projeleri kontrol et."
+      },
+      "s2": {
+        "timeZoneValue": "{{zone}} (DigitalOcean'ın ay sınırı)",
+        "expiryRequired": "(zorunlu)",
+        "expiryHelp": "Anahtarın DigitalOcean'daki bitiş tarihi; süresi dolmadan kart uyarır.",
+        "expiryMissing": "Anahtarın bitiş tarihini yaz."
+      },
+      "s3": {
+        "intro": "Paperclip DigitalOcean faturalarını ve kalemlerini okur, anahtarın yalnız faturayı okuyabildiğini kontrol eder; hiçbir şeyi değiştirmez.",
+        "projects": "Seçilen projeler",
+        "found": "faturada var",
+        "notFound": "faturada görülmedi",
+        "namesSeen": "Faturada görülen projeler",
+        "namesSeenNone": "Fatura kalemlerinde hiç proje adı görülmedi.",
+        "unassigned_one": "Projesi olmayan {{count}} kalem var; hiçbir kaynağa yazılmaz.",
+        "unassigned_other": "Projesi olmayan {{count}} kalem var; hiçbir kaynağa yazılmaz.",
+        "unassignedNone": "Projesi olmayan kalem yok.",
+        "invoice": "Son fatura ({{month}}, seçilen projeler)",
+        "invoiceNone": "Henüz fatura yok",
+        "estimate": "Bu ay ({{month}}, tahmin)",
+        "estimateNone": "Ay içi tahmin yok; bu ayın tutarı faturayla gelir.",
+        "okNote": "Tutarlar yalnız seçilen projelerin kalemlerinden; başka projelerin tutarı gösterilmez.",
+        "seenNote": "Seçtiğin adlardan biri bu listede yok. Adı DigitalOcean'da yazdığı gibi yaz (büyük-küçük harf dahil), kaydet ve yeniden dene."
+      },
+      "edit": {
+        "open": "Proje adlarını değiştir",
+        "save": "Adları kaydet",
+        "saving": "Kaydediliyor…",
+        "cancel": "Vazgeç",
+        "saved": "Adlar kaydedildi; yeniden dene.",
+        "note": "Adları değiştirmek Dene'yi sıfırlar; kaynak yeni adlarla yeniden denenir."
+      },
+      "side": {
+        "b1": "Seçilen DigitalOcean projelerinin sunucu gideri, ayda bir kayıt (ayın 1'i)",
+        "b2": "Ay içinde DigitalOcean'ın günlük fatura önizlemesinden tahmin; fatura gelince kesin tutar aynı kaydın yerine geçer",
+        "b3": "Başka projelerin ve projesi olmayan kalemlerin tutarı bu kaynağa yazılmaz",
+        "schedule": "Her sabah {{time}} · aylar UTC · geçen ayın faturası gelene dek her gün yeniden okunur.",
+        "whereText": "Paperclip sunucusu kullanır; hiçbir ajan görmez. Anahtar yalnız faturayı okur (billing:read).",
+        "r4": "Anahtarı DigitalOcean'da iptal etmek, anahtarı oluşturan kişinin işidir; ekran hatırlatır."
+      }
+    },
+    "sourceErrors": {
+      "scope_too_broad": "Anahtarın izni fazla geniş: sunuculara da erişiyor. Custom Scopes ile yalnız billing:read izni olan yeni bir anahtar oluşturup gir."
+    },
+    "seen": {
+      "invoices": "DigitalOcean fatura listesinde görülen alanlar",
+      "items": "DigitalOcean fatura kalemlerinde görülen alanlar",
+      "projects": "DigitalOcean fatura kalemlerinde görülen projeler"
+    },
+    "card": {
+      "projects": "DigitalOcean projeleri: {{names}}",
+      "replaces": "Yerini aldığı fatura: {{invoice}}",
+      "replacesNone": "Yerini aldığı fatura: yok",
+      "dayBoundary": "Ay sınırı: {{zone}}",
+      "current": "{{month}} (tahmin): {{amount}}",
+      "currentNone": "{{month}}: bu ayın tutarı yalnız faturayla gelir.",
+      "previousInvoiced": "{{month}} (fatura): {{amount}}",
+      "previousEstimate": "{{month}} (tahmin; fatura bekleniyor): {{amount}}",
+      "previousEmpty": "{{month}}: henüz kayıt yok",
+      "lastInvoice": "Son fatura: {{month}}",
+      "edit": "Projeleri ve faturayı değiştir",
+      "editTitle": "DigitalOcean projeleri ve yerini aldığı fatura",
+      "editNote": "Proje adlarını değiştirmek Dene'yi sıfırlar: bağlı bir kaynak yeni adlarla çekmeye devam eder; kurulumu süren bir kaynak yeniden denenir.",
+      "save": "Kaydet",
+      "saving": "Kaydediliyor…",
+      "cancel": "Vazgeç",
+      "revoke": "Anahtarı DigitalOcean'da (API › Tokens) silmek senin işin; aynı anahtarı başka şirketler de kullanıyorsa onların çekimi de durur."
+    }
+  }
+}

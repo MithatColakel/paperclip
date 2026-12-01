@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { BUSINESS_CASH_SETTINGS_DEFAULTS } from "@paperclipai/shared";
+import { FORK_NAMESPACE, i18n } from "../../../i18n";
 import {
   cashBalanceDayProblem,
   cashBalanceInputText,
@@ -230,9 +232,9 @@ describe("the payout days form", () => {
     const texts = cashSettingsTexts({ storePayoutLagDays: 45, inAppAdsPayoutMonthsLater: 0, inAppAdsPayoutDay: 1 });
     expect(texts).toEqual({ storePayoutLagDays: "45", inAppAdsPayoutMonthsLater: "0", inAppAdsPayoutDay: "1" });
     expect(parseCashSettingsForm(texts)).toEqual({ ok: true, body: { storePayoutLagDays: 45, inAppAdsPayoutMonthsLater: 0, inAppAdsPayoutDay: 1 } });
-    expect(parseCashSettingsForm({ storePayoutLagDays: " 34 ", inAppAdsPayoutMonthsLater: "2", inAppAdsPayoutDay: "21" })).toEqual({
+    expect(parseCashSettingsForm({ storePayoutLagDays: " 34 ", inAppAdsPayoutMonthsLater: "1", inAppAdsPayoutDay: "21" })).toEqual({
       ok: true,
-      body: { storePayoutLagDays: 34, inAppAdsPayoutMonthsLater: 2, inAppAdsPayoutDay: 21 },
+      body: { storePayoutLagDays: 34, inAppAdsPayoutMonthsLater: 1, inAppAdsPayoutDay: 21 },
     });
     expect(parseCashSettingsForm({ storePayoutLagDays: "121", inAppAdsPayoutMonthsLater: "1.5", inAppAdsPayoutDay: "0" })).toEqual({
       ok: false,
@@ -246,5 +248,21 @@ describe("the payout days form", () => {
       ok: false,
       problems: { storePayoutLagDays: { min: 0, max: 120 }, inAppAdsPayoutDay: { min: 1, max: 31 } },
     });
+  });
+
+  // Fork (finance) AdMob (owner decision 2026-12-01): AdMob pays around the 21st of the next month, so in-app ad income
+  // is expected one month later by default (it was two).
+  it("starts from the defaults, in-app ads one month later, and words one month in both languages", () => {
+    expect(cashSettingsTexts(BUSINESS_CASH_SETTINGS_DEFAULTS)).toEqual({ storePayoutLagDays: "34", inAppAdsPayoutMonthsLater: "1", inAppAdsPayoutDay: "21" });
+    const values = { days: 34, months: 1, count: 1, day: 21 };
+    expect(i18n.getFixedT("tr", FORK_NAMESPACE)("financeCash.lags.defaults", values)).toBe(
+      "Varsayılan: mağaza 34 gün sonra; reklam ağı 1 ay sonra, ayın 21. günü.",
+    );
+    expect(i18n.getFixedT("en", FORK_NAMESPACE)("financeCash.lags.defaults", values)).toBe(
+      "Default: the store after 34 days; the ad network 1 month later, on day 21.",
+    );
+    expect(i18n.getFixedT("en", FORK_NAMESPACE)("financeCash.lags.defaults", { ...values, months: 2, count: 2 })).toBe(
+      "Default: the store after 34 days; the ad network 2 months later, on day 21.",
+    );
   });
 });

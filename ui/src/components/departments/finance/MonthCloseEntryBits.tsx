@@ -1,4 +1,4 @@
-import type { BusinessMonth } from "@paperclipai/shared";
+import { BUSINESS_SOURCE_SERVICES, isBusinessDay, type BusinessMonth } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "../../../api/client";
@@ -32,8 +32,10 @@ function adjustsMonthRefused(error: unknown): boolean {
 /**
  * A refused save at the foot of the entry dialog. A closed month answers 409 `month_closed`: a new row offers to go in
  * as that month's correction instead, and a correction of an existing row of a closed month (its void is refused)
- * points to the month's close page, where the difference is entered as a correction. Every other refusal shows its
- * code's text.
+ * points to the month's close page, where the difference is entered as a correction. Fork (finance) AdMob/DigitalOcean
+ * (design note 2026-11-30 §2.4): 409 `source_covers_entry` names the connected source that owns this money from
+ * `details.from` (AdMob's in-app ad income of the product, DigitalOcean's replaced server invoice) and says a correction
+ * goes through void and replacement. Every other refusal shows its code's text.
  */
 export function EntryRefusal({
   error,
@@ -74,6 +76,22 @@ export function EntryRefusal({
         </div>
       );
     }
+  }
+  if (financeErrorCode(error) === "source_covers_entry") {
+    const service = financeErrorDetail(error, "service");
+    const from = financeErrorDetail(error, "from");
+    const serviceName = service
+      ? (BUSINESS_SOURCE_SERVICES as Readonly<Record<string, { tr: string } | undefined>>)[service]?.tr ?? service
+      : null;
+    return (
+      <div data-entry-refusal="source_covers_entry">
+        <ErrorNote>
+          {serviceName && from && isBusinessDay(from)
+            ? t("finance.errors.sourceCovers", { service: serviceName, day: fmt.day(from) })
+            : financeErrorText(error, t)}
+        </ErrorNote>
+      </div>
+    );
   }
   if (adjusting && adjustsMonthRefused(error)) return <ErrorNote>{t("financeClose.adjust.refused")}</ErrorNote>;
   return <ErrorNote>{financeErrorText(error, t)}</ErrorNote>;

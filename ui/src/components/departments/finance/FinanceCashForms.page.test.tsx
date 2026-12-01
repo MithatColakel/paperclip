@@ -340,7 +340,8 @@ describe("Finans › Nakit forms", () => {
     const field = (key: string) => q<HTMLInputElement>(`[data-finance-cash-lag="${key}"]`)!;
     expect([field("storePayoutLagDays").value, field("inAppAdsPayoutMonthsLater").value, field("inAppAdsPayoutDay").value]).toEqual(["30", "1", "15"]);
     expect(document.activeElement).toBe(field("storePayoutLagDays"));
-    expect(words(form)).toContain("Varsayılan: mağaza 34 gün sonra; reklam ağı 2 ay sonra, ayın 21. günü.");
+    // Fork (finance) AdMob (owner decision 2026-12-01): the ad network's default is one month later.
+    expect(words(form)).toContain("Varsayılan: mağaza 34 gün sonra; reklam ağı 1 ay sonra, ayın 21. günü.");
 
     await typeInto(field("storePayoutLagDays"), "45");
     await typeInto(field("inAppAdsPayoutDay"), "40");

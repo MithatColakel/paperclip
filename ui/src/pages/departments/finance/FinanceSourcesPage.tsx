@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Bell, Clock, FileText, KeyRound, Laptop, Lock, Plug, Plus, Repeat } from "lucide-react";
-import type { BusinessDay, BusinessSourceService, BusinessSourceView } from "@paperclipai/shared";
+import type { BusinessDay, BusinessGoogleOauthResult, BusinessSourceService, BusinessSourceView } from "@paperclipai/shared";
 import { Link, useNavigate, useSearchParams } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "../../../components/EmptyState";
 import { PageSkeleton } from "../../../components/PageSkeleton";
 import { AddSourceDialog, type CreatableSourceService } from "../../../components/departments/finance/AddSourceDialog";
+// Fork (finance) AdMob/DigitalOcean (doc §8.10, §8.11): Google's unknown sign-in lands here; DigitalOcean's invoice choices.
+import { GoogleOauthNotice } from "../../../components/departments/finance/AdmobKeyFlowParts";
+import {
+  GOOGLE_RESULT_PARAM,
+  googleOauthResultParam,
+  replacedKeyOptions,
+} from "../../../components/departments/finance/admob-digitalocean-model";
 import { ErrorNote, SideSection, ToneBox } from "../../../components/departments/finance/FinanceBits";
 import { FinanceHeader, type FinancePeriod } from "../../../components/departments/finance/FinanceHeader";
 import { FinanceOffNotice } from "../../../components/departments/finance/FinanceOffNotice";
@@ -53,6 +60,10 @@ const SERVICE_ORDER: readonly BusinessSourceService[] = [
   "meta_ads",
   "google_ads",
   "tiktok_ads",
+  // Fork (finance) AppsFlyer, AdMob/DigitalOcean: connections too, before the typed-in sources.
+  "appsflyer",
+  "admob",
+  "digitalocean",
   "app_store_payouts",
   "manual_income",
   "manual_expenses",
@@ -197,6 +208,22 @@ function SourcesView({ access, companyId }: FinancePageContext) {
       { replace: true },
     );
   }, [addParam, setSearchParams]);
+  // Fork (finance) AdMob/DigitalOcean: a Google sign-in Paperclip could not place (an unknown or expired state) comes back
+  // here with `?google=state_invalid`; it is said once and dropped from the address.
+  const googleParam = searchParams.get(GOOGLE_RESULT_PARAM);
+  const [googleResult, setGoogleResult] = useState<BusinessGoogleOauthResult | null>(() => googleOauthResultParam(googleParam));
+  useEffect(() => {
+    if (googleParam === null) return;
+    setGoogleResult(googleOauthResultParam(googleParam));
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(GOOGLE_RESULT_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [googleParam, setSearchParams]);
   const [disconnected, setDisconnected] = useState<ReadonlySet<string>>(() => new Set());
   const [disconnectErrors, setDisconnectErrors] = useState<Readonly<Record<string, unknown>>>({});
   // "Şu günden yeniden çek": the source whose dialog is open, and the first day asked on this page per source.
@@ -368,6 +395,7 @@ function SourcesView({ access, companyId }: FinancePageContext) {
       <FinanceHeader access={access} tab="sources" period={period} />
 
       {financeOffForOwner(access) ? <FinanceOffNotice companyId={companyId} text={t("finance.off.sources")} /> : null}
+      {googleResult ? <GoogleOauthNotice result={googleResult} /> : null}
 
       {sourcesQuery.isLoading && !data ? (
         <PageSkeleton variant="dashboard" />
@@ -540,6 +568,14 @@ function SourcesView({ access, companyId }: FinancePageContext) {
                         rechecking={recheck.isPending && recheck.variables?.id === source.id}
                         recheckAsked={source.id in recheckAsked}
                         recheckError={recheckErrorText(recheckErrors[source.id])}
+                        digitalocean={
+                          source.digitalocean
+                            ? {
+                                options: replacedKeyOptions(sources, source.digitalocean.replacesRecurringKey),
+                                edit: owner ? { companyId } : null,
+                              }
+                            : null
+                        }
                       />
                     ))}
                   </div>

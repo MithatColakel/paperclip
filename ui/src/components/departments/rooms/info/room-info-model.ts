@@ -204,7 +204,9 @@ function optionalSource(service: string | null, status: BusinessSourceDisplaySta
  */
 export function ownerSourceCards(sources: readonly BusinessSourceView[]): RoomSourceCard[] {
   return sources
-    .filter((source) => AUTOMATIC_MODES.includes(source.mode))
+    // Fork (finance) AdMob and DigitalOcean (2026-12-01): company money outside marketing (in-app ad income, server
+    // cost; their guides say `marketing: false`) stays off the marketing room.
+    .filter((source) => AUTOMATIC_MODES.includes(source.mode) && connectionGuide(source.service)?.marketing !== false)
     .map((source) => ({
       key: source.id,
       sourceId: source.id,

@@ -3,17 +3,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, ChevronRight, Clock, Lock, SearchX } from "lucide-react";
 import {
   BUSINESS_PULL_DEFAULT_LOCAL_TIME,
+  BUSINESS_SOURCE_SERVICES,
   addDays,
   businessDayStartUtc,
   isBusinessDay,
   localDay,
   type BusinessBackfillChoice,
   type BusinessDay,
+  type BusinessGoogleOauthResult,
   type BusinessSourceConnectBody,
   type BusinessSourceTestResult,
   type BusinessSourceView,
 } from "@paperclipai/shared";
-import { Link, Navigate, useParams } from "@/lib/router";
+import { Link, Navigate, useParams, useSearchParams } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "../../../components/EmptyState";
@@ -45,13 +47,20 @@ import {
   type KeyFlowStep,
 } from "../../../components/departments/finance/finance-model";
 import { sourceWarnings } from "../../../components/departments/finance/source-text";
-// Fork (finance) AppsFlyer (doc §8.9): its steps, its "Dene" result and the names of an answer of an unexpected shape.
+// Fork (finance) AppsFlyer (doc §8.9): the names of an answer of an unexpected shape.
+import { ProviderShapeSeen } from "../../../components/departments/finance/AppsflyerKeyFlowParts";
+// Fork (finance) AdMob/DigitalOcean (doc §8.10, §8.11): each service's texts, AdMob's Google sign-in, DigitalOcean's
+// projects, and the manual rows an activation replaces.
+import { keyFlowProfile } from "../../../components/departments/finance/key-flow-profiles";
 import {
-  APPSFLYER_BRINGS,
-  APPSFLYER_KEY_STEPS,
-  AppsflyerTestPass,
-  ProviderShapeSeen,
-} from "../../../components/departments/finance/AppsflyerKeyFlowParts";
+  GOOGLE_RESULT_PARAM,
+  googleOauthResultParam,
+  serviceReportZone,
+} from "../../../components/departments/finance/admob-digitalocean-model";
+import { GoogleOauthNotice, useAdmobKeyStep } from "../../../components/departments/finance/AdmobKeyFlowParts";
+import { DigitaloceanProjectsEditor } from "../../../components/departments/finance/DigitaloceanKeyFlowParts";
+import { KeyFlowTestPass } from "../../../components/departments/finance/KeyFlowTestPass";
+import { ManualOverlapList, useOverlapVoiding } from "../../../components/departments/finance/ManualOverlapParts";
 import { businessFinanceApi } from "../../../api/business-finance";
 import { useForkTranslation } from "../../../i18n";
 import { queryKeys } from "../../../lib/queryKeys";
@@ -104,11 +113,14 @@ function KeyFlowSteps({
   source,
   asOfDay,
   timeZone,
+  googleResult,
 }: {
   companyId: string;
   source: BusinessSourceView;
   asOfDay: BusinessDay;
   timeZone: string;
+  /** Fork (finance) AdMob: where "Google'a bağlan" ended, when the page was opened by Google's callback. */
+  googleResult: BusinessGoogleOauthResult | null;
 }) {
   const { t } = useForkTranslation();
   const fmt = useFinanceFormat();
@@ -119,7 +131,16 @@ function KeyFlowSteps({
   const freshLabelId = useId();
   const freshHelpId = useId();
   const expiryId = useId();
-  const [step, setStep] = useState<KeyFlowStep>(() => initialKeyFlowStep(source));
+  // Fork (finance) AdMob/DigitalOcean: the service's own texts (step 1, the day boundary, the expiry, Dene, the side).
+  const profile = keyFlowProfile(source.service);
+  const admob = source.service === "admob";
+  const digitalocean = source.service === "digitalocean";
+  const serviceName = BUSINESS_SOURCE_SERVICES[source.service]?.tr ?? source.service;
+  const [step, setStep] = useState<KeyFlowStep>(() => {
+    const first = initialKeyFlowStep(source);
+    // AdMob: back from a Google sign-in that saved nothing, the owner is on the key step again.
+    return googleResult !== null && googleResult !== "connected" && first === 1 ? 2 : first;
+  });
   const [savedMode, setSavedMode] = useState<KeyMode | null>(() =>
     source.secret?.origin === "selected" ? "vault" : source.secret?.origin === "created" ? "fresh" : null,
   );
@@ -137,13 +158,22 @@ function KeyFlowSteps({
   // A passing "Dene" the server already holds for the saved key (`lastTestOkAt`): no need to test again after a reload.
   const [heldTestOk, setHeldTestOk] = useState(() => keyTestHeld(source));
   const [range, setRange] = useState<BusinessBackfillChoice>("6m");
+  // DigitalOcean: the project names editor of "Dene", and the note that the names changed (test again).
+  const [projectsEditing, setProjectsEditing] = useState(false);
+  const [projectsSaved, setProjectsSaved] = useState(false);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.businessFinance.all(companyId) });
+  const overlapVoiding = useOverlapVoiding({ companyId, serviceName, onVoided: () => void invalidate() });
+  const { clear: clearOverlap } = overlapVoiding;
 
   // Leaving the key step unmounts the key field, and the typed value with it.
   useEffect(() => {
     if (step !== 2) setHasFreshValue(false);
   }, [step]);
+  // The manual rows an activation listed belong to that attempt; leaving "Geçmişi doldur" drops them.
+  useEffect(() => {
+    if (step !== 4) clearOverlap();
+  }, [step, clearOverlap]);
 
   const optionsQuery = useQuery({
     queryKey: queryKeys.businessFinance.secretOptions(companyId, source.id),
@@ -159,16 +189,25 @@ function KeyFlowSteps({
 
   const test = useMutation({
     mutationFn: () => businessFinanceApi.test(companyId, source.id),
-    onMutate: () => setTestResult(null),
-    onSuccess: (result) => setTestResult(result),
+    onMutate: () => {
+      setTestResult(null);
+      setProjectsSaved(false);
+    },
+    onSuccess: (result) => {
+      setTestResult(result);
+      setProjectsEditing(false);
+    },
   });
   const activate = useMutation({
     mutationFn: () => businessFinanceApi.activate(companyId, source.id, { backfill: range }),
     onSuccess: async () => {
+      clearOverlap();
       setStep("done");
       await invalidate();
     },
     onError: (error) => {
+      // AdMob/DigitalOcean: manual rows of the same money on the source's days are listed for the owner to void.
+      if (overlapVoiding.takeRefusal(error)) return;
       const back = keyFlowStepAfterRefusal(financeErrorCode(error));
       if (back === null) return;
       setTestResult(null);
@@ -187,9 +226,32 @@ function KeyFlowSteps({
   const heldNow = heldTestOk && keyTestHeld(source);
   const testPassed = testResult ? testResult.ok : heldNow;
 
+  /** A key was stored (typed, picked, or AdMob's pasted credentials): the server's passing test is gone, test again. */
+  const afterKeySaved = (savedAs: KeyMode, name: string | null) => {
+    setSavedMode(savedAs);
+    setSavedSecretName(name);
+    setTestResult(null);
+    // A new key clears the server's passing test (`last_test_ok_at = null`): it is tested again.
+    setHeldTestOk(false);
+    test.reset();
+    activate.reset();
+    setStep(3);
+    void invalidate();
+  };
+  const admobStep = useAdmobKeyStep({
+    companyId,
+    source,
+    enabled: admob && (step === 1 || step === 2),
+    active: admob && step === 2 && mode === "fresh",
+    onSaved: () => afterKeySaved("fresh", null),
+  });
+
   const today = localDay(new Date(), timeZone);
   const expiryInvalid = expiryDay !== "" && (!isBusinessDay(expiryDay) || expiryDay <= today);
-  const canSave = !saving && !expiryInvalid && (mode === "fresh" ? hasFreshValue : Boolean(secretId));
+  // DigitalOcean: the token's expiry date is typed with it (the server refuses a connect without one).
+  const expiryRequired = profile.expiry === "required";
+  const expiryMissing = expiryRequired && expiryDay === "";
+  const canSave = !saving && !expiryInvalid && !expiryMissing && (mode === "fresh" ? hasFreshValue : Boolean(secretId));
 
   const save = async () => {
     if (!canSave) return;
@@ -211,19 +273,29 @@ function KeyFlowSteps({
     setSaveError(null);
     try {
       await businessFinanceApi.connect(companyId, source.id, body);
-      setSavedMode(mode);
-      setSavedSecretName(mode === "vault" ? chosenSecretName : null);
-      setTestResult(null);
-      // A new key clears the server's passing test (`last_test_ok_at = null`): it is tested again.
-      setHeldTestOk(false);
-      test.reset();
-      activate.reset();
-      setStep(3);
-      void invalidate();
+      afterKeySaved(mode, mode === "vault" ? chosenSecretName : null);
     } catch (error) {
       setSaveError(error);
     } finally {
       setSaving(false);
+    }
+  };
+
+  // DigitalOcean: names saved from "Dene" clear the server's passing test, so the flow tests again.
+  const afterProjectsSaved = () => {
+    setTestResult(null);
+    setHeldTestOk(false);
+    test.reset();
+    activate.reset();
+    setProjectsEditing(false);
+    setProjectsSaved(true);
+  };
+  const projectNotFound = digitalocean && testResult !== null && !testResult.ok && testResult.code === "project_not_found";
+
+  const voidAndActivate = async () => {
+    if (await overlapVoiding.voidAll()) {
+      clearOverlap();
+      activate.mutate();
     }
   };
 
@@ -235,8 +307,7 @@ function KeyFlowSteps({
   // D7: the server keeps a passing "Dene" of an earlier key version (rotated on the vault page since): test again.
   const staleTest = !testResult && keyTestStale(source) && !test.isPending;
   const productName = source.projectName;
-  // AppsFlyer (doc §8.9): an admin's token for Finance, UTC days, attribution counts that are not P&L.
-  const appsflyer = source.service === "appsflyer";
+  const projects = source.digitalocean?.projectNames.join(", ") || "—";
   // "Geçmişi doldur" is reachable only after a passing "Dene" this screen holds, so a refusal for a missing test means
   // the stored pass no longer counts for the key's current version: the key changed after "Dene" (rotated on the vault
   // page, saved again elsewhere, or rotated while "Dene" read; round 4's tested-version rule).
@@ -244,6 +315,7 @@ function KeyFlowSteps({
   // Activation refused the designated key itself (gone or no longer active, unbound, shared): the key step says why
   // until a key is saved again (a successful save resets the refusal).
   const keyRefused = activate.isError && keyFlowStepAfterRefusal(financeErrorCode(activate.error)) === 2;
+  const overlap = overlapVoiding.overlap;
 
   const s1 = stepState(1, step);
   const s2 = stepState(2, step);
@@ -285,6 +357,34 @@ function KeyFlowSteps({
       </>
     );
 
+  const freshDetails = (
+    <div className="flex flex-col gap-1.5">
+      <input
+        ref={freshInput}
+        type="password"
+        name="business-finance-key"
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        data-1p-ignore=""
+        data-lpignore="true"
+        aria-labelledby={freshLabelId}
+        aria-describedby={freshHelpId}
+        placeholder={t("finance.key.s2.freshPlaceholder")}
+        onInput={(event) => {
+          // Typing keeps this choice even if vault entries load meanwhile.
+          if (chosenMode === null) setChosenMode("fresh");
+          setHasFreshValue(event.currentTarget.value.trim().length > 0);
+        }}
+        className="h-10 rounded-md border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+      />
+      <span id={freshHelpId} className="text-xs leading-relaxed text-muted-foreground">
+        {t("finance.key.s2.freshHelp")}
+      </span>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -298,17 +398,18 @@ function KeyFlowSteps({
             title={t("finance.key.s1.title")}
             state={s1}
             open={step === 1}
-            summary={s1 === "done" ? t(appsflyer ? "financeAttribution.key.s1.summary" : "finance.key.s1.summary") : null}
+            summary={s1 === "done" ? t(profile.stepsSummary) : null}
           >
             <NumberedList
-              items={appsflyer
-                ? APPSFLYER_KEY_STEPS.map((step) => t(`financeAttribution.key.s1.${step}`))
+              items={profile.steps
+                ? profile.steps.map((key) => t(key, { projects }))
                 : [
                   productName ? t("finance.key.s1.a1", { product: productName }) : t("finance.key.s1.a1Generic"),
                   t("finance.key.s1.a2"),
                   t("finance.key.s1.a3"),
                 ]}
             />
+            {admob ? admobStep.redirectBox : null}
           </FlowStep>
 
           <FlowStep
@@ -323,7 +424,7 @@ function KeyFlowSteps({
                   ? savedSecretName
                     ? t("finance.key.s2.summaryVaultNamed", { name: savedSecretName })
                     : t("finance.key.s2.summaryVault")
-                  : t("finance.key.s2.summaryNew")
+                  : t(admob ? "financeAdmob.key.s2.summaryGoogle" : "finance.key.s2.summaryNew")
                 : null
             }
           >
@@ -342,61 +443,48 @@ function KeyFlowSteps({
                   label: t("finance.key.s2.vault"),
                   details: vaultOptionDetails,
                 },
-                {
-                  value: "fresh",
-                  label: <span id={freshLabelId}>{t("finance.key.s2.fresh")}</span>,
-                  details: (
-                    <div className="flex flex-col gap-1.5">
-                      <input
-                        ref={freshInput}
-                        type="password"
-                        name="business-finance-key"
-                        autoComplete="off"
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        data-1p-ignore=""
-                        data-lpignore="true"
-                        aria-labelledby={freshLabelId}
-                        aria-describedby={freshHelpId}
-                        placeholder={t("finance.key.s2.freshPlaceholder")}
-                        onInput={(event) => {
-                          // Typing keeps this choice even if vault entries load meanwhile.
-                          if (chosenMode === null) setChosenMode("fresh");
-                          setHasFreshValue(event.currentTarget.value.trim().length > 0);
-                        }}
-                        className="h-10 rounded-md border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
-                      />
-                      <span id={freshHelpId} className="text-xs leading-relaxed text-muted-foreground">
-                        {t("finance.key.s2.freshHelp")}
-                      </span>
-                    </div>
-                  ),
-                },
+                admob
+                  ? { value: "fresh", label: admobStep.freshLabel, details: admobStep.freshDetails }
+                  : { value: "fresh", label: <span id={freshLabelId}>{t("finance.key.s2.fresh")}</span>, details: freshDetails },
               ]}
             />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <span className="text-(length:--text-compact) font-medium text-foreground">{t("finance.key.s2.timeZone")}</span>
                 <span className="text-sm text-muted-foreground">
-                  {appsflyer ? t("financeAttribution.key.s2.timeZoneValue") : t("finance.key.s2.timeZoneValue", { timeZone })}
+                  {profile.timeZoneValue
+                    ? t(profile.timeZoneValue, { zone: serviceReportZone(source.service) ?? "UTC" })
+                    : t("finance.key.s2.timeZoneValue", { timeZone })}
                 </span>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor={expiryId} className="text-(length:--text-compact) font-medium text-foreground">
-                  {t("finance.key.s2.expiry")}{" "}
-                  <span className="font-normal text-muted-foreground">{t("finance.key.s2.expiryOptional")}</span>
-                </label>
-                <Input
-                  id={expiryId}
-                  type="date"
-                  value={expiryDay}
-                  min={addDays(today, 1)}
-                  onChange={(event) => setExpiryDay(event.target.value)}
-                  aria-invalid={expiryInvalid || undefined}
-                />
-                {expiryInvalid ? <ErrorNote className="text-xs">{t("finance.key.s2.expiryPast")}</ErrorNote> : null}
-              </div>
+              {profile.expiry !== "none" ? (
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor={expiryId} className="text-(length:--text-compact) font-medium text-foreground">
+                    {t("finance.key.s2.expiry")}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      {t(expiryRequired ? "financeDigitalocean.key.s2.expiryRequired" : "finance.key.s2.expiryOptional")}
+                    </span>
+                  </label>
+                  <Input
+                    id={expiryId}
+                    type="date"
+                    value={expiryDay}
+                    min={addDays(today, 1)}
+                    required={expiryRequired}
+                    onChange={(event) => setExpiryDay(event.target.value)}
+                    aria-invalid={expiryInvalid || undefined}
+                  />
+                  {expiryInvalid ? <ErrorNote className="text-xs">{t("finance.key.s2.expiryPast")}</ErrorNote> : null}
+                  {expiryRequired ? (
+                    <span className="text-xs leading-relaxed text-muted-foreground">{t("financeDigitalocean.key.s2.expiryHelp")}</span>
+                  ) : null}
+                  {expiryMissing && (hasFreshValue || secretId) ? (
+                    <span data-finance-expiry-missing="" className="text-xs text-foreground">
+                      {t("financeDigitalocean.key.s2.expiryMissing")}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             {keyRefused ? (
               <div data-finance-key-refused="">
@@ -405,6 +493,7 @@ function KeyFlowSteps({
             ) : null}
             {optionsQuery.isError ? <ErrorNote>{financeErrorText(optionsQuery.error, t)}</ErrorNote> : null}
             {saveError ? <ErrorNote>{financeErrorText(saveError, t)}</ErrorNote> : null}
+            {admob && mode === "fresh" ? admobStep.errorNote : null}
           </FlowStep>
 
           <FlowStep
@@ -415,38 +504,27 @@ function KeyFlowSteps({
             open={step === 3}
             summary={s3 === "done" ? t("finance.key.s3.summary") : null}
           >
-            {testResult?.ok && testResult.kind === "attribution" ? (
-              <AppsflyerTestPass result={testResult} />
-            ) : testResult?.ok ? (
-              <ToneBox tone="ok" role="status" data-finance-test="ok" className="flex flex-col gap-2.5 px-3.5 py-3">
-                <span className="flex items-center gap-2 text-sm font-semibold">
-                  <Check aria-hidden="true" className="size-4 shrink-0" />
-                  {t("finance.key.s3.okTitle")}
-                </span>
-                <div className="max-w-md overflow-hidden rounded-lg border border-border bg-background text-foreground">
-                  <div className="bg-muted/60 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-                    {t("finance.key.s3.okDay", { day: fmt.day(testResult.day) })}
-                  </div>
-                  {(
-                    [
-                      ["gross", testResult.customersPaidCents],
-                      ["proceeds", testResult.proceedsCents],
-                      ["net", testResult.netCents],
-                    ] as const
-                  ).map(([key, cents]) => (
-                    <div key={key} className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-sm">
-                      <span>{t(`finance.key.s3.${key}`)}</span>
-                      <span className="font-semibold tabular-nums">{fmt.money(cents)}</span>
-                    </div>
-                  ))}
-                </div>
-                <span className="text-(length:--text-compact) text-foreground">{t("finance.key.s3.okNote")}</span>
-              </ToneBox>
+            {testResult?.ok ? (
+              <>
+                <KeyFlowTestPass result={testResult} />
+                {digitalocean ? (
+                  projectsEditing ? (
+                    <DigitaloceanProjectsEditor
+                      companyId={companyId}
+                      source={source}
+                      onSaved={afterProjectsSaved}
+                      onCancel={() => setProjectsEditing(false)}
+                    />
+                  ) : (
+                    <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setProjectsEditing(true)}>
+                      {t("financeDigitalocean.key.edit.open")}
+                    </Button>
+                  )
+                ) : null}
+              </>
             ) : (
               <div className="flex flex-col items-start gap-3">
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {appsflyer ? t("financeAttribution.key.s3.intro") : t("finance.key.s3.intro")}
-                </p>
+                <p className="text-sm leading-relaxed text-muted-foreground">{t(profile.testIntro)}</p>
                 {!testResult && heldNow && source.lastTestOkAt ? (
                   <p role="status" data-finance-test="held" className="flex items-center gap-2 text-sm text-foreground">
                     <Check aria-hidden="true" className="size-4 shrink-0" style={{ color: "var(--status-task-icon-done)" }} />
@@ -456,9 +534,23 @@ function KeyFlowSteps({
                 {testResult && !testResult.ok ? (
                   <ToneBox tone="danger" role="alert" data-finance-test="failed" className="flex flex-col gap-1 px-3.5 py-3">
                     <span className="text-sm font-semibold">{t("finance.key.s3.failTitle")}</span>
-                    <span className="text-sm text-foreground">{sourceCodeText(testResult.code, testResult.message, t)}</span>
-                    {testResult.seen ? <ProviderShapeSeen seen={testResult.seen} /> : null}
+                    <span className="text-sm text-foreground">{sourceCodeText(testResult.code, testResult.message, t, source.service)}</span>
+                    {testResult.seen ? (
+                      <ProviderShapeSeen
+                        seen={testResult.seen}
+                        service={source.service}
+                        note={testResult.seen.part === "projects" ? t("financeDigitalocean.key.s3.seenNote") : undefined}
+                      />
+                    ) : null}
                   </ToneBox>
+                ) : null}
+                {projectNotFound ? (
+                  <DigitaloceanProjectsEditor companyId={companyId} source={source} onSaved={afterProjectsSaved} onCancel={null} />
+                ) : null}
+                {projectsSaved ? (
+                  <p role="status" data-finance-do-saved="" className="text-sm text-foreground">
+                    {t("financeDigitalocean.key.edit.saved")}
+                  </p>
                 ) : null}
                 {staleTest && !notTestedAgain ? (
                   <p role="status" data-finance-test="stale" className="text-sm text-foreground">
@@ -466,7 +558,7 @@ function KeyFlowSteps({
                   </p>
                 ) : null}
                 {test.isError ? <ErrorNote>{financeErrorText(test.error, t)}</ErrorNote> : null}
-                {appsflyer ? <p className="text-xs text-muted-foreground">{t("financeAttribution.key.s3.once")}</p> : null}
+                {profile.testNote ? <p className="text-xs text-muted-foreground">{t(profile.testNote)}</p> : null}
                 {notTestedAgain ? <ErrorNote>{t("finance.key.s3.keyChanged")}</ErrorNote> : null}
                 <Button type="button" onClick={() => test.mutate()} disabled={test.isPending}>
                   {test.isPending ? t("finance.key.s3.running") : t("finance.key.s3.run")}
@@ -485,7 +577,14 @@ function KeyFlowSteps({
             <FinanceRadioGroup<BusinessBackfillChoice>
               labelledBy={rangeLabelId}
               value={range}
-              onChange={setRange}
+              onChange={(value) => {
+                setRange(value);
+                // The listed manual rows belong to the range they were found for.
+                if (overlap) {
+                  clearOverlap();
+                  activate.reset();
+                }
+              }}
               options={[
                 {
                   value: "6m",
@@ -498,7 +597,8 @@ function KeyFlowSteps({
                 { value: "month", label: t("finance.key.s4.month", { month: fmt.month(oneMonth.to) }) },
               ]}
             />
-            {activate.isError && !notTestedAgain && !keyRefused ? <ErrorNote>{financeErrorText(activate.error, t)}</ErrorNote> : null}
+            {overlap ? <ManualOverlapList overlap={overlap} serviceName={serviceName} failure={overlapVoiding.failure} /> : null}
+            {activate.isError && !notTestedAgain && !keyRefused && !overlap ? <ErrorNote>{financeErrorText(activate.error, t)}</ErrorNote> : null}
           </FlowStep>
         </ol>
 
@@ -537,18 +637,30 @@ function KeyFlowSteps({
                 <ChevronRight aria-hidden="true" />
               </Button>
             ) : step === 2 ? (
-              <Button type="button" disabled={!canSave} onClick={() => void save()}>
-                {saving ? t("finance.key.s2.saving") : t("finance.key.s2.save")}
-              </Button>
+              admob && mode === "fresh" ? (
+                <Button type="button" disabled={!admobStep.canSubmit} onClick={admobStep.submit}>
+                  {admobStep.submitLabel}
+                </Button>
+              ) : (
+                <Button type="button" disabled={!canSave} onClick={() => void save()}>
+                  {saving ? t("finance.key.s2.saving") : t("finance.key.s2.save")}
+                </Button>
+              )
             ) : step === 3 ? (
               <Button type="button" disabled={!testPassed} onClick={() => setStep(4)}>
                 {t("finance.key.nav.next")}
                 <ChevronRight aria-hidden="true" />
               </Button>
             ) : step === 4 ? (
-              <Button type="button" disabled={activate.isPending} onClick={() => activate.mutate()}>
-                {activate.isPending ? t("finance.key.s4.starting") : t("finance.key.s4.start")}
-              </Button>
+              overlap ? (
+                <Button type="button" disabled={overlapVoiding.voiding || activate.isPending} onClick={() => void voidAndActivate()}>
+                  {overlapVoiding.voiding ? t("finance.key.overlap.voiding") : t("finance.key.overlap.confirm")}
+                </Button>
+              ) : (
+                <Button type="button" disabled={activate.isPending} onClick={() => activate.mutate()}>
+                  {activate.isPending ? t("finance.key.s4.starting") : t("finance.key.s4.start")}
+                </Button>
+              )
             ) : (
               <Button asChild>
                 <Link to={FINANCE_SOURCES_PATH}>
@@ -564,10 +676,7 @@ function KeyFlowSteps({
       <aside aria-label={t("finance.key.side.bringsTitle")} className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
         <SideSection title={t("finance.key.side.bringsTitle")}>
           <ul className="flex flex-col">
-            {(appsflyer
-              ? APPSFLYER_BRINGS.map((key) => t(`financeAttribution.key.side.${key}`))
-              : (["b1", "b2", "b3", "b4"] as const).map((key) => t(`finance.key.side.${key}`))
-            ).map((text) => (
+            {profile.brings.map((key) => t(key)).map((text) => (
               <li key={text} className="flex items-start gap-2.5 border-t border-border py-2 text-(length:--text-compact) leading-relaxed text-foreground">
                 <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground" />
                 <span>{text}</span>
@@ -576,29 +685,21 @@ function KeyFlowSteps({
           </ul>
           <p className="flex items-start gap-2 border-t border-border pt-2.5 text-(length:--text-compact) leading-relaxed text-muted-foreground">
             <Clock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-            <span>{t(appsflyer ? "financeAttribution.key.side.schedule" : "finance.key.side.schedule", { time: localTime })}</span>
+            <span>{t(profile.schedule, { time: localTime })}</span>
           </p>
-          {appsflyer ? (
+          {profile.sideNote ? (
             <p className="border-t border-border pt-2.5 text-(length:--text-compact) leading-relaxed text-muted-foreground">
-              {t("financeAttribution.key.side.roi")}
+              {t(profile.sideNote)}
             </p>
           ) : null}
         </SideSection>
         <SideSection title={t("finance.key.side.whereTitle")}>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            <span className="font-semibold text-foreground">{t("finance.key.side.whereStrong")}</span>{" "}
-            {t(appsflyer ? "financeAttribution.key.side.whereText" : "finance.key.side.whereText")}
+            <span className="font-semibold text-foreground">{t("finance.key.side.whereStrong")}</span> {t(profile.whereText)}
           </p>
         </SideSection>
         <SideSection title={t("finance.key.side.rulesTitle")} muted>
-          <CheckList
-            items={[
-              t("finance.key.side.r1"),
-              t("finance.key.side.r2"),
-              t("finance.key.side.r3"),
-              t(appsflyer ? "financeAttribution.key.side.r4" : "finance.key.side.r4"),
-            ]}
-          />
+          <CheckList items={[t("finance.key.side.r1"), t("finance.key.side.r2"), t("finance.key.side.r3"), t(profile.lastRule)]} />
         </SideSection>
       </aside>
     </div>
@@ -629,7 +730,7 @@ function ConnectedPanel({ source, timeZone, onChangeKey }: { source: BusinessSou
           {failed ? t("finance.status.error") : t("finance.key.s4.connected", { time: localTime })}
         </span>
         {failed ? (
-          <span className="text-sm text-foreground">{sourceCodeText(source.statusCode, source.message, t)}</span>
+          <span className="text-sm text-foreground">{sourceCodeText(source.statusCode, source.message, t, source.service)}</span>
         ) : null}
         {backfill ? (
           <div className="flex flex-col gap-2 rounded-lg border border-border bg-background px-3 py-2.5">
@@ -655,7 +756,7 @@ function ConnectedPanel({ source, timeZone, onChangeKey }: { source: BusinessSou
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" size="sm" onClick={onChangeKey}>
-          {t("finance.key.done.changeKey")}
+          {t(source.service === "admob" ? "financeAdmob.key.done.reconnect" : "finance.key.done.changeKey")}
         </Button>
         <span className="text-(length:--text-compact) text-muted-foreground">{t("finance.key.done.changeKeyNote")}</span>
       </div>
@@ -666,6 +767,23 @@ function ConnectedPanel({ source, timeZone, onChangeKey }: { source: BusinessSou
 function KeyFlow({ access, companyId }: FinancePageContext) {
   const { t } = useForkTranslation();
   const { sourceId = "" } = useParams<{ sourceId: string }>();
+  // Fork (finance) AdMob: Google's callback comes back with `?google=<result>`; it is read once, said, and dropped from
+  // the address (like `?add=` on Kaynaklar), so a reload does not say it again.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const googleParam = searchParams.get(GOOGLE_RESULT_PARAM);
+  const [googleResult, setGoogleResult] = useState<BusinessGoogleOauthResult | null>(() => googleOauthResultParam(googleParam));
+  useEffect(() => {
+    if (googleParam === null) return;
+    setGoogleResult(googleOauthResultParam(googleParam));
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(GOOGLE_RESULT_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [googleParam, setSearchParams]);
   const sourcesQuery = useQuery({
     queryKey: queryKeys.businessFinance.sources(companyId, null),
     queryFn: () => businessFinanceApi.sources(companyId, null),
@@ -722,17 +840,30 @@ function KeyFlow({ access, companyId }: FinancePageContext) {
       {header}
       <SourceFlowTitle source={source} title={t("finance.key.title", { name: source.name })} flow={t("finance.flows.key")} />
       {financeOffForOwner(access) ? <FinanceOffNotice companyId={companyId} text={t("finance.off.key")} /> : null}
-      <KeyFlowSteps key={source.id} companyId={companyId} source={source} asOfDay={data.asOfDay} timeZone={data.financeTimeZone} />
+      {googleResult ? <GoogleOauthNotice result={googleResult} /> : null}
+      <KeyFlowSteps
+        key={source.id}
+        companyId={companyId}
+        source={source}
+        asOfDay={data.asOfDay}
+        timeZone={data.financeTimeZone}
+        googleResult={googleResult}
+      />
     </Page>
   );
 }
 
 /**
  * Fork (finance): Anahtar girişi, `/:prefix/finance/sources/:sourceId/connect` (doc §7.3, §11.1, draft
- * FinansKaynakAnahtar). Four steps: what to do in Adapty, the key (a new value by default, or a vault entry no one else
- * uses, only once the owner picks it), "Dene" and "Geçmişi doldur". The key field is a password input whose value is
- * sent once and kept nowhere. An activation that refuses the key itself sends the owner back to the key step with the
+ * FinansKaynakAnahtar). Four steps: what to do at the provider, the key (a new value by default, or a vault entry no one
+ * else uses, only once the owner picks it), "Dene" and "Geçmişi doldur". The key field is a password input whose value
+ * is sent once and kept nowhere. An activation that refuses the key itself sends the owner back to the key step with the
  * reason; while Finance is off, owners see the off notice and the history fill is not polled (decision 10, round 6).
+ * Fork (finance) AdMob/DigitalOcean (doc §8.10, §8.11): an AdMob key comes from Google's sign-in with the owner's own
+ * web client ("Google'a bağlan", or the pasted credentials without an https address) and the page says where the
+ * sign-in ended (`?google=`); a DigitalOcean token is typed with its expiry date, "Dene" shows the chosen projects and
+ * lets the owner fix their names; an activation over manual rows of the same money lists them and voids them on the
+ * owner's word before it activates again.
  */
 export function SourceKeyFlowPage() {
   return <FinanceRoute tab="sources">{(context) => <KeyFlow {...context} />}</FinanceRoute>;

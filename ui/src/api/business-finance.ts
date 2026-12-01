@@ -56,6 +56,8 @@ import type { BusinessReturnsView } from "@paperclipai/shared";
 import type { BusinessLongTermView } from "@paperclipai/shared";
 // Fork (finance) AppsFlyer: what AppsFlyer counted per product and channel (doc §8.9).
 import type { BusinessAttributionView } from "@paperclipai/shared";
+// Fork (finance) AdMob/DigitalOcean: AdMob's "Google'a bağlan" (doc §8.10).
+import type { BusinessGoogleOauthInfo, BusinessGoogleOauthStartBody, BusinessGoogleOauthStartResult } from "@paperclipai/shared";
 // Fork (finance, phase 2): a campaign's return detail, campaign mapping and the stop card of Getiri (doc §6.4).
 import type {
   BusinessCampaignListItem,
@@ -141,6 +143,20 @@ export const businessFinanceApi = {
     api.post<BusinessSourceTestResult>(`${sourcePath(companyId, sourceId)}/test`, {}),
   activate: (companyId: string, sourceId: string, body: BusinessSourceActivateBody) =>
     api.post<BusinessSourceView>(`${sourcePath(companyId, sourceId)}/activate`, body),
+  // Fork (finance) AdMob/DigitalOcean: AdMob's Google sign-in (doc §8.10), owner only.
+  /**
+   * `GET /sources/:id/oauth/google` (AdMob): the redirect URI the owner's Google web client must list as its only one,
+   * or why "Google'a bağlan" cannot run here (`available: false`, `oauth_public_url_missing`: no https public address).
+   */
+  googleOauthInfo: (companyId: string, sourceId: string) =>
+    api.get<BusinessGoogleOauthInfo>(`${sourcePath(companyId, sourceId)}/oauth/google`),
+  /**
+   * `POST /sources/:id/oauth/google/start { clientId, clientSecret }` (AdMob): the Google sign-in page to open, single use
+   * for 10 minutes. Like `connect`, it carries a secret: callers pass the client secret straight from its input and keep
+   * it nowhere else; the response never echoes it. 409 `oauth_public_url_missing` without an https public address.
+   */
+  startGoogleOauth: (companyId: string, sourceId: string, body: BusinessGoogleOauthStartBody) =>
+    api.post<BusinessGoogleOauthStartResult>(`${sourcePath(companyId, sourceId)}/oauth/google/start`, body),
   pullNow: (companyId: string, sourceId: string) =>
     api.post<BusinessSourceView>(`${sourcePath(companyId, sourceId)}/pull-now`, {}),
   disconnect: (companyId: string, sourceId: string, body: BusinessSourceDisconnectBody = {}) =>

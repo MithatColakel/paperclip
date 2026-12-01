@@ -275,6 +275,29 @@ describe("Finans › Gider gir / Gelir gir / Düzeltme kaydı", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  // Fork (finance) AdMob/DigitalOcean (design note 2026-11-30 §2.4): a connected source owns this money on these days.
+  it("says which connected source owns an in-app ad income entry, and that a correction is a void and a replacement", async () => {
+    financeApi.createEntry.mockRejectedValueOnce(
+      new ApiError("Covered", 409, { error: "Covered", code: "source_covers_entry", details: { sourceId: "admob-a", service: "admob", from: "2026-06-01" } }),
+    );
+    await renderDialog({ kind: "create", direction: "income" });
+    await act(async () => type(field<HTMLInputElement>("amount")!, "41,90"));
+    await act(async () => chip("in_app_ads")!.click());
+    await act(async () => buttonIn(dialog(), "Kaydet")!.click());
+    await waitFor(() =>
+      expect(alerts()).toEqual([
+        "1 Haz gününden beri bu para AdMob kaynağından gelir; elle ikinci kez girilmez. Düzeltmek için kaynağın kaydını Kayıtlar'da aç ve \"Düzeltme kaydı ekle\" ile iptal edip yerine yenisini yaz.",
+      ]),
+    );
+    expect(dialog().querySelector('[data-entry-refusal="source_covers_entry"]')).not.toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+
+    // Without its details the code's own text says the same.
+    financeApi.createEntry.mockRejectedValueOnce(new ApiError("Covered", 409, { error: "Covered", code: "source_covers_entry" }));
+    await act(async () => buttonIn(dialog(), "Kaydet")!.click());
+    await waitFor(() => expect(alerts()[0]).toContain("Bu para bu günlerde bağlı bir kaynaktan gelir"));
+  });
+
   it("writes income with its two lines and no monthly repeat", async () => {
     await renderDialog({ kind: "create", direction: "income" });
     expect(dialog().textContent).toContain("Gelir gir");

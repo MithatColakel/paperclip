@@ -161,8 +161,12 @@
         "decision_card_invalid": "Karar kartı oluşturulamadı.",
         "month_not_past": "Ay henüz bitmedi.",
         "source_name_invalid": "Bu ad yalnız izin verilmeyen işaretlerden oluşuyor. Harf ya da rakam içeren bir ad yaz ya da alanı boş bırak.",
-        "source_app_taken": "Bu AppsFlyer uygulaması bu şirkette başka bir kaynakta kullanılıyor."
-      }
+        "source_app_taken": "Bu AppsFlyer uygulaması bu şirkette başka bir kaynakta kullanılıyor.",
+        "oauth_public_url_missing": "\"Google'a bağlan\" için Paperclip'in https ile açılan genel bir adresi gerekir; bu sunucuda yok. Bağlantı bilgilerini yapıştırarak bağla.",
+        "source_covers_entry": "Bu para bu günlerde bağlı bir kaynaktan gelir; elle ikinci kez girilmez. Düzeltmek için kaynağın kaydını Kayıtlar'da aç ve \"Düzeltme kaydı ekle\" ile iptal edip yerine yenisini yaz.",
+        "manual_overlap": "Kaynağın yazacağı günlerde aynı paranın elle girilmiş kayıtları var; kaynak bağlanmadan önce onlar iptal edilir."
+      },
+      "sourceCovers": "{{day}} gününden beri bu para {{service}} kaynağından gelir; elle ikinci kez girilmez. Düzeltmek için kaynağın kaydını Kayıtlar'da aç ve \"Düzeltme kaydı ekle\" ile iptal edip yerine yenisini yaz."
     },
     "sourceErrors": {
       "unknown": "Kaynak bir sorun bildirdi.",
@@ -185,7 +189,8 @@
       "account_count": "Anahtar beklenenden farklı sayıda hesap görüyor.",
       "read_failed": "Okuma başarısız oldu.",
       "key_revoked": "Cihazın gönderme anahtarı iptal edildi; kurulumu yeniden yap.",
-      "app_not_found": "AppsFlyer bu uygulama kimliğini anahtarın hesabında bulamadı. Kimliği ve anahtarı kontrol et."
+      "app_not_found": "AppsFlyer bu uygulama kimliğini anahtarın hesabında bulamadı. Kimliği ve anahtarı kontrol et.",
+      "project_not_found": "Seçilen DigitalOcean projelerinden biri fatura kalemlerinde görülmedi. Proje adını DigitalOcean'da yazdığı gibi düzeltip yeniden dene."
     },
     "kitFailures": {
       "node_missing": "Cihazda Node.js yok.",
@@ -355,8 +360,11 @@
         "meta_ads": "Meta reklam harcaması.",
         "google_ads": "Google Ads reklam harcaması.",
         "tiktok_ads": "TikTok reklam harcaması.",
-        "appsflyer": "AppsFlyer'ın saydığı kurulum, tıklama, gösterim ve maliyet; kâr-zarara girmez."
+        "appsflyer": "AppsFlyer'ın saydığı kurulum, tıklama, gösterim ve maliyet; kâr-zarara girmez.",
+        "admob": "Uygulamanın AdMob reklam geliri, Los Angeles günlerine göre; kâr-zararda uygulama içi reklam geliri.",
+        "digitalocean": "Seçilen DigitalOcean projelerinin sunucu gideri, ayda bir kayıt; ay içinde tahmin, sonra fatura."
       },
+      "dayBoundary": "Gün sınırı: {{zone}}",
       "monthEntries_one": "Bu dönemde {{entries}} kayıt var.",
       "monthEntries_other": "Bu dönemde {{entries}} kayıt var.",
       "monthTotal": "Bu dönem: {{amount}}.",
@@ -417,11 +425,13 @@
     },
     "add": {
       "title": "Kaynak ekle",
-      "text": "Her uygulamanın Adapty ve Apple Ads kaynağı ayrıdır; her kaynağın kendi anahtarı olur. Yalnız AppsFlyer kaynakları tek bir Finans anahtarını paylaşabilir.",
+      "text": "Her uygulamanın Adapty ve Apple Ads kaynağı ayrıdır; her kaynağın kendi anahtarı olur. Yalnız AppsFlyer kaynakları ve AdMob kaynakları kendi aralarında tek bir Finans anahtarını paylaşabilir.",
       "service": "Kaynak",
       "adapty": { "title": "Adapty", "text": "Gelir ve aboneler · Paperclip çeker · anahtar girişi" },
       "apple_ads": { "title": "Apple Ads", "text": "Reklam harcaması · cihaz gönderir · cihazda kurulum" },
       "appsflyer": { "title": "AppsFlyer", "text": "Kurulum ve tıklama sayıları · Paperclip çeker · anahtar girişi · kâr-zarara girmez" },
+      "admob": { "title": "AdMob", "text": "Uygulama içi reklam geliri · Paperclip çeker · anahtar girişi (Google'a bağlan)" },
+      "digitalocean": { "title": "DigitalOcean", "text": "Sunucu gideri, DigitalOcean projesine göre · Paperclip çeker · anahtar girişi" },
       "product": "Ürün",
       "productNone": "Ürün seç",
       "productTaken": "{{name}} (zaten ekli)",
@@ -504,7 +514,21 @@
         "okNote": "Yalnız analiz okuma uçları kullanıldı.",
         "held": "Bu anahtar denendi ve çalıştı ({{when}}).",
         "failTitle": "Bağlantı çalışmadı",
-        "keyChanged": "Anahtar Dene'den sonra değişti; yeniden dene."
+        "keyChanged": "Anahtar Dene'den sonra değişti; yeniden dene.",
+        "seenFields": "Sağlayıcının cevabında görülen alanlar"
+      },
+      "overlap": {
+        "title": "Bu günlerde elle girilmiş kayıtlar var",
+        "text": "{{service}} kaynağı {{day}} gününden itibaren bu parayı kendisi yazacak. Aynı para iki kez sayılmasın diye aşağıdaki elle girilmiş kayıtlar iptal edilir; silinmez, Kayıtlar'da iptal edilmiş olarak görünür kalır.",
+        "more": "Listede ilk {{shown}} kayıt var, toplam {{total}}. Kalanlar sonra listelenir.",
+        "day": "Gün",
+        "vendor": "Satıcı",
+        "category": "Kalem",
+        "amount": "Tutar",
+        "confirm": "Kayıtları iptal et ve bağla",
+        "voiding": "Kayıtlar iptal ediliyor…",
+        "reason": "Yerini {{service}} kaynağı aldı",
+        "voidFailed": "{{total}} kaydın {{done}} tanesi iptal edildi; kalanı iptal edilemedi: {{reason}}"
       },
       "s4": {
         "title": "Geçmişi doldur",

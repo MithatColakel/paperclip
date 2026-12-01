@@ -1,0 +1,98 @@
+{
+  "financeAdmob": {
+    "add": {
+      "appId": "AdMob uygulama kimliği",
+      "appIdPlaceholder": "ca-app-pub-0000000000000000~0000000000",
+      "appIdHelp": "Uygulamanın AdMob'daki kimliği; AdMob'da uygulamanın App settings sayfasında yazar: ca-app-pub-, rakamlar, ~ ve yine rakamlar. Kaynak eklenince değiştirilemez.",
+      "appIdInvalid": "Kimlik ca-app-pub- ile başlar; ardından rakamlar, bir ~ işareti ve yine rakamlar gelir (örnek: ca-app-pub-1234567890123456~1234567890).",
+      "appIdTaken": "Bu AdMob uygulaması bu şirkette başka bir kaynakta kullanılıyor."
+    },
+    "key": {
+      "s1": {
+        "summary": "6 adım okundu",
+        "a1": "AdMob hesabının sahibi olan Google girişiyle Google Cloud Console'u aç ve bu iş için kendi Google Cloud projeni oluştur (ya da kendi projelerinden birini seç).",
+        "a2": "Bu projede AdMob API'yi aç: APIs & Services › Library › AdMob API › Enable.",
+        "a3": "OAuth consent screen'i (izin ekranı) External olarak kur ve yayın durumunu \"In production\" yap. Testing'de bırakma: Testing'de Google'ın verdiği izin 7 gün sonra geçersiz olur ve çekim durur.",
+        "a4": "Credentials › Create credentials › OAuth client ID ile Web application türünde bir istemci oluştur. Authorized redirect URIs listesine yalnız bu ekranda gösterilen adresi ekle; başka adres ekleme.",
+        "a5": "İstemcinin Client ID ve Client secret değerlerini sonraki adıma yapıştır, \"Google'a bağlan\" düğmesine bas ve AdMob hesabının Google girişiyle izin ver.",
+        "a6": "İkinci uygulamanın AdMob kaynağında yeniden Google'a bağlanman gerekmez: \"Kasada kayıtlı değeri kullan\" ile aynı kaydı seç."
+      },
+      "redirect": {
+        "label": "Yönlendirme adresi (Authorized redirect URI)",
+        "loading": "Yönlendirme adresi okunuyor…",
+        "loadError": "Yönlendirme adresi okunamadı: {{reason}}",
+        "missing": "Bu Paperclip'in https ile açılan genel bir adresi yok; Google bu sunucuya geri dönemez. \"Google'a bağlan\" yerine bağlantı bilgilerini sonraki adımda yapıştırarak bağlarsın."
+      },
+      "s2": {
+        "summaryGoogle": "Google bağlantısı kasaya kaydedildi",
+        "google": "Google'da izin vererek bağlan",
+        "googleHelp": "İstemci bilgileri yalnız bu Google girişi için gönderilir; gizli anahtar ekranda tutulmaz. Google'da izin verince bu ekrana dönersin.",
+        "clientId": "Client ID",
+        "clientIdPlaceholder": "…apps.googleusercontent.com",
+        "clientIdInvalid": "Client ID .apps.googleusercontent.com ile biter; Google Cloud'daki istemci sayfasından olduğu gibi kopyala.",
+        "clientSecret": "Client secret",
+        "clientSecretPlaceholder": "Gizli anahtarı buraya yapıştır",
+        "connect": "Google'a bağlan",
+        "connecting": "Google'a gidiliyor…",
+        "urlUnexpected": "Paperclip'in verdiği Google adresi beklenen biçimde değil; Google'a gidilmedi.",
+        "paste": "Bağlantı bilgilerini yapıştır",
+        "pasteIntro": "Bu sunucuda \"Google'a bağlan\" çalışmaz (https ile açılan genel adres yok). Bilgileri kendin al ve buraya yapıştır:",
+        "paste1": "Web istemcinin Authorized redirect URIs listesine https://developers.google.com/oauthplayground adresini ekle.",
+        "paste2": "OAuth 2.0 Playground'u aç; sağ üstteki dişliden \"Use your own OAuth credentials\" seç, Client ID ve Client secret'ı yaz (Access type: Offline kalsın).",
+        "paste3": "Kapsam (scope) olarak yalnız {{scope}} yaz, \"Authorize APIs\" ile AdMob hesabının Google girişiyle izin ver, sonra \"Exchange authorization code for tokens\" ile Refresh token'ı al.",
+        "paste4": "Şu biçimde tek bir JSON yapıştır: {\"v\":1,\"clientId\":\"…\",\"clientSecret\":\"…\",\"refreshToken\":\"…\"}",
+        "paste5": "Refresh token bir gizli anahtardır: yalnız bu alana yapıştır, sohbete, göreve ya da yoruma yazma; yapıştırdıktan sonra panoyu temizle.",
+        "pastePlaceholder": "{\"v\":1,\"clientId\":\"…\",\"clientSecret\":\"…\",\"refreshToken\":\"…\"}",
+        "pasteHelp": "Yapıştırdığın değer kasaya kaydedilir ve bir daha gösterilmez.",
+        "pasteInvalid": "Yapıştırılan bilgi beklenen biçimde değil. v, clientId, clientSecret ve refreshToken alanları olan tek bir JSON yapıştır.",
+        "timeZoneValue": "{{zone}} (AdMob'un gün sınırı)"
+      },
+      "s3": {
+        "intro": "Paperclip Google'dan geçici bir erişim alır, AdMob hesabını ve bu uygulamanın son 90 günlük raporunu okur; hiçbir şeyi değiştirmez.",
+        "okDay": "Dün ({{day}}, {{zone}})",
+        "app": "Uygulama",
+        "currency": "Para birimi",
+        "earnings": "Tahmini kazanç",
+        "days": "Veri olan günler (son 90 gün)",
+        "okNote": "Bunlar AdMob'un tahmini kazançları; kayıtlar ay kapanana dek Tahmini kalır."
+      },
+      "side": {
+        "b1": "Uygulamanın AdMob reklam geliri, Los Angeles günlerine göre",
+        "b2": "Kâr-zararda uygulama içi reklam geliri; dolar dışındaki bir para birimi Finans'ın kurlarıyla dolara çevrilir",
+        "b3": "Şirketin geliridir; Getiri'ye ve Bütçe'ye girmez",
+        "schedule": "Her sabah {{time}} · günler Los Angeles · son 7 gün her seferinde yeniden çekilir.",
+        "whereText": "Google'ın verdiği yenileme anahtarı istemci bilgileriyle birlikte kasada durur; yalnız Paperclip sunucusu kullanır, hiçbir ajan görmez.",
+        "r4": "Erişimi geri almak için Google hesabının güvenlik sayfasından bu istemcinin iznini kaldır; ekran hatırlatır."
+      },
+      "done": {
+        "reconnect": "Google'a yeniden bağlan"
+      }
+    },
+    "google": {
+      "connected": "Google bağlantısı kasaya kaydedildi. Şimdi Dene ile AdMob'u oku.",
+      "state_invalid": "Bu Google girişi tanınmadı: kullanılmış ya da 10 dakikadan eski. Kaynağın bağlantı ekranından Google'a yeniden bağlan.",
+      "owner_required": "Google girişi şirketin sahibi olarak tamamlanmadı (başka biri tamamladı ya da artık sahip değilsin); hiçbir şey kaydedilmedi.",
+      "denied": "Google izin vermedi; izin ekranında reddedilmiş olabilir. Google'a yeniden bağlan ve izin ver.",
+      "exchange_failed": "Google girişin kodunu kabul etmedi. Client ID, Client secret ve yönlendirme adresini kontrol edip Google'a yeniden bağlan.",
+      "refresh_token_missing": "Google kalıcı bir yenileme anahtarı vermedi. Google'a yeniden bağlan ve izin ekranında izin ver.",
+      "scope_missing": "Google AdMob rapor iznini vermedi. Google'a yeniden bağlan ve AdMob izninin işaretini kaldırma.",
+      "save_failed": "Google'ın verdiği bilgiler kasaya kaydedilemedi. Google'a yeniden bağlan; sorun sürerse kasayı kontrol et."
+    },
+    "sourceErrors": {
+      "auth_rejected": "Google erişimi reddetti: izin geri alınmış, istemci silinmiş ya da izin ekranı Testing'de kalmış olabilir. Google'a yeniden bağlan.",
+      "app_not_found": "Bu uygulama kimliği bağlanılan Google hesabının AdMob'unda yok ya da son 90 günde hiç rapor satırı vermedi. Kimliği ve Google hesabını kontrol et."
+    },
+    "seen": {
+      "token": "Google'ın anahtar cevabında görülen alanlar",
+      "account": "AdMob hesap cevabında görülen alanlar",
+      "report": "AdMob raporunda görülen alanlar"
+    },
+    "card": {
+      "revoke": "Google'daki erişimi kaldırmak senin işin: Google hesabının güvenlik sayfasından bu istemcinin iznini kaldır."
+    },
+    "guide": {
+      "how": "Google'a bir kez bağlanırsın; Google'ın verdiği anahtar kasada durur, Paperclip her gün kendisi çeker.",
+      "who": "AdMob hesabının Google girişi kimdeyse o yapar: Google Cloud projesini ve istemciyi o hesapla kurar, \"Google'a bağlan\" adımında o hesapla izin verir. Paperclip'teki adımları şirketin sahibi yürütür."
+    }
+  }
+}

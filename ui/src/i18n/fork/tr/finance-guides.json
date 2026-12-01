@@ -33,7 +33,13 @@
       "deviceRuns": "Mac'teki ajan kurulumu o Mac'te çalıştırır; \"{{step}}\" adımında açık anahtar ekrana gelir, onu kopyala.",
       "providerUser": "\"{{step}}\" adımındaki işleri Apple Ads'te yap, sonra \"{{done}}\" düğmesine bas.",
       "deviceIds": "\"{{step}}\" adımındaki komutu o Mac'te Terminal'de çalıştır; komut Apple'ın üç kimliğini sorar ve kontrolü başlatır.",
-      "check": "\"{{step}}\" geçince kaynak bağlanır; Mac rakamları her sabah 05:00 UTC'de gönderir."
+      "check": "\"{{step}}\" geçince kaynak bağlanır; Mac rakamları her sabah 05:00 UTC'de gönderir.",
+      "admobAppId": "\"{{field}}\" alanına uygulamanın AdMob kimliğini yaz: ca-app-pub- ile başlar, AdMob'da uygulamanın App settings sayfasında yazar.",
+      "googleConnect": "\"{{clientId}}\" ve \"{{clientSecret}}\" alanlarını doldur, \"{{connect}}\" düğmesine bas ve Google'da AdMob hesabının girişiyle izin ver; Google seni bu ekrana geri getirir.",
+      "chooseShared": "Kaynak olarak {{service}} seç. Ürün isteğe bağlı: sunucular şirketin ortak gideriyse \"{{shared}}\" kalsın.",
+      "doProjects": "\"{{field}}\" alanına bu şirketin DigitalOcean proje adlarını her satıra bir ad olarak, DigitalOcean'da yazdığı gibi yaz.",
+      "pasteKeyExpiry": "Anahtarı \"{{fresh}}\" alanına yapıştır, \"{{expiry}}\" alanına anahtarın bitiş tarihini yaz ve \"{{save}}\" düğmesine bas.",
+      "checkProjects": "Dene'nin sonucunda seçilen projelerin faturada göründüğünü kontrol et; görünmeyen bir ad varsa adı düzeltip yeniden dene."
     },
     "safety": {
       "noChat": "Anahtarı sohbete, göreve, yoruma ya da bir mesaja yazma; Paperclip'te yalnız bağlantı ekranına yazılır.",

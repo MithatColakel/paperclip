@@ -388,6 +388,59 @@ describe("Finans › the Decision Center's money block", () => {
     expect(n(block()?.textContent)).toContain("YetkiUygulamaya özel, yalnız Finans'ın kullandığı ayrı anahtar");
   });
 
+  // Fork (finance) AdMob/DigitalOcean (doc §8.10, §8.11): their permission in the UI language, and their guide.
+  it("words AdMob's report-only Google scope and DigitalOcean's billing:read token, in both languages", async () => {
+    const keyed = (service: "admob" | "digitalocean", interactionId: string): BusinessDecisionMoneyBlock => ({
+      ...connectionBlock("approved"),
+      connection: {
+        service,
+        productName: null,
+        permission: "server text",
+        deviceName: null,
+        flow: "key_entry",
+        sourceId: null,
+        flowPath: "/finance/sources",
+      },
+      linkId: interactionId,
+    });
+    financeApi.decisionLink.mockResolvedValue(keyed("admob", "int-admob"));
+    await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-admob" />);
+    await waitFor(() => expect(block()).not.toBeNull());
+    expect(n(block()?.textContent)).toContain("SistemAdMob");
+    expect(n(block()?.textContent)).toContain("YetkiYalnız AdMob raporlarını okur (Google izni: admob.report), sahibin kendi Google Cloud istemcisiyle");
+    expect(block()?.querySelector("[data-connection-guide]")?.getAttribute("data-connection-guide")).toBe("admob");
+    // No source yet: the answered card leads to "Kaynak ekle" on AdMob (the owner types the app id there).
+    expect(linkIn(block(), "Kurulum ekranını aç")?.getAttribute("href")).toBe("/TES/finance/sources?add=admob");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    financeApi.decisionLink.mockResolvedValue(keyed("digitalocean", "int-do"));
+    await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-do" />);
+    await waitFor(() => expect(block()).not.toBeNull());
+    expect(n(block()?.textContent)).toContain("YetkiYalnız billing:read izni olan, bitiş tarihli Custom Scopes anahtarı");
+    expect(block()?.querySelector("[data-connection-guide]")?.getAttribute("data-connection-guide")).toBe("digitalocean");
+
+    await i18n.changeLanguage("en");
+    try {
+      act(() => root.unmount());
+      root = createRoot(container);
+      financeApi.decisionLink.mockResolvedValue(keyed("admob", "int-admob-en"));
+      await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-admob-en" />);
+      await waitFor(() => expect(block()).not.toBeNull());
+      expect(n(block()?.textContent)).toContain("PermissionOnly reads AdMob reports (Google scope admob.report), with the owner's own Google Cloud client");
+
+      act(() => root.unmount());
+      root = createRoot(container);
+      financeApi.decisionLink.mockResolvedValue(keyed("digitalocean", "int-do-en"));
+      await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-do-en" />);
+      await waitFor(() => expect(block()).not.toBeNull());
+      expect(n(block()?.textContent)).toContain("PermissionA Custom Scopes token with only billing:read and an expiry");
+      expect(n(block()?.textContent)).not.toContain("server text");
+    } finally {
+      await i18n.changeLanguage("tr");
+    }
+  });
+
   it("names who opened an overrun or a connection card, and nobody when the opener is gone", async () => {
     financeApi.decisionLink.mockResolvedValue({ ...overrunBlock(), openedBy: { actorType: "user", name: "Örnek sahip" } });
     await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-b-over" />);

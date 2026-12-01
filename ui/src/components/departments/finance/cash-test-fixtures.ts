@@ -87,9 +87,14 @@ export function cashView(scenario: BusinessCashScenario = "approved", overrides:
   };
 }
 
-/** The settings the page reads (`GET /settings`): the typed balance of the sample and the default payout days. */
+/**
+ * The settings the page reads (`GET /settings`): the typed balance of the sample and its payout days. The sample's ad
+ * network pays two months later (October's in-app ads on 21 December, as in the payout table above); since the owner
+ * decision of 2026-12-01 the default is one month (`BUSINESS_CASH_SETTINGS_DEFAULTS`), so the sample states its own.
+ */
 export function cashSettings(overrides: Partial<BusinessFinanceSettings> = {}): BusinessFinanceSettings {
   return settingsView({
+    cashSettings: { inAppAdsPayoutMonthsLater: 2 },
     cashBalanceCents: dollars(18400),
     cashBalanceDay: "2026-12-01",
     cashBalanceEnteredByUserId: "user-owner",

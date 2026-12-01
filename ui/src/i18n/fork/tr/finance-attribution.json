@@ -48,8 +48,7 @@
       "appId": "Uygulama kimliği: {{appId}}",
       "appName": "{{name}} · {{currency}}",
       "appNameOnly": "{{name}}",
-      "currencyOnly": "Para birimi: {{currency}}",
-      "dayBoundary": "Gün sınırı: UTC"
+      "currencyOnly": "Para birimi: {{currency}}"
     },
     "table": {
       "title": "AppsFlyer'ın saydığı · kâr-zarara girmez",

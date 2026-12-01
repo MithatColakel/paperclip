@@ -4,6 +4,7 @@ import {
   Bot,
   CalendarDays,
   ChartLine,
+  CircleDollarSign,
   Database,
   Download,
   FileText,
@@ -14,6 +15,7 @@ import {
   Megaphone,
   Pencil,
   RotateCcw,
+  Server,
   ShieldCheck,
   Smartphone,
   Wrench,
@@ -25,6 +27,8 @@ import { Button } from "@/components/ui/button";
 import { useForkTranslation } from "../../../i18n";
 import { cn } from "../../../lib/utils";
 import { DayStrip } from "./DayStrip";
+import { DigitaloceanSourceBlock } from "./DigitaloceanSourceParts";
+import type { ReplacedKeyOption } from "./admob-digitalocean-model";
 import { ErrorNote, SourceStatusPill, ToneBox } from "./FinanceBits";
 import { financeErrorText } from "./finance-errors";
 import { useFinanceFormat } from "./finance-format";
@@ -41,6 +45,7 @@ import {
 import {
   sourceBringsText,
   sourceCheckStopped,
+  sourceDayBoundaryText,
   sourceKeyText,
   sourceLastCheckLine,
   sourceResendText,
@@ -63,6 +68,8 @@ const SERVICE_ICON: Record<BusinessSourceService, LucideIcon> = {
   paperclip_costs: Bot,
   app_store_payouts: FileText,
   appsflyer: Megaphone, // Fork (finance) AppsFlyer (doc §8.9).
+  admob: CircleDollarSign, // Fork (finance) AdMob/DigitalOcean (doc §8.10): in-app ad income.
+  digitalocean: Server, // Fork (finance) AdMob/DigitalOcean (doc §8.11): server cost.
 };
 
 const WAY_ICON: Record<BusinessSourceView["mode"], LucideIcon> = {
@@ -82,7 +89,10 @@ const WAY_ICON: Record<BusinessSourceView["mode"], LucideIcon> = {
  * 12(a), 2026-11-28). The device's last check shows with its time and result (D8: "Son kontrol: … · geçti"). During a
  * re-setup the card offers no re-check: it says a new setup runs and links to the setup page (decision 2, round 6).
  * Fork (finance) AppsFlyer (doc §8.9): an AppsFlyer card names its app (the id the owner typed, and its name and
- * currency once "Dene" read them) and says its days end at midnight UTC.
+ * currency once "Dene" read them) and says its days end at midnight UTC. Fork (finance) AdMob/DigitalOcean (doc §8.10,
+ * §8.11): an AdMob card does the same with its Los Angeles days; a DigitalOcean card names its projects, the manual
+ * invoice it replaces, its UTC months and this and last month's amounts, and lets the owner change the projects and
+ * the invoice (`digitalocean.edit`).
  */
 export function SourceCard({
   source,
@@ -99,6 +109,7 @@ export function SourceCard({
   recheckAsked = false,
   recheckError = null,
   resetup = null,
+  digitalocean = null,
 }: {
   source: BusinessSourceView;
   month: BusinessMonth;
@@ -124,6 +135,11 @@ export function SourceCard({
    * to the setup page, where the new key is checked, instead of offering "Tekrar kontrol et".
    */
   resetup?: { keepsSending: boolean } | null;
+  /**
+   * Fork (finance) AdMob/DigitalOcean: a DigitalOcean card's choices of the manual recurring invoice it replaces (the
+   * company's `servers:` keys) and, for owners, where its projects and invoice are changed.
+   */
+  digitalocean?: { options: readonly ReplacedKeyOption[]; edit: { companyId: string } | null } | null;
 }) {
   const { t } = useForkTranslation();
   const fmt = useFinanceFormat();
@@ -195,9 +211,12 @@ export function SourceCard({
                 ) : source.providerApp.currency ? (
                   <span>{t("financeAttribution.card.currencyOnly", { currency: source.providerApp.currency })}</span>
                 ) : null}
-                <span>{t("financeAttribution.card.dayBoundary")}</span>
+                <span>{sourceDayBoundaryText(source.service, t)}</span>
               </span>
             </span>
+          ) : null}
+          {source.digitalocean ? (
+            <DigitaloceanSourceBlock source={source} options={digitalocean?.options ?? []} edit={digitalocean?.edit ?? null} />
           ) : null}
           {sourceShowsPill(source) ? (
             <span

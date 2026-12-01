@@ -161,8 +161,12 @@
         "decision_card_invalid": "The decision card could not be made.",
         "month_not_past": "The month hasn't ended yet.",
         "source_name_invalid": "This name has only characters that are not allowed. Type a name with letters or digits, or leave the field empty.",
-        "source_app_taken": "This AppsFlyer app is already used by another source in this company."
-      }
+        "source_app_taken": "This AppsFlyer app is already used by another source in this company.",
+        "oauth_public_url_missing": "\"Connect with Google\" needs a public Paperclip address served over https; this server has none. Connect by pasting the connection details.",
+        "source_covers_entry": "On these days this money comes from a connected source, so it is not typed in a second time. To correct it, open the source's entry in Entries and void it with \"Add a correction entry\", writing the new one in its place.",
+        "manual_overlap": "There are typed-in entries of the same money on the days the source will write; they are voided before the source is connected."
+      },
+      "sourceCovers": "Since {{day}} this money comes from the {{service}} source, so it is not typed in a second time. To correct it, open the source's entry in Entries and void it with \"Add a correction entry\", writing the new one in its place."
     },
     "sourceErrors": {
       "unknown": "The source reported a problem.",
@@ -185,7 +189,8 @@
       "account_count": "The key sees a different number of accounts than expected.",
       "read_failed": "The read failed.",
       "key_revoked": "The device's sending key was revoked; run the setup again.",
-      "app_not_found": "AppsFlyer can't find this app ID in the key's account. Check the ID and the key."
+      "app_not_found": "AppsFlyer can't find this app ID in the key's account. Check the ID and the key.",
+      "project_not_found": "One of the chosen DigitalOcean projects was not seen on the invoice items. Fix the project name as DigitalOcean spells it and test again."
     },
     "kitFailures": {
       "node_missing": "Node.js is missing on the device.",
@@ -355,8 +360,11 @@
         "meta_ads": "Meta ad spend.",
         "google_ads": "Google Ads ad spend.",
         "tiktok_ads": "TikTok ad spend.",
-        "appsflyer": "Installs, clicks, impressions and cost as AppsFlyer counts them; not part of P&L."
+        "appsflyer": "Installs, clicks, impressions and cost as AppsFlyer counts them; not part of P&L.",
+        "admob": "The app's AdMob ad income, by Los Angeles day; in-app ad income in P&L.",
+        "digitalocean": "The server cost of the chosen DigitalOcean projects, one entry a month; an estimate during the month, then the invoice."
       },
+      "dayBoundary": "Day boundary: {{zone}}",
       "monthEntries_one": "{{entries}} entry this period.",
       "monthEntries_other": "{{entries}} entries this period.",
       "monthTotal": "This period: {{amount}}.",
@@ -417,11 +425,13 @@
     },
     "add": {
       "title": "Add a source",
-      "text": "Each app has its own Adapty and Apple Ads source, and every source has its own key. Only AppsFlyer sources may share one Finance key.",
+      "text": "Each app has its own Adapty and Apple Ads source, and every source has its own key. Only AppsFlyer sources, and AdMob sources, may share one Finance key among themselves.",
       "service": "Source",
       "adapty": { "title": "Adapty", "text": "Income and subscribers · Paperclip pulls · key entry" },
       "apple_ads": { "title": "Apple Ads", "text": "Ad spend · a device sends · device setup" },
       "appsflyer": { "title": "AppsFlyer", "text": "Installs and clicks · Paperclip pulls · key entry · not part of P&L" },
+      "admob": { "title": "AdMob", "text": "In-app ad income · Paperclip pulls · key entry (connect with Google)" },
+      "digitalocean": { "title": "DigitalOcean", "text": "Server cost, by DigitalOcean project · Paperclip pulls · key entry" },
       "product": "Product",
       "productNone": "Choose a product",
       "productTaken": "{{name}} (already added)",
@@ -504,7 +514,21 @@
         "okNote": "Only analytics read endpoints were used.",
         "held": "This key passed its test ({{when}}).",
         "failTitle": "The connection didn't work",
-        "keyChanged": "The key changed after Test; run Test again."
+        "keyChanged": "The key changed after Test; run Test again.",
+        "seenFields": "Fields seen in the provider's answer"
+      },
+      "overlap": {
+        "title": "There are typed-in entries on these days",
+        "text": "From {{day}} the {{service}} source writes this money itself. So that the same money is not counted twice, the typed-in entries below are voided; they are not deleted and stay visible in Entries as voided.",
+        "more": "The list shows the first {{shown}} entries of {{total}}. The rest are listed afterwards.",
+        "day": "Day",
+        "vendor": "Vendor",
+        "category": "Line",
+        "amount": "Amount",
+        "confirm": "Void the entries and connect",
+        "voiding": "Voiding the entries…",
+        "reason": "Replaced by the {{service}} source",
+        "voidFailed": "{{done}} of {{total}} entries were voided; the rest could not be voided: {{reason}}"
       },
       "s4": {
         "title": "Fill history",

@@ -97,8 +97,34 @@ export function financeErrorText(error: unknown, t: Translate): string {
   return t("finance.errors.network");
 }
 
-/** A source's stored problem (`statusCode`) or a "Dene" failure code; an unknown code falls back to the server's text. */
-export function sourceCodeText(code: string | null | undefined, message: string | null | undefined, t: Translate): string {
+/**
+ * Fork (finance) AdMob/DigitalOcean (doc §8.10, §8.11): source codes a service words its own way. AdMob's rejected key
+ * means connecting with Google again ("Google'a yeniden bağlan") and its missing app is about the Google account's AdMob;
+ * DigitalOcean's broad scope is a token that reaches more than billing:read.
+ */
+const SERVICE_SOURCE_CODE_TEXTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  admob: { auth_rejected: "financeAdmob.sourceErrors.auth_rejected", app_not_found: "financeAdmob.sourceErrors.app_not_found" },
+  digitalocean: { scope_too_broad: "financeDigitalocean.sourceErrors.scope_too_broad" },
+};
+
+function serviceCodeKey(service: string | null | undefined, code: string): string | null {
+  if (!service || !Object.hasOwn(SERVICE_SOURCE_CODE_TEXTS, service)) return null;
+  const texts = SERVICE_SOURCE_CODE_TEXTS[service]!;
+  return Object.hasOwn(texts, code) ? texts[code]! : null;
+}
+
+/**
+ * A source's stored problem (`statusCode`) or a "Dene" failure code; an unknown code falls back to the server's text.
+ * `service` picks a service's own wording of a code where it has one.
+ */
+export function sourceCodeText(
+  code: string | null | undefined,
+  message: string | null | undefined,
+  t: Translate,
+  service?: string | null,
+): string {
+  const own = code ? serviceCodeKey(service, code) : null;
+  if (own) return t(own);
   if (code && isSourceErrorCode(code)) return t(`finance.sourceErrors.${code}`);
   if (code && isFinanceErrorCode(code)) return t(`finance.errors.codes.${code}`);
   if (message && message.trim()) return message;

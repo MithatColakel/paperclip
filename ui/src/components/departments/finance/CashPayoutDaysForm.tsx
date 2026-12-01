@@ -96,9 +96,11 @@ export function CashPayoutDaysForm({
         })}
       </div>
       <p className="text-xs text-muted-foreground">
+        {/* Fork (finance) AdMob (owner decision 2026-12-01): the default is now one month later, so the text is plural-aware. */}
         {t("financeCash.lags.defaults", {
           days: BUSINESS_CASH_SETTINGS_DEFAULTS.storePayoutLagDays,
           months: BUSINESS_CASH_SETTINGS_DEFAULTS.inAppAdsPayoutMonthsLater,
+          count: BUSINESS_CASH_SETTINGS_DEFAULTS.inAppAdsPayoutMonthsLater,
           day: BUSINESS_CASH_SETTINGS_DEFAULTS.inAppAdsPayoutDay,
         })}
       </p>

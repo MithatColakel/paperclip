@@ -1,0 +1,99 @@
+{
+  "financeDigitalocean": {
+    "add": {
+      "productOptional": "(optional)",
+      "productShared": "Shared (the company's shared server cost)",
+      "productHelp": "Keep Shared when the servers are not one product's.",
+      "sharedName": "Shared",
+      "projects": "DigitalOcean project names",
+      "projectsHelp": "One project name per line, spelled as in DigitalOcean (upper and lower case included). This source books only these projects' invoice items; at most {{max}} projects.",
+      "projectsPlaceholder": "Example project",
+      "problems": {
+        "empty": "Type at least one project name.",
+        "tooMany": "Type at most {{max}} project names.",
+        "tooLong": "A project name has at most {{max}} characters.",
+        "invalid": "A project name holds a tab or an invisible character; copy the name from DigitalOcean again."
+      },
+      "replaces": "The typed-in invoice it replaces",
+      "replacesHelp": "Once the source is connected, this invoice's monthly reminder stops and the same invoice is not typed in; the server cost is never counted twice.",
+      "replacesNone": "None",
+      "exists": "This company already has a DigitalOcean source. Change the project names on that source's card in Sources."
+    },
+    "key": {
+      "s1": {
+        "summary": "5 steps read",
+        "a1": "Find the person with the Owner or Biller role in the DigitalOcean team; only these roles see the invoices.",
+        "a2": "On API › Tokens that person creates a Custom Scopes token with \"Generate New Token\" and picks only the billing:read scope. Never Full Access or Read Only: those reach the servers too, and Test refuses them.",
+        "a3": "An expiry (Expiration) is picked for the token; you type the same expiry date in the next step, and Paperclip warns before it runs out.",
+        "a4": "The token reaches you outside Paperclip; it is never given to an agent or put into a chat, task or comment. Other companies may paste the same token into their own vaults.",
+        "a5": "This source books only the invoice items of these DigitalOcean projects: {{projects}}. Check the projects after Test."
+      },
+      "s2": {
+        "timeZoneValue": "{{zone}} (DigitalOcean's month boundary)",
+        "expiryRequired": "(required)",
+        "expiryHelp": "The token's expiry date in DigitalOcean; the card warns before it runs out.",
+        "expiryMissing": "Type the token's expiry date."
+      },
+      "s3": {
+        "intro": "Paperclip reads the DigitalOcean invoices and their items and checks that the token can only read billing; it changes nothing.",
+        "projects": "Chosen projects",
+        "found": "on the invoice",
+        "notFound": "not seen on the invoice",
+        "namesSeen": "Projects seen on the invoice",
+        "namesSeenNone": "No project name was seen on the invoice items.",
+        "unassigned_one": "{{count}} item has no project; no source books it.",
+        "unassigned_other": "{{count}} items have no project; no source books them.",
+        "unassignedNone": "No item is without a project.",
+        "invoice": "Last invoice ({{month}}, chosen projects)",
+        "invoiceNone": "No invoice yet",
+        "estimate": "This month ({{month}}, estimate)",
+        "estimateNone": "No estimate during the month; this month's amount comes with the invoice.",
+        "okNote": "The amounts come only from the chosen projects' items; no other project's amount is shown.",
+        "seenNote": "One of the names you chose is not on this list. Type the name as DigitalOcean spells it (upper and lower case included), save and test again."
+      },
+      "edit": {
+        "open": "Change the project names",
+        "save": "Save the names",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "saved": "The names were saved; test again.",
+        "note": "Changing the names resets Test; the source is tested again with the new names."
+      },
+      "side": {
+        "b1": "The server cost of the chosen DigitalOcean projects, one entry a month (on the 1st)",
+        "b2": "During the month an estimate from DigitalOcean's daily invoice preview; once the invoice arrives, its amount replaces the same entry",
+        "b3": "Other projects and items without a project are never booked to this source",
+        "schedule": "Every morning at {{time}} · UTC months · last month is read again every day until its invoice arrives.",
+        "whereText": "Only the Paperclip server uses it; no agent sees it. The token can only read billing (billing:read).",
+        "r4": "Revoking the token in DigitalOcean is up to the person who created it; the screen reminds you."
+      }
+    },
+    "sourceErrors": {
+      "scope_too_broad": "The token's access is too wide: it reaches the servers too. Create and enter a new Custom Scopes token with only the billing:read scope."
+    },
+    "seen": {
+      "invoices": "Fields seen in the DigitalOcean invoice list",
+      "items": "Fields seen in the DigitalOcean invoice items",
+      "projects": "Projects seen on the DigitalOcean invoice items"
+    },
+    "card": {
+      "projects": "DigitalOcean projects: {{names}}",
+      "replaces": "Invoice it replaces: {{invoice}}",
+      "replacesNone": "Invoice it replaces: none",
+      "dayBoundary": "Month boundary: {{zone}}",
+      "current": "{{month}} (estimate): {{amount}}",
+      "currentNone": "{{month}}: this month's amount comes only with the invoice.",
+      "previousInvoiced": "{{month}} (invoice): {{amount}}",
+      "previousEstimate": "{{month}} (estimate; invoice awaited): {{amount}}",
+      "previousEmpty": "{{month}}: no entry yet",
+      "lastInvoice": "Last invoice: {{month}}",
+      "edit": "Change the projects and the invoice",
+      "editTitle": "DigitalOcean projects and the invoice it replaces",
+      "editNote": "Changing the project names resets Test: a connected source keeps pulling with the new names; a source still being set up is tested again.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "revoke": "Deleting the token in DigitalOcean (API › Tokens) is up to you; if other companies use the same token, their pulls stop too."
+    }
+  }
+}

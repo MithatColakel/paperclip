@@ -675,6 +675,9 @@ export const queryKeys = {
       ["business-finance", companyId, "source-setup", sourceId] as const,
     secretOptions: (companyId: string, sourceId: string) =>
       ["business-finance", companyId, "secret-options", sourceId] as const,
+    // Fork (finance) AdMob/DigitalOcean: an AdMob source's Google sign-in (the redirect URI, or why it cannot run here).
+    googleOauth: (companyId: string, sourceId: string) =>
+      ["business-finance", companyId, "google-oauth", sourceId] as const,
     deviceCandidates: (companyId: string, sourceId: string) =>
       ["business-finance", companyId, "device-candidates", sourceId] as const,
     // Fork (finance, phase 1b): areas, the ledger (Kayıtlar) and exchange rates (Kurlar).

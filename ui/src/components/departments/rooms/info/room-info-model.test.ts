@@ -135,6 +135,13 @@ describe("marketing data sources", () => {
     expect(cards[1]).toMatchObject({ service: "apple_ads", title: "Apple Ads", way: "mac", status: "late", keyInVault: null, deviceName: "Örnek Mac A" });
   });
 
+  // Fork (finance) AdMob and DigitalOcean (2026-12-01): in-app ad income and server cost are not marketing data.
+  it("leaves AdMob and DigitalOcean sources out of the marketing room", () => {
+    const admob = sourceView({ id: "src-admob", name: "AdMob · Örnek uygulama A", service: "admob", mode: "server_pull" });
+    const servers = sourceView({ id: "src-do", name: "DigitalOcean", service: "digitalocean", mode: "server_pull" }, { projectId: null, projectName: null });
+    expect(ownerSourceCards([admob, adapty, servers]).map((card) => card.key)).toEqual(["src-adapty"]);
+  });
+
   it("shows a source of a service this build does not name under the source's own name, as Finans sends it", () => {
     const future = sourceView({ id: "src-new", name: "Yeni servis · Örnek uygulama B", service: "adapty", mode: "server_pull" });
     const unknown = { ...future, service: "new_service" as never };

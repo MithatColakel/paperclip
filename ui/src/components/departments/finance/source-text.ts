@@ -2,7 +2,8 @@
  * Fork (finance): the words of a source on Kaynaklar (doc §7.2, draft FinansKaynaklar), shared by the source card and
  * the late banner. Every value goes through the shared formatters; no suffix is attached to a value (§3.3).
  */
-import type { BusinessSourceView } from "@paperclipai/shared";
+import type { BusinessSourceService, BusinessSourceView } from "@paperclipai/shared";
+import { serviceReportZone } from "./admob-digitalocean-model";
 import { sourceCodeText } from "./finance-errors";
 import type { FinanceFormat } from "./finance-format";
 import {
@@ -157,7 +158,8 @@ export function sourceStatusText(source: BusinessSourceView, ctx: SourceTextCont
       if (sourceCheckStopped(source)) {
         return t("finance.card.checkStopped", { reason: sourceCodeText(source.statusCode, null, t) });
       }
-      return sourceCodeText(source.statusCode, source.message, t);
+      // Fork (finance) AdMob/DigitalOcean: a service's own wording of a code (AdMob: "Google'a yeniden bağlan").
+      return sourceCodeText(source.statusCode, source.message, t, source.service);
     case "late":
       return sourceLateText(source, ctx);
     default: {
@@ -189,6 +191,21 @@ export function sourceBringsText(source: BusinessSourceView, ctx: SourceTextCont
   return base;
 }
 
+/** Fork (finance) AdMob/DigitalOcean: where the owner takes the access back after "Bağlantıyı kes". */
+const SERVER_REVOKE_TEXTS: Partial<Record<BusinessSourceService, string>> = {
+  admob: "financeAdmob.card.revoke",
+  digitalocean: "financeDigitalocean.card.revoke",
+};
+
+/**
+ * Fork (finance) AppsFlyer, AdMob: "Gün sınırı: UTC" or "Gün sınırı: Los Angeles", for a service whose report days are
+ * not the finance time zone's (`BUSINESS_SOURCE_REPORT_TIME_ZONES`); null otherwise.
+ */
+export function sourceDayBoundaryText(service: BusinessSourceService, t: Translate): string | null {
+  const zone = serviceReportZone(service);
+  return zone ? t("finance.card.dayBoundary", { zone }) : null;
+}
+
 /** Amber notes under the card: what happens next, and what the owner still does at the provider. */
 export function sourceWarnings(source: BusinessSourceView, ctx: SourceTextContext): string[] {
   const { t, fmt, timeZone } = ctx;
@@ -199,7 +216,7 @@ export function sourceWarnings(source: BusinessSourceView, ctx: SourceTextContex
     list.push(
       t(
         !device
-          ? "finance.card.warn.revokeServer"
+          ? SERVER_REVOKE_TEXTS[source.service] ?? "finance.card.warn.revokeServer"
           : source.service === "apple_ads"
             ? "finance.card.warn.revokeDeviceApple"
             : "finance.card.warn.revokeDevice",
@@ -225,7 +242,13 @@ export function sourceWarnings(source: BusinessSourceView, ctx: SourceTextContex
     list.push(t(apple ? "finance.card.warn.checkStoppedApple" : "finance.card.warn.checkStopped"));
   }
   // Fork (finance) AppsFlyer (doc §8.9): its card states its UTC day boundary already (`providerApp`), so no warning.
-  if (source.providerLocks?.timeZoneDiffersFromFinance && source.providerLocks.timeZone && !source.providerApp) {
+  // Fork (finance) AdMob/DigitalOcean: the same for every service with its own report zone (Los Angeles days, UTC months).
+  if (
+    source.providerLocks?.timeZoneDiffersFromFinance
+    && source.providerLocks.timeZone
+    && !source.providerApp
+    && serviceReportZone(source.service) === null
+  ) {
     list.push(t("finance.card.warn.timeZone", { timeZone: source.providerLocks.timeZone }));
   }
   return list;

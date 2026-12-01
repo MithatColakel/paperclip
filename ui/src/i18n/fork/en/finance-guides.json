@@ -33,7 +33,13 @@
       "deviceRuns": "The agent on the Mac runs the setup there; the public key shows in \"{{step}}\". Copy it.",
       "providerUser": "Do the steps of \"{{step}}\" in Apple Ads, then press \"{{done}}\".",
       "deviceIds": "Run the command of \"{{step}}\" in Terminal on that Mac; it asks for Apple's three IDs and starts the check.",
-      "check": "Once \"{{step}}\" passes, the source is connected; the Mac sends the figures every morning at 05:00 UTC."
+      "check": "Once \"{{step}}\" passes, the source is connected; the Mac sends the figures every morning at 05:00 UTC.",
+      "admobAppId": "Type the app's AdMob ID in \"{{field}}\": it starts with ca-app-pub- and is shown on the app's App settings page in AdMob.",
+      "googleConnect": "Fill in \"{{clientId}}\" and \"{{clientSecret}}\", press \"{{connect}}\" and allow access in Google with the AdMob account's sign-in; Google brings you back to this screen.",
+      "chooseShared": "Pick {{service}} as the source. The product is optional: keep \"{{shared}}\" when the servers are the company's shared cost.",
+      "doProjects": "Type this company's DigitalOcean project names in \"{{field}}\", one name per line, spelled as in DigitalOcean.",
+      "pasteKeyExpiry": "Paste the token under \"{{fresh}}\", type the token's expiry date in \"{{expiry}}\" and press \"{{save}}\".",
+      "checkProjects": "In Test's result check that the chosen projects are seen on the invoice; if a name is not seen, fix it and test again."
     },
     "safety": {
       "noChat": "Never put the key into a chat, task, comment or message; in Paperclip it is typed only on the connection screen.",
