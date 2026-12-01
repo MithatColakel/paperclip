@@ -13,6 +13,12 @@ document, so native `search_api` finds it and `call_api` can reach it under the
 route's own checks. Follow the [map contract](../README.md) for format,
 permission checks, evidence and maintenance.
 
+Sandbox, SSH-runner and Mac Fleet runs reach the rooms, waits and decision-outcome reads that
+the skill's references document for agents through the
+[callback bridge allowlist](../../packages/adapter-utils/src/sandbox-callback-bridge.ts) (its
+Fork block, 2026-12-01; [route suite](../../packages/adapter-utils/src/sandbox-callback-fork-routes.test.ts));
+room setup, the Decision Center and Kararlarım stay off it.
+
 Routes of `server/src/routes/departments.ts` that belong to other features are mapped in their
 own companions: releases and campaigns in [roadmap](roadmap.md) (the `PUT /api/issues/{id}/roadmap-item`
 boundary is under `roadmap/task-links`; route-level evidence: the

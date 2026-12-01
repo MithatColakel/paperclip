@@ -15,6 +15,15 @@ route's own checks. The agent guide is
 Follow the [map contract](../README.md) for format, permission checks, evidence
 and maintenance.
 
+Sandbox, SSH-runner and Mac Fleet runs reach the roadmap, release, checklist, task-link,
+wait-reason and release-tag operations that the skill's references and the room role texts
+document for agents through the
+[callback bridge allowlist](../../packages/adapter-utils/src/sandbox-callback-bridge.ts) (its
+Fork block, 2026-12-01; [route suite](../../packages/adapter-utils/src/sandbox-callback-fork-routes.test.ts)).
+The release label sync is for the board and stays off it; so do the operations no reference
+documents for agents yet (release notes, version history, the roadmap's unassigned page and
+`GET /api/issues/{id}/roadmap-items`), which agent REST therefore reaches only outside a bridge.
+
 ## `items`
 
 Capability ID: `roadmap/items`.

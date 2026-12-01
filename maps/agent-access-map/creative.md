@@ -13,6 +13,15 @@ document, so native `search_api` finds it and `call_api` can reach it under the
 route's own checks. Follow the [map contract](../README.md) for format,
 permission checks, evidence and maintenance.
 
+Sandbox, SSH-runner and Mac Fleet runs reach the piece, revision, chat and design-screen
+operations that [design work](../../skills/paperclip/references/design-work.md) and the
+skill's other references document for agents through the
+[callback bridge allowlist](../../packages/adapter-utils/src/sandbox-callback-bridge.ts) (its
+Fork block, 2026-12-01; [route suite](../../packages/adapter-utils/src/sandbox-callback-fork-routes.test.ts)).
+The design roles and opening a build task by hand are for people and stay off it; so do
+`PATCH /api/creative-versions/{id}` and the performance numbers, which no reference documents
+for agents yet, so agent REST reaches them only outside a bridge.
+
 ## `pieces`
 
 Capability ID: `creative/pieces`.

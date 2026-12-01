@@ -268,6 +268,14 @@ Every change writes an activity entry (`department.*`, `decision.routed`,
 `issue.wait_reason_*`, `creative_item.*`, `design_screen.*`, `design.build_task_*`,
 `project.design_roles_set`, `performance.recorded`, `agent.integration.*`,
 `company.integration_definition.*`).
+Agents reach these routes through the bridge allowlist on sandbox, SSH-runner and Mac
+Fleet runs: the run's callback bridge forwards only the routes on
+`DEFAULT_SANDBOX_CALLBACK_BRIDGE_ROUTE_ALLOWLIST`
+(`packages/adapter-utils/src/sandbox-callback-bridge.ts`, its Fork block, 2026-12-01), which
+lists the routes the skill's references (`agent-chat.md`, `release-work.md`,
+`design-work.md`) and the room role texts tell agents to call, and none of the routes for
+people; a route newly documented for agents is added there too
+(`sandbox-callback-fork-routes.test.ts` reads the references).
 
 ## Setting up and changing rooms
 

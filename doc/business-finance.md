@@ -1861,6 +1861,11 @@ Decided in the build, 2026-11-28:
   never depends on mount order (the device router is mounted before the main API router).
 - Amounts are cents strings, ratios 4-decimal strings, percents decimal strings (§3.1).
 - `month` query parameters default to the current month in the finance time zone.
+- **Agents reach these routes through the bridge allowlist** on sandbox, SSH-runner and Mac Fleet runs: the run's
+  callback bridge forwards only the routes on `DEFAULT_SANDBOX_CALLBACK_BRIDGE_ROUTE_ALLOWLIST`
+  (`packages/adapter-utils/src/sandbox-callback-bridge.ts`, its Fork block, 2026-12-01), which lists the agent routes of
+  §5.2 (the AA, OA and SA columns, the kit's setup report of §9.3 included) and no owner route; the signed `/device/*`
+  routes never use a run's bridge (§9.4). A route newly opened to agents is added there too.
 
 Common codes (`BUSINESS_FINANCE_ERROR_CODES` in shared, with the status each one uses):
 

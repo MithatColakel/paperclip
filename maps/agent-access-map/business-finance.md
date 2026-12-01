@@ -20,6 +20,13 @@ the four signed device routes are in `PUBLIC_OPERATIONS` with the `BusinessFinan
 [map contract](../README.md) for format, permission checks, evidence and maintenance; the design is
 [Finance](../../doc/business-finance.md) (§5 permissions, §6 API, §9 device contract).
 
+Sandbox, SSH-runner and Mac Fleet runs reach the agent operations (the AA, OA and SA columns of doc §5.2: `GET /access`,
+the area, budget, return, attribution and campaign-money reads, the drafts, the overrun, stop and connection cards, and
+the kit's setup report) through the [callback bridge allowlist](../../packages/adapter-utils/src/sandbox-callback-bridge.ts)
+(its Fork block, 2026-12-01; [route suite](../../packages/adapter-utils/src/sandbox-callback-fork-routes.test.ts)). The
+routes for people (owners and marketing deciders) stay off it, and the four signed device routes never use a run's
+bridge: the kit calls them at the public URL with no `Authorization` header (doc §9.3, §9.4).
+
 Phase 1b (reviewed 2026-11-29, the round-7 build and the round-8 integration of the same working tree) adds `areas`,
 `overview`, `companies-summary`, `budget`, `budget-requests`, `decision-cards`, `ledger`, `fx-rates` and `setup`;
 `areas`, `budget` and `decision-cards` are operation-reviewed, because their reads, drafts and cards are open to

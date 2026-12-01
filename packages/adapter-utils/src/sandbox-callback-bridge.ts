@@ -131,7 +131,12 @@ export interface SandboxCallbackBridgeRouteRule {
 // still enforces actor-level permissions on top of this allowlist; the list
 // exists to bound the surface area a compromised CLI could reach via the
 // reverse bridge. Keep this in sync with the Paperclip skill in
-// `skills/paperclip/SKILL.md` and `references/api-reference.md`.
+// `skills/paperclip/SKILL.md` and `references/api-reference.md`. Fork: also
+// with the fork's agent references (`references/agent-chat.md`,
+// `release-work.md`, `design-work.md`, `business-finance.md`, the fork parts
+// of the two files above) and the role texts of the room agents;
+// `sandbox-callback-fork-routes.test.ts` reads those references and fails on
+// a documented route this list does not carry.
 export const DEFAULT_SANDBOX_CALLBACK_BRIDGE_ROUTE_ALLOWLIST: readonly SandboxCallbackBridgeRouteRule[] = [
   // Runtime capability authentication is independently checked by the controller.
   { method: "POST", path: /^\/runtime-tools\/github\/credentials$/ },
@@ -262,6 +267,76 @@ export const DEFAULT_SANDBOX_CALLBACK_BRIDGE_ROUTE_ALLOWLIST: readonly SandboxCa
   { method: "POST", path: /^\/api\/routines\/[^/]+\/triggers$/ },
   { method: "PATCH", path: /^\/api\/routine-triggers\/[^/]+$/ },
   { method: "DELETE", path: /^\/api\/routine-triggers\/[^/]+$/ },
+
+  // Fork: the fork's agent routes. Sandbox, SSH-runner and Mac Fleet runs reach
+  // Paperclip only through this bridge, so every route the fork's agent
+  // references and room role texts tell an agent to call is listed here, one
+  // method and path each. The routes keep their own checks: company access,
+  // the company-wide read boundary for room, release and company task lists
+  // (403 `scoped_key_denied`, `task_list_access_denied`), task read and write,
+  // the product's designer for screen writes, and the Finance roles. Routes the
+  // references give to people (release label sync, design roles, opening a
+  // build task by hand, the Finance routes of owners and marketing deciders)
+  // stay off the bridge, and so do the signed Finance device routes
+  // (`/device/*`): the kit calls them at the public URL with its device key and
+  // no `Authorization` header, which this bridge would add
+  // (doc/business-finance.md §9.3, §9.4).
+
+  // Rooms, the work that waits in them, and how a task's decisions ended
+  // (`references/agent-chat.md`, the fork parts of `api-reference.md`).
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/departments$/ },
+  { method: "GET", path: /^\/api\/departments\/[^/]+\/open-work$/ },
+  { method: "GET", path: /^\/api\/departments\/[^/]+\/flow-waits$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/flow-waits$/ },
+  { method: "GET", path: /^\/api\/issues\/[^/]+\/decision-outcomes$/ },
+
+  // Releases and campaigns: the roadmap, one item, its status, rollout and
+  // checklist steps, a task's release, and what a blocked task waits for
+  // (`references/release-work.md`; the Project Manager, NodeOps and
+  // PanelEngineer role texts).
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/roadmap$/ },
+  { method: "POST", path: /^\/api\/companies\/[^/]+\/roadmap-items$/ },
+  { method: "GET", path: /^\/api\/roadmap-items\/[^/]+$/ },
+  { method: "PATCH", path: /^\/api\/roadmap-items\/[^/]+$/ },
+  { method: "PATCH", path: /^\/api\/roadmap-items\/[^/]+\/checklist\/[^/]+$/ },
+  { method: "PUT", path: /^\/api\/issues\/[^/]+\/roadmap-item$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/issue-release-tags$/ },
+  { method: "PUT", path: /^\/api\/issues\/[^/]+\/wait-reason$/ },
+  { method: "DELETE", path: /^\/api\/issues\/[^/]+\/wait-reason$/ },
+
+  // Design and creative work: screens and their chats, pieces, revisions and
+  // their decision cards (`references/design-work.md`).
+  { method: "GET", path: /^\/api\/projects\/[^/]+\/design-screens$/ },
+  { method: "POST", path: /^\/api\/companies\/[^/]+\/design-screens$/ },
+  { method: "GET", path: /^\/api\/design-screens\/[^/]+$/ },
+  { method: "PATCH", path: /^\/api\/design-screens\/[^/]+$/ },
+  { method: "POST", path: /^\/api\/design-screens\/[^/]+\/comments$/ },
+  { method: "GET", path: /^\/api\/issues\/[^/]+\/creative-item$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/creative-items$/ },
+  { method: "POST", path: /^\/api\/companies\/[^/]+\/creative-items$/ },
+  { method: "GET", path: /^\/api\/creative-items\/[^/]+$/ },
+  { method: "PATCH", path: /^\/api\/creative-items\/[^/]+$/ },
+  { method: "POST", path: /^\/api\/creative-items\/[^/]+\/versions$/ },
+  { method: "POST", path: /^\/api\/creative-items\/[^/]+\/comments$/ },
+
+  // Finance for authorized agents (`references/business-finance.md`;
+  // doc/business-finance.md §5.2): the role check, reads, drafts and the cards
+  // an agent may open, plus the device kit's setup report, which the kit sends
+  // with the setup run's identity (§9.3).
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/access$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/areas$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/budgets$/ },
+  { method: "PUT", path: /^\/api\/companies\/[^/]+\/business-finance\/budget-drafts$/ },
+  { method: "POST", path: /^\/api\/companies\/[^/]+\/business-finance\/budgets\/copy-month$/ },
+  { method: "POST", path: /^\/api\/companies\/[^/]+\/business-finance\/budget-overruns$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/returns$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/returns\/campaigns\/[^/]+$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/returns\/long-term$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/attribution$/ },
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/roadmap-items\/[^/]+\/money$/ },
+  { method: "POST", path: /^\/api\/companies\/[^/]+\/business-finance\/campaign-stops$/ },
+  { method: "POST", path: /^\/api\/companies\/[^/]+\/business-finance\/connection-requests$/ },
+  { method: "POST", path: /^\/api\/companies\/[^/]+\/business-finance\/device-setups\/[^/]+\/report$/ },
 ] as const;
 
 // Keep the public alias for callers selecting the HTTP/2 transport.
