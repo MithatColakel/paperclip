@@ -13,7 +13,7 @@
     },
     "who": {
       "adapty": "Someone who can open this app's settings (App settings) in Adapty creates the key. Only the company owner types it into Paperclip.",
-      "apple_ads": "An admin of the Apple Ads account adds the read-only user ('API Account Read Only'). The company owner runs the steps in Paperclip."
+      "apple_ads": "An admin of the Apple Ads account adds the API user (with a read-only or a campaign management role). The company owner runs the steps in Paperclip."
     },
     "apple": {
       "ownMac": "Each app's Mac talks only to that app's Apple Ads account; one Mac never connects two apps."

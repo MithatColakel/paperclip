@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import {
-  BUSINESS_DEVICE_ALLOWED_ROLES,
   BUSINESS_FINANCE_FEATURES,
   BUSINESS_SOURCE_SERVICES,
   compareCents,
@@ -570,14 +569,14 @@ function StopBlock({
 
 /**
  * The connection's permission in the UI language (review 1b #19): `permission` is Turkish text the server builds on each
- * read, not a stored card text (§11.3), so the screen words it from the service. Apple Ads names its read-only role (the
- * one the device check allows), Adapty its own key, and (2026-11-30) AppsFlyer the one Finance token its apps may share,
+ * read, not a stored card text (§11.3), so the screen words it from the service. Apple Ads says its API user may read or
+ * also write (owner 2026-12-02; Finance only reads), Adapty its own key, and (2026-11-30) AppsFlyer the one Finance token its apps may share,
  * AdMob its report-only Google scope and DigitalOcean its billing:read token (2026-12-01); another service keeps the
  * server's text.
  */
 function connectionPermission(block: Pick<NonNullable<BusinessDecisionMoneyBlock["connection"]>, "service" | "permission">, t: Translate): string {
   if (block.service === "apple_ads") {
-    return t("financeBudget.block.connection.permissionAppleAds", { role: BUSINESS_DEVICE_ALLOWED_ROLES.apple_ads[0] });
+    return t("financeBudget.block.connection.permissionAppleAds");
   }
   if (block.service === "adapty") return t("financeBudget.block.connection.permissionAdapty");
   if (block.service === "appsflyer") return t("financeBudget.block.connection.permissionAppsflyer");

@@ -62,19 +62,19 @@ export interface BusinessDeviceCheckRecord {
 
 /**
  * §9.5 rule for a service, codes in this order: `read_failed` (the read did not work; looked at first, so a failed
- * read's other fields never matter), `account_count` (the key sees another number of accounts than the source
- * expects, default 1), `scope_too_broad` (no role, or a role outside the service's read-only list). Null is a pass.
- * A service without a role list (none in phase 1a) never passes.
+ * read's other fields never matter), then `scope_too_broad` when the account list carried no role at all. Null is a
+ * pass. Owner 2026-12-02 ("Write ve read yetkisi olabilir … sadece müdahale için onay alması zorunlu"): any role, read
+ * or write, and any number of ad accounts pass; the kit reads the one ad account chosen at configure and only reads.
+ * `account_count` is no longer produced (the source's `expected_account_count` stays for growth-pull 1.1.0, which
+ * needs 1 in the setup answer). A service the device channel does not know never passes.
  */
 export function evaluateBusinessDeviceCheck(
-  input: { service: string; expectedAccountCount: number },
+  input: { service: string },
   scope: BusinessDeviceCheckBody["scope"],
 ): BusinessDeviceCheckCode | null {
   if (!scope.readOk) return "read_failed";
-  if (scope.accountCount !== input.expectedAccountCount) return "account_count";
-  const allowed: readonly string[] = (BUSINESS_DEVICE_ALLOWED_ROLES as Record<string, readonly string[]>)[input.service] ?? [];
-  const roles = scope.roles ?? [];
-  if (roles.length === 0 || roles.some((role) => !allowed.includes(role))) return "scope_too_broad";
+  if (!Object.hasOwn(BUSINESS_DEVICE_ALLOWED_ROLES, input.service)) return "scope_too_broad";
+  if ((scope.roles ?? []).length === 0) return "scope_too_broad";
   return null;
 }
 
@@ -189,7 +189,7 @@ export async function evaluateDeviceCheck(
     const key = await lockKey(tx, companyId, auth.key.id);
     if (!key || key.state === "revoked") throw financeError("device_key_revoked", "This device key was revoked");
 
-    const code = evaluateBusinessDeviceCheck({ service: source.service, expectedAccountCount: source.expectedAccountCount }, body.scope);
+    const code = evaluateBusinessDeviceCheck({ service: source.service }, body.scope);
     const record = businessDeviceCheckRecord(body, code, now);
     const wasActive = key.state === "active";
     const setupActivated = setup.status === "active" || setup.status === "connected";

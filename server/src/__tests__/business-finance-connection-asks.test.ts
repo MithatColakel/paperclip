@@ -250,7 +250,7 @@ describeEmbeddedPostgres("people's connection requests (routes + postgres)", () 
     expect(await linkOf(appleCard.link.id)).toMatchObject({ sourceId: source.appleA, requestedProjectId: project.a, details: { flow: "device_setup", deviceName: `Örnek Mac ${hostId.slice(0, 4)}` } });
     expect((await routeOf(appleCard.link.interactionId!)).card).toMatchObject({
       question: "Örnek uygulama A için Apple Ads okuma bağlantısı kurulsun mu?",
-      ifYes: "Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak.",
+      ifYes: "Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda API kullanıcısını açmak.",
     });
 
     // Approvals keep each service's behaviour: AppsFlyer and a request without a product create no source, a named

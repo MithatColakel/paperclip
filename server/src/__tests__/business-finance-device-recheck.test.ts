@@ -37,7 +37,8 @@ import {
  * Fork (finance): the server side of the growth-pull 1.1.0 decisions of 2026-11-28 (doc/business-finance.md §9.3,
  * §9.5, §9.7, §9.8) on embedded Postgres, with the signed device router mounted before the actor middleware and the
  * setup router after it, as app.ts does: re-checks of an activated key (a pass refreshes the proof; read_failed is a
- * warning; account_count and scope_too_broad stop the key until a check passes), "Tekrar kontrol et" on a connected
+ * warning; scope_too_broad, a list without roles, stops the key until a check passes; since 2026-12-02 any role and any
+ * number of ad accounts pass), "Tekrar kontrol et" on a connected
  * setup, a new setup superseding a stopped key, the rotation's setup takeover, 409 device_provider_key_in_use and the
  * 88-day clamp of the re-read cursor. Keys are generated here; names, ids and amounts are made up.
  */
@@ -306,8 +307,10 @@ describeEmbeddedPostgres("finance device re-check, provider key and cursor decis
     expect(await sourceRow(source.a)).toMatchObject({ connectionStatus: "connected", statusCode: null, lastError: null });
   });
 
-  it("stops an active key on scope_too_broad or account_count until a check passes; the re-check task works on it", async () => {
-    const broad = await post(keys.a!, "check", checkBody({ roles: ["API Account Read Only", "API Account Manager"] }));
+  it("stops an active key on scope_too_broad (no role) until a check passes; the re-check task works on it", async () => {
+    // Owner 2026-12-02: a write role and several ad accounts pass and keep the key active.
+    expect((await post(keys.a!, "check", checkBody({ accountCount: 3, roles: ["API Account Manager"] }))).body).toMatchObject({ activated: true, keyState: "active" });
+    const broad = await post(keys.a!, "check", checkBody({ roles: [] }));
     expect(broad.status, JSON.stringify(broad.body)).toBe(200);
     expect(broad.body).toEqual({ activated: false, code: "scope_too_broad", keyState: "pending" });
     expect(await keyRow(keys.a!.id)).toMatchObject({ state: "pending", activatedAt: null });
@@ -337,9 +340,9 @@ describeEmbeddedPostgres("finance device re-check, provider key and cursor decis
     expect(wakeup).toHaveBeenCalledWith(agentId, expect.objectContaining({ contextSnapshot: expect.objectContaining({ source: "business_finance.device_recheck" }) }));
 
     // Another failure keeps it stopped with the latest code; only the move from active logged a suspension.
-    const count = await post(keys.a!, "check", checkBody({ accountCount: 2 }));
-    expect(count.body).toEqual({ activated: false, code: "account_count", keyState: "pending" });
-    expect(await sourceRow(source.a)).toMatchObject({ connectionStatus: "setting_up", statusCode: "account_count" });
+    const again = await post(keys.a!, "check", checkBody({ readOk: false }));
+    expect(again.body).toEqual({ activated: false, code: "read_failed", keyState: "pending" });
+    expect(await sourceRow(source.a)).toMatchObject({ connectionStatus: "setting_up", statusCode: "read_failed" });
     expect(await activity(source.a, "business_finance.device_key_suspended")).toHaveLength(1);
 
     const back = await post(keys.a!, "check", checkBody());
@@ -358,10 +361,10 @@ describeEmbeddedPostgres("finance device re-check, provider key and cursor decis
     providers.b = seeded.provider;
     expect((await post(keys.b, "check", checkBody())).body).toMatchObject({ activated: true });
     expect(await setupRow(setups.b)).toMatchObject({ status: "active" });
-    const fail = await post(keys.b, "check", checkBody({ accountCount: 3 }));
-    expect(fail.body).toEqual({ activated: false, code: "account_count", keyState: "pending" });
-    expect(await setupRow(setups.b)).toMatchObject({ status: "active", lastCheckCode: "account_count" });
-    expect(await sourceRow(source.b)).toMatchObject({ connectionStatus: "setting_up", statusCode: "account_count" });
+    const fail = await post(keys.b, "check", checkBody({ roles: [] }));
+    expect(fail.body).toEqual({ activated: false, code: "scope_too_broad", keyState: "pending" });
+    expect(await setupRow(setups.b)).toMatchObject({ status: "active", lastCheckCode: "scope_too_broad" });
+    expect(await sourceRow(source.b)).toMatchObject({ connectionStatus: "setting_up", statusCode: "scope_too_broad" });
     // A failed read on the stopped key keeps it stopped.
     expect((await post(keys.b, "check", checkBody({ readOk: false }))).body).toEqual({ activated: false, code: "read_failed", keyState: "pending" });
     expect((await sourceRow(source.b)).statusCode).toBe("read_failed");
@@ -373,7 +376,7 @@ describeEmbeddedPostgres("finance device re-check, provider key and cursor decis
   it("supersedes a key a failed re-check left pending when a new setup activates; another open setup's key stays", async () => {
     const oldSetup = setups.a!;
     const oldKey = keys.a!;
-    expect((await post(oldKey, "check", checkBody({ accountCount: 2 }))).body).toMatchObject({ keyState: "pending" });
+    expect((await post(oldKey, "check", checkBody({ roles: [] }))).body).toMatchObject({ keyState: "pending" });
     // The owner set the source up again (same device, same provider key): the new setup's key is pending.
     const fresh = await seedSetup(source.a, { provider: providers.a });
     // While it is open, the old key's passing re-check brings the old key back and leaves the new pending key alone.
@@ -447,7 +450,7 @@ describeEmbeddedPostgres("finance device re-check, provider key and cursor decis
     // with a passing check).
     expect((await post(keys.b!, "ingest", ingestBody())).status).toBe(200);
     expect(await setupRow(setups.b!)).toMatchObject({ status: "connected" });
-    expect((await post(keys.b!, "check", checkBody({ roles: ["API Account Manager"] }))).body).toMatchObject({ keyState: "pending" });
+    expect((await post(keys.b!, "check", checkBody({ roles: [] }))).body).toMatchObject({ keyState: "pending" });
     await refuse(providers.b!);
     // An open setup of another source counts too.
     const openProvider = generatedKey();
@@ -549,7 +552,7 @@ describeEmbeddedPostgres("finance device re-check, provider key and cursor decis
     expect((await recheckOn(waiting.setupId)).id).toBe(working.setupId);
 
     // A key a failed re-check stopped (pending on the connected setup) still holds it.
-    expect((await post(working.key, "check", checkBody({ accountCount: 2 }))).body).toMatchObject({ keyState: "pending" });
+    expect((await post(working.key, "check", checkBody({ roles: [] }))).body).toMatchObject({ keyState: "pending" });
     expect((await shownSetup(f.sourceId))?.id).toBe(working.setupId);
     expect((await recheckOn(waiting.setupId)).id).toBe(working.setupId);
     expect((await post(working.key, "check", checkBody())).body).toMatchObject({ activated: true });

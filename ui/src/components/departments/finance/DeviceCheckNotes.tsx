@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, Check, Hourglass, Minus, X } from "lucide-react";
-import type { BusinessDeviceSetupView, BusinessSourceService } from "@paperclipai/shared";
+import { businessDeviceRolesCanWrite, type BusinessDeviceSetupView, type BusinessSourceService } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { useForkTranslation } from "../../../i18n";
 import { cn } from "../../../lib/utils";
@@ -45,11 +45,18 @@ function ResultRow({ state, children }: { state: DeviceCheckRuleState; children:
 }
 
 /**
- * The scope proof of the kit's signed check (§9.5): read access, no write access, the roles and the accounts seen.
+ * The scope proof of the kit's signed check (§9.5): read access, whether the role can also write (owner 2026-12-02: read
+ * and write roles both pass; Finance only reads), the roles and the accounts seen.
  * Review 1a #11: a rule reads passed only when the server evaluated it and it passed; the rules after the first
  * failing one read "kontrol edilmedi".
  */
-export function CheckResults({ check }: { check: NonNullable<BusinessDeviceSetupView["check"]> }) {
+export function CheckResults({
+  check,
+  service = "apple_ads",
+}: {
+  check: NonNullable<BusinessDeviceSetupView["check"]>;
+  service?: BusinessSourceService;
+}) {
   const { t } = useForkTranslation();
   const rules = deviceCheckRuleStates(check);
   const roles = check.roles.join(", ");
@@ -58,7 +65,11 @@ export function CheckResults({ check }: { check: NonNullable<BusinessDeviceSetup
       <ResultRow state={rules.read}>
         {check.readOk ? t("finance.device.check.read", { count: check.campaignsSeen }) : t("finance.device.check.readFail")}
       </ResultRow>
-      {check.passed ? <ResultRow state="passed">{t("finance.device.check.noWrite")}</ResultRow> : null}
+      {check.passed ? (
+        <ResultRow state="passed">
+          {t(businessDeviceRolesCanWrite(service, check.roles) ? "finance.device.check.canWrite" : "finance.device.check.noWrite")}
+        </ResultRow>
+      ) : null}
       {check.roles.length > 0 ? (
         <ResultRow state={rules.roles}>
           {t(rules.roles === "not_checked" ? "finance.device.check.rolesNotChecked" : "finance.device.check.roles", { roles })}

@@ -199,7 +199,7 @@ describe("Finans › Kaynak ekle", () => {
     const apple = [...dialog.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((radio) => radio.textContent?.includes("Apple Ads"))!;
     await act(async () => apple.click());
     expect(guide()?.getAttribute("data-connection-guide")).toBe("apple_ads");
-    expect(dialog.querySelector('[role="region"]')?.textContent).toContain("'API Account Read Only'");
+    expect(dialog.querySelector('[role="region"]')?.textContent).toContain("API kullanıcısını ekler (yalnız okuma ya da kampanya yönetimi rolüyle)");
     expect(dialog.querySelector('[role="region"]')?.textContent).toContain("Apple anahtarı uygulamanın Mac'inde kalır");
     const appsflyer = [...dialog.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((radio) => radio.textContent?.includes("AppsFlyer"))!;
     await act(async () => appsflyer.click());

@@ -447,7 +447,7 @@ function DeviceFlowSteps({
         const stoppedNotice = failedCheck && deviceSetupActivated(setup) && checkNotice?.kind === "failed" ? checkNotice : null;
         return (
           <>
-            {check ? <CheckResults check={check} /> : <WaitingNote>{t("finance.device.check.waiting")}</WaitingNote>}
+            {check ? <CheckResults check={check} service={source.service} /> : <WaitingNote>{t("finance.device.check.waiting")}</WaitingNote>}
             {check?.passed ? (
               <span className="text-(length:--text-compact) text-muted-foreground">{t("finance.device.check.passed")}</span>
             ) : null}

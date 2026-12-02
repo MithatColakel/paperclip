@@ -579,7 +579,7 @@ and there is no country column, so per-country returns stay empty (§13.3 item 1
 | `device_agent_id` | `uuid` FK `agents.id` set null | yes | | Device push: the agent bound to the device. |
 | `environment_id` | `uuid` FK `environments.id` set null | yes | | Device push: the environment the agent is pinned to. |
 | `device_id` | `uuid` FK `ai_account_hosts.id` set null | yes | | Device push: the device (display and the Apple guard, §7.4). |
-| `expected_account_count` | `integer` | no | `1` | Device check: number of provider accounts the key may see. CHECK `between 1 and 20`. |
+| `expected_account_count` | `integer` | no | `1` | Device check until 2026-12-02: number of provider accounts the key may see. Since then not checked (any number passes, §9.5); still sent in the setup answer, where growth-pull 1.1.0 needs 1. CHECK `between 1 and 20`. |
 | `scope_proof` | `jsonb` | yes | | Last accepted device check, normalized, no provider ids (§9.5). A server pull's last passing "Dene" keeps its normalized result here the same way (names, a currency, months and flags; never a key or an amount): AppsFlyer `appsflyer_app` (§8.9.2), AdMob `admob_app` (§8.10.3), DigitalOcean `digitalocean_projects` (§8.11.3), which each DigitalOcean pull also updates (§8.11.4). |
 | `provider_app_id` | `text` | yes | | AppsFlyer (migration 0390, §8.9.2): the app id the owner typed (`id` + digits, at most 32 characters); since migration 0391 also AdMob's (`ca-app-pub-<digits>~<digits>`, §8.10.2); set on create, never changed; null for every other service. |
 | `provider_project_names` | `text[]` | yes | | DigitalOcean (migration 0391, §8.11.2): the DigitalOcean project names the source books (1–10, each as DigitalOcean spells it); set on create, changed with `PATCH`; null for every other service. |
@@ -898,9 +898,10 @@ export const BUSINESS_SECRET_ORIGINS = ["created", "selected"] as const;
 export const BUSINESS_DEVICE_SETUP_STATES = ["task_queued", "keys_reported", "provider_done", "check_failed", "active",
   "connected", "failed", "cancelled", "expired", "superseded"] as const;
 export const BUSINESS_DEVICE_SETUP_OPEN_STATES = ["task_queued", "keys_reported", "provider_done", "check_failed", "active"] as const;
-export const BUSINESS_DEVICE_CHECK_CODES = ["scope_too_broad", "account_count", "read_failed"] as const;   // no exit-address check (owner, 2026-11-15)
+export const BUSINESS_DEVICE_CHECK_CODES = ["scope_too_broad", "account_count", "read_failed"] as const;   // no exit-address check (owner, 2026-11-15); account_count no longer produced (owner, 2026-12-02)
 export const BUSINESS_DEVICE_KIT_FAILURE_CODES = ["node_missing", "permission", "key_unreadable", "kit_mismatch", "network", "other"] as const;
-export const BUSINESS_DEVICE_ALLOWED_ROLES = { apple_ads: ["API Account Read Only"] } as const;  // exact string to confirm in Aşama 0 item 6
+export const BUSINESS_DEVICE_ALLOWED_ROLES = { apple_ads: ["API Read Only", "API Account Read Only", /* … 12 names, read and write roles */] } as const;  // sent to the kit (allowedRoles); the check accepts any role (owner, 2026-12-02)
+export const BUSINESS_DEVICE_READ_ONLY_ROLES = { apple_ads: ["API Read Only", "API Account Read Only", "Limited Access: API Read Only", "Read Only", "Limited Access: Read Only"] } as const;  // only for the "Yazma yetkisi" line
 export const BUSINESS_DEVICE_HEADERS = { keyId: "X-Paperclip-Source-Key", timestamp: "X-Paperclip-Timestamp",
   nonce: "X-Paperclip-Nonce", signature: "X-Paperclip-Signature" } as const;
 export const BUSINESS_DEVICE_SIGNATURE_VERSION = "PCF1";
@@ -2369,8 +2370,8 @@ only) plus the signed `POST /device/check` (§9.5).
   at `provider_done` and done after any check; 6 is done at `active`/`connected` and blocked at `check_failed` (detail:
   the code); 7 is current at `active` and done at `connected`. On an activated setup (`active`, `connected`) a failed
   re-check (§9.5) shows on step 6: `read_failed` with the key still active leaves it done with the code as `detail` (a
-  warning); `account_count` or `scope_too_broad`, which put the key back to pending, block it (detail: the code) and step
-  7 waits until a check passes. When the provider key was reused and the last check passed (or the setup activated),
+  warning); `scope_too_broad` (a list without roles; `account_count` on checks stored before 2026-12-02), which puts the
+  key back to pending, blocks it (detail: the code) and step 7 waits until a check passes. When the provider key was reused and the last check passed (or the setup activated),
   steps 3–5 are done with `note: "reused"` ("Bu cihazda daha önce yapıldı"). A cancelled, expired or superseded setup
   shows its current step `blocked` with the status as `detail`. `detail` carries codes only; the UI words come from
   `finance.json`.
@@ -4084,8 +4085,8 @@ the setup and the device key as a `pending` row of `business_source_keys`.
 | Draft step | Server state | What happens |
 |---|---|---|
 | 3 Açık anahtar | `keys_reported` | `GET /sources/:id/setup` returns `providerKey.publicKeyPem` (public) with a copy button. |
-| 4 Okuma kullanıcısı (owner) | `keys_reported` → `provider_done` | The owner creates the "API Account Read Only" user in Apple Ads from this app's own device and pastes the public key, then presses "Yaptım" (`POST /device-setups/:id/provider-done`). |
-| 5 Kimlikleri cihazda yaz (owner) | `provider_done` | The screen shows one command to run in Terminal on that device: `node ~/growth-pull/growth-pull.mjs configure --source {sourceKey}` (`configureCommand`). The kit asks for Client ID, Team ID, Key ID (and org id if it needs one), writes its config with mode 0600 and runs `check`. These values never reach Paperclip. |
+| 4 API kullanıcısı (owner) | `keys_reported` → `provider_done` | The owner creates the API user in Apple Ads from this app's own device, read-only ("API Read Only") or with a campaign management role (owner 2026-12-02), pastes the public key, then presses "Yaptım" (`POST /device-setups/:id/provider-done`). |
+| 5 Kimlikleri cihazda yaz (owner) | `provider_done` | The screen shows one command to run in Terminal on that device: `node ~/growth-pull/growth-pull.mjs configure --source {sourceKey}` (`configureCommand`). The kit asks for Client ID, Team ID, Key ID (only when they are not on the Mac yet), writes its config with mode 0600 and runs `check`. Since growth-pull 1.2.0 (2026-12-02) it then lists the ad accounts the user sees and, when there are several, asks which one to read (names only; it stores `adAccountId`). These values never reach Paperclip. |
 | 6 Kontrol et | `check_failed` or `active` (and later `connected`) | The kit's signed `POST /device/check` (§9.5). A pass activates the key; the source becomes `connected`. "Tekrar kontrol et" (`POST /device-setups/:id/recheck`) opens a fixed task for the device agent running `node ~/growth-pull/growth-pull.mjs check --source {sourceKey}` on the setup the server picks (the open setup when it can be checked, else the one holding the working key; below); it also works on a connected source (a passing re-check refreshes the proof, and the kit rewrites its timer). |
 | 7 Gönderme anahtarı ve zamanlayıcı | `active` → `connected` | The device key made in step 2 is now active ("Cihazda üretilen gönderme anahtarı etkinleştirildi; yalnız bu kaynağa rakam yazabilir, hiçbir şeyi okuyamaz"). The kit installs its LaunchAgent (05:00 UTC) and sends the first 88 days; the first accepted batch moves the setup to `connected`. |
 
@@ -4110,8 +4111,8 @@ its key replaces the old one, and once it is cancelled, fails or expires, the ca
 **A failed check on a key that is already active** (board decision 2026-11-28, §9.5): `read_failed` does not stop the
 source; it is recorded as the setup's last check and shown as a warning (the card keeps "Bağlı" with `statusCode:
 "read_failed"` until an accepted batch or a passing check clears it, round 5, D3), the key stays active and the kit's
-pushes go on. `account_count` and `scope_too_broad` stop it: the key goes back to `pending`, the source to `setting_up`
-with the code (shown as Hata since round 5, D2), and the kit's next daily run gets 403 `device_key_pending` (no leak
+pushes go on. `scope_too_broad` (since 2026-12-02 only a list without roles; `account_count` is no longer produced) stops
+it: the key goes back to `pending`, the source to `setting_up` with the code (shown as Hata since round 5, D2), and the kit's next daily run gets 403 `device_key_pending` (no leak
 signal is logged for it) until a check passes; "Tekrar kontrol et" then runs the check again. The setup keeps its status
 (`active` or `connected`) either way.
 
@@ -4168,7 +4169,7 @@ cancel refuses it, §7.5). While it is open, the check and the re-check accept i
   rotates, §9.7); no step is needed in Paperclip. The new key takes over the old key's setup, so "Tekrar kontrol et"
   keeps working after it. It works while Finance is off too (round 6, decision 1: only batches wait for the switch).
 - **Re-check** ("Tekrar kontrol et") works on a connected source too (§7.4.4, §9.5): a pass refreshes the proof,
-  `read_failed` is a warning, `account_count` and `scope_too_broad` stop the key until a check passes. It runs on the
+  `read_failed` is a warning, `scope_too_broad` (no role) stops the key until a check passes. It runs on the
   open setup when that can be checked, else on the setup that holds the working key (round 5, §6.2.6).
 - **Re-setup** ("Baştan başlat") supersedes the open setup; the active key keeps working until the new one passes
   its check. That pass also revokes a key a failed re-check had stopped (pending) on the old setup. A new setup of the
@@ -4194,7 +4195,8 @@ cancel refuses it, §7.5). While it is open, the check and the re-check accept i
   `POST /connection-requests { service, projectId, reason? }`. It asks for a connection, never for a key value;
   secret proposals are not used (they carry values and target agents).
 - The server opens a card (§10.5) in category `access_security` for the active owners. Its money block names the
-  data, the connection and permission (Apple Ads "API Account Read Only (yalnız okuma)"; Adapty "uygulamaya özel,
+  data, the connection and permission (Apple Ads "Apple Ads API kullanıcısı (okuma; yazma yetkisi de olabilir, Finans yalnız
+  okur)" since 2026-12-02; Adapty "uygulamaya özel,
   yalnız Finans'ın kullandığı ayrı anahtar"), the device (for a device flow: the requesting agent's pinned device
   when it has one) and the flow (key entry or device setup).
 - Approving ("Kurulumu başlat") creates the source row for that service and product when it is missing
@@ -4236,7 +4238,7 @@ Paperclip step names the screen's own button or step label through `refs` (anoth
 | Service | Way (`finance.sources.howTo.*`) | Who creates it | At the provider | In Paperclip |
 |---|---|---|---|---|
 | `adapty` | Anahtar girişi | someone who can open the app's App settings in Adapty (`financeGuides.who.adapty`; the role names are not in the repository) | `finance.key.s1.a1Generic`, `a2`, `a3` (App settings › API keys, a separate key for Finans, the key is not read-only) | "Kaynak ekle" → Adapty and the product → "Ekle ve bağla" → "Yeni anahtar yaz" → "Kaydet ve devam et" → "Dene" → "Bağla ve doldurmaya başla" |
-| `apple_ads` | Cihazda kurulum | an admin of the Apple Ads account adds the "API Account Read Only" user (`financeGuides.who.apple_ads`) | each app's Mac talks only to that app's Apple Ads account (`financeGuides.apple.ownMac`), then `finance.device.provider_user.i1Generic`, `i2`–`i4` and `note` (Hesap Ayarları › Kullanıcı Yönetimi, the API tab, Client ID, Team ID, Key ID) | "Kaynak ekle" → Apple Ads and the product → "Ekle ve bağla" → "Cihazı seç" / "Bu cihazda başlat" → "Açık anahtar" → "Apple Ads'te okuma kullanıcısını aç" / "Yaptım" → "Kimlikleri cihazda yaz" → "Kontrol et" |
+| `apple_ads` | Cihazda kurulum | an admin of the Apple Ads account adds the API user, read-only or with a campaign management role (`financeGuides.who.apple_ads`, owner 2026-12-02) | each app's Mac talks only to that app's Apple Ads account (`financeGuides.apple.ownMac`), then `finance.device.provider_user.i1Generic`, `i2`–`i4` and `note` (Hesap Ayarları › Kullanıcı Yönetimi, the API tab, Client ID, Team ID, Key ID) | "Kaynak ekle" → Apple Ads and the product → "Ekle ve bağla" → "Cihazı seç" / "Bu cihazda başlat" → "Açık anahtar" → "Apple Ads'te okuma kullanıcısını aç" / "Yaptım" → "Kimlikleri cihazda yaz" → "Kontrol et" |
 | `appsflyer` | Anahtar girişi | an AppsFlyer admin (`financeAttribution.key.s1.a1`) | `financeAttribution.key.s1.a2` (the "Paperclip Finans" API V2 token in Security Center), `financeGuides.appsflyer.menu` (Security Center from the account menu at the top right, AppsFlyer API tokens; from the agent-integrations catalog), `a3`, `a4`, the ROI360 note | as Adapty with "AppsFlyer uygulama kimliği" before "Ekle ve bağla", and `a5` (the second app picks the same vault entry) |
 
 A service without a guide shows none (manual and internal sources need no connection). AdMob and DigitalOcean got
@@ -5658,7 +5660,7 @@ Response 200 (an identical repeat gets the same answer; different keys get 409 `
   "publicBaseUrl": "https://paperclip.example.com",
   "routes": { "check": "/api/companies/…/business-finance/device/check", "ingest": "/api/companies/…/business-finance/device/ingest",
               "rotate": "/api/companies/…/business-finance/device/rotate", "status": "/api/companies/…/business-finance/device/status" },
-  "expectedAccountCount": 1, "allowedRoles": ["API Account Read Only"], "next": "configure" }
+  "expectedAccountCount": 1, "allowedRoles": ["API Read Only", "API Account Read Only", "…", "API Campaign Manager", "…"], "next": "configure" }
 ```
 
 `publicBaseUrl` is the server's public URL (`authPublicBaseUrl`): later calls come from the LaunchAgent, outside any
@@ -5773,7 +5775,7 @@ identical new key with the successor's id and refuses anything else with 401 `de
 
 ```json
 { "kit": { "name": "growth-pull", "version": "1.1.0" },
-  "scope": { "accountCount": 1, "roles": ["API Account Read Only"], "readOk": true, "campaignsSeen": 2,
+  "scope": { "accountCount": 1, "roles": ["API Read Only"], "readOk": true, "campaignsSeen": 2,
              "currency": "USD", "timeZone": "America/New_York" },
   "credentialExpiresAt": "2027-05-27T00:00:00.000Z" }
 ```
@@ -5789,12 +5791,20 @@ before the failure, and 0, `[]` or `null` for the rest. Every scope field but `r
 body is answered `read_failed`, never 400, whatever combination it carries. A scope that did read (`readOk: true`) must
 carry `accountCount`, `roles` and `campaignsSeen` (400 otherwise).
 
-Server rule for Apple Ads, codes checked in this order:
+Server rule for Apple Ads, codes checked in this order (owner 2026-12-02: "Write ve read yetkisi olabilir apple ads te
+bunu ilerde zaten kullanacağız. Kuralları çok daha esnet sadece müdahale için onay alması zorunlu"):
 
 1. `scope.readOk`, else `read_failed`;
-2. `scope.accountCount === source.expected_account_count` (default 1), else `account_count`;
-3. `scope.roles` not empty and every role in `BUSINESS_DEVICE_ALLOWED_ROLES.apple_ads` (read-only roles), else
-   `scope_too_broad`.
+2. `scope.roles` not empty, else `scope_too_broad` (any role passes, read-only or one that can also write).
+
+Any number of ad accounts passes: the kit reads the one chosen at `configure` (growth-pull 1.2.0). Until 2026-12-02 the
+rule also needed `scope.accountCount === source.expected_account_count` (else `account_count`) and only read-only roles
+(else `scope_too_broad`); `account_count` is no longer produced and stays in the code list for stored checks. The
+source's `expected_account_count` is still sent in the setup answer, because growth-pull 1.1.0 needs it to be 1.
+`allowedRoles` in that answer is `BUSINESS_DEVICE_ALLOWED_ROLES` (12 Apple Ads role names, read and write): 1.1.0
+refuses to push with a role outside it, 1.2.0 leaves the role to this check. Finance itself still only reads (the kit's
+Apple endpoints are read-only), and an agent changes nothing in Apple Ads without the owner's approval. Apple reports the
+read-only API role as "API Read Only" since its Platform API (seen 2026-12-02), earlier as "API Account Read Only".
 
 Response 200, pass:
 
@@ -5826,8 +5836,8 @@ a Node upgrade moved the `node` binary).
   stays `connected` with `status_code = 'read_failed'` (the card's `statusCode`, `message` "Cihaz sağlayıcıdan
   okuyamadı."), the key stays active and `push` goes on. Since round 5 (D3) an accepted batch clears the warning, as
   does the next passing check (the setup's last check changes only with the next check).
-- `account_count` and `scope_too_broad` stop it: the key goes back to `pending`, the source to `setting_up` with the
-  code in `status_code` (the card reads it as Hata since round 5, D2, §7.2), and the kit's next daily run gets 403
+- `scope_too_broad` (since 2026-12-02 only a list without roles; `account_count` before) stops it: the key goes back to
+  `pending`, the source to `setting_up` with the code in `status_code` (the card reads it as Hata since round 5, D2, §7.2), and the kit's next daily run gets 403
   `device_key_pending` on its first request
   (`GET /device/status`; exit 20, no Apple call, no leak signal, §9.4) until a check passes. A failure on a key that is
   already stopped keeps it stopped and stores the latest code.

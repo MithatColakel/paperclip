@@ -338,7 +338,7 @@
         "title": "Gereken bağlantı",
         "system": "Sistem",
         "permission": "Yetki",
-        "permissionAppleAds": "{{role}} (yalnız okuma)",
+        "permissionAppleAds": "Apple Ads API kullanıcısı (okuma; yazma yetkisi de olabilir, Finans yalnız okur)",
         "permissionAdapty": "Uygulamaya özel, yalnız Finans'ın kullandığı ayrı anahtar",
         "permissionAppsflyer": "Finans için açılan AppsFlyer API anahtarı (API V2 token); iki uygulama aynı anahtarı kullanabilir",
         "permissionAdmob": "Yalnız AdMob raporlarını okur (Google izni: admob.report), sahibin kendi Google Cloud istemcisiyle",

@@ -200,8 +200,7 @@ describeEmbeddedPostgres("finance signed device routes (routes + postgres)", () 
       // readOk comes first (board decision 2026-11-28): what a failed read did not read is 0, [] or null, never a 400.
       [{ readOk: false, accountCount: 0, roles: [], campaignsSeen: 0, currency: null, timeZone: null }, "read_failed"],
       [{ readOk: false, accountCount: null, roles: null, campaignsSeen: null }, "read_failed"],
-      [{ accountCount: 2, roles: ["API Account Manager"] }, "account_count"],
-      [{ roles: ["API Account Read Only", "API Account Manager"] }, "scope_too_broad"],
+      // Owner 2026-12-02: any role (read or write) and any number of ad accounts pass; only a list without roles fails.
       [{ roles: [] }, "scope_too_broad"],
     ];
     for (const [scope, code] of cases) {
@@ -216,7 +215,7 @@ describeEmbeddedPostgres("finance signed device routes (routes + postgres)", () 
     // A setup that never activated does not touch its source: it stays "Kuruluyor" without a code.
     expect(await sourceRow(source.b)).toMatchObject({ connectionStatus: "setting_up", statusCode: null });
     const checked = (await sourceActivity(source.b)).filter((entry) => entry.action === "business_finance.device_checked");
-    expect(checked).toHaveLength(6);
+    expect(checked).toHaveLength(4);
     expect(checked[0]).toMatchObject({ actorType: "system", actorId: "business-finance-device", details: { sourceId: source.b, passed: false, keyFingerprint: key.fingerprint, keyState: "pending" } });
     expect((await sourceActivity(source.b)).filter((entry) => entry.action === "business_finance.device_key_suspended")).toEqual([]);
     // A pending key may not push yet.
@@ -227,7 +226,9 @@ describeEmbeddedPostgres("finance signed device routes (routes + postgres)", () 
 
   it("activates straight from keys_reported on the reuse path and marks steps 3–5 reused", async () => {
     const key = keys.a!;
-    const res = await post(key, "check", checkBody());
+    // Owner 2026-12-02: a role that can also write and a user who sees several ad accounts pass (the kit reads the one
+    // chosen at configure).
+    const res = await post(key, "check", checkBody({ accountCount: 3, roles: ["API Campaign Manager"] }));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body as BusinessDeviceCheckResponse).toEqual({
       activated: true, keyState: "active", sourceId: source.a, schedule: { utcTime: "05:00" },
@@ -239,7 +240,7 @@ describeEmbeddedPostgres("finance signed device routes (routes + postgres)", () 
     const row = await sourceRow(source.a);
     expect(row).toMatchObject({ connectionStatus: "connected", statusCode: null, deviceAgentId: agentId, environmentId: envId, deviceId: hostId, expiresAt: null });
     expect(row.connectedAt?.toISOString()).toBe(NOW.toISOString());
-    expect(row.scopeProof).toMatchObject({ passed: true, roles: ["API Account Read Only"], accountCount: 1, readOk: true, checkedAt: NOW.toISOString() });
+    expect(row.scopeProof).toMatchObject({ passed: true, roles: ["API Campaign Manager"], accountCount: 3, readOk: true, checkedAt: NOW.toISOString() });
     expect(JSON.stringify(row.scopeProof)).not.toContain("egress");
     const actions = (await sourceActivity(source.a)).map((entry) => entry.action);
     expect(actions).toEqual(expect.arrayContaining(["business_finance.device_checked", "business_finance.device_key_activated"]));

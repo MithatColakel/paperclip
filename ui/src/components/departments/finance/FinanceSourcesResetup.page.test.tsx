@@ -165,7 +165,7 @@ describe("Finans › Kaynaklar, yeniden kurulum sürerken", () => {
     for (const id of ["apple-a", "apple-s"]) expect(buttonIn(card(id), "Tekrar kontrol et"), id).toBeUndefined();
     // The card still says what it said: working, or stopped with what to fix.
     expect(card("apple-a")?.querySelector("[data-finance-status]")?.textContent).toBe("Bağlı");
-    expect(statusLine("apple-s")).toContain("Gönderim durdu · Erişim beklenenden geniş: kullanıcının rolü yalnız okuma olmalı.");
+    expect(statusLine("apple-s")).toContain("Gönderim durdu · Apple'ın listesinde kullanıcının rolü görünmüyor: Apple Ads'te kullanıcıya bir API rolü ver ve tekrar kontrol et.");
     expect(financeApi.sourceSetup).toHaveBeenCalledWith("company-1", "apple-a");
     expect(financeApi.sourceSetup).toHaveBeenCalledWith("company-1", "apple-s");
     expect(financeApi.recheck).not.toHaveBeenCalled();

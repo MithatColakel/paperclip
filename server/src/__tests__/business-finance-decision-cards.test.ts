@@ -886,7 +886,7 @@ describeEmbeddedPostgres("finance decision cards (routes + postgres)", () => {
       connection: {
         service: "apple_ads",
         productName: "Örnek uygulama A",
-        permission: "API Account Read Only (yalnız okuma)",
+        permission: "Apple Ads API kullanıcısı (okuma; yazma yetkisi de olabilir, Finans yalnız okur)",
         deviceName: `Örnek Mac ${hostId.slice(0, 4)}`,
         flow: "device_setup",
         sourceId: source.appleA,

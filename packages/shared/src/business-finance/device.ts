@@ -17,17 +17,55 @@ export function isBusinessDeviceSetupOpen(state: BusinessDeviceSetupState): bool
   return (BUSINESS_DEVICE_SETUP_OPEN_STATES as readonly string[]).includes(state);
 }
 /**
- * Device check codes (§9.5), evaluated in the order read_failed → account_count → scope_too_broad. No exit-address
- * check exists (owner, 2026-11-15). On a key that is already active, `read_failed` is only a warning; the other two put
- * the key back to pending.
+ * Device check codes (§9.5). No exit-address check exists (owner, 2026-11-15). Since 2026-12-02 (owner: "Write ve read
+ * yetkisi olabilir … sadece müdahale için onay alması zorunlu") a check only fails as `read_failed` (the read did not
+ * work) or `scope_too_broad` (the account list carried no role at all); `account_count` is no longer produced: the kit
+ * reads the one ad account chosen at configure, however many the user sees. Both stay in the list for stored checks.
+ * On a key that is already active, `read_failed` is only a warning; the others put the key back to pending.
  */
 export const BUSINESS_DEVICE_CHECK_CODES = ["scope_too_broad", "account_count", "read_failed"] as const;
 export type BusinessDeviceCheckCode = (typeof BUSINESS_DEVICE_CHECK_CODES)[number];
 /** Kit failure codes of the setup report (§9.3). The server accepts all six; growth-pull 1.1.0 sends only `permission`, `key_unreadable` and `other`. */
 export const BUSINESS_DEVICE_KIT_FAILURE_CODES = ["node_missing", "permission", "key_unreadable", "kit_mismatch", "network", "other"] as const;
 export type BusinessDeviceKitFailureCode = (typeof BUSINESS_DEVICE_KIT_FAILURE_CODES)[number];
-/** Read-only provider roles a device check accepts. Exact string to confirm in Aşama 0 item 6. */
-export const BUSINESS_DEVICE_ALLOWED_ROLES = { apple_ads: ["API Account Read Only"] } as const;
+/**
+ * Provider roles a device kit is told it may work with (`allowedRoles` of the setup answer, §9.3; at most 20 names).
+ * Owner 2026-12-02: read and write roles alike; Finance itself only reads, and any change in Apple Ads by an agent needs
+ * the owner's approval. The server's check accepts any role (§9.5); this list only matters to growth-pull 1.1.0, which
+ * refuses to push with a role outside it (1.2.0 leaves the role to the server). Apple reports the read-only API role as
+ * "API Read Only" since its Platform API (seen 2026-12-02), earlier as "API Account Read Only".
+ */
+export const BUSINESS_DEVICE_ALLOWED_ROLES = {
+  apple_ads: [
+    "API Read Only",
+    "API Account Read Only",
+    "Limited Access: API Read Only",
+    "Read Only",
+    "Limited Access: Read Only",
+    "API Campaign Manager",
+    "API Account Manager",
+    "Campaign Manager",
+    "Account Manager",
+    "API Admin",
+    "Admin",
+    "Account Admin",
+  ],
+} as const;
+/** The read-only ones among them (compared after `normalizeBusinessDeviceRole`): any other role can also write. */
+export const BUSINESS_DEVICE_READ_ONLY_ROLES = {
+  apple_ads: ["API Read Only", "API Account Read Only", "Limited Access: API Read Only", "Read Only", "Limited Access: Read Only"],
+} as const;
+/** A role name as compared: trimmed, inner spaces collapsed, lower case (growth-pull compares the same way). */
+export function normalizeBusinessDeviceRole(role: string): string {
+  return role.trim().replace(/\s+/g, " ").toLowerCase();
+}
+/** Whether a check's roles include one that can write (not in the service's read-only list). */
+export function businessDeviceRolesCanWrite(service: string, roles: readonly string[]): boolean {
+  const readOnly = new Set(
+    ((BUSINESS_DEVICE_READ_ONLY_ROLES as Record<string, readonly string[]>)[service] ?? []).map(normalizeBusinessDeviceRole),
+  );
+  return roles.some((role) => !readOnly.has(normalizeBusinessDeviceRole(role)));
+}
 export const BUSINESS_DEVICE_HEADERS = {
   keyId: "X-Paperclip-Source-Key", timestamp: "X-Paperclip-Timestamp",
   nonce: "X-Paperclip-Nonce", signature: "X-Paperclip-Signature",

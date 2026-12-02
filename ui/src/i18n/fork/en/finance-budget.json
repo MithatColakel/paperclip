@@ -338,7 +338,7 @@
         "title": "Connection needed",
         "system": "System",
         "permission": "Permission",
-        "permissionAppleAds": "{{role}} (read-only)",
+        "permissionAppleAds": "Apple Ads API user (read; it may also write, Finance only reads)",
         "permissionAdapty": "An app-specific key that only Finance uses",
         "permissionAppsflyer": "An AppsFlyer API token (API V2) opened for Finance; both apps may use the same token",
         "permissionAdmob": "Only reads AdMob reports (Google scope admob.report), with the owner's own Google Cloud client",

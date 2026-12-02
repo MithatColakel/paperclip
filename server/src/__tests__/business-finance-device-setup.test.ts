@@ -21,6 +21,7 @@ import {
   projects,
 } from "@paperclipai/db";
 import type { BusinessDeviceCandidatesResponse, BusinessDeviceReportResponse, BusinessDeviceSetupView, BusinessSourceSetupResponse, NormalizedBusinessBatch } from "@paperclipai/shared";
+import { BUSINESS_DEVICE_ALLOWED_ROLES } from "@paperclipai/shared";
 import { errorHandler } from "../middleware/index.js";
 import { businessFinanceDeviceSetupRoutes } from "../routes/business-finance-device-setup.js";
 import { deviceRecheckTaskTexts, deviceSetupTaskTexts, disconnectDevicePushSource } from "../services/business-finance/device-setup.js";
@@ -403,7 +404,8 @@ describeEmbeddedPostgres("finance device setup flow (routes + postgres)", () => 
       setupId: setupA, companyId: company.a, sourceId: source.appleA, sourceKey: "apple-ads-ornek-uygulama-a",
       publicBaseUrl: "https://paperclip.example.test",
       routes: { check: `${routesBase}/check`, ingest: `${routesBase}/ingest`, rotate: `${routesBase}/rotate`, status: `${routesBase}/status` },
-      expectedAccountCount: 1, allowedRoles: ["API Account Read Only"], next: "configure",
+      // Owner 2026-12-02: the kit is told the read and the write roles alike (growth-pull 1.1.0 checks its pushes against them).
+      expectedAccountCount: 1, allowedRoles: [...BUSINESS_DEVICE_ALLOWED_ROLES.apple_ads], next: "configure",
     });
     const [key] = await db.select().from(businessSourceKeys).where(eq(businessSourceKeys.id, answer.deviceKeyId));
     expect(key).toMatchObject({ companyId: company.a, sourceId: source.appleA, setupId: setupA, state: "pending", fingerprint: answer.deviceKeyFingerprint });

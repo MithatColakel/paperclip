@@ -288,7 +288,7 @@ describe("Finans › the Decision Center's money block", () => {
     const text = n(block()?.textContent);
     expect(text).toContain("Gereken bağlantı");
     expect(text).toContain("SistemApple Ads");
-    expect(text).toContain("YetkiAPI Account Read Only (yalnız okuma)");
+    expect(text).toContain("YetkiApple Ads API kullanıcısı (okuma; yazma yetkisi de olabilir, Finans yalnız okur)");
     expect(text).toContain("CihazÖrnek Mac A");
     expect(text).toContain("AkışCihazda kurulum");
     expect(text).toContain("Ajanlar anahtar isteyemez, yalnız bağlantı ister.");
@@ -356,7 +356,7 @@ describe("Finans › the Decision Center's money block", () => {
       financeApi.decisionLink.mockResolvedValue(connectionBlock("open"));
       await render(<FinanceDecisionBlock companyId="company-1" interactionId="int-conn" />);
       await waitFor(() => expect(block()).not.toBeNull());
-      expect(n(block()?.textContent)).toContain("PermissionAPI Account Read Only (read-only)");
+      expect(n(block()?.textContent)).toContain("PermissionApple Ads API user (read; it may also write, Finance only reads)");
       expect(n(block()?.textContent)).not.toContain("yalnız okuma");
 
       act(() => root.unmount());

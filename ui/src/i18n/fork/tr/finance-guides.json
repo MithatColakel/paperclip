@@ -13,7 +13,7 @@
     },
     "who": {
       "adapty": "Adapty'de bu uygulamanın ayarlarına (App settings) girebilen biri anahtarı oluşturur. Paperclip'e anahtarı yalnız şirketin sahibi yazar.",
-      "apple_ads": "Apple Ads hesabında yönetici olan biri, yalnız okuyan kullanıcıyı ('API Account Read Only') ekler. Paperclip'teki adımları şirketin sahibi yürütür."
+      "apple_ads": "Apple Ads hesabında yönetici olan biri API kullanıcısını ekler (yalnız okuma ya da kampanya yönetimi rolüyle). Paperclip'teki adımları şirketin sahibi yürütür."
     },
     "apple": {
       "ownMac": "Her uygulamanın Mac'i yalnız o uygulamanın Apple Ads hesabıyla konuşur; bir Mac iki uygulamaya bağlanmaz."

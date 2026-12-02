@@ -281,8 +281,8 @@ describe("Finans › Cihazda kurulum", () => {
     // The owner's step in Apple Ads.
     expect(step("provider_user")?.textContent).toContain("(senin adımın)");
     expect(step("provider_user")?.textContent).toContain("Bu adımı Örnek Mac A cihazından yap.");
-    expect(step("provider_user")?.textContent).toContain("'API Account Read Only' rolünde bir kullanıcı ekle");
-    expect(step("provider_user")?.querySelector('[role="note"]')?.textContent).toContain("Daha geniş bir rol seçme.");
+    expect(step("provider_user")?.textContent).toContain("API rolü olan bir kullanıcı ekle. Yalnız okuma ('API Read Only') yeterli");
+    expect(step("provider_user")?.querySelector('[role="note"]')?.textContent).toContain("ajanlar Apple Ads'te senin onayın olmadan hiçbir şeyi değiştirmez");
     // Review 1a #14: a one-shot action, announced as a plain button (no toggle that never reads pressed), with what
     // pressing it records; its result is announced once the step folds away.
     const done = buttonIn(step("provider_user"), "Yaptım")!;
@@ -295,14 +295,14 @@ describe("Finans › Cihazda kurulum", () => {
     await waitFor(() => expect(financeApi.providerDone).toHaveBeenCalledWith("company-1", "setup-1"));
     await waitFor(() => expect(step("device_ids")?.getAttribute("data-step-state")).toBe("current"));
     expect([...container.querySelectorAll('[role="status"]')].map((node) => node.textContent)).toContain(
-      "Kaydedildi: okuma kullanıcısı açıldı. Sıradaki adım: kimlikleri cihazda yaz.",
+      "Kaydedildi: API kullanıcısı açıldı. Sıradaki adım: kimlikleri cihazda yaz.",
     );
   });
 
   it("shows the one command to run on the device, copies it and waits for it", async () => {
     setup = setupView("provider_done", ["done", "done", "done", "done", "current"]);
     await renderPage();
-    expect(step("provider_user")?.textContent).toContain("Okuma kullanıcısı açıldı");
+    expect(step("provider_user")?.textContent).toContain("API kullanıcısı açıldı");
     expect(step("device_ids")?.textContent).toContain("Örnek Mac A cihazında Terminal'i aç ve şu komutu çalıştır.");
     // The command comes from the setup view as the server built it (the kit's fixed invocation).
     expect(step("device_ids")?.querySelector("code")?.textContent).toBe(SAMPLE_CONFIGURE_COMMAND);
@@ -328,7 +328,7 @@ describe("Finans › Cihazda kurulum", () => {
     expect(step("check")?.textContent).toContain("Rol: API Account Manager");
     expect(step("check")?.textContent).not.toContain("Yazma yetkisi: yok");
     expect(step("check")?.querySelector('[role="alert"]')?.textContent).toBe(
-      "Kontrol geçmedi: Erişim beklenenden geniş: kullanıcının rolü yalnız okuma olmalı.",
+      "Kontrol geçmedi: Apple'ın listesinde kullanıcının rolü görünmüyor: Apple Ads'te kullanıcıya bir API rolü ver ve tekrar kontrol et.",
     );
     expectNoExitAddressText(container);
     await act(async () => buttonIn(step("check"), "Tekrar kontrol et")!.click());
@@ -447,7 +447,7 @@ describe("Finans › Cihazda kurulum", () => {
       expect(step(key)?.textContent, key).toContain("Bu cihazda daha önce yapıldı");
     }
     expect(step("public_key")?.textContent).not.toContain("Açık anahtar hazır");
-    expect(step("provider_user")?.textContent).not.toContain("Okuma kullanıcısı açıldı");
+    expect(step("provider_user")?.textContent).not.toContain("API kullanıcısı açıldı");
     expect(step("device_ids")?.textContent).not.toContain("Kimlikler cihazda kaydedildi");
     // Nothing of them waits for the owner: no key to show, no "Yaptım", no command to run.
     expect(buttonIn(step("public_key"), "Anahtarı göster")).toBeUndefined();
@@ -514,8 +514,8 @@ describe("Finans › Cihazda kurulum", () => {
     expect(container.querySelector("[data-finance-linked]")?.textContent).toContain("Bağlı · gönderim her sabah 05:00 UTC");
     expect(step("check")?.textContent).toContain("Kapsam kanıtı tamam");
     await act(async () => buttonIn(step("check"), "Sonuçları göster")!.click());
-    expect(step("check")?.querySelector('[data-finance-check="passed"]')?.textContent).toContain("Yazma yetkisi: yok (beklenen)");
-    expect(step("check")?.textContent).toContain("Erişim beklenenden geniş çıksaydı kaynak bağlanmazdı.");
+    expect(step("check")?.querySelector('[data-finance-check="passed"]')?.textContent).toContain("Yazma yetkisi: yok");
+    expect(step("check")?.textContent).toContain("Finans bu anahtarla yalnız okur; Apple Ads'te hiçbir şeyi değiştirmez.");
     expectNoExitAddressText(container);
     // A working connection needs no reminder about the Apple user.
     expect(container.textContent).not.toContain("API kullanıcısını kaldırmak");
@@ -748,7 +748,7 @@ describe("Finans › Cihazda kurulum", () => {
     const stopped = () => container.querySelector<HTMLElement>('[data-finance-last-check="stopped"]');
     await waitFor(() => expect(step("check")?.querySelector('[data-finance-last-check="stopped"]')).not.toBeNull());
     expect(stopped()?.textContent).toContain(
-      "Gönderim durdu: son kontrol (25 Kas 05:08) geçmedi. Erişim beklenenden geniş: kullanıcının rolü yalnız okuma olmalı.",
+      "Gönderim durdu: son kontrol (25 Kas 05:08) geçmedi. Apple'ın listesinde kullanıcının rolü görünmüyor: Apple Ads'te kullanıcıya bir API rolü ver ve tekrar kontrol et.",
     );
     expect(stopped()?.textContent).toContain(
       "Apple Ads'te kullanıcının erişimini düzeltip Tekrar kontrol et; kontrol geçince gönderim yeniden başlar.",

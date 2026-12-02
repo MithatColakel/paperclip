@@ -736,7 +736,7 @@ describe("Finans › Kaynaklar", () => {
     await renderPage();
     await waitFor(() => expect(card("apple-s")).not.toBeNull());
     expect(pill("apple-s")).toBe("Kuruluyor");
-    expect(statusLine("apple-s")).toContain("Gönderim durdu · Erişim beklenenden geniş: kullanıcının rolü yalnız okuma olmalı.");
+    expect(statusLine("apple-s")).toContain("Gönderim durdu · Apple'ın listesinde kullanıcının rolü görünmüyor: Apple Ads'te kullanıcıya bir API rolü ver ve tekrar kontrol et.");
     expect(card("apple-s")?.style.borderColor).toBe("var(--status-task-blocked)");
     expect(card("apple-s")?.textContent).toContain(
       "Apple Ads'te kullanıcının erişimini düzeltip Tekrar kontrol et; kontrol geçince gönderim yeniden başlar.",
@@ -768,7 +768,7 @@ describe("Finans › Kaynaklar", () => {
     await renderPage();
     await waitFor(() => expect(card("apple-s")).not.toBeNull());
     expect(pill("apple-s")).toBe("Hata");
-    expect(statusLine("apple-s")).toContain("Gönderim durdu · Erişim beklenenden geniş: kullanıcının rolü yalnız okuma olmalı.");
+    expect(statusLine("apple-s")).toContain("Gönderim durdu · Apple'ın listesinde kullanıcının rolü görünmüyor: Apple Ads'te kullanıcıya bir API rolü ver ve tekrar kontrol et.");
     expect(card("apple-s")?.textContent).toContain("Apple Ads'te kullanıcının erişimini düzeltip Tekrar kontrol et");
     expect(card("apple-s")?.querySelector("[data-finance-last-check-line]")?.textContent).toBe("Son kontrol: 25 Kas 05:08 · geçmedi");
     await act(async () => buttonIn(card("apple-s"), "Tekrar kontrol et")!.click());

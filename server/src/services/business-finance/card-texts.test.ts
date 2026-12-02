@@ -221,11 +221,11 @@ describe("connection request card (§10.5)", () => {
     expect(device.card.question).toBe("Örnek uygulama A için Apple Ads okuma bağlantısı kurulsun mu?");
     expect(device.card.what).toBe("Uygulamanın kendi cihazında yalnız okuyan bir Apple Ads bağlantısı kurulur. Anahtar cihazda kalır.");
     expect(device.card.why).toBe("Bu veri bugün Finans'a gelmiyor.");
-    expect(device.card.ifYes).toBe("Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak.");
+    expect(device.card.ifYes).toBe("Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda API kullanıcısını açmak.");
     expect(device.card.ifNo).toBe("Bu veri gelmez; ilgili rakamlar elle girilir ya da boş kalır.");
     expect([device.acceptLabel, device.rejectLabel]).toEqual(["Kurulumu başlat", "Şimdi değil"]);
     expect(device.taskTitle).toBe("Bağlantı isteği: Apple Ads · Örnek uygulama A");
-    expect(device.card.technicalDetails).toContain("Yetki: API Account Read Only (yalnız okuma)");
+    expect(device.card.technicalDetails).toContain("Yetki: Apple Ads API kullanıcısı (okuma; yazma yetkisi de olabilir, Finans yalnız okur)");
     expect(device.card.technicalDetails).toContain("Cihaz: Örnek Mac");
     expect(device.card.technicalDetails).toContain("Mevcut kaynak: Bağlı değil");
 
@@ -297,7 +297,7 @@ describe("connection request card (§10.5)", () => {
     const apple = connectionRequestCardTexts({ ...companyInput, service: "apple_ads", flow: "device_setup" as const, reason: null });
     expect(apple.card.what).toBe("Uygulamanın kendi cihazında yalnız okuyan bir Apple Ads bağlantısı kurulur. Anahtar cihazda kalır.");
     expect(apple.card.ifYes).toBe(
-      "Kaynaklar'da Kaynak ekle ile ürünü seçip cihazda kurulumu başlatırsın; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak.",
+      "Kaynaklar'da Kaynak ekle ile ürünü seçip cihazda kurulumu başlatırsın; adımlardan biri sende: sağlayıcıda API kullanıcısını açmak.",
     );
     expect(apple.card.technicalDetails).toContain("Cihaz: henüz seçilmedi");
     for (const texts of [person, company, appsflyer, apple]) {

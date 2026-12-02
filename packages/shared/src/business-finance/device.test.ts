@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  BUSINESS_DEVICE_KIT_FAILURE_CODES, BUSINESS_FINANCE_ERROR_CODES, businessDeviceCheckSchema,
+  BUSINESS_DEVICE_ALLOWED_ROLES, BUSINESS_DEVICE_KIT_FAILURE_CODES, BUSINESS_DEVICE_READ_ONLY_ROLES, BUSINESS_FINANCE_ERROR_CODES,
+  businessDeviceCheckSchema, businessDeviceRolesCanWrite, normalizeBusinessDeviceRole,
 } from "../business-finance.js";
 
 /**
@@ -48,5 +49,24 @@ describe("device error codes and kit failure codes (§6.1, §9.3)", () => {
     expect(BUSINESS_FINANCE_ERROR_CODES.device_provider_key_in_use).toBe(409);
     expect(BUSINESS_FINANCE_ERROR_CODES.device_key_in_use).toBe(409);
     expect(BUSINESS_DEVICE_KIT_FAILURE_CODES).toEqual(["node_missing", "permission", "key_unreadable", "kit_mismatch", "network", "other"]);
+  });
+});
+
+describe("Apple Ads roles (owner 2026-12-02: read and write roles alike)", () => {
+  it("tells the kit at most 20 names, read-only ones included, and the read-only list is part of it", () => {
+    const allowed = BUSINESS_DEVICE_ALLOWED_ROLES.apple_ads.map(normalizeBusinessDeviceRole);
+    expect(allowed.length).toBeLessThanOrEqual(20);
+    expect(new Set(allowed).size).toBe(allowed.length);
+    for (const role of BUSINESS_DEVICE_READ_ONLY_ROLES.apple_ads) expect(allowed).toContain(normalizeBusinessDeviceRole(role));
+    expect(allowed).toEqual(expect.arrayContaining(["api read only", "api account read only", "api campaign manager", "api account manager"]));
+  });
+
+  it("says whether the roles a check saw can also write, comparing names the way the kit does", () => {
+    expect(normalizeBusinessDeviceRole("  API   Read\tOnly ")).toBe("api read only");
+    expect(businessDeviceRolesCanWrite("apple_ads", ["API Read Only"])).toBe(false);
+    expect(businessDeviceRolesCanWrite("apple_ads", ["api account read only", "Limited Access: API Read Only"])).toBe(false);
+    expect(businessDeviceRolesCanWrite("apple_ads", ["API Read Only", "API Campaign Manager"])).toBe(true);
+    expect(businessDeviceRolesCanWrite("apple_ads", ["Some Future Role"])).toBe(true);
+    expect(businessDeviceRolesCanWrite("apple_ads", [])).toBe(false);
   });
 });

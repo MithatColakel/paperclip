@@ -12,7 +12,6 @@
  */
 import {
   BUSINESS_AD_CHANNELS,
-  BUSINESS_DEVICE_ALLOWED_ROLES,
   BUSINESS_SOURCE_SERVICES,
   BUSINESS_STOP_CARD_COOLDOWN_DAYS,
   DECISION_CARD_LIMITS,
@@ -398,7 +397,8 @@ export type ConnectionCardFlow = "key_entry" | "device_setup";
 
 /** The permission line of the money block and the card (§7.6). */
 export function connectionPermissionText(service: string): string {
-  if (service === "apple_ads") return `${BUSINESS_DEVICE_ALLOWED_ROLES.apple_ads[0]} (yalnız okuma)`;
+  // Owner 2026-12-02: read and write roles are both fine; Finance only reads, and agents change nothing without approval.
+  if (service === "apple_ads") return "Apple Ads API kullanıcısı (okuma; yazma yetkisi de olabilir, Finans yalnız okur)";
   // Fork (finance) AdMob and DigitalOcean (doc §8.10, §8.11).
   if (service === "admob") return "Google'da yalnız AdMob raporlarını okuma izni (admob.report), sahibin kendi Google Cloud istemcisiyle";
   if (service === "digitalocean") return "yalnız billing:read kapsamlı, süresi olan özel DigitalOcean anahtarı";
@@ -446,7 +446,7 @@ export function connectionRequestCardTexts(input: ConnectionCardInput): FinanceC
   const reason = input.reason?.replace(/\s+/g, " ").trim() ?? "";
   const why = reason.length > 0 ? cutText(reason, DECISION_CARD_LIMITS.why) : "Bu veri bugün Finans'a gelmiyor.";
   const ifYes = device
-    ? "Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak."
+    ? "Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda API kullanıcısını açmak."
     : "Anahtar girişi akışı açılır; anahtarı yalnız sen yazarsın.";
   const ifNo = "Bu veri gelmez; ilgili rakamlar elle girilir ya da boş kalır.";
   const lines = [
@@ -501,10 +501,10 @@ function personConnectionRequestCardTexts(input: ConnectionCardInput): FinanceCa
     && (input.existingSourceState !== null || !businessSourceNeedsOwnerInput(input.service as BusinessSourceService));
   const ifYes = flowOpens
     ? device
-      ? "Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak."
+      ? "Cihazda kurulum akışı açılır; adımlardan biri sende: sağlayıcıda API kullanıcısını açmak."
       : "Anahtar girişi akışı açılır; anahtarı yalnız sen yazarsın."
     : device
-      ? "Kaynaklar'da Kaynak ekle ile ürünü seçip cihazda kurulumu başlatırsın; adımlardan biri sende: sağlayıcıda okuma kullanıcısını açmak."
+      ? "Kaynaklar'da Kaynak ekle ile ürünü seçip cihazda kurulumu başlatırsın; adımlardan biri sende: sağlayıcıda API kullanıcısını açmak."
       : `Kaynaklar'da Kaynak ekle ile ürünü seçip ${service} kaynağını eklersin; anahtarı yalnız sen yazarsın.`;
   const ifNo = "Bu veri gelmez; ilgili rakamlar elle girilir ya da boş kalır.";
   const lines = [
