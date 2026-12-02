@@ -2731,6 +2731,13 @@
       "when": 1796150085826,
       "tag": "0391_bitter_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 392,
+      "version": "7",
+      "when": 1796250890974,
+      "tag": "0392_majestic_maginty",
+      "breakpoints": true
     }
   ]
 }

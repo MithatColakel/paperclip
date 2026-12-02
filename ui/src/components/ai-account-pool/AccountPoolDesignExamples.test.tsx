@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AGENT_CLAUDE_ACCOUNT_LOCKED_TEXT, RESPONSIBLE_USER_CONNECTION_LABEL } from "@/lib/agent-claude-account";
-import { AI_ACCOUNT_UNSELECTABLE_REASON_TEXT, DEVICE_LOGIN_NOT_PERMITTED_TEXT } from "@/lib/ai-account-pool";
+import { AI_ACCOUNT_UNSELECTABLE_REASON_TEXT, AUTO_ORDER_OPTION_LABEL, DEVICE_LOGIN_NOT_PERMITTED_TEXT } from "@/lib/ai-account-pool";
 import { AccountPoolDesignExamples } from "./AccountPoolDesignExamples";
 
 const poolApi = vi.hoisted(() => ({
@@ -119,7 +119,7 @@ describe("AccountPoolDesignExamples", () => {
     const fields = [...container.querySelectorAll("[data-agent-claude-account]")];
     const usage = (field: Element) => field.querySelector("[data-claude-account-usage]")?.textContent;
     const picker = (field: Element) => field.querySelector("button[role='combobox']");
-    expect(fields).toHaveLength(6);
+    expect(fields).toHaveLength(7);
     expect(fields.every((field) => field.querySelector("label")?.textContent === "Claude account")).toBe(true);
     expect(picker(fields[0]!)?.textContent).toContain("Team Max");
     expect(picker(fields[0]!)?.querySelector("[data-account-state='limited']")?.textContent).toMatch(/^Limited until .+\(estimated\)$/);
@@ -145,6 +145,10 @@ describe("AccountPoolDesignExamples", () => {
     );
     expect(picker(fields[5]!)?.textContent).toBe("Choose a Claude account");
     expect(usage(fields[5]!)).toBe("No account is chosen, so runs use the device's own Claude login on Build box.");
+    // On the automatic order: its first account is at its owner's usage cap, so the agent runs on the next one.
+    expect(picker(fields[6]!)?.textContent).toBe("Automatic · now My ProActive");
+    expect(usage(fields[6]!)).toMatch(/^Automatic · now My Pro\. Runs on Build box use the first account in the company's automatic order/);
+    expect(fields[6]!.textContent).not.toContain("Tasks wait");
     expect(fields.every((field) => buttonIn(field, "Clear") === undefined)).toBe(true);
 
     const leftOver = container.querySelector("[data-agent-claude-account-left-over]");
@@ -165,6 +169,7 @@ describe("AccountPoolDesignExamples", () => {
       "Active",
       expect.stringMatching(/^Limited until .+ \(estimated\)$/),
       expect.stringMatching(/^Limited until (?!.*estimated).+$/),
+      expect.stringMatching(/^Usage cap reached \(90%\) · resets .+$/),
       "Signed out",
       "Paused by owner",
       "Disabled by admin",
@@ -178,7 +183,7 @@ describe("AccountPoolDesignExamples", () => {
     expect(banners[1]!.textContent).not.toContain("since");
     expect(banners[1]!.querySelector("[data-testid='resource-wait-run']")?.textContent).toBe("Waiting run 7c3d1e22 by Reviewer");
     expect(banners[2]!.textContent).toMatch(/Waiting for Claude account Team Max: the usage limit resets at .+ \(estimated\)/);
-    expect(banners[2]!.textContent).toContain("Paperclip never moves a task to another account");
+    expect(banners[2]!.textContent).toContain("An agent on a fixed account waits for the reset");
     expect(banners[3]!.textContent).toContain("Waiting for a Claude account: Old token is signed out");
     expect(banners.every((banner) => buttonIn(banner, "Check now"))).toBe(true);
 
@@ -218,6 +223,7 @@ describe("AccountPoolDesignExamples", () => {
     await renderExamples();
 
     const admin = await openPicker("Claude account, as a company admin");
+    expect(admin.item(AUTO_ORDER_OPTION_LABEL)?.getAttribute("aria-disabled")).not.toBe("true");
     expect(admin.item("Device's own login")?.getAttribute("aria-disabled")).not.toBe("true");
     expect(admin.item("Team Max")?.textContent).toMatch(/At its usage limit until .+ \(estimated\)\. Tasks wait for the reset\./);
     expect(admin.item("Team Max")?.getAttribute("aria-disabled")).not.toBe("true");
@@ -229,6 +235,7 @@ describe("AccountPoolDesignExamples", () => {
     await click(admin.trigger);
 
     const owner = await openPicker("Claude account, as an account owner");
+    expect(owner.item(AUTO_ORDER_OPTION_LABEL)).toBeUndefined();
     expect(owner.item("Device's own login")?.textContent).toContain(DEVICE_LOGIN_NOT_PERMITTED_TEXT);
     expect(owner.item("Device's own login")?.getAttribute("aria-disabled")).toBe("true");
     expect(owner.item("Team Max")?.textContent).toContain(AI_ACCOUNT_UNSELECTABLE_REASON_TEXT.not_permitted);

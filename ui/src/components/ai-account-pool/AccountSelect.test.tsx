@@ -10,20 +10,35 @@ import {
   AI_ACCOUNT_INCOMPATIBLE_REASON_TEXT,
   AI_ACCOUNT_UNSELECTABLE_REASON_TEXT,
   AI_CONNECTION_SELECT_VALUE,
+  AUTO_ORDER_NOT_PERMITTED_TEXT,
+  AUTO_ORDER_OPTION_LABEL,
+  AUTO_ORDER_OPTION_TEXT,
+  AUTO_ORDER_SELECT_VALUE,
   CURRENT_AI_CONNECTION_OPTION_TEXT,
   DEVICE_LOGIN_NOT_PERMITTED_TEXT,
   DEVICE_LOGIN_OPTION_TEXT,
+  NO_USAGE_CAP_TEXT,
+  POOL_PRODUCT_LINE,
+  USAGE_CAP_INPUT_ERROR,
   accountSelectKey,
   accountSelectSelection,
   accountSelectValueFromBinding,
   aiAccountPoolErrorMessage,
+  aiAccountSelectionWarningText,
   aiAccountStateDisplay,
+  autoOrderBindingLabel,
   buildAccountSelectGroups,
   canChooseDeviceLogin,
+  companyHasAutoOrder,
   deviceAccountUsageText,
   deviceAvailabilityDisplay,
+  effectiveUsageCap,
   formatResetTime,
+  offersAutoOrder,
+  parseUsageCapInput,
   poolAccountRunBadgeLabel,
+  usageCapReachedText,
+  usageCapText,
 } from "@/lib/ai-account-pool";
 import { AccountSelect } from "./AccountSelect";
 
@@ -152,6 +167,120 @@ describe("account state and reason texts", () => {
     expect(poolAccountRunBadgeLabel({ aiConnection: { mode: "pool_account", accountName: "Team Max" } }))
       .toBe("Claude account: Team Max");
     expect(poolAccountRunBadgeLabel({ aiConnection: { mode: "responsible_user" } })).toBeNull();
+  });
+});
+
+describe("usage caps (fork, 2026-12-02)", () => {
+  const CAPPED = {
+    state: "limited" as const,
+    exhaustedUntil: TODAY_18.toISOString(),
+    limitSource: "provider" as const,
+    limitReason: "usage_cap" as const,
+    usageCapPercent: 90,
+  };
+
+  it("names a reached usage cap and its reset instead of the provider's limit", () => {
+    expect(aiAccountStateDisplay(CAPPED, NOW)).toMatchObject({ label: "Usage cap reached (90%) · resets 18:00", tone: "warning" });
+    expect(usageCapReachedText({ ...CAPPED, usageCapPercent: null }, NOW)).toBe("Usage cap reached · resets 18:00");
+    expect(usageCapReachedText({ ...CAPPED, exhaustedUntil: null }, NOW)).toBe("Usage cap reached (90%)");
+    expect(aiAccountSelectionWarningText("usage_limit", CAPPED, NOW)).toBe("Usage cap reached (90%) · resets 18:00. Tasks wait for the reset.");
+    // Any other limit keeps the provider's wording.
+    expect(aiAccountStateDisplay({ ...CAPPED, limitReason: "provider_quota" }, NOW).label).toBe("Limited until 18:00");
+    expect(aiAccountSelectionWarningText("usage_limit", { ...CAPPED, limitReason: "provider_quota" }, NOW))
+      .toBe("At its usage limit until 18:00. Tasks wait for the reset.");
+  });
+
+  it("reads a typed cap: 1 to 99, and empty or 100 for none", () => {
+    expect(parseUsageCapInput("90")).toEqual({ ok: true, value: 90 });
+    expect(parseUsageCapInput(" 75% ")).toEqual({ ok: true, value: 75 });
+    expect(parseUsageCapInput("1")).toEqual({ ok: true, value: 1 });
+    expect(parseUsageCapInput("")).toEqual({ ok: true, value: null });
+    expect(parseUsageCapInput("100")).toEqual({ ok: true, value: null });
+    for (const text of ["0", "101", "12.5", "-5", "ninety"]) {
+      expect(parseUsageCapInput(text)).toEqual({ ok: false, error: USAGE_CAP_INPUT_ERROR });
+    }
+  });
+
+  it("treats no cap, 100 and more as up to the provider's limit", () => {
+    expect(effectiveUsageCap(90)).toBe(90);
+    expect(effectiveUsageCap(null)).toBeNull();
+    expect(effectiveUsageCap(undefined)).toBeNull();
+    expect(effectiveUsageCap(100)).toBeNull();
+    expect(usageCapText(90)).toBe("90%");
+    expect(usageCapText(null)).toBe(NO_USAGE_CAP_TEXT);
+    expect(NO_USAGE_CAP_TEXT).toBe("No cap · up to the provider's limit");
+  });
+
+  it("warns about a capped account in the picker", () => {
+    const capped = option({ id: "acct-capped", label: "Capped", ...CAPPED });
+    const [group] = buildAccountSelectGroups({ options: [capped], canBindAny: true, now: NOW });
+    expect(group.options[0]).toMatchObject({
+      disabled: false,
+      warning: "Usage cap reached (90%) · resets 18:00. Tasks wait for the reset.",
+    });
+    expect(group.options[0]?.stateDisplay?.label).toBe("Usage cap reached (90%) · resets 18:00");
+  });
+});
+
+describe("the automatic account order (fork, 2026-12-02)", () => {
+  it("says that a fixed account never moves, and an agent on the order does", () => {
+    expect(POOL_PRODUCT_LINE).toContain("An agent on a fixed account never moves to another account");
+    expect(POOL_PRODUCT_LINE).toContain("An agent on the automatic account order moves to the next account in the order.");
+    expect(POOL_PRODUCT_LINE).not.toContain("Paperclip never moves a task");
+  });
+
+  it("maps the automatic order to its PUT body and back", () => {
+    expect(accountSelectKey({ mode: "auto" })).toBe(AUTO_ORDER_SELECT_VALUE);
+    expect(accountSelectSelection(AUTO_ORDER_SELECT_VALUE)).toEqual({ mode: "auto" });
+    // The agent's current account does not decide the picker's value while it follows the order.
+    expect(accountSelectValueFromBinding({ mode: "pool_account", account: { id: "acct-1" }, autoOrder: true })).toEqual({ mode: "auto" });
+    expect(accountSelectValueFromBinding({ mode: "pool_account", account: { id: "acct-1" }, autoOrder: false }))
+      .toEqual({ mode: "pool_account", accountId: "acct-1" });
+    expect(autoOrderBindingLabel({ label: "Team Max" })).toBe("Automatic · now Team Max");
+    expect(autoOrderBindingLabel(null)).toBe("Automatic");
+  });
+
+  it("offers it to a company admin while the company has an order, and shows it while the agent follows it", () => {
+    expect(companyHasAutoOrder([TEAM, { ...MINE, autoOrderPosition: 0 }])).toBe(true);
+    expect(companyHasAutoOrder([TEAM, { ...MINE, autoOrderPosition: null }])).toBe(false);
+    expect(companyHasAutoOrder([])).toBe(false);
+    expect(offersAutoOrder({ canBindAny: true, hasOrder: true })).toBe(true);
+    expect(offersAutoOrder({ canBindAny: true, hasOrder: false })).toBe(false);
+    expect(offersAutoOrder({ canBindAny: false, hasOrder: true })).toBe(false);
+    expect(offersAutoOrder({ canBindAny: false, hasOrder: true, binding: { autoOrder: true } })).toBe(true);
+    expect(offersAutoOrder({ canBindAny: true, hasOrder: false, binding: { autoOrder: true } })).toBe(true);
+  });
+
+  it("lists it after the AI connection and before the device's own login, choosable only by a company admin", () => {
+    const groups = buildAccountSelectGroups({
+      options: [TEAM],
+      canBindAny: true,
+      includeAutoOrder: true,
+      includeDeviceLogin: true,
+      currentAiConnection: { label: "Responsible user's connection" },
+      now: NOW,
+    });
+    expect(groups.map((group) => group.label)).toEqual(["AI connection", "Automatic", "Device", "Claude accounts"]);
+    expect(groups[1].options[0]).toMatchObject({
+      value: AUTO_ORDER_SELECT_VALUE,
+      label: AUTO_ORDER_OPTION_LABEL,
+      disabled: false,
+      disabledReason: null,
+      account: null,
+      description: AUTO_ORDER_OPTION_TEXT,
+    });
+    const [member] = buildAccountSelectGroups({ options: [MINE], canBindAny: false, includeAutoOrder: true, now: NOW });
+    expect(member.options[0]).toMatchObject({ disabled: true, disabledReason: AUTO_ORDER_NOT_PERMITTED_TEXT });
+    expect(buildAccountSelectGroups({ options: [TEAM], canBindAny: true, now: NOW }).map((group) => group.id)).toEqual(["other"]);
+  });
+
+  it("names the refusals of the order's routes", () => {
+    expect(aiAccountPoolErrorMessage(new ApiError("Empty", 422, { code: "ai_account_auto_order_empty" })))
+      .toContain("no automatic account order yet");
+    expect(aiAccountPoolErrorMessage(new ApiError("Unplaceable", 422, { code: "ai_account_auto_order_unplaceable" })))
+      .toContain("No account in the automatic order can run this agent on its device.");
+    expect(aiAccountPoolErrorMessage(new ApiError("In use", 409, { code: "ai_account_auto_order_in_use" })))
+      .toBe("Agents still follow the automatic account order. Give them a fixed account before you empty the order.");
   });
 });
 
@@ -438,6 +567,88 @@ describe("AccountSelect", () => {
 
     flushSync(() => root!.render(<AccountSelect {...props} showActiveState />));
     expect(trigger()?.querySelector("[data-account-state='active']")?.textContent).toBe("Active");
+  });
+
+  it("emits { mode: \"auto\" } for the automatic order, and shows the account an agent on it uses now", async () => {
+    const onChange = vi.fn();
+    render(
+      <AccountSelect
+        options={[TEAM, MINE]}
+        canBindAny
+        value={{ mode: "pool_account", accountId: "acct-team" }}
+        onChange={onChange}
+        includeAutoOrder
+        includeDeviceLogin
+        disablePortal
+        now={NOW}
+      />,
+    );
+    await open();
+    expect(item(AUTO_ORDER_OPTION_LABEL)?.querySelector("[data-account-option='auto-order']")).not.toBeNull();
+    expect(item(AUTO_ORDER_OPTION_LABEL)?.textContent).toContain(AUTO_ORDER_OPTION_TEXT);
+    flushSync(() => item(AUTO_ORDER_OPTION_LABEL)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    expect(onChange).toHaveBeenCalledWith({ mode: "auto" });
+
+    const capped = {
+      label: "Team Max",
+      state: "limited" as const,
+      exhaustedUntil: TODAY_18.toISOString(),
+      limitSource: "provider" as const,
+      limitReason: "usage_cap" as const,
+      usageCapPercent: 90,
+    };
+    flushSync(() => root!.render(
+      <AccountSelect
+        options={[TEAM, MINE]}
+        canBindAny
+        value={{ mode: "auto" }}
+        onChange={onChange}
+        includeAutoOrder
+        autoOrderAccount={capped}
+        disablePortal
+        now={NOW}
+      />,
+    ));
+    const trigger = container.querySelector("button[role='combobox']");
+    expect(trigger?.querySelector("[data-account-select-value='auto-order']")).not.toBeNull();
+    expect(trigger?.textContent).toBe("Automatic · now Team MaxUsage cap reached (90%) · resets 18:00");
+    expect(trigger?.querySelector("[data-account-state='limited']")?.textContent).toBe("Usage cap reached (90%) · resets 18:00");
+
+    flushSync(() => root!.render(
+      <AccountSelect
+        options={[TEAM, MINE]}
+        canBindAny
+        value={{ mode: "auto" }}
+        onChange={onChange}
+        includeAutoOrder
+        autoOrderAccount={{ label: "My Pro", state: "active" }}
+        disablePortal
+        now={NOW}
+      />,
+    ));
+    expect(container.querySelector("button[role='combobox']")?.textContent).toBe("Automatic · now My Pro");
+  });
+
+  it("shows the automatic order disabled, with the reason, to someone who is not a company admin", async () => {
+    const onChange = vi.fn();
+    render(
+      <AccountSelect
+        options={[TEAM, MINE]}
+        canBindAny={false}
+        value={{ mode: "auto" }}
+        onChange={onChange}
+        includeAutoOrder
+        autoOrderAccount={{ label: "My Pro", state: "active" }}
+        disablePortal
+        now={NOW}
+      />,
+    );
+    expect(container.querySelector("button[role='combobox']")?.textContent).toBe("Automatic · now My Pro");
+    await open();
+    expect(item(AUTO_ORDER_OPTION_LABEL)?.getAttribute("aria-disabled")).toBe("true");
+    expect(item(AUTO_ORDER_OPTION_LABEL)?.textContent).toContain(AUTO_ORDER_NOT_PERMITTED_TEXT);
+    flushSync(() => item(AUTO_ORDER_OPTION_LABEL)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   describe("the device's own login (decision D4)", () => {

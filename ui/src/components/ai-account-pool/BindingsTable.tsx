@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import {
   accountOptionsWithCurrent,
   accountSelectValueForBinding,
+  bindingAccountWithLimit,
   deviceDisplayName,
   isCurrentSelection,
 } from "@/lib/agent-claude-account";
@@ -22,10 +23,16 @@ import {
   POOL_BADGE_TONE_CLASS,
   aiAccountPoolErrorMessage,
   aiAccountSelectionWarningText,
+  autoOrderBindingLabel,
   canChooseDeviceLogin,
+  companyHasAutoOrder,
   formatResetTime,
   isEstimatedSource,
+  isUsageCapLimit,
+  offersAutoOrder,
   readAiAccountPoolError,
+  usageCapReachedText,
+  type AiAccountLimitDisplayInput,
 } from "@/lib/ai-account-pool";
 import { Link } from "@/lib/router";
 import { agentUrl, cn } from "@/lib/utils";
@@ -48,8 +55,32 @@ function devicesText(binding: AgentAiAccountBindingSummary): string {
   return binding.pinned ? devices.join(", ") : `Varies by project: ${devices.join(", ")}`;
 }
 
-/** What the binding means for the agent's tasks, when that needs saying. */
-function bindingStatus(binding: AgentAiAccountBindingSummary, now?: Date): { text: string; warning: boolean } | null {
+type BindingAccount = NonNullable<AgentAiAccountBindingSummary["account"]> & AiAccountLimitDisplayInput;
+
+/**
+ * An agent on the automatic order needs a line only while its account cannot
+ * serve it: the order then moves it on, or, with no account free, its tasks
+ * wait for the first one that frees up.
+ */
+function autoOrderStatus(binding: AgentAiAccountBindingSummary, account: BindingAccount | null): { text: string; warning: boolean } | null {
+  if (binding.state === "pool_account" && account?.state === "active") return null;
+  if (binding.state === "pool_account" && account?.state === "limited") {
+    return { text: "No account in the order is free now. Tasks start on the first one that frees up.", warning: true };
+  }
+  return { text: "Its account cannot serve it now. It moves to the next account in the order that can.", warning: true };
+}
+
+/**
+ * What the binding means for the agent's tasks, when that needs saying.
+ * `account` is the binding's account with its limit reason and cap, from the
+ * company's options.
+ */
+function bindingStatus(
+  binding: AgentAiAccountBindingSummary,
+  account: BindingAccount | null,
+  now?: Date,
+): { text: string; warning: boolean } | null {
+  if (binding.autoOrder === true) return autoOrderStatus(binding, account);
   switch (binding.state) {
     case "unbound":
       return { text: AI_ACCOUNT_BINDING_STATE_TEXT.unbound, warning: false };
@@ -61,9 +92,9 @@ function bindingStatus(binding: AgentAiAccountBindingSummary, now?: Date): { tex
     case "device_login":
       return null;
     case "pool_account": {
-      const account = binding.account;
       switch (account?.state) {
         case "limited": {
+          if (isUsageCapLimit(account)) return { text: `${usageCapReachedText(account, now)}. Tasks wait for the reset.`, warning: true };
           const until = formatResetTime(account.exhaustedUntil, { now, estimated: isEstimatedSource(account.limitSource) });
           return { text: until ? `At its limit until ${until}. Tasks wait for the reset.` : "At its limit. Tasks wait for the reset.", warning: true };
         }
@@ -90,9 +121,14 @@ function bindingErrorText(error: unknown): string {
   return where ? `${where}: ${message}` : message;
 }
 
-/** The saved note: the change applies from the next run; running runs keep their account. */
+/**
+ * The saved note: the change applies from the next run; running runs keep
+ * their account. An agent put on the automatic order names its account.
+ */
 function savedText(response: SetAgentAiAccountResponse, now?: Date): string {
-  const parts = ["Saved. It applies from the agent's next run."];
+  const parts = [response.autoOrder === true
+    ? `Saved: ${autoOrderBindingLabel(response.account)}. It applies from the agent's next run.`
+    : "Saved. It applies from the agent's next run."];
   const running = response.runningRunIds.length;
   if (running === 1) parts.push("The run in progress keeps its account.");
   if (running > 1) parts.push(`The ${running} runs in progress keep their account.`);
@@ -116,24 +152,33 @@ function AgentName({ binding }: { binding: AgentAiAccountBindingSummary }) {
 /**
  * Fork: every Claude agent of the company with the account it uses. Each row
  * changes the binding in place (`AccountSelect`); the server's refusals show
- * on the row. Migrated bindings wait for a company admin's review.
+ * on the row. Migrated bindings wait for a company admin's review. A company
+ * admin may put an agent on the company's automatic account order while the
+ * company has one; such a row reads "Automatic · now Team Max".
  */
 export function BindingsTable({
   companyId,
   bindings,
   accounts,
+  hasAutoOrder,
   now,
 }: {
   companyId: string;
   bindings: readonly AgentAiAccountBindingSummary[];
   /** The company's eligible accounts, shown until an agent's own list loads. */
   accounts: CompanyAiAccountsResponse | undefined;
+  /**
+   * The company has a non-empty automatic account order (from its order).
+   * Without it, the accounts' places in the order say so.
+   */
+  hasAutoOrder?: boolean;
   now?: Date;
 }) {
   const queryClient = useQueryClient();
   const [reviewOnly, setReviewOnly] = useState(false);
   const canBindAny = accounts?.canBindAny ?? false;
   const companyOptions = accounts?.accounts ?? [];
+  const orderAvailable = hasAutoOrder ?? companyHasAutoOrder(companyOptions);
   const claudeAgents = bindings.filter((binding) => binding.supported);
   const otherAdapters = bindings.filter((binding) => !binding.supported);
   const toReview = bindings.filter((binding) => binding.needsReview);
@@ -206,6 +251,7 @@ export function BindingsTable({
               companyId={companyId}
               companyOptions={companyOptions}
               canBindAny={canBindAny}
+              hasAutoOrder={orderAvailable}
               now={now}
             />
           ))}
@@ -239,12 +285,14 @@ function BindingRow({
   companyId,
   companyOptions,
   canBindAny,
+  hasAutoOrder,
   now,
 }: {
   binding: AgentAiAccountBindingSummary;
   companyId: string;
   companyOptions: readonly CompanyAiAccountOption[];
   canBindAny: boolean;
+  hasAutoOrder: boolean;
   now?: Date;
 }) {
   const queryClient = useQueryClient();
@@ -276,8 +324,10 @@ function BindingRow({
   const rowCanBindAny = agentAccounts.data?.canBindAny ?? canBindAny;
   const baseOptions = agentAccounts.data?.accounts ?? companyOptions;
   const options = useMemo(() => accountOptionsWithCurrent(baseOptions, binding.account), [baseOptions, binding.account]);
+  // The binding's account with its limit reason and cap, which only the company's options carry.
+  const account = useMemo(() => bindingAccountWithLimit(binding.account, baseOptions), [baseOptions, binding.account]);
   const busy = save.isPending || clear.isPending;
-  const status = bindingStatus(binding, now);
+  const status = bindingStatus(binding, account, now);
   const changeError = save.error ?? clear.error ?? review.error;
   const failure = changeError
     ? bindingErrorText(changeError)
@@ -327,6 +377,8 @@ function BindingRow({
               canBindAny={rowCanBindAny}
               value={accountSelectValueForBinding(binding)}
               onChange={change}
+              includeAutoOrder={offersAutoOrder({ canBindAny: rowCanBindAny, hasOrder: hasAutoOrder, binding })}
+              autoOrderAccount={binding.autoOrder ? account : null}
               includeDeviceLogin
               canSetDeviceLogin={canChooseDeviceLogin({ canBindAny: rowCanBindAny, binding })}
               disabled={!binding.canChange || busy}
@@ -409,7 +461,9 @@ function OtherAdapterRow({ binding, canBindAny }: { binding: AgentAiAccountBindi
     mutationFn: () => aiAccountPoolApi.clearAgentBinding(binding.agentId),
     onSettled: () => invalidateAiAccountPoolQueries(queryClient),
   });
-  const account = binding.account?.label ?? AI_ACCOUNT_BINDING_STATE_TEXT[binding.state];
+  const account = binding.autoOrder === true
+    ? autoOrderBindingLabel(binding.account)
+    : binding.account?.label ?? AI_ACCOUNT_BINDING_STATE_TEXT[binding.state];
   return (
     <li aria-label={binding.agentName} className="space-y-1 px-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">

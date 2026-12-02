@@ -4,21 +4,28 @@ import { deviceDisplayName } from "@/lib/agent-claude-account";
 import {
   POOL_CREDENTIAL_TYPE_LABELS,
   aiAccountStateDisplay,
+  effectiveUsageCap,
   maskEmail,
 } from "@/lib/ai-account-pool";
 import { AiAccountStateBadge } from "./AccountSelect";
 import { ProviderQuotaMeter } from "./ProviderQuotaMeter";
 
-function ownerLine(account: CompanyAiAccountOption): string {
+export function ownerLine(account: Pick<CompanyAiAccountOption, "ownedByMe" | "owner">): string {
   if (account.ownedByMe) return "Yours";
   const who = account.owner.name?.trim() || maskEmail(account.owner.email) || "another member";
   return `Owner ${who}`;
 }
 
+/** "Usage cap 90%" while the owner set one; nothing without a cap. */
+function usageCapLine(account: Pick<CompanyAiAccountOption, "usageCapPercent">): string | null {
+  const cap = effectiveUsageCap(account.usageCapPercent);
+  return cap === null ? null : `Usage cap ${cap}%`;
+}
+
 /**
  * Fork: the Claude accounts available in a company, i.e. those whose owners
- * are members here, with their state and the agents and devices that use them
- * in this company.
+ * are members here, with their state (a reached usage cap included) and the
+ * agents and devices that use them in this company.
  */
 export function CompanyAccountsPanel({ accounts, now }: { accounts: readonly CompanyAiAccountOption[]; now?: Date }) {
   return (
@@ -34,13 +41,15 @@ export function CompanyAccountsPanel({ accounts, now }: { accounts: readonly Com
               <Badge variant="outline">{POOL_CREDENTIAL_TYPE_LABELS[account.credentialType]}</Badge>
               <AiAccountStateBadge display={aiAccountStateDisplay(account, now)} />
             </div>
-            <p className="text-xs text-muted-foreground">{[ownerLine(account), account.plan].filter(Boolean).join(" · ")}</p>
+            <p className="text-xs text-muted-foreground">
+              {[ownerLine(account), account.plan, usageCapLine(account)].filter(Boolean).join(" · ")}
+            </p>
             <p className="text-xs text-muted-foreground">
               {agents.length > 0 ? `Agents: ${agents.join(", ")}` : "No agent here uses it yet."}
             </p>
             {devices.length > 0 && <p className="text-xs text-muted-foreground">Devices: {devices.join(", ")}</p>}
             {account.credentialType === "subscription" || account.providerQuota ? (
-              <ProviderQuotaMeter quota={account.providerQuota} now={now} />
+              <ProviderQuotaMeter quota={account.providerQuota} now={now} usageCapPercent={account.usageCapPercent} />
             ) : null}
           </li>
         );

@@ -32,6 +32,7 @@ import {
   agentDevicePhrase,
   agentDeviceSummary,
   aiAccountPoolRefusalMessage,
+  bindingAccountWithLimit,
   bindingSavedToast,
   bindingWaitReason,
   claudeEnvironmentCredentials,
@@ -47,6 +48,8 @@ import {
 import {
   AI_ACCOUNT_BINDING_STATE_TEXT,
   AI_ACCOUNT_UNSELECTABLE_REASON_TEXT,
+  AUTO_ORDER_NOT_PERMITTED_TEXT,
+  AUTO_ORDER_OPTION_LABEL,
   CURRENT_AI_CONNECTION_OPTION_TEXT,
   DEVICE_LOGIN_NOT_PERMITTED_TEXT,
   aiAccountPoolErrorMessage,
@@ -242,6 +245,11 @@ const ON_MINE = {
   account: accountRef({ id: "acct-mine", label: "My Pro", ownedByMe: true, ownerName: "Me" }),
 };
 const ON_DEVICE_LOGIN = { state: "device_login" as const, mode: "device_login" as const };
+// Fork (2026-12-02): the company's automatic order is Team Max, then My Pro; the agent follows it, now on Team Max.
+const ORDERED = [option({ autoOrderPosition: 0 }), { ...MINE, autoOrderPosition: 1 }];
+const ON_AUTO = { ...ON_TEAM, autoOrder: true, options: ORDERED };
+const AUTO_USAGE = "Automatic · now Team Max. Runs on Build box use the first account in the company's automatic order that is "
+  + "not at its limit or usage cap; a run in progress keeps its account.";
 
 function setResponse(overrides: Partial<SetAgentAiAccountResponse> = {}): SetAgentAiAccountResponse {
   const { options: _options, canBindAny: _canBindAny, ...summary } = binding(ON_MINE);
@@ -918,6 +926,95 @@ describe("AgentClaudeAccountField", () => {
     expect(trigger()?.textContent).toContain("Team Max");
   });
 
+  describe("the automatic account order (fork, 2026-12-02)", () => {
+    it("shows an agent on the order as Automatic, with the account it uses now", async () => {
+      await renderField(binding(ON_AUTO));
+      expect(trigger()?.querySelector("[data-account-select-value='auto-order']")).not.toBeNull();
+      expect(trigger()?.textContent).toContain("Automatic · now Team Max");
+      expect(trigger()?.querySelector("[data-account-state='active']")?.textContent).toBe("Active");
+      expect(usage()).toBe(AUTO_USAGE);
+      expect(container.textContent).not.toContain("Tasks wait");
+    });
+
+    it("offers a company admin the order while the company has one, and saves { mode: \"auto\" }", async () => {
+      poolApi.setAgentBinding.mockResolvedValue(setResponse({ ...ON_TEAM, autoOrder: true }));
+      await renderField(binding({ ...ON_TEAM, options: ORDERED }));
+      expect(trigger()?.textContent).toContain("Team Max");
+      await openSelect();
+      expect(item(AUTO_ORDER_OPTION_LABEL)?.getAttribute("aria-disabled")).not.toBe("true");
+      await act(async () => {
+        item(AUTO_ORDER_OPTION_LABEL)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      });
+      await settle();
+      expect(poolApi.setAgentBinding).toHaveBeenCalledWith(AGENT.id, { mode: "auto" });
+      expect(pushToast).toHaveBeenCalledWith({
+        title: "Claude account saved",
+        body: "Automatic · now Team Max. Applies from the agent's next run.",
+        tone: "success",
+      });
+      // The field shows the saved choice at once.
+      expect(trigger()?.textContent).toContain("Automatic · now Team Max");
+      expect(usage()).toBe(AUTO_USAGE);
+    });
+
+    it("offers no order to a company without one, nor to a member for an agent that does not follow it", async () => {
+      await renderField(binding(ON_TEAM));
+      await openSelect();
+      expect(item("My Pro")).toBeDefined();
+      expect(item(AUTO_ORDER_OPTION_LABEL)).toBeUndefined();
+      await unmount();
+      document.body.innerHTML = "";
+      document.body.appendChild(container);
+
+      await renderField(binding({ ...ON_MINE, canBindAny: false, options: ORDERED }));
+      await openSelect();
+      expect(item("My Pro")).toBeDefined();
+      expect(item(AUTO_ORDER_OPTION_LABEL)).toBeUndefined();
+    });
+
+    it("shows a member the order of an agent on it, but not as a choice", async () => {
+      await renderField(binding({ ...ON_AUTO, account: accountRef({ id: "acct-mine", label: "My Pro", ownedByMe: true, ownerName: "Me" }), canBindAny: false }));
+      expect(trigger()?.textContent).toContain("Automatic · now My Pro");
+      await openSelect();
+      expect(item(AUTO_ORDER_OPTION_LABEL)?.getAttribute("aria-disabled")).toBe("true");
+      expect(item(AUTO_ORDER_OPTION_LABEL)?.textContent).toContain(AUTO_ORDER_NOT_PERMITTED_TEXT);
+    });
+
+    it("fixes an agent on the order to the account it uses now when that account is chosen, and keeps it on the order otherwise", async () => {
+      poolApi.setAgentBinding.mockResolvedValue(setResponse({ ...ON_TEAM }));
+      await renderField(binding(ON_AUTO));
+      await choose(AUTO_ORDER_OPTION_LABEL);
+      expect(poolApi.setAgentBinding).not.toHaveBeenCalled();
+      await choose("Team Max");
+      expect(poolApi.setAgentBinding).toHaveBeenCalledWith(AGENT.id, { mode: "pool_account", accountId: "acct-team" });
+      expect(usage()).toBe("Runs use Ada's Claude account Team Max on Build box.");
+    });
+
+    it("says that an agent on the order waits only while no account in it is free", async () => {
+      const capped = { state: "limited" as const, exhaustedUntil: TODAY_18.toISOString(), limitSource: "provider" as const };
+      await renderField(binding({
+        ...ON_AUTO,
+        account: accountRef(capped),
+        options: [option({ ...capped, limitReason: "usage_cap", usageCapPercent: 90, autoOrderPosition: 0 })],
+      }));
+      expect(trigger()?.querySelector("[data-account-state='limited']")?.textContent).toBe("Usage cap reached (90%) · resets 18:00");
+      expect(container.textContent).toContain("Tasks wait: no account in the order is free");
+      expect(container.textContent).toContain("They start on the first account in the automatic order that frees up.");
+      expect(container.textContent).not.toContain("Paperclip never moves a task");
+    });
+
+    it("names a fixed account's reached usage cap", async () => {
+      const capped = { state: "limited" as const, exhaustedUntil: TODAY_18.toISOString(), limitSource: "provider" as const };
+      await renderField(binding({
+        ...ON_TEAM,
+        account: accountRef(capped),
+        options: [option({ ...capped, limitReason: "usage_cap", usageCapPercent: 90 }), MINE],
+      }));
+      expect(trigger()?.querySelector("[data-account-state='limited']")?.textContent).toBe("Usage cap reached (90%) · resets 18:00");
+      expect(container.textContent).toContain("Tasks wait: usage limit");
+    });
+  });
+
   describe("scrolling to the field", () => {
     const scrollIntoView = vi.fn();
     /** The field's own scrolls; the picker's list scrolls its items too. */
@@ -1087,6 +1184,24 @@ describe("AgentClaudeAccountOverviewRows", () => {
     expect(container.querySelector("[data-row='Claude account']")?.textContent).toBe(AI_ACCOUNT_BINDING_STATE_SHORT_TEXT.unbound);
   });
 
+  it("names an agent on the automatic order with the account it uses now", async () => {
+    poolApi.getAgentBinding.mockResolvedValue(binding(ON_AUTO));
+    await render(<AgentClaudeAccountOverviewRows agent={AGENT} Row={Row} changeHref={RUNTIME_HREF} now={NOW} />);
+    expect(container.querySelector("[data-row='Claude account']")?.textContent).toBe("Automatic · now Team Max·Change");
+    await unmount();
+
+    // Its account at its owner's usage cap, from the company's options.
+    const capped = { state: "limited" as const, exhaustedUntil: TODAY_18.toISOString(), limitSource: "provider" as const };
+    poolApi.getAgentBinding.mockResolvedValue(binding({
+      ...ON_AUTO,
+      account: accountRef(capped),
+      options: [option({ ...capped, limitReason: "usage_cap", usageCapPercent: 90, autoOrderPosition: 0 })],
+    }));
+    await render(<AgentClaudeAccountOverviewRows agent={AGENT} Row={Row} now={NOW} />);
+    expect(container.querySelector("[data-row='Claude account'] [data-account-state='limited']")?.textContent)
+      .toBe("Usage cap reached (90%) · resets 18:00");
+  });
+
   it("links the Claude account row to the Claude account field, for those who may change it", async () => {
     poolApi.getAgentBinding.mockResolvedValue(binding(ON_TEAM));
     await render(<AgentClaudeAccountOverviewRows agent={AGENT} Row={Row} changeHref={RUNTIME_HREF} now={NOW} />);
@@ -1202,6 +1317,35 @@ describe("agent Claude account helpers", () => {
     expect(isCurrentSelection({ mode: "pool_account", accountId: "acct-mine" }, binding(ON_MINE))).toBe(true);
     expect(isCurrentSelection({ mode: "device_login" }, binding(ON_MINE))).toBe(false);
     expect(isCurrentSelection({ mode: "device_login" }, binding(ON_DEVICE_LOGIN))).toBe(true);
+    // The automatic order: choosing it again saves nothing, choosing its current account fixes the agent to it.
+    expect(isCurrentSelection({ mode: "auto" }, binding(ON_AUTO))).toBe(true);
+    expect(isCurrentSelection({ mode: "auto" }, binding(ON_TEAM))).toBe(false);
+    expect(isCurrentSelection({ mode: "pool_account", accountId: "acct-team" }, binding(ON_AUTO))).toBe(false);
+    expect(isCurrentSelection({ mode: "device_login" }, binding(ON_AUTO))).toBe(false);
+  });
+
+  it("words an agent on the automatic order", () => {
+    expect(agentClaudeAccountUsageText(binding(ON_AUTO))).toBe(AUTO_USAGE);
+    expect(agentClaudeAccountUsageText(binding({ ...ON_AUTO, pinned: false, devices: [BUILD_BOX, SERVER] }))).toBe(
+      "Automatic · now Team Max. Runs on the device of each task's project use the first account in the company's automatic order "
+      + "that is not at its limit or usage cap; a run in progress keeps its account.",
+    );
+    expect(agentClaudeAccountUsageText(binding({ ...ON_AUTO, state: "account_unavailable", account: null, devices: [] }))).toBe(
+      "Automatic. Runs use the first account in the company's automatic order that is not at its limit or usage cap; "
+      + "a run in progress keeps its account.",
+    );
+    expect(accountSelectValueForBinding(binding(ON_AUTO))).toEqual({ mode: "auto" });
+    expect(accountSelectValueForBinding(binding({ ...ON_AUTO, state: "account_unavailable", account: null }))).toEqual({ mode: "auto" });
+    expect(bindingSavedToast(setResponse({ ...ON_TEAM, autoOrder: true, runningRunIds: ["run-1"] }), NOW)).toEqual({
+      title: "Claude account saved",
+      body: "Automatic · now Team Max. Applies from the next run; the current run keeps its account.",
+      tone: "success",
+    });
+    // The binding's account ref has no limit reason or cap; the company's options carry them.
+    const capped = option({ limitReason: "usage_cap", usageCapPercent: 90 });
+    expect(bindingAccountWithLimit(accountRef(), [capped])).toMatchObject({ id: "acct-team", limitReason: "usage_cap", usageCapPercent: 90 });
+    expect(bindingAccountWithLimit(accountRef(), [MINE])).toEqual(accountRef());
+    expect(bindingAccountWithLimit(null, [capped])).toBeNull();
   });
 
   it("says what the runs use for every selection", () => {

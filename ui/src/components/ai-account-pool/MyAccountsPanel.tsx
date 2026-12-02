@@ -19,12 +19,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   POOL_CREDENTIAL_TYPE_LABELS,
+  USAGE_CAP_FIELD_HINT,
   aiAccountPoolErrorMessage,
   aiAccountStateDisplay,
+  effectiveUsageCap,
   formatResetTime,
   isEstimatedSource,
+  isUsageCapLimit,
   maskEmail,
+  parseUsageCapInput,
   readAiAccountPoolError,
+  usageCapReachedText,
 } from "@/lib/ai-account-pool";
 import { cn, formatCents, formatDateTime, relativeTime } from "@/lib/utils";
 import { AiAccountStateBadge } from "./AccountSelect";
@@ -106,6 +111,12 @@ function accountStateNote(account: MyAiAccount, now?: Date): { text: string; ton
       if (account.limitReason === "credit_balance") {
         return { text: "Out of API credit. Its tasks wait; add credit, then clear the limit.", tone: "warning" };
       }
+      if (isUsageCapLimit(account)) {
+        return {
+          text: `${usageCapReachedText(account, now)}. Agents fixed to it wait for the reset; agents on an automatic account order use the next account in it.`,
+          tone: "warning",
+        };
+      }
       const until = formatResetTime(account.exhaustedUntil, { now, estimated: isEstimatedSource(account.limitSource) });
       return {
         text: until ? `At its usage limit until ${until}. Its tasks wait for the reset.` : "At its usage limit. Its tasks wait for the reset.",
@@ -120,9 +131,10 @@ function accountStateNote(account: MyAiAccount, now?: Date): { text: string; ton
 /**
  * Fork: the signed-in user's own Claude accounts on the Claude accounts page.
  * Each card shows the state, where the account is used and Paperclip's own
- * usage, with the owner's actions: edit, replace the token, pause or resume,
- * clear a limit or the project reservation, and remove. A signed-out account
- * offers no pause: replacing its token or removing it are its fixes.
+ * usage, with the owner's actions: edit (the usage cap included), replace the
+ * token, pause or resume, clear a limit or the project reservation, and
+ * remove. A signed-out account offers no pause: replacing its token or
+ * removing it are its fixes.
  */
 export function MyAccountsPanel({ accounts, now }: { accounts: readonly MyAiAccount[]; now?: Date }) {
   return (
@@ -158,7 +170,10 @@ function MyAccountCard({ account, now }: { account: MyAiAccount; now?: Date }) {
 
   const display = aiAccountStateDisplay(account, now);
   const note = accountStateNote(account, now);
-  const details = [maskEmail(account.emailHint), account.plan].filter(Boolean).join(" · ");
+  const cap = effectiveUsageCap(account.usageCapPercent);
+  const details = [maskEmail(account.emailHint), account.plan, cap === null ? null : `Usage cap ${cap}%`]
+    .filter(Boolean)
+    .join(" · ");
   const busy = action.isPending;
   const error = action.error ? aiAccountPoolErrorMessage(action.error) : null;
   const otherReservedProjects = account.otherReservedProjects ?? 0;
@@ -244,7 +259,7 @@ function MyAccountCard({ account, now }: { account: MyAiAccount; now?: Date }) {
 
       <AccountUsedBy account={account} />
       {account.credentialType === "subscription" || account.providerQuota ? (
-        <ProviderQuotaMeter quota={account.providerQuota} />
+        <ProviderQuotaMeter quota={account.providerQuota} usageCapPercent={account.usageCapPercent} />
       ) : null}
       <AccountUsage account={account} />
 
@@ -265,8 +280,8 @@ function MyAccountCard({ account, now }: { account: MyAiAccount; now?: Date }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Pause {account.label}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Agents assigned to it stop starting new runs and wait until you resume it. Runs already in progress finish.
-              Paperclip does not move their tasks to another account.
+              Agents fixed to it stop starting new runs and wait until you resume it; agents on an automatic account order
+              move to the next account in it. Runs already in progress finish.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -362,17 +377,21 @@ function EditAccountForm({ account, onDone }: { account: MyAiAccount; onDone: ()
   const [label, setLabel] = useState(account.label);
   const [email, setEmail] = useState(account.emailHint ?? "");
   const [plan, setPlan] = useState(account.plan ?? "");
+  const savedCap = effectiveUsageCap(account.usageCapPercent);
+  const [capText, setCapText] = useState(savedCap === null ? "" : String(savedCap));
   const save = useMutation({
     mutationFn: (input: UpdateMyAiAccount) => aiAccountPoolApi.update(account.id, input),
     onSuccess: () => onDone(),
     onSettled: () => invalidateAiAccountPoolQueries(queryClient),
   });
 
+  const cap = parseUsageCapInput(capText);
   const changes: UpdateMyAiAccount = {};
   if (label.trim() !== account.label) changes.label = label.trim();
   if ((email.trim() || null) !== (account.emailHint ?? null)) changes.emailHint = email.trim() || null;
   if ((plan.trim() || null) !== (account.plan ?? null)) changes.plan = plan.trim() || null;
-  const canSave = label.trim().length > 0 && Object.keys(changes).length > 0 && !save.isPending;
+  if (cap.ok && cap.value !== savedCap) changes.usageCapPercent = cap.value;
+  const canSave = label.trim().length > 0 && cap.ok && Object.keys(changes).length > 0 && !save.isPending;
   // E-mail hints are unique per owner, so a duplicate here is another account of yours.
   const error = !save.error
     ? null
@@ -424,6 +443,25 @@ function EditAccountForm({ account, onDone }: { account: MyAiAccount; onDone: ()
             disabled={save.isPending}
             onChange={(event) => setEmail(event.target.value)}
           />
+        </div>
+        <div className="grid gap-2 sm:col-span-2">
+          <Label htmlFor={`pool-account-${account.id}-cap`}>Usage cap (%)</Label>
+          <Input
+            id={`pool-account-${account.id}-cap`}
+            inputMode="numeric"
+            autoComplete="off"
+            className="w-28"
+            placeholder="No cap"
+            value={capText}
+            maxLength={4}
+            disabled={save.isPending}
+            aria-invalid={!cap.ok}
+            aria-describedby={`pool-account-${account.id}-cap-hint`}
+            onChange={(event) => setCapText(event.target.value)}
+          />
+          <p id={`pool-account-${account.id}-cap-hint`} className={cn("text-xs", cap.ok ? "text-muted-foreground" : "text-destructive")}>
+            {cap.ok ? USAGE_CAP_FIELD_HINT : cap.error}
+          </p>
         </div>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -557,7 +595,7 @@ function RemoveAccountDialog({
           <AlertDialogTitle>Remove {account.label}?</AlertDialogTitle>
           <AlertDialogDescription>
             {release
-              ? "Its stored credential is deleted. The agents below stop using it and wait until someone chooses another account for them. Runs already in progress finish."
+              ? "Its stored credential is deleted. The agents below stop using it and wait until someone chooses another account for them; agents on an automatic account order move to the next account in it. Runs already in progress finish."
               : "Its stored credential is deleted. No agent uses it."}
           </AlertDialogDescription>
         </AlertDialogHeader>

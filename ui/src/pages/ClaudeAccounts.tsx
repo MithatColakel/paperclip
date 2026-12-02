@@ -4,6 +4,7 @@ import { Plus, UserRoundCog } from "lucide-react";
 import { DEVICE_POOL_ACCOUNT_LIMIT } from "@paperclipai/shared";
 import { aiAccountPoolApi, aiAccountPoolKeys } from "@/api/ai-account-pool";
 import { AddPoolAccountDialog } from "@/components/ai-account-pool/AddPoolAccountDialog";
+import { AutoOrderPanel } from "@/components/ai-account-pool/AutoOrderPanel";
 import { BindingsTable } from "@/components/ai-account-pool/BindingsTable";
 import { CompanyAccountsPanel } from "@/components/ai-account-pool/CompanyAccountsPanel";
 import { MyAccountsPanel } from "@/components/ai-account-pool/MyAccountsPanel";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useCompany } from "@/context/CompanyContext";
-import { POOL_PRODUCT_LINE, aiAccountPoolErrorMessage } from "@/lib/ai-account-pool";
+import { AUTO_ORDER_SECTION_TEXT, POOL_PRODUCT_LINE, aiAccountPoolErrorMessage } from "@/lib/ai-account-pool";
 
 /**
  * Limits lift and owners change accounts on their own; keep the company lists
@@ -67,7 +68,8 @@ function PoolSection<T>({
 
 /**
  * Fork: Company settings → Claude accounts, for every member. My accounts,
- * the accounts available in this company, and each Claude agent's account.
+ * the accounts available in this company, the company's automatic account
+ * order, and each Claude agent's account.
  */
 export function ClaudeAccounts() {
   const { selectedCompanyId, selectedCompany } = useCompany();
@@ -100,6 +102,13 @@ export function ClaudeAccounts() {
     enabled: Boolean(selectedCompanyId),
     retry: false,
     refetchInterval: REFRESH_MS,
+  });
+  // Changes only when an admin saves it or agents join or leave it, and every pool change refreshes it.
+  const order = useQuery({
+    queryKey: aiAccountPoolKeys.companyOrder(companyId),
+    queryFn: () => aiAccountPoolApi.getCompanyOrder(companyId),
+    enabled: Boolean(selectedCompanyId),
+    retry: false,
   });
   const companyName = selectedCompany?.name ?? "this company";
 
@@ -143,13 +152,38 @@ export function ClaudeAccounts() {
       </PoolSection>
 
       <PoolSection
+        title="Automatic account order"
+        description={AUTO_ORDER_SECTION_TEXT}
+        query={order}
+        // The panel says when the order is empty, and lets a company admin start one.
+        isEmpty={() => false}
+        empty=""
+      >
+        {(data) => (
+          <AutoOrderPanel
+            companyId={companyId}
+            order={data}
+            accounts={available.data?.accounts}
+            accountsError={available.error}
+          />
+        )}
+      </PoolSection>
+
+      <PoolSection
         title="Agent assignments"
         description="The Claude account each Claude agent uses. A change applies from the agent's next run; a run in progress keeps its account."
         query={bindings}
         isEmpty={(data) => data.bindings.length === 0}
         empty="This company has no Claude agents yet."
       >
-        {(data) => <BindingsTable companyId={companyId} bindings={data.bindings} accounts={available.data} />}
+        {(data) => (
+          <BindingsTable
+            companyId={companyId}
+            bindings={data.bindings}
+            accounts={available.data}
+            hasAutoOrder={order.data ? order.data.accountIds.length > 0 : undefined}
+          />
+        )}
       </PoolSection>
 
       <AddPoolAccountDialog open={addOpen} onOpenChange={setAddOpen} />

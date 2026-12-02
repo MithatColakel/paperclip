@@ -1,17 +1,22 @@
 import { useMemo } from "react";
-import type { CompanyAiAccountOption, SetAgentAiAccount } from "@paperclipai/shared";
+import type { AiAccountState, CompanyAiAccountOption, SetAgentAiAccount } from "@paperclipai/shared";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Badge } from "@/components/ui/badge";
 import {
   AI_ACCOUNT_BINDING_STATE_TEXT,
+  AI_CONNECTION_SELECT_VALUE,
+  AUTO_ORDER_SELECT_VALUE,
   DEVICE_LOGIN_SELECT_VALUE,
   POOL_BADGE_TONE_CLASS,
   POOL_CREDENTIAL_TYPE_LABELS,
   accountSelectKey,
   accountSelectSelection,
+  aiAccountStateDisplay,
+  autoOrderBindingLabel,
   buildAccountSelectGroups,
   type AccountSelectOption,
   type AccountSelectValue,
+  type AiAccountLimitDisplayInput,
   type AiAccountStateDisplay,
 } from "@/lib/ai-account-pool";
 import { cn } from "@/lib/utils";
@@ -29,12 +34,19 @@ export function AiAccountStateBadge({ display, className }: { display: AiAccount
   );
 }
 
+/** The `data-account-option` of a choice: the account's id, or what the choice is. */
+const CHOICE_OPTION_IDS: Record<string, string> = {
+  [DEVICE_LOGIN_SELECT_VALUE]: "device-login",
+  [AUTO_ORDER_SELECT_VALUE]: "auto-order",
+  [AI_CONNECTION_SELECT_VALUE]: "ai-connection",
+};
+
 function AccountOptionRow({ option }: { option: AccountSelectOption }) {
   const account = option.account;
   return (
     <span
       className="flex min-w-0 flex-1 flex-col gap-0.5"
-      data-account-option={account?.id ?? (option.value === DEVICE_LOGIN_SELECT_VALUE ? "device-login" : "ai-connection")}
+      data-account-option={account?.id ?? CHOICE_OPTION_IDS[option.value] ?? option.value}
       data-disabled-reason={option.disabledReason ?? undefined}
     >
       <span className="flex min-w-0 items-center gap-2">
@@ -66,6 +78,18 @@ export interface AccountSelectProps {
   value: AccountSelectValue;
   /** Receives the body for `PUT /agents/:id/ai-account`. */
   onChange: (selection: SetAgentAiAccount) => void;
+  /**
+   * Also offer "Automatic (account order)": pass `offersAutoOrder(...)`, true
+   * for a company admin while the company has an automatic order, and for
+   * anyone while the agent follows it. Only a company admin may choose it.
+   */
+  includeAutoOrder?: boolean;
+  /**
+   * The account an agent on the automatic order runs on now (with its limit
+   * and cap, when known): the trigger reads "Automatic · now Team Max", with
+   * the account's state.
+   */
+  autoOrderAccount?: ({ label: string; state: AiAccountState } & AiAccountLimitDisplayInput) | null;
   /** Also offer the device's own login. */
   includeDeviceLogin?: boolean;
   /**
@@ -96,14 +120,17 @@ export interface AccountSelectProps {
  * Fork: picks an agent's Claude account. Accounts already on the agent's
  * device come first (they take no new slot), then the others; each shows its
  * state, and an account or a device login this caller cannot choose stays
- * visible with the reason. Company admins may choose any eligible account;
- * everyone else only their own. The server stays authoritative.
+ * visible with the reason. Company admins may choose any eligible account,
+ * or the company's automatic account order; everyone else only their own.
+ * The server stays authoritative.
  */
 export function AccountSelect({
   options,
   canBindAny,
   value,
   onChange,
+  includeAutoOrder = false,
+  autoOrderAccount = null,
   includeDeviceLogin = false,
   canSetDeviceLogin,
   currentAiConnection = null,
@@ -117,16 +144,27 @@ export function AccountSelect({
   now,
 }: AccountSelectProps) {
   const groups = useMemo(
-    () => buildAccountSelectGroups({ options, canBindAny, includeDeviceLogin, canSetDeviceLogin, currentAiConnection, now }),
-    [canBindAny, canSetDeviceLogin, currentAiConnection, includeDeviceLogin, now, options],
+    () => buildAccountSelectGroups({
+      options,
+      canBindAny,
+      includeAutoOrder,
+      includeDeviceLogin,
+      canSetDeviceLogin,
+      currentAiConnection,
+      now,
+    }),
+    [canBindAny, canSetDeviceLogin, currentAiConnection, includeAutoOrder, includeDeviceLogin, now, options],
   );
+  const autoOrderState = autoOrderAccount ? aiAccountStateDisplay(autoOrderAccount, now) : null;
   const selectedKey = accountSelectKey(value);
   const knownSelection = selectedKey !== "" && groups.some((group) => group.options.some((option) => option.value === selectedKey));
   const fallbackLabel = value?.mode === "pool_account"
     ? value.accountId && !knownSelection
       ? AI_ACCOUNT_BINDING_STATE_TEXT.account_unavailable
       : "No account chosen"
-    : placeholder;
+    : value?.mode === "auto"
+      ? autoOrderBindingLabel(autoOrderAccount)
+      : placeholder;
 
   return (
     <SearchableSelect<string, AccountSelectOption>
@@ -146,18 +184,19 @@ export function AccountSelect({
       triggerAriaLabel={ariaLabel}
       mobileTitle="Claude account"
       disablePortal={disablePortal}
-      renderValue={(option) =>
-        option ? (
-          <span className="inline-flex min-w-0 items-center gap-2">
-            <span className="min-w-0 truncate">{option.label}</span>
-            {option.stateDisplay && (showActiveState || option.stateDisplay.state !== "active") ? (
-              <AiAccountStateBadge display={option.stateDisplay} />
-            ) : null}
+      renderValue={(option) => {
+        if (!option) return fallbackLabel;
+        // An agent on the automatic order: the account it runs on now, with that account's state.
+        const auto = option.value === AUTO_ORDER_SELECT_VALUE;
+        const label = auto ? autoOrderBindingLabel(autoOrderAccount) : option.label;
+        const state = auto ? autoOrderState : option.stateDisplay;
+        return (
+          <span className="inline-flex min-w-0 items-center gap-2" data-account-select-value={auto ? "auto-order" : undefined}>
+            <span className="min-w-0 truncate">{label}</span>
+            {state && (showActiveState || state.state !== "active") ? <AiAccountStateBadge display={state} /> : null}
           </span>
-        ) : (
-          fallbackLabel
-        )
-      }
+        );
+      }}
       renderOption={(option) => <AccountOptionRow option={option} />}
     />
   );

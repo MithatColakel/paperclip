@@ -24,11 +24,13 @@ export interface HeartbeatRunOutputInput {
   secretKeys: Set<string>;
   appendRunEvent: ReturnType<typeof createHeartbeatLifecycle>["appendRunEvent"];
   getCurrentUserRedactionOptions: () => Promise<CurrentUserRedactionOptions>;
+  /** Fork: sees every raw stdout chunk before redaction (the Claude usage tap); must not throw or block. */
+  onStdoutChunk?: (chunk: string) => void;
 }
 
 /** One recorder per execution attempt; the log store itself stays service-scoped. */
 export function createHeartbeatRunOutput(db: Db, input: HeartbeatRunOutputInput) {
-  const { run, runId, issueId, runLogStore, identityRedactor, secretKeys, appendRunEvent, getCurrentUserRedactionOptions } = input;
+  const { run, runId, issueId, runLogStore, identityRedactor, secretKeys, appendRunEvent, getCurrentUserRedactionOptions, onStdoutChunk } = input;
   let handle: RunLogHandle | null = null;
   let stdoutExcerpt = "";
   let stderrExcerpt = "";
@@ -162,8 +164,16 @@ export function createHeartbeatRunOutput(db: Db, input: HeartbeatRunOutputInput)
         },
       });
     };
-    const onLog = (stream: "stdout" | "stderr", chunk: string) =>
-      appendIdentityRedactedLog(stream, identityRedactor.chunk(stream, chunk));
+    const onLog = (stream: "stdout" | "stderr", chunk: string) => {
+      if (stream === "stdout" && onStdoutChunk) {
+        try {
+          onStdoutChunk(chunk);
+        } catch {
+          // The tap is best effort; the log never depends on it.
+        }
+      }
+      return appendIdentityRedactedLog(stream, identityRedactor.chunk(stream, chunk));
+    };
     const onAdapterMeta = async (meta: AdapterInvocationMeta) => {
       meta = identityRedactor.redact(meta);
       if (meta.env && secretKeys.size > 0) {

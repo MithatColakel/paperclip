@@ -42,6 +42,7 @@ import { localEncryptedProvider } from "../secrets/local-encrypted-provider.js";
 import type { StoredSecretVersionMaterial } from "../secrets/types.js";
 import { logActivity } from "./activity-log.js";
 import { credentialRefForAccount } from "./ai-account-credentials.js";
+import { createAiAccountAutoOrder, type AiAccountAutoOrder } from "./ai-account-auto-order.js";
 import { isCreditBalanceFailure } from "./ai-account-hosts.js";
 import { isAiAuthenticationFailure } from "./ai-auth-failure.js";
 import { aiConnectionPoolService } from "./ai-connection-pool.js";
@@ -276,6 +277,8 @@ export interface RunAccountBinding {
   /** The binding row's mode and account; null without a row. */
   mode: AiAccountBindingMode | null;
   accountId: string | null;
+  /** Fork: the agent follows its company's automatic account order (the row still names one account). */
+  autoOrder?: boolean;
   /** A resumed persisted native run's own pool attribution (row 0). */
   persisted: RunPoolAttribution | null;
   /** Read before the binding row (spec 7.3 step 5); merge with the preflight's epochs. */
@@ -300,11 +303,12 @@ export async function readBinding(
   // The lost-wake guard: the binding's epoch is read before the binding row.
   const epochs = await readWakeEpochs(db, { agentId: agent.id });
   const [row] = await db
-    .select({ mode: aiAccountAgentBindings.mode, accountId: aiAccountAgentBindings.accountId })
+    .select({ mode: aiAccountAgentBindings.mode, accountId: aiAccountAgentBindings.accountId, autoOrder: aiAccountAgentBindings.autoOrder })
     .from(aiAccountAgentBindings)
     .where(and(eq(aiAccountAgentBindings.agentId, agent.id), eq(aiAccountAgentBindings.companyId, agent.companyId)));
   const mode = row?.mode ?? null;
   const accountId = row?.accountId ?? null;
+  const autoOrder = row?.autoOrder === true;
   if (agent.adapterType !== POOL_BINDING_ADAPTER_TYPE) return { source: "none", mode, accountId, persisted: null, epochs };
   const persistedRun = run ? isPersistedNativeRun(run) : false;
   if (persistedRun && run) {
@@ -322,7 +326,7 @@ export async function readBinding(
     }
   }
   if (mode === "device_login") return { source: "device_login", mode, accountId, persisted: null, epochs };
-  if (mode === "pool_account" && !persistedRun) return { source: "pool", mode, accountId, persisted: null, epochs };
+  if (mode === "pool_account" && !persistedRun) return { source: "pool", mode, accountId, autoOrder, persisted: null, epochs };
   return { source: "none", mode, accountId, persisted: null, epochs };
 }
 
@@ -333,7 +337,7 @@ export async function readBinding(
 export interface PlanCredentialInput {
   run: Pick<HeartbeatRunRow, "id" | "companyId" | "agentId">;
   agent: Pick<AgentRow, "id" | "companyId" | "name" | "adapterType">;
-  binding: Pick<RunAccountBinding, "source" | "accountId" | "persisted">;
+  binding: Pick<RunAccountBinding, "source" | "accountId" | "persisted" | "autoOrder">;
   /** The resolved run environment; null maps to no device. */
   environment: DeviceEnvironmentRef | null;
   /** `readBinding`'s epochs merged with the preflight's (`mergeWakeEpochs`). */
@@ -1191,6 +1195,8 @@ export interface CreateHeartbeatAiAccountsOptions {
   deviceLogin?: HeartbeatDeviceLogin;
   /** Fork: wakes an agent's limit waits when its runs would use the device's Codex login instead. */
   codexFallback?: Pick<HeartbeatCodexFallback, "wakeIfEligible">;
+  /** Fork: the automatic account order and usage caps; defaults to one on `db`. */
+  autoOrder?: Pick<AiAccountAutoOrder, "applyUsageCap" | "rebalance" | "isAutoOrdered">;
 }
 
 export interface AcquireInput {
@@ -1264,6 +1270,7 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
   const { db, resourceWaits, deps, deviceLogin } = options;
   const clock = options.now ?? (() => new Date());
   const deploymentMode = options.deploymentMode ?? configuredDeploymentMode();
+  const autoOrder = options.autoOrder ?? createAiAccountAutoOrder(db, { now: clock, deploymentMode });
   const decrypt = options.decryptCredential
     ?? ((material: Record<string, unknown>) =>
       localEncryptedProvider.resolveVersion({ material: material as StoredSecretVersionMaterial, externalRef: null }));
@@ -1287,7 +1294,20 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
    * responsible user with the owner, and no row checks who owns the device.
    */
   async function planCredential(input: PlanCredentialInput): Promise<CredentialPlan> {
-    const evaluation = await evaluateCredentialPlan(db, { ...input, now: input.now ?? clock() }, { dryRun: false, deploymentMode });
+    const now = input.now ?? clock();
+    let evaluation = await evaluateCredentialPlan(db, { ...input, now }, { dryRun: false, deploymentMode });
+    // Fork: an agent on the automatic account order moves to the next account that can serve before it waits.
+    if (evaluation.outcome === "wait" && input.binding.autoOrder && !input.binding.persisted) {
+      const moved = (await autoOrder.rebalance({ companyIds: [input.agent.companyId], reason: "run_start" }))
+        .moves.find((move) => move.agentId === input.agent.id);
+      if (moved) {
+        evaluation = await evaluateCredentialPlan(
+          db,
+          { ...input, binding: { ...input.binding, accountId: moved.toAccountId }, epochs: null, now },
+          { dryRun: false, deploymentMode },
+        );
+      }
+    }
     switch (evaluation.outcome) {
       case "none":
         return { kind: "none" };
@@ -1665,6 +1685,13 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
         strikes: updated.limitStrikes,
       },
     });
+    // Fork: automatic agents move to the next account in their order first. The successor below then waits on the
+    // old account only until the wake after it (its hold sees the new binding), and sends no waiting notice.
+    let movedOn = false;
+    if (await autoOrder.isAutoOrdered(agent.id)) {
+      const rebalanced = await autoOrder.rebalance({ accountIds: [updated.id], reason: "limit" });
+      movedOn = rebalanced.moves.some((move) => move.agentId === agent.id);
+    }
     const outcome = await scheduleAccountWait({
       run,
       agent,
@@ -1675,6 +1702,11 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
       environment: input.environment ?? environmentRefOfRun(run),
       now,
     });
+    if (movedOn) {
+      await resourceWaits.wakeResourceWaits({ agentIds: [agent.id] }, { now }).catch((error) => {
+        logger.warn({ err: error, runId: run.id }, "failed to wake an automatic agent's wait after its account moved");
+      });
+    }
     return { ...outcome, until: updated.exhaustedUntil, limitSource: updated.limitSource, strikes: updated.limitStrikes };
   }
 
@@ -1924,6 +1956,8 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
           { now, jitterMs: RESOURCE_WAIT_TIMINGS.limitJitterMaxMs },
         );
         result.woken = woken.runIds.length;
+        // Fork: a served probe frees the account again; automatic agents go back to it when it comes first.
+        await autoOrder.rebalance({ accountIds: [attribution.accountId], reason: "limit_cleared" });
       }
     }
     if (deviceLogin) {
@@ -1940,12 +1974,15 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
   }
 
   /**
-   * Fork: saves the provider's own usage report a finished run saw (Claude
-   * Code's `rate_limit_event`) on the run's pool account, so account pages
-   * can show it. Any outcome counts, a limit too. Only the run's own pool
-   * attribution qualifies; a device login, a company pool or an unbound run
-   * saves nothing. A reading never replaces a newer one. Display only:
-   * selection, waits and limits never read it, so it changes no run.
+   * Fork: saves the provider's own usage report a run saw (Claude Code's
+   * `rate_limit_event`) on the run's pool account: while the run prints it
+   * (the run output's tap) and again when it ends, with any outcome, a limit
+   * too. Only the run's own pool attribution qualifies; a device login, a
+   * company pool or an unbound run saves nothing. A reading never replaces a
+   * newer one. Since 2026-12-02 the reading drives the account's usage cap
+   * (`applyUsageCap`): at or above the cap the account counts as limited
+   * until the window resets, and automatic agents move on. A running run is
+   * never touched.
    */
   async function noteAccountRateLimit(input: {
     run: Pick<HeartbeatRunRow, "id">;
@@ -1969,6 +2006,15 @@ export function createHeartbeatAiAccounts(options: CreateHeartbeatAiAccountsOpti
         sql`(${aiAccounts.providerQuotaObservedAt} is null or ${aiAccounts.providerQuotaObservedAt} <= ${now.toISOString()}::timestamptz)`,
       ))
       .returning({ id: aiAccounts.id });
+    if (saved.length > 0) {
+      // Fork: the account's usage cap follows the reading; automatic agents move off a capped account.
+      try {
+        const cap = await autoOrder.applyUsageCap(attribution.accountId, now);
+        if (cap.changed) await autoOrder.rebalance({ accountIds: [attribution.accountId], reason: "usage_cap" });
+      } catch (error) {
+        logger.warn({ err: error, accountId: attribution.accountId }, "failed to apply an account's usage cap");
+      }
+    }
     return { accountId: attribution.accountId, saved: saved.length > 0 };
   }
 

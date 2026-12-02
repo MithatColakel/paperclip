@@ -227,6 +227,7 @@ export { aiProviderDefaults } from "./ai_provider_defaults.js";
 export { aiConnectionPoolMembers, aiConnectionQuotaStates } from "./ai_connection_pools.js";
 export { aiAccountHosts, aiAccountHostEnvironments, aiAccounts, aiAccountProjects } from "./ai_account_hosts.js";
 export { aiAccountAgentBindings } from "./ai_account_agent_bindings.js";
+export { aiAccountCompanyOrder } from "./ai_account_company_order.js";
 export { aiAccountRunSlots } from "./ai_account_run_slots.js";
 export { environmentAvailability } from "./environment_availability.js";
 export { resourceWaitEpisodes, resourceWaitNotices } from "./resource_wait_episodes.js";

@@ -1,5 +1,5 @@
 import type { AiAccountProviderQuota, AiAccountProviderQuotaWindow } from "@paperclipai/shared";
-import { formatResetTime } from "@/lib/ai-account-pool";
+import { effectiveUsageCap, formatResetTime } from "@/lib/ai-account-pool";
 import { cn } from "@/lib/utils";
 
 const WINDOW_LABELS: Record<string, string> = {
@@ -27,8 +27,8 @@ function orderedWindows(windows: readonly AiAccountProviderQuotaWindow[]): AiAcc
   return [...windows].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
 }
 
-function fillClass(usedPercent: number, rejected: boolean): string {
-  if (rejected || usedPercent >= 90) return "bg-(--status-task-blocked)";
+function fillClass(usedPercent: number, rejected: boolean, cap: number | null): string {
+  if (rejected || usedPercent >= 90 || (cap !== null && usedPercent >= cap)) return "bg-(--status-task-blocked)";
   if (usedPercent >= 70) return "bg-(--status-task-todo)";
   return "bg-primary/70";
 }
@@ -51,8 +51,20 @@ function readingAge(observedAt: string, now: Date): string {
  * Fork: the account's official Claude usage as Claude Code reported it during
  * the latest run on the account. It counts all use of the account, also
  * outside Paperclip, but it is only as fresh as that run. Display only.
+ *
+ * With the owner's usage cap (fork, 2026-12-02; 1–99, none for null or 100),
+ * each bar marks the cap, and a window at or above it says the cap is reached:
+ * the account then counts as limited until that window resets.
  */
-export function ProviderQuotaMeter({ quota, now }: { quota: AiAccountProviderQuota | null; now?: Date }) {
+export function ProviderQuotaMeter({
+  quota,
+  now,
+  usageCapPercent,
+}: {
+  quota: AiAccountProviderQuota | null;
+  now?: Date;
+  usageCapPercent?: number | null;
+}) {
   if (!quota) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="provider-quota">
@@ -62,6 +74,7 @@ export function ProviderQuotaMeter({ quota, now }: { quota: AiAccountProviderQuo
   }
   const current = now ?? new Date();
   const nowMs = current.getTime();
+  const cap = effectiveUsageCap(usageCapPercent);
   return (
     <div className="space-y-2" data-testid="provider-quota">
       {orderedWindows(quota.windows).map((window) => {
@@ -70,24 +83,36 @@ export function ProviderQuotaMeter({ quota, now }: { quota: AiAccountProviderQuo
         const resetPassed = resetAt !== null && resetAt.getTime() <= nowMs;
         const rejected = window.status === "rejected";
         const used = window.usedPercent;
+        const capReached = !resetPassed && !rejected && cap !== null && used !== null && used >= cap;
         const valueText = resetPassed
           ? "Reset"
           : rejected
             ? "Limit reached"
             : used !== null
-              ? `${percentText(used)}% used`
+              ? capReached
+                ? `${percentText(used)}% used · cap ${cap}% reached`
+                : `${percentText(used)}% used`
               : "No reading";
         return (
           <div key={window.id} className="space-y-1" data-testid={`provider-quota-${window.id}`}>
             <div className="flex items-baseline justify-between gap-3 text-xs">
               <span className="font-medium text-foreground">{label}</span>
-              <span className={cn("tabular-nums", rejected && !resetPassed ? "text-destructive" : "text-muted-foreground")}>
+              <span
+                className={cn(
+                  "tabular-nums",
+                  rejected && !resetPassed
+                    ? "text-destructive"
+                    : capReached
+                      ? "text-amber-700 dark:text-amber-300"
+                      : "text-muted-foreground",
+                )}
+              >
                 {valueText}
               </span>
             </div>
             {!resetPassed && used !== null ? (
               <div
-                className="h-2 overflow-hidden bg-muted"
+                className="relative h-2 overflow-hidden bg-muted"
                 role="progressbar"
                 aria-label={`${label} used`}
                 aria-valuemin={0}
@@ -95,9 +120,18 @@ export function ProviderQuotaMeter({ quota, now }: { quota: AiAccountProviderQuo
                 aria-valuenow={Math.min(100, Math.max(0, used))}
               >
                 <div
-                  className={cn("h-full transition-(--tp-width) duration-200", fillClass(used, rejected))}
+                  className={cn("h-full transition-(--tp-width) duration-200", fillClass(used, rejected, cap))}
                   style={{ width: `${Math.min(100, Math.max(0, used))}%` }}
                 />
+                {cap !== null ? (
+                  // The owner's cap on the bar; the value text says when it is reached.
+                  <div
+                    className="absolute inset-y-0 w-px bg-foreground/60"
+                    style={{ left: `${cap}%` }}
+                    aria-hidden="true"
+                    data-usage-cap-marker={cap}
+                  />
+                ) : null}
               </div>
             ) : null}
             {resetAt ? (

@@ -14,7 +14,7 @@ import type {
   InstanceExecutionDeviceSummary,
 } from "@paperclipai/shared";
 import { ApiError } from "@/api/client";
-import { formatResetTime } from "@/lib/ai-account-pool";
+import { POOL_PRODUCT_LINE, formatResetTime } from "@/lib/ai-account-pool";
 import { formatDateTime } from "@/lib/utils";
 import { InstanceAiAccounts } from "./InstanceAiAccounts";
 
@@ -450,7 +450,9 @@ describe("InstanceAiAccounts", () => {
       { label: "Settings", href: "/company/settings" },
       { label: "Devices & Claude accounts" },
     ]);
-    expect(container.textContent).toContain("Paperclip never moves a task to another account.");
+    // Fork (2026-12-02): the product line names fixed accounts and the automatic account order.
+    expect(container.textContent).toContain(POOL_PRODUCT_LINE);
+    expect(container.textContent).toContain("An agent on a fixed account never moves to another account");
     expect(container.textContent).not.toMatch(/\bmacs?\b/i);
   });
 

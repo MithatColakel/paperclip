@@ -5,6 +5,7 @@ import {
   type Db,
   agents,
   aiAccountAgentBindings,
+  aiAccountCompanyOrder,
   aiAccountHosts,
   aiAccountProjects,
   aiAccounts,
@@ -38,6 +39,7 @@ import {
   type AiAccountUsedByCompany,
   type CompanyAiAccountBindingsResponse,
   type CompanyAiAccountOption,
+  type CompanyAiAccountOrderResponse,
   type CompanyAiAccountsResponse,
   type CreateMyAiAccount,
   type DeploymentMode,
@@ -51,6 +53,7 @@ import {
   type ReplaceAiAccountCredential,
   type SetAgentAiAccount,
   type SetAgentAiAccountResponse,
+  type SetCompanyAiAccountOrder,
   type UpdateInstanceAiAccount,
   type UpdateMyAiAccount,
 } from "@paperclipai/shared";
@@ -85,6 +88,7 @@ import {
 import { effectiveAccountOwner, evaluateAccountPlan } from "./resource-waits/account-plan.js";
 import { wakeResourceWaits, type ResourceWaitWakeFilter } from "./resource-waits/wake.js";
 import { noteDeviceOverLimit } from "./attention-resource-waits.js";
+import { applyUsageCap } from "./ai-account-usage-cap.js";
 
 /**
  * Fork: the user-owned Claude account pool (spec 5, 12 and 14).
@@ -101,8 +105,10 @@ import { noteDeviceOverLimit } from "./attention-resource-waits.js";
  * - Instance admins see every account, disable and re-enable them, clear
  *   limits, remove them, and transfer them to another existing user.
  *
- * Paperclip never moves a task to another account: a binding is read at
- * every run start and a change applies from the agent's next run. Waits are
+ * Paperclip never moves a task to another account on its own, except for
+ * agents on the company's automatic account order (fork, 2026-12-02,
+ * ai-account-auto-order.ts): a binding is read at every run start and a
+ * change applies from the agent's next run. Waits are
  * woken after every change. No response, activity entry or log line carries
  * a credential value.
  *
@@ -1072,6 +1078,7 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
         otherCompanies: unique(accountUses.filter((use) => !callerCompanies.has(use.companyId)).map((use) => use.companyId)).length,
         usage: usage.get(row.id) ?? EMPTY_USAGE,
         providerQuota: providerQuotaOf(row),
+        usageCapPercent: row.usageCapPercent ?? null,
         lastUsedAt: iso(row.lastUsedAt),
         createdAt: row.createdAt.toISOString(),
       };
@@ -1132,6 +1139,7 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
         companies: [...companyCounts.values()].sort((a, b) => a.companyName.localeCompare(b.companyName)),
         usage: usage.get(row.id) ?? EMPTY_USAGE,
         providerQuota: providerQuotaOf(row),
+        usageCapPercent: row.usageCapPercent ?? null,
         lastUsedAt: iso(row.lastUsedAt),
         createdAt: row.createdAt.toISOString(),
       };
@@ -1163,6 +1171,9 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
     })), { create: true });
     const owners = await usersById(db, eligible.map((account) => effectiveAccountOwner(account)));
     const seeFullEmail = isInstanceAdminActor(actor);
+    const orderRows = await db.select({ accountId: aiAccountCompanyOrder.accountId, position: aiAccountCompanyOrder.position })
+      .from(aiAccountCompanyOrder).where(eq(aiAccountCompanyOrder.companyId, companyId));
+    const positionOf = new Map(orderRows.map((row) => [row.accountId, row.position]));
 
     let perAgent: {
       supported: boolean;
@@ -1211,7 +1222,10 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
         state: accountStateOf(account, now),
         exhaustedUntil: iso(account.exhaustedUntil),
         limitSource: account.limitSource,
+        limitReason: account.limitReason,
         providerQuota: providerQuotaOf(account),
+        usageCapPercent: account.usageCapPercent ?? null,
+        autoOrderPosition: positionOf.get(account.id) ?? null,
         canBind,
         agents: accountUses.map((use) => ({ agentId: use.agentId, agentName: use.agentName })),
         devices: [...deviceRefs.values()],
@@ -1277,6 +1291,8 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
             ownerName: ownerId ? owners.get(ownerId)?.name ?? null : null,
             exhaustedUntil: iso(account.exhaustedUntil),
             limitSource: account.limitSource,
+            limitReason: account.limitReason,
+            usageCapPercent: account.usageCapPercent ?? null,
           }
         : null;
       const permissionState: BindingPermissionState | null = binding
@@ -1291,6 +1307,7 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
         supported: agent.adapterType === POOL_ACCOUNT_ADAPTER_TYPE,
         state,
         mode: binding?.mode ?? null,
+        autoOrder: binding?.autoOrder === true,
         account: accountRef,
         source: binding?.source ?? null,
         migrationNote: binding?.migrationNote ?? null,
@@ -1388,6 +1405,8 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
     if (input.label !== undefined) patch.label = input.label;
     if (input.emailHint !== undefined) patch.emailHint = input.emailHint;
     if (input.plan !== undefined) patch.plan = input.plan;
+    // Fork (2026-12-02): 100 % is the provider's own limit, so it is stored as no cap.
+    if (input.usageCapPercent !== undefined) patch.usageCapPercent = input.usageCapPercent === null || input.usageCapPercent >= 100 ? null : input.usageCapPercent;
     if (input.status !== undefined && input.status !== account.status) {
       patch.status = input.status;
       patch.statusMessage = null;
@@ -1407,9 +1426,16 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
       throw aiAccountDuplicateError(error);
     }
     if (resumed || restrictionCleared) await wake({ accountIds: [account.id] });
+    // Fork (2026-12-02): a changed cap applies to the stored reading at once (the route then moves automatic agents).
+    if (input.usageCapPercent !== undefined) {
+      await applyUsageCap(db, account.id, now).catch((error) => {
+        logger.warn({ err: error, accountId: account.id }, "failed to apply a changed usage cap");
+      });
+    }
     await auditAccount(ctx, updated, "ai_account.updated", {
       changedKeys: Object.keys(input).sort(),
       status: updated.status,
+      ...(input.usageCapPercent !== undefined ? { usageCapPercent: updated.usageCapPercent ?? null } : {}),
       ...(restrictionCleared ? { projectRestrictionCleared: true } : {}),
     });
     return myAccountView(ctx.actor, account.id);
@@ -1632,10 +1658,17 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
         ? { mode: current.mode, accountId: currentAccount?.id ?? null, accountOwnerId: currentAccount ? effectiveAccountOwner(currentAccount) : null }
         : null;
       let account: AiAccountRow | null = null;
+      // Fork (2026-12-02): `auto` stores a pool_account row with auto_order; the server then keeps it on the first
+      // account in the company's order that can serve (ai-account-auto-order.ts).
+      const auto = input.mode === "auto";
       if (input.mode === "pool_account") {
         account = await accountById(tx, input.accountId);
         const change: BindingChange = { mode: "pool_account", accountOwnerId: account ? effectiveAccountOwner(account) : null };
         if (!mayChangeBinding(actor, agent.companyId, permissionState, change)) throw bindingForbidden();
+      } else if (auto) {
+        if (!isCompanyAdmin(actor, agent.companyId)) {
+          throw bindingForbidden("Only a company admin can put an agent on the automatic account order.");
+        }
       } else if (!mayChangeBinding(actor, agent.companyId, permissionState, { mode: "device_login" })) {
         throw bindingForbidden("Only a company admin, or the owner of the agent's current Claude account, can switch it to the device's own login.");
       }
@@ -1652,11 +1685,44 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
       if (input.mode === "pool_account" && !account) {
         throw await bindingFailureError(tx, { code: "ai_account_not_eligible", reason: "unassigned" }, { companyId: agent.companyId });
       }
+      let checked = false;
+      let autoWarnings: AiAccountSelectionWarning[] = [];
+      if (auto) {
+        const order = await tx.select({ accountId: aiAccountCompanyOrder.accountId }).from(aiAccountCompanyOrder)
+          .where(eq(aiAccountCompanyOrder.companyId, agent.companyId))
+          .orderBy(asc(aiAccountCompanyOrder.position));
+        if (order.length === 0) {
+          throw unprocessable("This company has no automatic account order yet. Set one in Claude accounts first.", { code: "ai_account_auto_order_empty" });
+        }
+        // Start on the agent's current account when the order holds it, else on the first one it can run on;
+        // the automatic order then moves it to the best account that can serve.
+        if (current?.mode === "pool_account" && currentAccount && order.some((entry) => entry.accountId === currentAccount.id)) {
+          account = currentAccount;
+          checked = true;
+        } else {
+          for (const entry of order) {
+            const candidate = await accountById(tx, entry.accountId);
+            if (!candidate) continue;
+            const check = await checkAccountBinding(tx, { agent: poolPlacementOf(agent), account: candidate, newSelection: false, deploymentMode: mode, now });
+            if (check.ok) {
+              account = candidate;
+              autoWarnings = check.warnings;
+              checked = true;
+              break;
+            }
+          }
+          if (!account) {
+            throw unprocessable("No account in the automatic order can run this agent on its device.", { code: "ai_account_auto_order_unplaceable" });
+          }
+        }
+      }
+      const storedMode: AiAccountBindingMode = auto ? "pool_account" : input.mode as AiAccountBindingMode;
       const nextAccountId = account?.id ?? null;
       // Choosing the current manual selection again changes nothing, so nothing is checked or written.
-      const unchanged = current?.mode === input.mode && (current.accountId ?? null) === nextAccountId && current.source === "manual";
-      let warnings: AiAccountSelectionWarning[] = account ? selectionWarnings(account, now) : [];
-      if (account && !unchanged) {
+      const unchanged = current?.mode === storedMode && (current.accountId ?? null) === nextAccountId && current.source === "manual"
+        && current.autoOrder === auto;
+      let warnings: AiAccountSelectionWarning[] = account ? (auto ? autoWarnings : selectionWarnings(account, now)) : [];
+      if (account && !unchanged && !checked) {
         const check = await checkAccountBinding(tx, {
           agent: poolPlacementOf(agent),
           account,
@@ -1671,9 +1737,10 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
         await tx.insert(aiAccountAgentBindings).values({
           agentId: agent.id,
           companyId: agent.companyId,
-          mode: input.mode,
+          mode: storedMode,
           accountId: nextAccountId,
           source: "manual",
+          autoOrder: auto,
           migrationNote: null,
           reviewedAt: null,
           updatedByUserId: actor.userId ?? null,
@@ -1682,9 +1749,10 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
         }).onConflictDoUpdate({
           target: aiAccountAgentBindings.agentId,
           set: {
-            mode: input.mode,
+            mode: storedMode,
             accountId: nextAccountId,
             source: "manual",
+            autoOrder: auto,
             migrationNote: null,
             reviewedAt: null,
             updatedByUserId: actor.userId ?? null,
@@ -1706,6 +1774,7 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
           mode: input.mode,
           accountId: outcome.account?.id ?? null,
           ...(outcome.account ? { accountLabel: outcome.account.label } : {}),
+          ...(input.mode === "auto" || outcome.previous?.autoOrder ? { autoOrder: input.mode === "auto" } : {}),
           previousMode: outcome.previous?.mode ?? null,
           previousAccountId: outcome.previous?.accountId ?? null,
         },
@@ -2072,8 +2141,82 @@ export function aiAccountPoolService(db: Db, options: AiAccountPoolServiceOption
     await removeAccount(ctx, accountId, { release: options.release === true, owner: false });
   }
 
+  // --- Automatic account order (fork, owner decision 2026-12-02) ---------------
+
+  /** The company's automatic order, first account first, and how many agents follow it. */
+  async function getCompanyOrder(ctx: PoolContext, companyId: string): Promise<CompanyAiAccountOrderResponse> {
+    const rows = await db.select().from(aiAccountCompanyOrder)
+      .where(eq(aiAccountCompanyOrder.companyId, companyId))
+      .orderBy(asc(aiAccountCompanyOrder.position));
+    const [count] = await db.select({ n: sql<number>`count(*)::int` }).from(aiAccountAgentBindings)
+      .where(and(eq(aiAccountAgentBindings.companyId, companyId), eq(aiAccountAgentBindings.autoOrder, true)));
+    const latest = rows.reduce<Date | null>((max, row) => (!max || row.updatedAt > max ? row.updatedAt : max), null);
+    return {
+      accountIds: rows.map((row) => row.accountId),
+      autoAgentCount: Number(count?.n ?? 0),
+      canChange: ctx.actor.type === "board" && isCompanyAdmin(ctx.actor, companyId),
+      updatedAt: iso(latest),
+    };
+  }
+
+  /**
+   * Replaces the company's automatic order (company admins). Every account must be eligible in the company. An
+   * empty order is refused while agents follow it. The caller re-checks the automatic agents afterwards.
+   */
+  async function setCompanyOrder(ctx: PoolContext, companyId: string, input: SetCompanyAiAccountOrder): Promise<CompanyAiAccountOrderResponse> {
+    const { actor } = ctx;
+    if (actor.type !== "board" || !isCompanyAdmin(actor, companyId)) {
+      throw forbidden("Only a company admin can change the automatic account order.");
+    }
+    const now = clock();
+    const eligible = await eligibleAccountsForCompany(db, companyId, { deploymentMode: deploymentMode(), now });
+    const eligibleIds = new Set(eligible.map((account) => account.id));
+    const accountIds = input.accountIds.map((id) => id.toLowerCase());
+    for (const accountId of accountIds) {
+      if (!eligibleIds.has(accountId)) {
+        throw unprocessable("This Claude account is not available in this company.", { code: "ai_account_not_eligible", accountId });
+      }
+    }
+    const previous = await db.select({ accountId: aiAccountCompanyOrder.accountId }).from(aiAccountCompanyOrder)
+      .where(eq(aiAccountCompanyOrder.companyId, companyId))
+      .orderBy(asc(aiAccountCompanyOrder.position));
+    await db.transaction(async (tx) => {
+      await acquireBindingsLock(tx);
+      if (accountIds.length === 0) {
+        const [count] = await tx.select({ n: sql<number>`count(*)::int` }).from(aiAccountAgentBindings)
+          .where(and(eq(aiAccountAgentBindings.companyId, companyId), eq(aiAccountAgentBindings.autoOrder, true)));
+        if (Number(count?.n ?? 0) > 0) {
+          throw conflict("Agents still follow the automatic order. Give them a fixed account first.", { code: "ai_account_auto_order_in_use" });
+        }
+      }
+      await tx.delete(aiAccountCompanyOrder).where(eq(aiAccountCompanyOrder.companyId, companyId));
+      if (accountIds.length > 0) {
+        await tx.insert(aiAccountCompanyOrder).values(accountIds.map((accountId, position) => ({
+          companyId,
+          accountId,
+          position,
+          updatedByUserId: actor.userId ?? null,
+          createdAt: now,
+          updatedAt: now,
+        })));
+      }
+    });
+    await audit(ctx, [companyId], {
+      action: "ai_account.auto_order_updated",
+      entityType: "company",
+      entityId: companyId,
+      details: { accountIds, previousAccountIds: previous.map((row) => row.accountId) },
+    });
+    return getCompanyOrder(ctx, companyId);
+  }
+
   return {
     getAgent: (agentId: string) => getAgent(agentId),
+    /** Fork: one agent's binding summary as this caller sees it (after an automatic move). */
+    getBindingSummary: (ctx: PoolContext, agentId: string) => bindingSummary(ctx.actor, agentId),
+    // Automatic order
+    getCompanyOrder,
+    setCompanyOrder,
     // Owner
     listMine,
     create,

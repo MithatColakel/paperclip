@@ -112,10 +112,16 @@ export const aiAccounts = pgTable("ai_accounts", {
   /**
    * Fork: the provider's own last usage report from a run on this account
    * (Claude Code's `rate_limit_event`), and when that run reported it.
-   * Display only; selection and waits never read it.
+   * Since 2026-12-02 it also drives the usage cap (`usage_cap_percent`).
    */
   providerQuota: jsonb("provider_quota").$type<AiAccountProviderQuotaSnapshot>(),
   providerQuotaObservedAt: timestamp("provider_quota_observed_at", { withTimezone: true }),
+  /**
+   * Fork (owner decision 2026-12-02): the owner's usage cap in percent. Once the provider's latest reading puts
+   * any window at or above it, the account counts as limited (`limit_reason` `usage_cap`) until that window
+   * resets. NULL: no cap, the account is used up to the provider's own limit.
+   */
+  usageCapPercent: integer("usage_cap_percent"),
   ownerUserId: text("owner_user_id"),
   origin: text("origin").$type<"pool" | "legacy_host_pool">().notNull().default("pool"),
   /** Instance-admin withdrawal, separate from the owner's `status`. Only admins clear it. */
@@ -135,7 +141,8 @@ export const aiAccounts = pgTable("ai_accounts", {
   check("ai_accounts_provider_check", sql`${t.provider} in ('anthropic')`),
   check("ai_accounts_credential_type_check", sql`${t.credentialType} in ('subscription','api_key')`),
   check("ai_accounts_status_check", sql`${t.status} in ('active','auth_failed','disabled')`),
-  check("ai_accounts_limit_reason_check", sql`${t.limitReason} is null or ${t.limitReason} in ('provider_quota','credit_balance','manual')`),
+  check("ai_accounts_limit_reason_check", sql`${t.limitReason} is null or ${t.limitReason} in ('provider_quota','credit_balance','manual','usage_cap')`),
+  check("ai_accounts_usage_cap_check", sql`${t.usageCapPercent} is null or ${t.usageCapPercent} between 1 and 100`),
   check("ai_accounts_limit_source_check", sql`${t.limitSource} is null or ${t.limitSource} in ('provider','estimated')`),
   check("ai_accounts_origin_check", sql`${t.origin} in ('pool','legacy_host_pool')`),
 ]);

@@ -2,12 +2,13 @@
  * Fork: an agent's Claude account, as the agent's Claude account field, the
  * overview rows, the Claude accounts page's agent assignments and the AI
  * connection field show it, so each names a device or a selection the same
- * way. A Claude agent uses one pool account, or explicitly its device's own
- * login. A change applies from the agent's next run and never touches a
- * running one.
+ * way. A Claude agent uses one pool account, the company's automatic account
+ * order (fork, 2026-12-02), or explicitly its device's own login. A change
+ * applies from the agent's next run and never touches a running one.
  *
- * Product rule: Paperclip never moves a task to another account. When an
- * account hits its limit, its tasks wait for the reset.
+ * Product rule: an agent on a fixed account never moves to another account;
+ * when it hits its limit, its tasks wait for the reset. An agent on the
+ * automatic order moves to the next account in the order, from its next run.
  */
 import type {
   AgentAiAccountBindingSummary,
@@ -36,10 +37,12 @@ import {
   accountSelectValueFromBinding,
   aiAccountPoolErrorMessage,
   aiAccountSelectionWarningText,
+  autoOrderBindingLabel,
   deviceAvailabilityDisplay,
   deviceOwnerText,
   readAiAccountPoolError,
   type AccountSelectValue,
+  type AiAccountLimitDisplayInput,
   type PoolBadgeTone,
 } from "./ai-account-pool";
 
@@ -298,10 +301,11 @@ function savedLoginStatusText(credentials: readonly ClaudeEnvironmentCredential[
  * of the agent's own environment; `savedClaudeLogin` is whether the viewer
  * has saved a Claude login under My secrets (null while unknown). With the
  * device's own login chosen, a credential variable still applies, so the
- * text names the variables to remove.
+ * text names the variables to remove. An agent on the automatic order reads
+ * "Automatic · now Team Max", then the rule it follows.
  */
 export function agentClaudeAccountUsageText(
-  binding: Pick<AgentAiAccountBindingSummary, "state" | "account" | "devices" | "pinned">,
+  binding: Pick<AgentAiAccountBindingSummary, "state" | "account" | "devices" | "pinned" | "autoOrder">,
   context: {
     aiConnection?: Pick<CurrentAiConnectionChoice, "usage"> | null;
     environmentCredentials?: readonly ClaudeEnvironmentCredential[];
@@ -311,6 +315,11 @@ export function agentClaudeAccountUsageText(
   const where = agentDevicePhrase(binding);
   const on = where ? ` ${where}` : "";
   const credentials = context.environmentCredentials ?? [];
+  if (binding.autoOrder === true) {
+    const current = binding.state === "pool_account" ? binding.account : null;
+    return `${autoOrderBindingLabel(current)}. Runs${on} use the first account in the company's automatic order that is `
+      + "not at its limit or usage cap; a run in progress keeps its account.";
+  }
   switch (binding.state) {
     case "pool_account":
       return `Runs use ${binding.account ? poolAccountPhrase(binding.account) : "a Claude account"}${on}.`;
@@ -365,13 +374,24 @@ export const AI_ACCOUNT_BINDING_STATE_SHORT_TEXT: Record<AiAccountBindingState, 
   account_unavailable: "No longer available",
 };
 
-/** Whether a pick is what the agent already has, so picking it again saves nothing. */
+/**
+ * Whether a pick is what the agent already has, so picking it again saves
+ * nothing. The account an agent on the automatic order uses now is no such
+ * pick: choosing it fixes the agent to it and takes it off the order.
+ */
 export function isCurrentSelection(
   selection: SetAgentAiAccount,
-  binding: Pick<AgentAiAccountBindingSummary, "mode" | "account">,
+  binding: Pick<AgentAiAccountBindingSummary, "mode" | "account" | "autoOrder">,
 ): boolean {
-  if (selection.mode === "device_login") return binding.mode === "device_login";
-  return binding.mode === "pool_account" && binding.account?.id === selection.accountId;
+  const auto = binding.autoOrder === true;
+  switch (selection.mode) {
+    case "auto":
+      return auto;
+    case "device_login":
+      return !auto && binding.mode === "device_login";
+    case "pool_account":
+      return !auto && binding.mode === "pool_account" && binding.account?.id === selection.accountId;
+  }
 }
 
 /** Never an account id (those are UUIDs): stands for an account this company can no longer see. */
@@ -379,13 +399,31 @@ const UNAVAILABLE_ACCOUNT_SELECT_ID = "unavailable";
 
 /**
  * The picker value of an agent's binding. A binding to an account that is no
- * longer available in this company names that, rather than "No account chosen".
+ * longer available in this company names that, rather than "No account
+ * chosen"; an agent on the automatic order shows the order whatever its
+ * account.
  */
 export function accountSelectValueForBinding(
-  binding: Pick<AgentAiAccountBindingSummary, "state" | "mode" | "account">,
+  binding: Pick<AgentAiAccountBindingSummary, "state" | "mode" | "account" | "autoOrder">,
 ): AccountSelectValue {
+  if (binding.autoOrder === true) return { mode: "auto" };
   if (binding.state === "account_unavailable") return { mode: "pool_account", accountId: UNAVAILABLE_ACCOUNT_SELECT_ID };
   return accountSelectValueFromBinding(binding);
+}
+
+/**
+ * The binding's account with the limit reason and usage cap its company
+ * option carries (the binding's own account ref has neither), so a state text
+ * can say "Usage cap reached (90%)". Null without an account.
+ */
+export function bindingAccountWithLimit(
+  account: AiAccountBindingAccountRef | null,
+  options: readonly CompanyAiAccountOption[],
+): (AiAccountBindingAccountRef & AiAccountLimitDisplayInput) | null {
+  if (!account) return null;
+  const option = options.find((entry) => entry.id === account.id);
+  if (!option) return account;
+  return { ...account, limitReason: option.limitReason ?? null, usageCapPercent: option.usageCapPercent ?? null };
 }
 
 /** Why the agent's current account cannot be chosen again, by its state. */
@@ -480,9 +518,13 @@ export function currentResourceWaitRun<TRun extends WaitRunLike>(
   return { run: newest, waiting: waiting.length };
 }
 
-/** The toast after a selection is saved: when it applies, plus the warning of a limited account. */
+/**
+ * The toast after a selection is saved: when it applies, plus the warning of
+ * a limited account. An agent put on the automatic order names the account
+ * it starts on.
+ */
 export function bindingSavedToast(
-  response: Pick<SetAgentAiAccountResponse, "runningRunIds" | "warnings" | "account">,
+  response: Pick<SetAgentAiAccountResponse, "runningRunIds" | "warnings" | "account" | "autoOrder">,
   now: Date = new Date(),
 ): { title: string; body: string; tone: "success" | "warn" } {
   const running = response.runningRunIds.length;
@@ -491,10 +533,11 @@ export function bindingSavedToast(
     : running === 1
       ? "Applies from the next run; the current run keeps its account."
       : `Applies from the next run; the ${running} current runs keep their account.`;
+  const auto = response.autoOrder === true ? [`${autoOrderBindingLabel(response.account)}.`] : [];
   const warnings = response.warnings.map((warning) => aiAccountSelectionWarningText(warning, response.account ?? {}, now));
   return {
     title: "Claude account saved",
-    body: [applies, ...warnings].join(" "),
+    body: [...auto, applies, ...warnings].join(" "),
     tone: warnings.length > 0 ? "warn" : "success",
   };
 }

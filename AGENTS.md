@@ -168,6 +168,14 @@ If you change schema/API behavior, update all impacted layers:
   device, or a Codex login other than the device's own, and the device's Codex
   login never leaves the device. See
   [Codex fallback](doc/connections/AI-CONNECTIONS.md#codex-fallback-on-a-device-fork).
+  Second exception (owner decision 2026-12-02, "Hesaplar arası otomatik geçecek
+  bir yapı istiyorum"): a company admin can put an agent on the company's
+  automatic account order. Such an agent runs on the first account in the order
+  that is not at its limit or over its owner's usage cap (for example Server
+  token 100 %, then Salih 90 %, then Kerem 90 %), and moves to the next one from
+  its next run. A running run is never moved, an agent on a fixed account never
+  moves, and with every account full the task waits for the first reset. See
+  [Automatic account order](doc/connections/AI-CONNECTIONS.md#automatic-account-order-and-usage-caps-fork).
 - Fork: marketing budgets (`business_budgets`) never stop agents, runs or ad
   spending; upstream `budget_policies` and its hard stop are unchanged. See
   [Finance](doc/business-finance.md).

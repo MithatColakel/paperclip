@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type {
   AgentAiAccountBindingDetail,
+  AiAccountLimitReason,
   AiAccountLimitSource,
   AiAccountProviderQuota,
   AiAccountState,
@@ -33,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import {
   aiAccountStateDisplay,
   canChooseDeviceLogin,
+  offersAutoOrder,
   type AccountSelectValue,
 } from "@/lib/ai-account-pool";
 import { queryKeys } from "@/lib/queryKeys";
@@ -44,8 +46,10 @@ import { RunResourceWaitBadge } from "./RunResourceWaitBadge";
 
 /**
  * Fork: the /design-guide examples of the Claude account pool and the
- * waiting UI: the Claude account field of an agent's configuration and its
- * left-over notice, the account picker and state badge, a waiting task's
+ * waiting UI: the Claude account field of an agent's configuration (an agent
+ * on the automatic account order included) and its left-over notice, the
+ * account picker (with the automatic order) and state badge (a reached usage
+ * cap included), the provider quota meter with a usage cap, a waiting task's
  * banner, chip, property value and run-ledger entry (with "Check now"), the
  * run badge of a resource wait, and the dialog that links one machine reached
  * two ways. Each reads sample data from its own query cache, which never
@@ -192,8 +196,10 @@ const DEVICE_LOGIN_AGENT = { id: "design-agent-device-login", name: "Designer", 
 const READ_ONLY_AGENT = { id: "design-agent-read-only", name: "Writer", companyId: COMPANY_ID, adapterType: "claude_local" };
 const CONNECTION_AGENT = { id: "design-agent-connection", name: "Planner", companyId: COMPANY_ID, adapterType: "claude_local" };
 const UNSET_AGENT = { id: "design-agent-unset", name: "Tester", companyId: COMPANY_ID, adapterType: "claude_local" };
+/** Fork (2026-12-02): an agent on the company's automatic account order. */
+const AUTO_ORDER_AGENT = { id: "design-agent-auto-order", name: "Builder", companyId: COMPANY_ID, adapterType: "claude_local" };
 const LEFT_OVER_AGENT = { id: "design-agent-left-over", name: "Porter", companyId: COMPANY_ID, adapterType: "codex_local" };
-const FIELD_AGENTS = [LIMITED_AGENT, MIGRATED_AGENT, DEVICE_LOGIN_AGENT, READ_ONLY_AGENT, CONNECTION_AGENT, UNSET_AGENT];
+const FIELD_AGENTS = [LIMITED_AGENT, MIGRATED_AGENT, DEVICE_LOGIN_AGENT, READ_ONLY_AGENT, CONNECTION_AGENT, UNSET_AGENT, AUTO_ORDER_AGENT];
 
 /** The Planner's AI connection: it applies while the agent has no Claude account selection. */
 const RESPONSIBLE_USER_CONNECTION: AiRuntimeConnectionBinding = { provider: "anthropic", method: "subscription", mode: "responsible_user" };
@@ -281,13 +287,20 @@ function pickerOptions(now: Date, canBindAny: boolean): CompanyAiAccountOption[]
   ];
 }
 
-/** Every account state, as `AiAccountStateBadge` shows it. */
-function stateBadgeSamples(now: Date): Array<{ state: AiAccountState; exhaustedUntil?: string; limitSource?: AiAccountLimitSource }> {
+/** Every account state, as `AiAccountStateBadge` shows it, a reached usage cap included. */
+function stateBadgeSamples(now: Date): Array<{
+  state: AiAccountState;
+  exhaustedUntil?: string;
+  limitSource?: AiAccountLimitSource;
+  limitReason?: AiAccountLimitReason;
+  usageCapPercent?: number;
+}> {
   const resetAt = new Date(now.getTime() + 3 * HOUR_MS).toISOString();
   return [
     { state: "active" },
     { state: "limited", exhaustedUntil: resetAt, limitSource: "estimated" },
     { state: "limited", exhaustedUntil: resetAt, limitSource: "provider" },
+    { state: "limited", exhaustedUntil: resetAt, limitSource: "provider", limitReason: "usage_cap", usageCapPercent: 90 },
     { state: "signed_out" },
     { state: "withdrawn" },
     { state: "admin_disabled" },
@@ -538,6 +551,34 @@ function createExampleClient(now: Date): QueryClient {
     agentName: UNSET_AGENT.name,
     options: [{ ...team, onAgentDevice: false }, mine],
   }));
+  // The automatic order puts Team Max first; it is at its owner's 90% cap, so the Builder runs on My Pro, next.
+  const cappedTeam = {
+    ...team,
+    onAgentDevice: false,
+    limitSource: "provider" as const,
+    limitReason: "usage_cap" as const,
+    usageCapPercent: 90,
+    autoOrderPosition: 0,
+  };
+  seed(aiAccountPoolKeys.agent(AUTO_ORDER_AGENT.id), binding({
+    agentId: AUTO_ORDER_AGENT.id,
+    agentName: AUTO_ORDER_AGENT.name,
+    state: "pool_account",
+    mode: "pool_account",
+    autoOrder: true,
+    source: "manual",
+    account: {
+      id: mine.id,
+      label: mine.label,
+      credentialType: "subscription",
+      state: "active",
+      ownedByMe: true,
+      ownerName: ME.name,
+      exhaustedUntil: null,
+      limitSource: null,
+    },
+    options: [cappedTeam, { ...mine, autoOrderPosition: 1 }, full],
+  }));
   // An agent moved to another adapter that still holds its Claude account.
   seed(aiAccountPoolKeys.agent(LEFT_OVER_AGENT.id), binding({
     agentId: LEFT_OVER_AGENT.id,
@@ -578,8 +619,8 @@ function createExampleClient(now: Date): QueryClient {
   return client;
 }
 
-/** Provider quota readings: mid-week, close to the weekly limit, and none yet. */
-function providerQuotaSamples(now: Date): Array<{ key: string; quota: AiAccountProviderQuota | null }> {
+/** Provider quota readings: mid-week, close to the weekly limit, past its owner's 90% usage cap, and none yet. */
+function providerQuotaSamples(now: Date): Array<{ key: string; quota: AiAccountProviderQuota | null; usageCapPercent?: number }> {
   const hours = (count: number) => new Date(now.getTime() + count * 3_600_000).toISOString();
   return [
     {
@@ -603,6 +644,19 @@ function providerQuotaSamples(now: Date): Array<{ key: string; quota: AiAccountP
         windows: [{ id: "seven_day", usedPercent: 92, resetsAt: hours(40), status: "allowed_warning" }],
       },
     },
+    {
+      key: "usage-cap",
+      usageCapPercent: 90,
+      quota: {
+        observedAt: hours(-1),
+        status: "allowed_warning",
+        usingOverage: false,
+        windows: [
+          { id: "seven_day", usedPercent: 64, resetsAt: hours(3 * 24 + 5), status: "allowed" },
+          { id: "five_hour", usedPercent: 93, resetsAt: hours(2), status: "allowed_warning" },
+        ],
+      },
+    },
     { key: "none", quota: null },
   ];
 }
@@ -616,23 +670,30 @@ function Example({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A picker that keeps its choice in place; nothing is saved. */
+/**
+ * A picker that keeps its choice in place; nothing is saved. With
+ * `autoOrderAccount`, the company has an automatic order whose first free
+ * account that is, and a company admin may choose it.
+ */
 function AccountSelectExample({
   options,
   canBindAny,
   initial,
   label,
+  autoOrderAccount = null,
   now,
 }: {
   options: readonly CompanyAiAccountOption[];
   canBindAny: boolean;
   initial: AccountSelectValue;
   label: string;
+  autoOrderAccount?: CompanyAiAccountOption | null;
   now: Date;
 }) {
   const [value, setValue] = useState<AccountSelectValue>(initial);
   const current = value?.mode === "pool_account" ? options.find((entry) => entry.id === value.accountId) ?? null : null;
   const mode = value?.mode === "pool_account" || value?.mode === "device_login" ? value.mode : null;
+  const auto = value?.mode === "auto";
   return (
     <div className="max-w-md">
       <AccountSelect
@@ -640,6 +701,8 @@ function AccountSelectExample({
         canBindAny={canBindAny}
         value={value}
         onChange={setValue}
+        includeAutoOrder={offersAutoOrder({ canBindAny, hasOrder: autoOrderAccount !== null, binding: { autoOrder: auto } })}
+        autoOrderAccount={auto ? autoOrderAccount : null}
         includeDeviceLogin
         canSetDeviceLogin={canChooseDeviceLogin({ canBindAny, binding: { mode, account: current } })}
         aria-label={label}
@@ -665,9 +728,10 @@ export function AccountPoolDesignExamples() {
     <QueryClientProvider client={client}>
       <div className="flex max-w-2xl flex-col gap-5">
         <p className="text-sm text-muted-foreground">
-          Sample data. A Claude agent uses one Claude account, or its device's own login, and Paperclip never moves a
-          task to another account. A task whose device or account is unavailable waits and starts on its own. Saves
-          and checks in these examples stop before they reach the server.
+          Sample data. A Claude agent uses one fixed Claude account, the company's automatic account order, or its
+          device's own login. An agent on a fixed account never moves to another account; one on the automatic order
+          moves to the next account in it. A task whose device or account is unavailable waits and starts on its own.
+          Saves and checks in these examples stop before they reach the server.
         </p>
         <Example title="AgentClaudeAccountField: an account at its usage limit">
           <AgentClaudeAccountField agent={LIMITED_AGENT} id={`${LIMITED_AGENT.id}-field`} now={now} />
@@ -692,15 +756,19 @@ export function AccountPoolDesignExamples() {
         <Example title="AgentClaudeAccountField: no selection, so the device's own login applies">
           <AgentClaudeAccountField agent={UNSET_AGENT} id={`${UNSET_AGENT.id}-field`} now={now} />
         </Example>
+        <Example title="AgentClaudeAccountField: on the automatic account order, past an account at its usage cap">
+          <AgentClaudeAccountField agent={AUTO_ORDER_AGENT} id={`${AUTO_ORDER_AGENT.id}-field`} now={now} />
+        </Example>
         <Example title="AgentClaudeAccountLeftOver: a selection left from when the agent ran Claude">
           <AgentClaudeAccountLeftOver agentId={LEFT_OVER_AGENT.id} />
         </Example>
-        <Example title="AccountSelect: a company admin may choose any eligible account">
+        <Example title="AccountSelect: a company admin may choose any eligible account, or the automatic order">
           <AccountSelectExample
             options={samples.adminOptions}
             canBindAny
             initial={{ mode: "pool_account", accountId: "design-pick-team" }}
             label="Claude account, as a company admin"
+            autoOrderAccount={samples.adminOptions.find((entry) => entry.id === "design-pick-mine") ?? null}
             now={now}
           />
         </Example>
@@ -716,14 +784,17 @@ export function AccountPoolDesignExamples() {
         <Example title="AiAccountStateBadge">
           <div className="flex flex-wrap items-center gap-2">
             {samples.badges.map((account) => (
-              <AiAccountStateBadge key={`${account.state}:${account.limitSource ?? ""}`} display={aiAccountStateDisplay(account, now)} />
+              <AiAccountStateBadge
+                key={`${account.state}:${account.limitSource ?? ""}:${account.limitReason ?? ""}`}
+                display={aiAccountStateDisplay(account, now)}
+              />
             ))}
           </div>
         </Example>
-        <Example title="ProviderQuotaMeter: the account's Claude usage from its latest run">
+        <Example title="ProviderQuotaMeter: the account's Claude usage from its latest run, with its owner's usage cap">
           <div className="max-w-md space-y-4">
             {samples.providerQuotas.map((sample) => (
-              <ProviderQuotaMeter key={sample.key} quota={sample.quota} now={now} />
+              <ProviderQuotaMeter key={sample.key} quota={sample.quota} now={now} usageCapPercent={sample.usageCapPercent} />
             ))}
           </div>
         </Example>

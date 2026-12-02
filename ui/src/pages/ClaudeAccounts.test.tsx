@@ -14,13 +14,20 @@ import type {
   AiAccountProjectSummary,
   AiAccountUsageWindow,
   CompanyAiAccountOption,
+  CompanyAiAccountOrderResponse,
   ExecutionDeviceRef,
   MyAiAccount,
   SetAgentAiAccountResponse,
 } from "@paperclipai/shared";
 import { aiAccountPoolKeys } from "@/api/ai-account-pool";
 import { ApiError } from "@/api/client";
-import { DEVICE_LOGIN_NOT_PERMITTED_TEXT, POOL_PRODUCT_LINE } from "@/lib/ai-account-pool";
+import {
+  AUTO_ORDER_NOT_PERMITTED_TEXT,
+  AUTO_ORDER_OPTION_LABEL,
+  AUTO_ORDER_SECTION_TEXT,
+  DEVICE_LOGIN_NOT_PERMITTED_TEXT,
+  POOL_PRODUCT_LINE,
+} from "@/lib/ai-account-pool";
 import { ClaudeAccounts } from "./ClaudeAccounts";
 
 const mocks = vi.hoisted(() => ({
@@ -33,6 +40,8 @@ const mocks = vi.hoisted(() => ({
     remove: vi.fn(),
     listCompanyAccounts: vi.fn(),
     listBindings: vi.fn(),
+    getCompanyOrder: vi.fn(),
+    setCompanyOrder: vi.fn(),
     setAgentBinding: vi.fn(),
     clearAgentBinding: vi.fn(),
     reviewAgentBinding: vi.fn(),
@@ -95,6 +104,7 @@ function myAccount(overrides: Partial<MyAiAccount>): MyAiAccount {
     limitReason: null,
     limitSource: null,
     providerQuota: null,
+    usageCapPercent: null,
     lastLimitedAt: null,
     reservedProjects: [],
     otherReservedProjects: 0,
@@ -240,8 +250,13 @@ const CODER = binding({
   account: MAX_REF,
 });
 
+function companyOrder(overrides: Partial<CompanyAiAccountOrderResponse> = {}): CompanyAiAccountOrderResponse {
+  return { accountIds: [], autoAgentCount: 0, canChange: false, updatedAt: null, ...overrides };
+}
+
 function setResponses({ admin = false }: { admin?: boolean } = {}) {
   mocks.api.listMine.mockResolvedValue({ accounts: [TEAM_MAX, NIGHT_PRO, OLD_KEY, SPARE] });
+  mocks.api.getCompanyOrder.mockResolvedValue(companyOrder({ canChange: admin }));
   mocks.api.listCompanyAccounts.mockImplementation(async (_companyId: string, options: { agentId?: string | null } = {}) => ({
     canBindAny: admin,
     accounts: options.agentId
@@ -830,6 +845,165 @@ describe("ClaudeAccounts: available accounts and agent assignments", () => {
     expect(coder.textContent).toContain("Team Max");
     await click(buttonIn(coder, "Remove"));
     await eventually(() => expect(mocks.api.clearAgentBinding).toHaveBeenCalledWith("agent-codex"));
+  });
+});
+
+// --- Automatic account order and usage caps (fork, 2026-12-02) -------------------
+
+describe("ClaudeAccounts: automatic account order and usage caps", () => {
+  const ADA_CAPPED = {
+    ...ADA_OPTION,
+    state: "limited" as const,
+    exhaustedUntil: FUTURE,
+    limitSource: "provider" as const,
+    limitReason: "usage_cap" as const,
+    usageCapPercent: 90,
+  };
+
+  /** Ada Max first, then Team Max; `follow` agents follow the order. */
+  function setOrder({ admin, follow = 0 }: { admin: boolean; follow?: number }) {
+    setResponses({ admin });
+    mocks.api.getCompanyOrder.mockResolvedValue(companyOrder({ accountIds: ["acc-ada", "acc-max"], autoAgentCount: follow, canChange: admin }));
+    mocks.api.listCompanyAccounts.mockImplementation(async (_companyId: string, options: { agentId?: string | null } = {}) => {
+      const max = { ...MAX_OPTION, autoOrderPosition: 1 };
+      const ada = { ...ADA_CAPPED, canBind: admin, autoOrderPosition: 0 };
+      return {
+        canBindAny: admin,
+        accounts: options.agentId
+          ? [{ ...max, selectable: true, reason: null }, { ...ada, selectable: admin, reason: admin ? null : "not_permitted" }]
+          : [max, ada],
+      };
+    });
+  }
+
+  async function renderWithOrder() {
+    await renderLoaded();
+    await eventually(() => expect(row(region("Automatic account order"), "Ada Max")).toBeTruthy());
+    return region("Automatic account order");
+  }
+
+  it("explains the order next to the accounts available here, and lists it first choice first", async () => {
+    setOrder({ admin: true, follow: 1 });
+    const section = await renderWithOrder();
+    expect(section.textContent).toContain(AUTO_ORDER_SECTION_TEXT);
+    expect(section.textContent).toContain("1 agent follows this order.");
+    expect([...section.querySelectorAll("ol > li")].map((entry) => entry.getAttribute("aria-label"))).toEqual(["Ada Max", "Team Max"]);
+    expect(row(section, "Ada Max").querySelector("[data-account-state='limited']")?.textContent)
+      .toMatch(/^Usage cap reached \(90%\) · resets .+$/);
+    // Placed right after the accounts available in the company.
+    const sections = [...document.body.querySelectorAll<HTMLElement>('[role="region"]')].map((element) => element.getAttribute("aria-label"));
+    expect(sections.indexOf("Automatic account order")).toBe(sections.indexOf("Available in Acme") + 1);
+    expect(sections.indexOf("Agent assignments")).toBeGreaterThan(sections.indexOf("Automatic account order"));
+  });
+
+  it("lets a company admin reorder and save the order", async () => {
+    setOrder({ admin: true });
+    mocks.api.setCompanyOrder.mockResolvedValue(companyOrder({ accountIds: ["acc-max", "acc-ada"], canChange: true }));
+    const section = await renderWithOrder();
+    expect(buttonIn(section, "Save order")?.disabled).toBe(true);
+    await click(section.querySelector<HTMLButtonElement>("button[aria-label='Move Team Max up']"));
+    await click(buttonIn(section, "Save order"));
+    await eventually(() => expect(mocks.api.setCompanyOrder).toHaveBeenCalledWith("company-a", { accountIds: ["acc-max", "acc-ada"] }));
+    await eventually(() => expect(mocks.api.getCompanyOrder.mock.calls.length).toBeGreaterThanOrEqual(2));
+  });
+
+  it("shows the order read-only to a member", async () => {
+    setOrder({ admin: false });
+    const section = await renderWithOrder();
+    expect(section.textContent).toContain("Only a company admin can change the order.");
+    expect(buttonIn(section, "Save order")).toBeUndefined();
+    expect(section.querySelector("button[aria-label='Move Team Max up']")).toBeNull();
+    // The member owns Team Max, so its cap stays theirs to set; Ada's is read-only.
+    expect(section.querySelector("#auto-order-cap-acc-max")).not.toBeNull();
+    expect(section.querySelector("#auto-order-cap-acc-ada")).toBeNull();
+    expect(row(section, "Ada Max").textContent).toContain("Usage cap: 90%");
+  });
+
+  it("puts an agent on the automatic order from its assignment, as a company admin", async () => {
+    setOrder({ admin: true });
+    mocks.api.setAgentBinding.mockResolvedValue(savedResponse({
+      ...NEWBIE,
+      state: "pool_account",
+      mode: "pool_account",
+      autoOrder: true,
+      account: MAX_REF,
+    }));
+    await renderWithOrder();
+    const newbie = row(region("Agent assignments"), "Newbie");
+    await openPicker(newbie);
+    await eventually(() => expect(mocks.api.listCompanyAccounts).toHaveBeenCalledWith("company-a", { agentId: "agent-new" }));
+    await eventually(() => expect(pickerItem(AUTO_ORDER_OPTION_LABEL)).toBeDefined());
+    expect(pickerItem(AUTO_ORDER_OPTION_LABEL)?.getAttribute("aria-disabled")).not.toBe("true");
+    await choose(AUTO_ORDER_OPTION_LABEL);
+    await eventually(() => expect(mocks.api.setAgentBinding).toHaveBeenCalledWith("agent-new", { mode: "auto" }));
+    await eventually(() => expect(row(region("Agent assignments"), "Newbie").textContent)
+      .toContain("Saved: Automatic · now Team Max. It applies from the agent's next run."));
+  });
+
+  it("shows an agent on the automatic order with the account it uses now", async () => {
+    setOrder({ admin: false, follow: 1 });
+    // The member owns Team Max, which the agent runs on now.
+    mocks.api.listBindings.mockResolvedValue({ bindings: [{ ...DEV, needsReview: false, autoOrder: true }, NEWBIE] });
+    await renderWithOrder();
+    const dev = row(region("Agent assignments"), "Dev");
+    expect(dev.querySelector("button[role='combobox']")?.textContent).toBe("Automatic · now Team Max");
+    // Only a company admin offers the order to another agent; the agent on it shows it, not choosable for a member.
+    await openPicker(dev);
+    await eventually(() => expect(pickerItem(AUTO_ORDER_OPTION_LABEL)).toBeDefined());
+    expect(pickerItem(AUTO_ORDER_OPTION_LABEL)?.getAttribute("aria-disabled")).toBe("true");
+    expect(pickerItem(AUTO_ORDER_OPTION_LABEL)?.textContent).toContain(AUTO_ORDER_NOT_PERMITTED_TEXT);
+    await closePicker(dev);
+    await openPicker(row(region("Agent assignments"), "Newbie"));
+    await eventually(() => expect(pickerItem("Team Max")).toBeDefined());
+    expect(pickerItem(AUTO_ORDER_OPTION_LABEL)).toBeUndefined();
+  });
+
+  it("offers no automatic order while the company has none", async () => {
+    setResponses({ admin: true });
+    await renderLoaded();
+    await eventually(() => expect(region("Automatic account order").textContent).toContain("No account is in the order yet."));
+    await openPicker(row(region("Agent assignments"), "Newbie"));
+    await eventually(() => expect(pickerItem("Team Max")).toBeDefined());
+    expect(pickerItem(AUTO_ORDER_OPTION_LABEL)).toBeUndefined();
+  });
+
+  it("shows a reached usage cap on the accounts available here and on my own account", async () => {
+    setOrder({ admin: false });
+    const capped = myAccount({
+      ...NIGHT_PRO,
+      limitSource: "provider",
+      limitReason: "usage_cap",
+      usageCapPercent: 90,
+    });
+    mocks.api.listMine.mockResolvedValue({ accounts: [TEAM_MAX, capped] });
+    await renderWithOrder();
+    const night = row(region("My Claude accounts"), "Night Pro");
+    expect(night.querySelector("[data-account-state='limited']")?.textContent).toMatch(/^Usage cap reached \(90%\) · resets .+$/);
+    expect(night.textContent).toContain("Usage cap 90%");
+    expect(night.textContent).toContain(
+      "Agents fixed to it wait for the reset; agents on an automatic account order use the next account in it.",
+    );
+    // The owner can still clear the limit.
+    expect(buttonIn(night, "Clear limit")).toBeDefined();
+
+    const ada = row(region("Available in Acme"), "Ada Max");
+    expect(ada.textContent).toContain("Owner Ada · Usage cap 90%");
+    expect(ada.querySelector("[data-account-state='limited']")?.textContent).toMatch(/^Usage cap reached \(90%\) · resets .+$/);
+  });
+
+  it("sets my account's usage cap from its Edit dialog", async () => {
+    mocks.api.update.mockResolvedValue(TEAM_MAX);
+    await renderLoaded();
+    await click(buttonIn(row(region("My Claude accounts"), "Team Max"), "Edit"));
+    await eventually(() => expect(dialog()?.textContent).toContain("Edit Team Max"));
+    const cap = document.body.querySelector<HTMLInputElement>("#pool-account-acc-max-cap")!;
+    expect(cap.value).toBe("");
+    await type(cap, "0");
+    expect(dialog()!.textContent).toContain("Enter a whole number from 1 to 100, or leave it empty for no cap.");
+    expect(buttonIn(dialog()!, "Save changes")?.disabled).toBe(true);
+    await type(cap, "90");
+    await click(buttonIn(dialog()!, "Save changes"));
+    await eventually(() => expect(mocks.api.update).toHaveBeenCalledWith("acc-max", { usageCapPercent: 90 }));
   });
 });
 

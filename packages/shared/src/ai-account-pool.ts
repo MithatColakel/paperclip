@@ -385,8 +385,20 @@ export const updateMyAiAccountSchema = z.object({
   status: z.enum(["active", "disabled"]).optional(),
   /** Remove the project reservation that limits the account to some companies. */
   clearProjectRestriction: z.literal(true).optional(),
+  /** Fork (2026-12-02): the usage cap in percent (1–100); null or 100 removes it. */
+  usageCapPercent: z.number().int().min(1).max(100).nullable().optional(),
 }).strict();
 export type UpdateMyAiAccount = z.infer<typeof updateMyAiAccountSchema>;
+
+/** Fork (2026-12-02): the most accounts one company's automatic order holds. */
+export const AI_ACCOUNT_AUTO_ORDER_MAX_ACCOUNTS = 20;
+
+/** Fork (2026-12-02): `PUT /api/companies/:companyId/ai-account-order`, the whole order, first account first. */
+export const setCompanyAiAccountOrderSchema = z.object({
+  accountIds: z.array(z.string().guid()).max(AI_ACCOUNT_AUTO_ORDER_MAX_ACCOUNTS)
+    .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, { message: "Each account can appear once" }),
+}).strict();
+export type SetCompanyAiAccountOrder = z.infer<typeof setCompanyAiAccountOrderSchema>;
 
 /** Replace the credential; the route also requires the account's own type. */
 export const replaceAiAccountCredentialSchema = z.object({
@@ -402,10 +414,14 @@ export const replaceAiAccountCredentialSchema = z.object({
 });
 export type ReplaceAiAccountCredential = z.infer<typeof replaceAiAccountCredentialSchema>;
 
-/** Bind an agent to a pool account, or explicitly to its device's own login. */
+/**
+ * Bind an agent to a pool account, explicitly to its device's own login, or (fork, 2026-12-02) to the company's
+ * automatic account order (`auto`, company admins only; the company needs an order).
+ */
 export const setAgentAiAccountSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("pool_account"), accountId: z.string().guid() }).strict(),
   z.object({ mode: z.literal("device_login") }).strict(),
+  z.object({ mode: z.literal("auto") }).strict(),
 ]);
 export type SetAgentAiAccount = z.infer<typeof setAgentAiAccountSchema>;
 
@@ -533,6 +549,11 @@ export interface MyAiAccount {
   usage: AiAccountUsage;
   /** The provider's own last usage report, from a run; null until a run printed one. */
   providerQuota: AiAccountProviderQuota | null;
+  /**
+   * Fork (2026-12-02): the owner's usage cap in percent; at or above it (per `providerQuota`) the account counts as
+   * limited (`limitReason` `usage_cap`) until the window resets. Null: used up to the provider's own limit.
+   */
+  usageCapPercent: number | null;
   lastUsedAt: string | null;
   createdAt: string;
 }
@@ -556,8 +577,14 @@ export interface CompanyAiAccountOption {
   state: AiAccountState;
   exhaustedUntil: string | null;
   limitSource: AiAccountLimitSource | null;
+  /** Why `exhaustedUntil` is set (`usage_cap`: the owner's own cap). */
+  limitReason?: AiAccountLimitReason | null;
   /** The provider's own last usage report, from a run; null until a run printed one. */
   providerQuota: AiAccountProviderQuota | null;
+  /** Fork (2026-12-02): the owner's usage cap in percent; null means up to the provider's own limit. */
+  usageCapPercent?: number | null;
+  /** Fork (2026-12-02): the account's place in this company's automatic order (0 first); null when not in it. */
+  autoOrderPosition?: number | null;
   /** Whether this caller may bind the account to an agent of this company. */
   canBind: boolean;
   /** This company's agents bound to the account. */
@@ -578,6 +605,19 @@ export interface CompanyAiAccountsResponse {
   canBindAny: boolean;
 }
 
+/**
+ * Fork (owner decision 2026-12-02): `GET`/`PUT /api/companies/:companyId/ai-account-order`. Agents on the automatic
+ * order run on the first account here that can serve them; `accountIds` is the order, first one first.
+ */
+export interface CompanyAiAccountOrderResponse {
+  accountIds: string[];
+  /** Agents of the company that follow the order. */
+  autoAgentCount: number;
+  /** Whether the caller may change the order (a company admin). */
+  canChange: boolean;
+  updatedAt: string | null;
+}
+
 export interface AiAccountBindingAccountRef {
   id: string;
   label: string;
@@ -587,6 +627,10 @@ export interface AiAccountBindingAccountRef {
   ownerName: string | null;
   exhaustedUntil: string | null;
   limitSource: AiAccountLimitSource | null;
+  /** Fork (2026-12-02): why `exhaustedUntil` is set (`usage_cap`: the owner's own cap). */
+  limitReason?: AiAccountLimitReason | null;
+  /** Fork (2026-12-02): the owner's usage cap in percent; null means up to the provider's own limit. */
+  usageCapPercent?: number | null;
 }
 
 export interface AgentAiAccountBindingSummary {
@@ -599,6 +643,11 @@ export interface AgentAiAccountBindingSummary {
   state: AiAccountBindingState;
   /** Null when the agent has no binding. */
   mode: AiAccountBindingMode | null;
+  /**
+   * Fork (2026-12-02): the agent follows the company's automatic account order; `account` is the one it uses now,
+   * which the server moves to the first account in the order that can serve.
+   */
+  autoOrder?: boolean;
   /** The bound account, when it is available in this company. */
   account: AiAccountBindingAccountRef | null;
   source: AiAccountBindingSource | null;
@@ -869,6 +918,8 @@ export interface InstanceAiAccountSummary {
   usage: AiAccountUsage;
   /** The provider's own last usage report, from a run; null until a run printed one. */
   providerQuota: AiAccountProviderQuota | null;
+  /** Fork (2026-12-02): the owner's usage cap in percent; null means up to the provider's own limit. */
+  usageCapPercent?: number | null;
   lastUsedAt: string | null;
   createdAt: string;
 }

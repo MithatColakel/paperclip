@@ -262,7 +262,7 @@ describe("execution truth projection", () => {
       const account = { kind: "ai_account", scope: "account", environmentId: null, environmentName: null, deviceId: null, deviceName: null, accountId: "account-1", accountLabel: "Max-2" };
       const provider = lane("ai_account_wait", wait({ ...account, reason: "usage_limit", resumeAt: "2026-09-08T18:00:00.000Z", resumeAtSource: "provider" }));
       expect(provider).toMatchObject({ phase: "retry_scheduled", label: "Waiting for usage limit reset", recoveryOwner: null });
-      expect(provider.nextAction).toBe("Claude account Max-2 reached its usage limit. The task resumes automatically when it resets at 2026-09-08 18:00 UTC. Paperclip never moves a task to another account.");
+      expect(provider.nextAction).toBe("Claude account Max-2 reached its usage limit. The task resumes automatically when it resets at 2026-09-08 18:00 UTC. An agent on a fixed account never moves to another account; one on the automatic account order moves to the next account in the order.");
       expect(lane("ai_account_wait", wait({ ...account, reason: "usage_limit", resumeAt: "2026-09-08T18:00:00.000Z", resumeAtSource: "estimated" })).nextAction)
         .toContain("at 2026-09-08 18:00 UTC (estimated)");
       expect(lane("ai_account_wait", wait({ ...account, reason: "credit_balance" })).label).toBe("Waiting for API credit");

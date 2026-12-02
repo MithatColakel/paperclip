@@ -6,6 +6,7 @@ import {
   replaceAiAccountCredentialSchema,
   setAgentAiAccountSchema,
   setAgentCodexFallbackSchema,
+  setCompanyAiAccountOrderSchema,
   updateInstanceAiAccountSchema,
   updateMyAiAccountSchema,
   type DeploymentMode,
@@ -18,6 +19,8 @@ import {
   type PoolContext,
 } from "../services/ai-account-pool.js";
 import { codexFallbackSettingsService } from "../services/codex-fallback-settings.js";
+import { createAiAccountAutoOrder } from "../services/ai-account-auto-order.js";
+import { logger } from "../middleware/logger.js";
 import { assertCompanyAccess, assertInstanceAdmin, getActorInfo, hasCompanyAccess } from "./authz.js";
 
 /**
@@ -31,6 +34,15 @@ export function aiAccountPoolRoutes(db: Db, options: { deploymentMode?: Deployme
   const router = Router();
   const svc = aiAccountPoolService(db, { deploymentMode: options.deploymentMode });
   const codexFallback = codexFallbackSettingsService(db);
+  // Fork (2026-12-02): the automatic account order. A change that can free or take away an account re-checks the
+  // automatic agents at once; the scheduler's periodic check catches the rest.
+  const autoOrder = createAiAccountAutoOrder(db, { deploymentMode: options.deploymentMode });
+
+  function recheckAutoOrder(input: { companyIds?: string[]; accountIds?: string[]; reason: string }): void {
+    void autoOrder.rebalance(input).catch((error: unknown) => {
+      logger.warn({ err: error, reason: input.reason }, "the automatic account order re-check failed");
+    });
+  }
 
   function context(req: Request): PoolContext {
     return { actor: req.actor, audit: getActorInfo(req) };
@@ -100,21 +112,30 @@ export function aiAccountPoolRoutes(db: Db, options: { deploymentMode?: Deployme
     assertBoardUser(req);
     const accountId = accountIdParam(req, res);
     if (!accountId) return;
-    res.json(await svc.update(context(req), accountId, req.body));
+    const view = await svc.update(context(req), accountId, req.body);
+    // Fork: a cap or status change can take an account out of (or back into) the automatic order.
+    if (req.body.usageCapPercent !== undefined || req.body.status !== undefined) {
+      await autoOrder.rebalance({ accountIds: [accountId], reason: req.body.usageCapPercent !== undefined ? "usage_cap" : "account_status" });
+    }
+    res.json(view);
   });
 
   router.put("/me/ai-accounts/:accountId/credential", validate(replaceAiAccountCredentialSchema), async (req, res) => {
     assertBoardUser(req);
     const accountId = accountIdParam(req, res);
     if (!accountId) return;
-    res.json(await svc.replaceCredential(context(req), accountId, req.body));
+    const view = await svc.replaceCredential(context(req), accountId, req.body);
+    recheckAutoOrder({ accountIds: [accountId], reason: "credential_replaced" });
+    res.json(view);
   });
 
   router.post("/me/ai-accounts/:accountId/clear-limit", async (req, res) => {
     assertBoardUser(req);
     const accountId = accountIdParam(req, res);
     if (!accountId) return;
-    res.json(await svc.clearLimit(context(req), accountId));
+    const view = await svc.clearLimit(context(req), accountId);
+    recheckAutoOrder({ accountIds: [accountId], reason: "limit_cleared" });
+    res.json(view);
   });
 
   router.delete("/me/ai-accounts/:accountId", async (req, res) => {
@@ -122,6 +143,7 @@ export function aiAccountPoolRoutes(db: Db, options: { deploymentMode?: Deployme
     const accountId = accountIdParam(req, res);
     if (!accountId) return;
     await svc.remove(context(req), accountId, { release: req.query.release === "true" });
+    recheckAutoOrder({ reason: "account_removed" });
     res.status(204).end();
   });
 
@@ -136,6 +158,21 @@ export function aiAccountPoolRoutes(db: Db, options: { deploymentMode?: Deployme
       return;
     }
     res.json(await svc.listForCompany(context(req), companyId, { agentId }));
+  });
+
+  // Fork (owner decision 2026-12-02): the company's automatic account order. Members read it; company admins set it.
+  router.get("/companies/:companyId/ai-account-order", async (req, res) => {
+    const companyId = companyBoardAccess(req, res);
+    if (!companyId) return;
+    res.json(await svc.getCompanyOrder(context(req), companyId));
+  });
+
+  router.put("/companies/:companyId/ai-account-order", validate(setCompanyAiAccountOrderSchema), async (req, res) => {
+    const companyId = companyBoardAccess(req, res);
+    if (!companyId) return;
+    await svc.setCompanyOrder(context(req), companyId, req.body);
+    await autoOrder.rebalance({ companyIds: [companyId], reason: "order_changed" });
+    res.json(await svc.getCompanyOrder(context(req), companyId));
   });
 
   router.get("/companies/:companyId/ai-account-bindings", async (req, res) => {
@@ -153,7 +190,14 @@ export function aiAccountPoolRoutes(db: Db, options: { deploymentMode?: Deployme
   router.put("/agents/:agentId/ai-account", validate(setAgentAiAccountSchema), async (req, res) => {
     const agent = await accessibleAgent(req, res, true);
     if (!agent) return;
-    res.json(await svc.setBinding(context(req), agent.id, req.body));
+    const result = await svc.setBinding(context(req), agent.id, req.body);
+    if (req.body.mode !== "auto") {
+      res.json(result);
+      return;
+    }
+    // Fork: an agent put on the automatic order moves to the first account that can serve it now.
+    await autoOrder.rebalance({ companyIds: [agent.companyId], reason: "binding_auto" });
+    res.json({ ...result, ...(await svc.getBindingSummary(context(req), agent.id)) });
   });
 
   router.delete("/agents/:agentId/ai-account", async (req, res) => {
@@ -193,14 +237,18 @@ export function aiAccountPoolRoutes(db: Db, options: { deploymentMode?: Deployme
     assertInstanceAdmin(req);
     const accountId = accountIdParam(req, res);
     if (!accountId) return;
-    res.json(await svc.updateInstanceAccount(context(req), accountId, req.body));
+    const view = await svc.updateInstanceAccount(context(req), accountId, req.body);
+    recheckAutoOrder({ accountIds: [accountId], reason: "account_status" });
+    res.json(view);
   });
 
   router.post("/instance/ai-accounts/:accountId/clear-limit", async (req, res) => {
     assertInstanceAdmin(req);
     const accountId = accountIdParam(req, res);
     if (!accountId) return;
-    res.json(await svc.adminClearLimit(context(req), accountId));
+    const view = await svc.adminClearLimit(context(req), accountId);
+    recheckAutoOrder({ accountIds: [accountId], reason: "limit_cleared" });
+    res.json(view);
   });
 
   router.delete("/instance/ai-accounts/:accountId", async (req, res) => {
@@ -208,6 +256,7 @@ export function aiAccountPoolRoutes(db: Db, options: { deploymentMode?: Deployme
     const accountId = accountIdParam(req, res);
     if (!accountId) return;
     await svc.adminDelete(context(req), accountId, { release: req.query.release === "true" });
+    recheckAutoOrder({ reason: "account_removed" });
     res.status(204).end();
   });
 

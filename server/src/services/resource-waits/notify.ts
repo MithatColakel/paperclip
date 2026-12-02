@@ -267,6 +267,8 @@ interface NoticeFacts {
   currentRun: { id: string; status: string; contextSnapshot: Record<string, unknown> | null } | null;
   /** A device-login wait's limit episode start (`device_login_limits`), else null. */
   loginLimitEpisodeStartedAt: Date | null;
+  /** Fork (2026-12-02): the waiting agent follows its company's automatic account order. */
+  autoOrder?: boolean;
 }
 
 function deviceText(facts: NoticeFacts): string {
@@ -309,12 +311,23 @@ function immediateBody(facts: NoticeFacts): { title: string; tone: IssueCommentP
       };
   }
   switch (episode.reason) {
-    case "usage_limit":
+    case "usage_limit": {
+      // Fork (2026-12-02): the owner's own usage cap reads differently from the provider's limit, and an agent on
+      // the automatic account order only waits here when every account in its order is at its limit or cap.
+      const capped = facts.account?.limitReason === "usage_cap";
+      const what = capped
+        ? `it reached the usage cap its owner set (${facts.account?.usageCapPercent ?? 100}%)`
+        : "usage limit reached";
+      const how = facts.autoOrder
+        ? " Every account in this company's automatic account order is at its limit or usage cap; the task starts on the first one that frees up."
+        : " This agent is on a fixed account, so it waits for the reset; agents on the automatic account order move to the next account.";
+      const owner = capped ? " The owner can raise the cap or clear the limit." : " The owner can clear the limit after checking.";
       return {
-        title: "Waiting for a usage limit to reset",
+        title: capped ? "Waiting for a usage cap to reset" : "Waiting for a usage limit to reset",
         tone: "info",
-        body: `Waiting for Claude account ${accountText(facts)}: usage limit reached.${resumes} Paperclip never moves a task to another account. The owner can clear the limit after checking.`,
+        body: `Waiting for Claude account ${accountText(facts)}: ${what}.${resumes}${how}${owner}`,
       };
+    }
     case "credit_balance":
       return {
         title: "Waiting for API credit",
@@ -386,6 +399,10 @@ async function loadFacts(db: Db, episode: ResourceWaitEpisodeRow, deploymentMode
     ? await db.select({ limitEpisodeStartedAt: deviceLoginLimits.limitEpisodeStartedAt }).from(deviceLoginLimits)
       .where(and(eq(deviceLoginLimits.environmentId, episode.environmentId), eq(deviceLoginLimits.companyId, episode.companyId)))
     : [];
+  const [binding] = episode.kind === "ai_account"
+    ? await db.select({ autoOrder: aiAccountAgentBindings.autoOrder }).from(aiAccountAgentBindings)
+      .where(and(eq(aiAccountAgentBindings.agentId, episode.agentId), eq(aiAccountAgentBindings.companyId, episode.companyId)))
+    : [];
   return {
     episode,
     agent: agent ?? null,
@@ -397,6 +414,7 @@ async function loadFacts(db: Db, episode: ResourceWaitEpisodeRow, deploymentMode
     unavailableSince: registry?.state === "unavailable" ? registry.unavailableSince ?? null : null,
     currentRun: currentRun ?? null,
     loginLimitEpisodeStartedAt: loginLimit?.limitEpisodeStartedAt ?? null,
+    autoOrder: binding?.autoOrder === true,
   };
 }
 
@@ -615,6 +633,19 @@ export function createResourceWaitNotifier(options: ResourceWaitNotifierOptions)
   }
 
   /**
+   * Fork (automatic account order, 2026-12-02): an account wait of an agent that follows its company's order and is
+   * already bound to another account needs no notice; its waiting run starts on that account at once.
+   */
+  async function movedOnAutomatically(episode: ResourceWaitEpisodeRow): Promise<boolean> {
+    if (episode.kind !== "ai_account" || !episode.accountId) return false;
+    const [binding] = await db
+      .select({ accountId: aiAccountAgentBindings.accountId, autoOrder: aiAccountAgentBindings.autoOrder })
+      .from(aiAccountAgentBindings)
+      .where(and(eq(aiAccountAgentBindings.agentId, episode.agentId), eq(aiAccountAgentBindings.companyId, episode.companyId)));
+    return binding?.autoOrder === true && binding.accountId !== null && binding.accountId !== episode.accountId;
+  }
+
+  /**
    * The immediate notice of an episode whose reason has one: the issue notice
    * once per episode for a limit and once per reason otherwise, and the PM
    * wake when the company's account-wait setting is on (it also covers
@@ -623,6 +654,7 @@ export function createResourceWaitNotifier(options: ResourceWaitNotifierOptions)
   async function notifyImmediate(episode: ResourceWaitEpisodeRow, now: Date = new Date()): Promise<{ issueNotice: boolean; pmWake: boolean }> {
     const none = { issueNotice: false, pmWake: false };
     if (episode.resolvedAt || RESOURCE_WAIT_NOTICE_POLICY[episode.reason as ResourceWaitReason] !== "immediate") return none;
+    if (await movedOnAutomatically(episode)) return none;
     const facts = await loadFacts(db, episode, deploymentMode);
     if (!isLive(facts)) return none;
     const issueId = episode.issueId;

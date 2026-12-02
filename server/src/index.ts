@@ -122,6 +122,7 @@ import {
   workspaceOperationService,
 } from "./services/index.js";
 import { questionResponseDeliveryService } from "./services/question-response-delivery.js";
+import { createAiAccountAutoOrder } from "./services/ai-account-auto-order.js";
 // Fork: the Claude account binding backfill job (spec 15.3).
 import { runDeferredAiAccountMigration } from "./services/ai-account-pool-migration.js";
 import { deliverNativeQuestionResponse } from "./services/native-runtime/native-question-bridge.js";
@@ -941,6 +942,8 @@ async function startServerWithDatabaseTeardown(
     ? heartbeatService(db as any, { pluginWorkerManager })
     : null;
   const accountingHeartbeat = heartbeat ?? heartbeatService(db as any, { pluginWorkerManager });
+  // Fork: the automatic Claude account order's periodic check (a reset that passed frees an account).
+  const aiAccountAutoOrder = createAiAccountAutoOrder(db as any);
   const decisionServiceOptions = {
     wakeOriginAgent: createDecisionWakeOriginAgent(heartbeat?.wakeup ?? null),
   };
@@ -1929,6 +1932,10 @@ async function startServerWithDatabaseTeardown(
           // probes, ended episodes and notices. Overlapping passes skip (advisory lock).
           trackHeartbeatSchedulerWork(heartbeat.sweepResourceWaits().catch((err) => {
             logger.error({ err }, "resource wait sweep failed");
+          }));
+          // Fork: automatic agents follow their company's account order (at most once a minute).
+          trackHeartbeatSchedulerWork(aiAccountAutoOrder.rebalanceIfDue().then(() => undefined).catch((err) => {
+            logger.error({ err }, "automatic account order check failed");
           }));
           // Periodically reap orphaned runs (5-min staleness threshold) and make sure
           // persisted queued work is still being driven forward.

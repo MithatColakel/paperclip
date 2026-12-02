@@ -280,7 +280,7 @@ describeEmbeddedPostgres("resource wait notices (database)", () => {
     expect(notices).toHaveLength(2);
     expect(notices[0]!.body).toContain("usage limit reached. Resumes automatically at");
     expect(notices[0]!.body).toContain("(provider reset)");
-    expect(notices[0]!.body).toContain("Paperclip never moves a task to another account.");
+    expect(notices[0]!.body).toContain("This agent is on a fixed account, so it waits for the reset");
     expect(wakes).toHaveLength(1);
     expect(wakes[0]!.agentId).toBe(lead.id);
     expect(wakes[0]!.opts.payload).toBeNull();

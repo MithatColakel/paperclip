@@ -36,7 +36,11 @@ export type AiAccountCredentialType = (typeof AI_ACCOUNT_CREDENTIAL_TYPES)[numbe
 export const AI_ACCOUNT_STATUSES = ["active", "auth_failed", "disabled"] as const;
 export type AiAccountStatus = (typeof AI_ACCOUNT_STATUSES)[number];
 
-export const AI_ACCOUNT_LIMIT_REASONS = ["provider_quota", "credit_balance", "manual"] as const;
+/**
+ * Why `exhausted_until` is set. `usage_cap` (fork, owner decision 2026-12-02): the account's own usage cap
+ * (`usage_cap_percent`) was reached according to the provider's latest reading; it lasts until that window resets.
+ */
+export const AI_ACCOUNT_LIMIT_REASONS = ["provider_quota", "credit_balance", "manual", "usage_cap"] as const;
 export type AiAccountLimitReason = (typeof AI_ACCOUNT_LIMIT_REASONS)[number];
 
 /** The env var a credential type is delivered in. */

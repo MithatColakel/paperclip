@@ -98,7 +98,8 @@ function accountWaitProjection(wait: ResourceWaitContext | null) {
   const account = named ?? "The agent's Claude account";
   const resets = utcTime(wait?.resumeAt ?? null);
   const at = resets ? ` at ${resets}${wait?.resumeAtSource === "provider" ? "" : " (estimated)"}` : "";
-  const never = "Paperclip never moves a task to another account.";
+  // Fork (2026-12-02): agents on the automatic account order move on; only fixed bindings wait for the account.
+  const never = "An agent on a fixed account never moves to another account; one on the automatic account order moves to the next account in the order.";
   switch (wait?.reason) {
     case "usage_limit":
       return { label: "Waiting for usage limit reset", nextAction: `${account} reached its usage limit. The task resumes automatically when it resets${at}. ${never}` };

@@ -14,6 +14,7 @@ import { createHeartbeatInstructionCopyRelease, createHeartbeatInstructionWorkin
 import { prepareHeartbeatRuntimeServiceIntents, startHeartbeatRuntimeServices, recordHeartbeatAdapterRuntimeServices } from "./heartbeat/runtime-services.js";
 import { bindHeartbeatRunnerHomeMode, prepareHeartbeatExecutionConfiguration } from "./heartbeat/execution-configuration.js";
 import { createHeartbeatRunOutput } from "./heartbeat/run-output.js";
+import { createClaudeRateLimitTap } from "./heartbeat/rate-limit-tap.js";
 import { prepareHeartbeatSession, resolveHeartbeatAdapterSession } from "./heartbeat/session-preparation.js";
 import { prepareHeartbeatTaskContext } from "./heartbeat/task-context.js";
 import { selectHeartbeatEnvironment } from "./heartbeat/environment-selection.js";
@@ -3173,9 +3174,19 @@ export function heartbeatService(
         evaluateSessionCompaction,
       });
 
+      // Fork: a Claude run's usage report is saved while the run prints it, so the account's usage cap
+      // (and the automatic account order) sees it before the run ends.
+      const rateLimitTap = agent.adapterType === "claude_local"
+        ? createClaudeRateLimitTap({
+          save: async (rateLimit) => {
+            await heartbeatAiAccounts.noteAccountRateLimit({ run: { id: runId }, rateLimit });
+          },
+        })
+        : null;
       const runOutput = createHeartbeatRunOutput(db, {
         run, runId, issueId, runLogStore, identityRedactor, secretKeys,
         appendRunEvent, getCurrentUserRedactionOptions,
+        ...(rateLimitTap ? { onStdoutChunk: rateLimitTap.observe } : {}),
       });
       const goalCheckpointSession: {
         current: {

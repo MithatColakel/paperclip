@@ -171,7 +171,9 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
 
   // Fork: hook H3 (spec 4.1-4.4). A pool_account binding plans the run's
   // Claude account, or makes the run wait for it; there is no host-pool
-  // selection and no automatic choice among accounts (P7). A direct caller
+  // selection (P7). The one automatic choice is the company's automatic
+  // account order (owner decision 2026-12-02): an agent on it that would wait
+  // moves to the next account first (planCredential). A direct caller
   // without the binding and the pool's run path keeps upstream's credentials.
   await heartbeatAiAccounts?.dropStaleAttribution({ run, context, persistedNativeExecutionInput: Boolean(persistedNativeExecutionInput) });
   const poolPlan: CredentialPlan = heartbeatAiAccounts && accountBinding?.source === "pool"

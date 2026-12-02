@@ -4,14 +4,18 @@
  * account field) share these so every surface names a state, a reason and
  * its fix the same way.
  *
- * Product rule: Paperclip never moves a task to another account. When an
- * account hits its limit, its tasks wait for the reset.
+ * Product rule: an agent on a fixed account never moves to another account;
+ * when that account hits its limit (or its owner's usage cap), its tasks wait
+ * for the reset. An agent on the company's automatic account order (fork,
+ * owner decision 2026-12-02) moves to the next account in the order instead,
+ * from its next run.
  */
 import type {
   AiAccountBindingMode,
   AiAccountBindingState,
   AiAccountCredentialType,
   AiAccountIncompatibleReason,
+  AiAccountLimitReason,
   AiAccountLimitSource,
   AiAccountSelectionWarning,
   AiAccountState,
@@ -110,15 +114,84 @@ export interface AiAccountStateDisplay {
   tone: PoolBadgeTone;
 }
 
-/** The state badge of a pool account: `Active`, `Limited until 18:00 (estimated)`, `Signed out`, … */
+// ---------------------------------------------------------------------------
+// Usage caps (fork, owner decision 2026-12-02)
+// ---------------------------------------------------------------------------
+
+/** The cap an owner can set, in percent of the provider's limit; 100 is the provider's own limit, so no cap. */
+export const USAGE_CAP_MIN_PERCENT = 1;
+export const USAGE_CAP_MAX_PERCENT = 100;
+
+/** An account without a usage cap. */
+export const NO_USAGE_CAP_TEXT = "No cap · up to the provider's limit";
+
+/** The cap in force: 1–99, or null for none (null, 100 and up, or not a number). */
+export function effectiveUsageCap(value: number | null | undefined): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  if (value >= USAGE_CAP_MAX_PERCENT || value < USAGE_CAP_MIN_PERCENT) return null;
+  return value;
+}
+
+/** "90%", or "No cap · up to the provider's limit". */
+export function usageCapText(value: number | null | undefined): string {
+  const cap = effectiveUsageCap(value);
+  return cap === null ? NO_USAGE_CAP_TEXT : `${cap}%`;
+}
+
+export const USAGE_CAP_INPUT_ERROR = "Enter a whole number from 1 to 100, or leave it empty for no cap.";
+
+/** What a cap does, under its field. It is the owner's, and applies wherever the account runs. */
+export const USAGE_CAP_FIELD_HINT =
+  "At this share of any Claude limit, the account counts as limited until that limit resets, wherever it runs. Empty or 100: no cap, up to the provider's limit.";
+
+/**
+ * A typed cap as the PATCH takes it: a whole number from 1 to 99, or null for no cap (empty, or 100, which the
+ * server stores as none anyway).
+ */
+export function parseUsageCapInput(text: string): { ok: true; value: number | null } | { ok: false; error: string } {
+  const trimmed = text.trim().replace(/%$/, "").trim();
+  if (trimmed === "") return { ok: true, value: null };
+  if (!/^\d+$/.test(trimmed)) return { ok: false, error: USAGE_CAP_INPUT_ERROR };
+  const value = Number.parseInt(trimmed, 10);
+  if (value < USAGE_CAP_MIN_PERCENT || value > USAGE_CAP_MAX_PERCENT) return { ok: false, error: USAGE_CAP_INPUT_ERROR };
+  return { ok: true, value: value >= USAGE_CAP_MAX_PERCENT ? null : value };
+}
+
+/** An account's limit and cap, as the state texts read them. */
+export interface AiAccountLimitDisplayInput {
+  exhaustedUntil?: string | null;
+  limitSource?: AiAccountLimitSource | null;
+  /** `usage_cap`: the owner's own cap was reached, until the provider's window resets. */
+  limitReason?: AiAccountLimitReason | null;
+  usageCapPercent?: number | null;
+}
+
+/** Whether an account is held back by its owner's usage cap rather than by the provider. */
+export function isUsageCapLimit(account: { limitReason?: AiAccountLimitReason | null }): boolean {
+  return account.limitReason === "usage_cap";
+}
+
+/** "Usage cap reached (90%) · resets 18:00": the owner's own cap, until the provider's window resets. */
+export function usageCapReachedText(account: AiAccountLimitDisplayInput, now: Date = new Date()): string {
+  const cap = effectiveUsageCap(account.usageCapPercent);
+  const head = cap === null ? "Usage cap reached" : `Usage cap reached (${cap}%)`;
+  const until = formatResetTime(account.exhaustedUntil, { now, estimated: isEstimatedSource(account.limitSource) });
+  return until ? `${head} · resets ${until}` : head;
+}
+
+/**
+ * The state badge of a pool account: `Active`, `Limited until 18:00 (estimated)`, `Usage cap reached (90%) ·
+ * resets 18:00`, `Signed out`, …
+ */
 export function aiAccountStateDisplay(
-  account: { state: AiAccountState; exhaustedUntil?: string | null; limitSource?: AiAccountLimitSource | null },
+  account: { state: AiAccountState } & AiAccountLimitDisplayInput,
   now: Date = new Date(),
 ): AiAccountStateDisplay {
   switch (account.state) {
     case "active":
       return { state: "active", label: "Active", tone: "positive" };
     case "limited": {
+      if (isUsageCapLimit(account)) return { state: "limited", label: usageCapReachedText(account, now), tone: "warning" };
       const until = formatResetTime(account.exhaustedUntil, { now, estimated: isEstimatedSource(account.limitSource) });
       return { state: "limited", label: until ? `Limited until ${until}` : "Limited", tone: "warning" };
     }
@@ -165,12 +238,13 @@ const STATE_UNSELECTABLE_TEXT: Partial<Record<AiAccountState, string>> = {
 /** A limited account may still be chosen; its tasks wait for the reset. */
 export function aiAccountSelectionWarningText(
   warning: AiAccountSelectionWarning,
-  account: { exhaustedUntil?: string | null; limitSource?: AiAccountLimitSource | null },
+  account: AiAccountLimitDisplayInput,
   now: Date = new Date(),
 ): string {
   if (warning === "credit_balance") {
     return "Out of API credit. Tasks wait until credit is added and the limit is cleared.";
   }
+  if (isUsageCapLimit(account)) return `${usageCapReachedText(account, now)}. Tasks wait for the reset.`;
   const until = formatResetTime(account.exhaustedUntil, { now, estimated: isEstimatedSource(account.limitSource) });
   return until
     ? `At its usage limit until ${until}. Tasks wait for the reset.`
@@ -241,9 +315,12 @@ export function poolAccountRunBadgeLabel(contextSnapshot: Record<string, unknown
   return name ? `Claude account: ${name}` : "Claude account";
 }
 
-/** The one product line every Claude accounts surface repeats. */
+/**
+ * The one product line every Claude accounts surface repeats. Fork (2026-12-02): it names both kinds of
+ * assignment, a fixed account and the company's automatic account order.
+ */
 export const POOL_PRODUCT_LINE =
-  "Paperclip never moves a task to another account. When an account hits its limit, its tasks wait for the reset.";
+  "An agent on a fixed account never moves to another account: when that account hits its limit, its tasks wait for the reset. An agent on the automatic account order moves to the next account in the order.";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -318,6 +395,13 @@ export function aiAccountPoolErrorMessage(error: unknown): string {
         ? `This account is still assigned to ${plural(total, "agent")}. Remove it and release them; they then wait until another account is chosen.`
         : "This account is still assigned to agents. Remove it and release them.";
     }
+    // Fork (2026-12-02): the automatic account order.
+    case "ai_account_auto_order_in_use":
+      return "Agents still follow the automatic account order. Give them a fixed account before you empty the order.";
+    case "ai_account_auto_order_empty":
+      return "This company has no automatic account order yet. A company admin sets one in Company settings → Claude accounts first.";
+    case "ai_account_auto_order_unplaceable":
+      return "No account in the automatic order can run this agent on its device. Add an account that fits its device to the order, or choose a fixed account.";
     case "ai_account_route_moved":
       return "This page is out of date. Reload to use the Claude accounts page.";
     case "resource_still_unavailable":
@@ -337,16 +421,19 @@ export function aiAccountPoolErrorMessage(error: unknown): string {
 
 /**
  * The picker's value: the device's own login, a pool account, pool mode
- * without an account, the agent's AI connection while it is what the agent
- * uses, or nothing yet.
+ * without an account, the company's automatic account order, the agent's AI
+ * connection while it is what the agent uses, or nothing yet.
  */
 export type AccountSelectValue =
   | { mode: "device_login" }
   | { mode: "pool_account"; accountId: string | null }
+  | { mode: "auto" }
   | { mode: "ai_connection" }
   | null;
 
 export const DEVICE_LOGIN_SELECT_VALUE = "device_login";
+/** Fork (2026-12-02): the company's automatic account order (`{ mode: "auto" }`). */
+export const AUTO_ORDER_SELECT_VALUE = "auto_order";
 /** The agent's current AI connection. It is no PUT body, so picking it saves nothing. */
 export const AI_CONNECTION_SELECT_VALUE = "ai_connection";
 const ACCOUNT_VALUE_PREFIX = "account:";
@@ -354,6 +441,7 @@ const ACCOUNT_VALUE_PREFIX = "account:";
 export function accountSelectKey(value: AccountSelectValue): string {
   if (!value) return "";
   if (value.mode === "device_login") return DEVICE_LOGIN_SELECT_VALUE;
+  if (value.mode === "auto") return AUTO_ORDER_SELECT_VALUE;
   if (value.mode === "ai_connection") return AI_CONNECTION_SELECT_VALUE;
   return value.accountId ? `${ACCOUNT_VALUE_PREFIX}${value.accountId}` : "";
 }
@@ -361,24 +449,68 @@ export function accountSelectKey(value: AccountSelectValue): string {
 /** The PUT body for a picked option. */
 export function accountSelectSelection(key: string): SetAgentAiAccount | null {
   if (key === DEVICE_LOGIN_SELECT_VALUE) return { mode: "device_login" };
+  if (key === AUTO_ORDER_SELECT_VALUE) return { mode: "auto" };
   if (key.startsWith(ACCOUNT_VALUE_PREFIX) && key.length > ACCOUNT_VALUE_PREFIX.length) {
     return { mode: "pool_account", accountId: key.slice(ACCOUNT_VALUE_PREFIX.length) };
   }
   return null;
 }
 
-/** The picker value of an agent's current binding. */
+/** The picker value of an agent's current binding; an agent that follows the automatic order shows that. */
 export function accountSelectValueFromBinding(binding: {
   mode: "pool_account" | "device_login" | null;
   account: { id: string } | null;
+  autoOrder?: boolean;
 }): AccountSelectValue {
+  if (binding.autoOrder === true) return { mode: "auto" };
   if (binding.mode === "device_login") return { mode: "device_login" };
   if (binding.mode === "pool_account") return { mode: "pool_account", accountId: binding.account?.id ?? null };
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// The automatic account order (fork, owner decision 2026-12-02)
+// ---------------------------------------------------------------------------
+
+/** The picker's name for the automatic account order. */
+export const AUTO_ORDER_OPTION_LABEL = "Automatic (account order)";
+
+/** What the automatic account order does, at the top of its section on the Claude accounts page. */
+export const AUTO_ORDER_SECTION_TEXT =
+  "Agents on the automatic order run on the first account here that is not at its limit or usage cap. A running task is never interrupted: the switch happens on the agent's next run. When every account is full, tasks wait for the first reset.";
+
+/** What choosing the automatic order means, under its name in the picker. */
+export const AUTO_ORDER_OPTION_TEXT =
+  "Runs on the first account in the company's automatic order that is not at its limit or usage cap. It switches between runs, never during one.";
+
+/** Why someone who is not a company admin cannot choose the automatic order. */
+export const AUTO_ORDER_NOT_PERMITTED_TEXT = "Only a company admin can put an agent on the automatic account order.";
+
+/** Whether a company's account list says the company has an automatic order: some account has a place in it. */
+export function companyHasAutoOrder(options: readonly Pick<CompanyAiAccountOption, "autoOrderPosition">[]): boolean {
+  return options.some((option) => typeof option.autoOrderPosition === "number");
+}
+
+/**
+ * Whether the picker lists "Automatic (account order)": to a company admin while the company has an automatic
+ * order, and to anyone while the agent follows the order, so the picker shows it as the current choice.
+ */
+export function offersAutoOrder(input: {
+  canBindAny: boolean;
+  hasOrder: boolean;
+  binding?: { autoOrder?: boolean } | null;
+}): boolean {
+  return (input.canBindAny && input.hasOrder) || input.binding?.autoOrder === true;
+}
+
+/** An agent on the automatic order, in a few words: "Automatic · now Team Max", or "Automatic" without an account. */
+export function autoOrderBindingLabel(account: { label: string } | null | undefined): string {
+  const label = account?.label.trim();
+  return label ? `Automatic · now ${label}` : "Automatic";
+}
+
 export interface AccountSelectOption extends SearchableSelectOption<string> {
-  /** Null for the device-login and AI connection choices. */
+  /** Null for the device-login, automatic order and AI connection choices. */
   account: CompanyAiAccountOption | null;
   stateDisplay: AiAccountStateDisplay | null;
   /** "yours", or the owner's name. */
@@ -448,13 +580,20 @@ export function canChooseDeviceLogin(input: {
 
 /**
  * Groups for `AccountSelect`: the agent's current AI connection (when it is
- * what the agent uses), the device's own login (when offered), accounts
- * already on the agent's device (they take no new slot), then the others.
- * Within a group, choosable accounts come first, then by label.
+ * what the agent uses), the company's automatic account order (when
+ * offered), the device's own login (when offered), accounts already on the
+ * agent's device (they take no new slot), then the others. Within a group,
+ * choosable accounts come first, then by label.
  */
 export function buildAccountSelectGroups(input: {
   options: readonly CompanyAiAccountOption[];
   canBindAny: boolean;
+  /**
+   * Also offer "Automatic (account order)" (see `offersAutoOrder`). Only a
+   * company admin (`canBindAny`) may choose it; anyone else sees it disabled,
+   * with the reason.
+   */
+  includeAutoOrder?: boolean;
   includeDeviceLogin?: boolean;
   /**
    * The caller may switch the agent to the device's own login; defaults to
@@ -511,6 +650,26 @@ export function buildAccountSelectGroups(input: {
         disabledReason: null,
         warning: null,
         description: CURRENT_AI_CONNECTION_OPTION_TEXT,
+      }],
+    });
+  }
+  if (input.includeAutoOrder) {
+    const autoOrderReason = input.canBindAny ? null : AUTO_ORDER_NOT_PERMITTED_TEXT;
+    groups.push({
+      id: "auto-order",
+      label: "Automatic",
+      options: [{
+        key: AUTO_ORDER_SELECT_VALUE,
+        value: AUTO_ORDER_SELECT_VALUE,
+        label: AUTO_ORDER_OPTION_LABEL,
+        searchText: "automatic account order auto",
+        disabled: autoOrderReason !== null,
+        account: null,
+        stateDisplay: null,
+        ownerText: null,
+        disabledReason: autoOrderReason,
+        warning: null,
+        description: AUTO_ORDER_OPTION_TEXT,
       }],
     });
   }

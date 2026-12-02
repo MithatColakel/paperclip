@@ -364,6 +364,8 @@ function waitText(group: WaitGroup, input: { now: Date; accountLabel: string | n
   const resumes = first.resumeAt ? ` at ${utcTime(first.resumeAt)} (${first.resumeAtSource === "provider" ? "provider reset" : "estimated"})` : "";
   const driverFix = first.runWaitReason === first.reason && first.runWaitMessage ? first.runWaitMessage : null;
   const never = "Paperclip never moves a task to another account.";
+  // Fork (2026-12-02): a pool account's waits hold agents on a fixed account; agents on the automatic order move on.
+  const poolNever = "An agent on a fixed account never moves to another account; one on the automatic account order moves to the next account in the order.";
   if (first.kind === "device_login") {
     // Fork: the device's own login; nobody clears its limit in Claude accounts.
     return first.reason === "credit_balance"
@@ -374,12 +376,12 @@ function waitText(group: WaitGroup, input: { now: Date; accountLabel: string | n
     case "usage_limit":
       return {
         title: `${account ?? "A Claude account"} reached its usage limit`,
-        whyNow: `${tasksWait(count)} for the limit to reset${resumes}; they resume automatically. ${never} The owner can clear the limit after checking.`,
+        whyNow: `${tasksWait(count)} for the limit to reset${resumes}; they resume automatically. ${poolNever} The owner can clear the limit after checking.`,
       };
     case "credit_balance":
       return {
         title: `${account ?? "A Claude account"} has no API credit left`,
-        whyNow: `${tasksWait(count)} for API credit${resumes}. ${never} Add credit, then the owner can clear the limit.`,
+        whyNow: `${tasksWait(count)} for API credit${resumes}. ${poolNever} Add credit, then the owner can clear the limit.`,
       };
     case "signed_out":
       return { title: `${account ?? "A Claude account"} is signed out`, whyNow: `${tasksWait(count)}. Its owner must replace the token in Claude accounts, or choose another account for ${agent}.` };

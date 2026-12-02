@@ -242,7 +242,11 @@ another device either; the notice tells people how to move the agent
 themselves. One exception, chosen per agent by a company admin: the
 [Codex fallback on a device](#codex-fallback-on-a-device-fork) runs a Claude
 agent on its own device's Codex login until the Claude reset, instead of
-waiting.
+waiting. A second exception (owner decision 2026-12-02), also chosen per agent
+by a company admin: an agent on the company's
+[automatic account order](#automatic-account-order-and-usage-caps-fork) moves
+to the next account in the order when its account is at its limit or over its
+owner's usage cap. An agent on a fixed account keeps the rule above.
 
 Pages:
 
@@ -350,8 +354,16 @@ so Paperclip keeps the latest of those per pool account:
 - **Scope.** The reading counts all use of the account, also outside
   Paperclip, unlike the per-account usage rows (Paperclip's own runs, from cost
   events). It is only as fresh as the last run on the account.
-- **Display only.** Selection, waits, limits and probes never read it, so the
-  product rule holds: no account is picked, skipped or moved because of it.
+- **Usage cap (fork, 2026-12-02).** The reading drives the account's usage cap
+  (see [Automatic account order and usage caps](#automatic-account-order-and-usage-caps-fork)):
+  at or above the cap the account counts as limited until the window resets.
+  Selection, waits and probes still never read the reading directly; they see
+  the cap limit it sets.
+- **While the run prints it (fork, 2026-12-02).** A `claude_local` run's raw
+  stdout passes a tap (`server/src/services/heartbeat/rate-limit-tap.ts`) that
+  reads `rate_limit_event` lines and saves the reading on the run's own pool
+  account while the run goes on (at most every 30 s, only when it changed),
+  besides the save at the run's end.
 - **New token.** Replacing the token clears the reading, because the new token
   may belong to another subscription.
 
@@ -654,6 +666,90 @@ rehearsal already ran them on that copy; then read the migration report. Fixes
 made on a copy do not carry over: make them on the current image before the
 deploy, or right after boot (see the
 [Upgrade Guide](../../releases/fork-claude-account-pool.md#upgrade-guide)).
+
+### Automatic account order and usage caps (fork)
+
+Owner decision 2026-12-02: "Hesaplar arası otomatik geçecek bir yapı istiyorum.
+Kerem ve Salih hesaplarında %90'a kadar kullanım limiti koyalım. Server token da
+sonuna kadar kullanabiliriz. Öncelik Server token, sonra Salih, en son Kerem."
+It is the second exception to the product rule. Code:
+`server/src/services/ai-account-usage-cap.ts` and
+`server/src/services/ai-account-auto-order.ts`.
+
+- **Usage cap.** An account's owner sets a cap in percent
+  (`ai_accounts.usage_cap_percent`, 1–100; empty or 100 means none) under My
+  Claude accounts or in the order list (`PATCH /api/me/ai-accounts/:id
+  {usageCapPercent}`). Once the latest provider reading puts any window at or
+  above the cap, the account counts as limited until that window resets:
+  `exhausted_until` is the latest such reset, `limit_reason` `usage_cap`,
+  `limit_source` `provider`, and no strike is counted. A window without a reset
+  time counts for an hour after the reading, and a `rejected` window counts as
+  full. Every run path treats it like a provider limit. A fixed binding waits
+  for the reset ("Waiting for a usage cap to reset"), and an automatic agent
+  moves on.
+  - **Ending.** It ends when a reading is under the cap again, when the cap is
+    raised or removed, or when the owner uses Clear limit. A cleared cap comes
+    back with the next reading that is still over it.
+  - **Other limits.** A cap limit never shortens a longer limit already in
+    force.
+  - **Audit.** The first cap limit of an episode is logged as
+    `ai_account.usage_cap_reached` (actor `ai-account-auto-order`) in the
+    companies that order or use the account.
+- **The order.** Company settings → Claude accounts → Automatic account order
+  lists accounts eligible in the company, first one first
+  (`ai_account_company_order`, at most 20). Every member reads it (`GET
+  /api/companies/:companyId/ai-account-order`); company admins replace it
+  (`PUT … {accountIds}`). An empty order is refused while agents follow it (409
+  `ai_account_auto_order_in_use`). Audit: `ai_account.auto_order_updated`.
+- **Automatic agents.** A company admin chooses "Automatic (account order)" in
+  the agent's Claude account picker (`PUT /api/agents/:agentId/ai-account
+  {mode: "auto"}`). The route answers 422 `ai_account_auto_order_empty` without
+  an order, and `ai_account_auto_order_unplaceable` when no ordered account fits
+  the agent's device.
+  - **The row.** The binding row stays `pool_account` with `auto_order` true and
+    names the account the agent uses now. So the planner, the waits, the device
+    slots, the probes and a rolled-back image all read one account.
+  - **Turning it off.** Choosing a fixed account or the device login turns it
+    off.
+- **Where an automatic agent runs.** The server keeps each automatic agent bound
+  to the first account in its company's order that can serve it. That account
+  is eligible in the company, is not paused, disabled, signed out or limited, is
+  under its cap, and passes the binding checks above, including the device cap.
+  - **An account that needs its probe.** When an account's estimated or repeated
+    limit has passed, one automatic agent with queued or waiting work moves there
+    to test it. The other agents stay on the next account. Once a run there is
+    served, the limit clears and the rest follow.
+  - **Nothing can serve.** Agents stay where they are and wait. An agent on an
+    account outside the order moves to the order's first account.
+  - **A move.** A move is a binding change. It applies from the agent's next run
+    and wakes the agent's waits. It is logged as `ai_account.binding_updated`
+    with `autoOrder: true` and actor `ai-account-auto-order`. A running run keeps
+    its account.
+- **When it checks.** The server checks again at once in these cases:
+  - a run hits a limit on an account, before its successor is scheduled (the
+    successor is woken right after it and posts no waiting notice);
+  - a reading reaches a cap;
+  - a served run clears a limit;
+  - a run of an automatic agent would wait at its start (the agent moves and the
+    run plans again);
+  - the order changes;
+  - an account's cap changes, its limit is cleared or its token replaced;
+  - an account is paused, resumed, disabled or removed.
+
+  The scheduler also checks every company with automatic agents at most once a
+  minute, which catches resets that have passed.
+- **Notices.** An automatic agent that moved on gets no waiting notice. One that
+  waits because every account in its order is full is told "Every account in
+  this company's automatic account order is at its limit or usage cap; the task
+  starts on the first one that frees up."
+- **Session.** A task whose next run uses another account starts a fresh Claude
+  session with a handoff, as after a manual rebind (see
+  [Pool runs](#pool-runs)).
+- **Not covered.**
+  - Device logins (a Mac's own login) are not part of an order.
+  - The Codex fallback applies to fixed bindings only.
+  - The cap reads the last saved provider reading. Runs that go on at the same
+    time can pass the cap by a few points before the next reading arrives.
 
 ### Pool runs
 

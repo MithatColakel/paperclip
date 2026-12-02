@@ -203,7 +203,8 @@ export function describeResourceWait(
       return {
         ...base,
         title: reset ? `Waiting for Claude account ${account}: the usage limit resets at ${reset}` : `Waiting for Claude account ${account}: usage limit reached`,
-        detail: "Resumes automatically. Paperclip never moves a task to another account; the owner can clear the limit after checking.",
+        // Fork (2026-12-02): agents on the automatic account order move on; only agents on a fixed account wait here.
+        detail: "Resumes automatically. An agent on a fixed account waits for the reset; an agent on the automatic account order moves to the next account. The owner can clear the limit after checking.",
         chip: reset ? `Waiting for limit reset: ${reset}` : "Waiting for limit reset",
         short: "usage limit",
       };

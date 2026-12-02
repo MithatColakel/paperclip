@@ -30,6 +30,7 @@ import {
   agentClaudeAccountUsageText,
   agentDevicePhrase,
   agentDeviceSummary,
+  bindingAccountWithLimit,
   bindingSavedToast,
   bindingWaitReason,
   bindingWaitTone,
@@ -48,8 +49,11 @@ import {
   POOL_PRODUCT_LINE,
   aiAccountPoolErrorMessage,
   aiAccountStateDisplay,
+  autoOrderBindingLabel,
   canChooseDeviceLogin,
+  companyHasAutoOrder,
   deviceAvailabilityDisplay,
+  offersAutoOrder,
   type PoolBadgeTone,
 } from "@/lib/ai-account-pool";
 import { queryKeys } from "@/lib/queryKeys";
@@ -70,7 +74,19 @@ const RECENT_RUNS_LIMIT = 25;
 /** The Claude account field's anchor: the overview's Change link lands on `#claude-account`. */
 export const AGENT_CLAUDE_ACCOUNT_FIELD_ID = "claude-account";
 
-const FIELD_HINT = `Which Claude account this agent's runs use, or the device's own login. ${POOL_PRODUCT_LINE}`;
+const FIELD_HINT = `Which Claude account this agent's runs use: a fixed account, the company's automatic account order, or the device's own login. ${POOL_PRODUCT_LINE}`;
+
+/**
+ * Fork (2026-12-02): an agent on the automatic order waits at a limit only
+ * while no account in the order can serve it, and then not for one account.
+ */
+const AUTO_ORDER_WAIT_TITLE = "Tasks wait: no account in the order is free";
+const AUTO_ORDER_WAIT_TEXT = "They start on the first account in the automatic order that frees up.";
+
+/** Limit waits that an agent on the automatic order leaves for the next account in the order. */
+function isAutoOrderLimitWait(binding: AgentAiAccountBindingSummary, reason: string | null | undefined): boolean {
+  return binding.autoOrder === true && (reason === "usage_limit" || reason === "credit_balance");
+}
 
 /** The field saves on its own; the rest of the form waits for its Save button. */
 const SAVES_AT_ONCE_TEXT = "A change here saves at once, without the Save button, and applies from the agent's next run.";
@@ -273,14 +289,25 @@ function WaitNotice({
     if (copy) {
       const reason = readRunResourceWait(run)?.wait?.reason ?? null;
       const others = current.waiting > 1 ? ` ${current.waiting} of this agent's tasks are waiting.` : "";
+      // An agent on the automatic order is not tied to the account it waits on.
+      const detail = isAutoOrderLimitWait(binding, reason)
+        ? AUTO_ORDER_WAIT_TEXT
+        : reason ? resourceWaitReasonText(reason) : copy.detail;
       return (
         <InlineBanner tone={copy.tone} compact title={copy.title}>
-          {`${reason ? resourceWaitReasonText(reason) : copy.detail}${others}`}
+          {`${detail}${others}`}
         </InlineBanner>
       );
     }
   }
   const reason = bindingWaitReason(binding);
+  if (reason && isAutoOrderLimitWait(binding, reason)) {
+    return (
+      <InlineBanner tone={bindingWaitTone(reason)} compact title={AUTO_ORDER_WAIT_TITLE}>
+        {AUTO_ORDER_WAIT_TEXT}
+      </InlineBanner>
+    );
+  }
   if (reason) {
     return (
       <InlineBanner tone={bindingWaitTone(reason)} compact title={`Tasks wait: ${resourceWaitReasonLabel(reason)}`}>
@@ -288,7 +315,8 @@ function WaitNotice({
       </InlineBanner>
     );
   }
-  if (binding.supported && binding.state === "account_unavailable") {
+  // On the automatic order, the next account in the order takes over without anyone choosing one.
+  if (binding.supported && binding.state === "account_unavailable" && binding.autoOrder !== true) {
     return (
       <InlineBanner tone="warning" compact title="The account is no longer available in this company">
         Its tasks wait until another account is chosen for this agent, or it is switched to the device's own login.
@@ -322,18 +350,21 @@ export interface AgentClaudeAccountFieldProps {
 /**
  * Fork: the Claude account field of a Claude agent's configuration, in the
  * Adapter section in place of the AI connection field. A Claude agent uses
- * one pool account, or explicitly its device's own login; with neither it
- * uses its AI connection, which the field then shows as the current choice,
- * and offers only while it is current, else the Claude credential variables
- * of its own environment, else the device's own login. The text under the
- * picker says which, and the next step where runs cannot work for the
- * viewer. A choice saves at once, apart from the rest of the form, and
- * applies from the agent's next run; a running run keeps its account, and
- * Paperclip never moves a task to another account.
+ * one pool account, the company's automatic account order, or explicitly its
+ * device's own login; with none of them it uses its AI connection, which the
+ * field then shows as the current choice, and offers only while it is
+ * current, else the Claude credential variables of its own environment, else
+ * the device's own login. The text under the picker says which, and the next
+ * step where runs cannot work for the viewer. A choice saves at once, apart
+ * from the rest of the form, and applies from the agent's next run; a running
+ * run keeps its account. An agent on a fixed account never moves to another
+ * account; one on the automatic order moves to the next account in the order.
  *
- * Company admins may choose any eligible account; an account's owner may
- * choose their own, and switch away only from their own (decision D4). The
- * server stays authoritative and its refusals show inline.
+ * Company admins may choose any eligible account, or the automatic order
+ * while the company has one (the binding's options carry each account's
+ * place in it); an account's owner may choose their own, and switch away
+ * only from their own (decision D4). The server stays authoritative and its
+ * refusals show inline.
  */
 export function AgentClaudeAccountField({
   agent,
@@ -357,6 +388,14 @@ export function AgentClaudeAccountField({
   const canBindAny = binding?.canBindAny ?? false;
   const options = useMemo(
     () => (binding ? accountOptionsWithCurrent(binding.options, binding.account) : []),
+    [binding],
+  );
+  // The automatic order: offered while the company has one, and shown while the agent follows it.
+  const includeAutoOrder = binding
+    ? offersAutoOrder({ canBindAny, hasOrder: companyHasAutoOrder(binding.options), binding })
+    : false;
+  const autoOrderAccount = useMemo(
+    () => (binding?.autoOrder ? bindingAccountWithLimit(binding.account, binding.options) : null),
     [binding],
   );
   const availability = useDeviceAvailability(agent.companyId, (binding?.devices.length ?? 0) > 0);
@@ -388,11 +427,12 @@ export function AgentClaudeAccountField({
     mutationFn: (selection: SetAgentAiAccount) => aiAccountPoolApi.setAgentBinding(agent.id, selection),
     onMutate: () => setActionError(null),
     onSuccess: ({ appliesFrom: _appliesFrom, runningRunIds, warnings, ...summary }) => {
-      // Show the saved choice at once; the refresh below brings the options up to date.
+      // Show the saved choice at once; the refresh below brings the options up to date. A choice other than the
+      // automatic order takes the agent off it, also when the response leaves the flag out.
       queryClient.setQueryData<AgentAiAccountBindingDetail>(aiAccountPoolKeys.agent(agent.id), (previous) =>
-        previous ? { ...previous, ...summary } : previous,
+        previous ? { ...previous, ...summary, autoOrder: summary.autoOrder === true } : previous,
       );
-      pushToast(bindingSavedToast({ runningRunIds, warnings, account: summary.account }, now));
+      pushToast(bindingSavedToast({ runningRunIds, warnings, account: summary.account, autoOrder: summary.autoOrder }, now));
       void refresh();
     },
     onError: (error) => setActionError(error),
@@ -431,6 +471,8 @@ export function AgentClaudeAccountField({
               onChange={(selection) => {
                 if (!isCurrentSelection(selection, binding)) save.mutate(selection);
               }}
+              includeAutoOrder={includeAutoOrder}
+              autoOrderAccount={autoOrderAccount}
               includeDeviceLogin
               canSetDeviceLogin={canChooseDeviceLogin({ canBindAny, binding })}
               showActiveState
@@ -576,7 +618,9 @@ export function AgentClaudeAccountOverviewRows({ agent, Row, changeHref, now }: 
       </Row>
     );
   }
-  const account = binding.state === "pool_account" ? binding.account : null;
+  // With its limit reason and cap from the company's options, so a capped account says so.
+  const account = binding.state === "pool_account" ? bindingAccountWithLimit(binding.account, binding.options ?? []) : null;
+  const auto = binding.autoOrder === true;
   return (
     <>
       <Row label="Device">
@@ -587,7 +631,12 @@ export function AgentClaudeAccountOverviewRows({ agent, Row, changeHref, now }: 
       </Row>
       <Row label="Claude account">
         <span className="flex min-w-0 flex-wrap items-center justify-end gap-1">
-          {account ? (
+          {auto ? (
+            <>
+              <span className="max-w-64 truncate text-sm">{autoOrderBindingLabel(account)}</span>
+              {account && account.state !== "active" ? <AiAccountStateBadge display={aiAccountStateDisplay(account, now)} /> : null}
+            </>
+          ) : account ? (
             <>
               <span className="max-w-48 truncate text-sm">{account.label}</span>
               {account.state !== "active" ? <AiAccountStateBadge display={aiAccountStateDisplay(account, now)} /> : null}

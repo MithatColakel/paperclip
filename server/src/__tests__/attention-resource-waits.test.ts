@@ -247,7 +247,7 @@ describeEmbeddedPostgres("resource-wait inbox items", () => {
       subject: { kind: "resource_wait", id: dedupKey, title: "Claude account Max-2 reached its usage limit", status: "usage_limit" },
     });
     expect(item!.whyNow).toContain("2 tasks wait for the limit to reset");
-    expect(item!.whyNow).toContain("never moves a task to another account");
+    expect(item!.whyNow).toContain("An agent on a fixed account never moves to another account");
     expect(item!.subject.metadata).toMatchObject({ waitingCount: 2, issueIds: [first.task.id, second.task.id], accountId: max.id });
 
     // A failed probe re-arms the same limit episode: a new run, more strikes, a later reset.

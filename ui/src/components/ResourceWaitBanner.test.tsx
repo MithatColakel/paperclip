@@ -148,7 +148,7 @@ describe("describeResourceWait", () => {
     );
     expect(today.title).toBe("Waiting for Claude account Team Max: the usage limit resets at 18:00 (estimated)");
     expect(today.chip).toBe("Waiting for limit reset: 18:00 (estimated)");
-    expect(today.detail).toContain("Paperclip never moves a task to another account");
+    expect(today.detail).toContain("An agent on a fixed account waits for the reset");
 
     const tomorrow = new Date(2026, 9, 17, 9, 30);
     const later = describeResourceWait(

@@ -8,6 +8,7 @@ import {
   activityLog,
   agents,
   aiAccountAgentBindings,
+  aiAccountCompanyOrder,
   aiAccountHosts,
   aiAccountProjects,
   aiAccountRunSlots,
@@ -1686,6 +1687,100 @@ describeEmbeddedPostgres("heartbeat AI accounts (database)", () => {
       const outcome = await accounts.handleCompanyPoolLimit({ run: failed, agent: worker, now });
       expect(outcome.until!.getTime()).toBe(now.getTime() + 5 * HOUR);
       expect(calls.scheduled[0]!.delayMs).toBe(5 * HOUR + resourceWaitJitterMs(failed.id));
+    });
+  });
+
+  // Fork (owner decision 2026-12-02): the automatic account order and usage caps on the run path.
+  describe("automatic account order", () => {
+    async function order(companyId: string, accountIds: string[]) {
+      await db.insert(aiAccountCompanyOrder).values(accountIds.map((accountId, position) => ({ companyId, accountId, position })));
+    }
+
+    async function setAuto(worker: AgentRow) {
+      await db.update(aiAccountAgentBindings).set({ autoOrder: true }).where(eq(aiAccountAgentBindings.agentId, worker.id));
+    }
+
+    async function boundAccountOf(worker: AgentRow) {
+      const [row] = await db.select({ accountId: aiAccountAgentBindings.accountId }).from(aiAccountAgentBindings)
+        .where(eq(aiAccountAgentBindings.agentId, worker.id));
+      return row?.accountId ?? null;
+    }
+
+    it("plans an automatic agent on the next account in the order instead of waiting; a fixed agent still waits", async () => {
+      const { accounts } = service();
+      const { companyId, ownerId, pool, worker } = await poolFixture({
+        accountOverrides: { exhaustedUntil: at(new Date(), 5 * HOUR), limitReason: "provider_quota", limitSource: "provider", limitStrikes: 1 },
+      });
+      const next = await account(ownerId);
+      await order(companyId, [pool.id, next.id]);
+      await setAuto(worker);
+      const used = await plan(accounts, { worker, env: localEnvironment }) as CredentialPlanUse;
+      expect(used).toMatchObject({ kind: "use", accountId: next.id });
+      expect(await boundAccountOf(worker)).toBe(next.id);
+
+      const fixed = await agent(companyId, { defaultEnvironmentId: localEnvironment.id });
+      await bind(fixed, pool.id);
+      expect((await expectWait(plan(accounts, { worker: fixed, env: localEnvironment }))).wait.reason).toBe("usage_limit");
+      expect(await boundAccountOf(fixed)).toBe(pool.id);
+    });
+
+    it("limits an account at its usage cap from a run's reading and moves automatic agents on", async () => {
+      const { accounts } = service();
+      const now = new Date();
+      const reset = at(now, 40 * HOUR).toISOString();
+      const { companyId, ownerId, pool, worker } = await poolFixture({ accountOverrides: { usageCapPercent: 90 } });
+      const next = await account(ownerId);
+      await order(companyId, [pool.id, next.id]);
+      await setAuto(worker);
+      const finished = await run(worker, { status: "succeeded" });
+      await db.update(heartbeatRuns).set({ contextSnapshot: { aiConnection: { mode: "pool_account", accountId: pool.id, runId: finished.id } } })
+        .where(eq(heartbeatRuns.id, finished.id));
+
+      const under = { status: "allowed", usingOverage: false, windows: [{ id: "seven_day", usedPercent: 89, resetsAt: reset, status: "allowed" }] };
+      expect(await accounts.noteAccountRateLimit({ run: finished, rateLimit: under, now })).toEqual({ accountId: pool.id, saved: true });
+      expect(await accountRow(pool.id)).toMatchObject({ exhaustedUntil: null, limitReason: null });
+      expect(await boundAccountOf(worker)).toBe(pool.id);
+
+      const over = { ...under, windows: [{ id: "seven_day", usedPercent: 91, resetsAt: reset, status: "allowed_warning" }] };
+      await accounts.noteAccountRateLimit({ run: finished, rateLimit: over, now: at(now, 1000) });
+      const capped = await accountRow(pool.id);
+      expect(capped).toMatchObject({ limitReason: "usage_cap", limitSource: "provider", limitStrikes: 0 });
+      expect(capped.exhaustedUntil?.toISOString()).toBe(reset);
+      expect(await boundAccountOf(worker)).toBe(next.id);
+    });
+
+    it("moves an automatic agent on when its account hits the limit, wakes its successor and posts no waiting notice", async () => {
+      const { accounts, calls } = service();
+      const now = new Date();
+      const { companyId, ownerId, pool, worker } = await poolFixture();
+      const next = await account(ownerId);
+      await order(companyId, [pool.id, next.id]);
+      await setAuto(worker);
+      const [task] = await db.insert(issues).values({ companyId, title: "Task", status: "in_progress", priority: "medium", assigneeAgentId: worker.id }).returning();
+      const failed = await failedPoolRun({
+        worker,
+        poolId: pool.id,
+        issueId: task!.id,
+        resultJson: { errorFamily: "provider_quota", providerQuotaRetryNotBefore: at(now, 3 * HOUR).toISOString() },
+      });
+      await db.update(issues).set({ executionRunId: failed.id }).where(eq(issues.id, task!.id));
+
+      const outcome = await accounts.handleRunLimit({ run: failed, agent: worker, now });
+      expect(outcome).toMatchObject({ handled: true, reason: "usage_limit" });
+      expect(await boundAccountOf(worker)).toBe(next.id);
+      const successor = await runRow(outcome.successorRunId!);
+      expect(successor.status).toBe("scheduled_retry");
+      // Woken at once: it does not wait for the old account's reset.
+      expect(successor.scheduledRetryAt!.getTime()).toBeLessThanOrEqual(Date.now());
+      expect(calls.notices.filter((notice) => notice.issueId === task!.id)).toEqual([]);
+
+      // A fixed agent on a limited account still gets the waiting notice.
+      const { companyId: otherCompany, pool: fixedPool, worker: fixedWorker } = await poolFixture();
+      const [fixedTask] = await db.insert(issues).values({ companyId: otherCompany, title: "Task", status: "in_progress", priority: "medium", assigneeAgentId: fixedWorker.id }).returning();
+      const fixedFailed = await failedPoolRun({ worker: fixedWorker, poolId: fixedPool.id, issueId: fixedTask!.id });
+      await db.update(issues).set({ executionRunId: fixedFailed.id }).where(eq(issues.id, fixedTask!.id));
+      await accounts.handleRunLimit({ run: fixedFailed, agent: fixedWorker, now });
+      expect(calls.notices.filter((notice) => notice.issueId === fixedTask!.id)).toHaveLength(1);
     });
   });
 

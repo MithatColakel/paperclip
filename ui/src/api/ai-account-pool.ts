@@ -5,6 +5,7 @@ import type {
   AgentCodexFallbackView,
   AiAccountMigrationReport,
   CompanyAiAccountBindingsResponse,
+  CompanyAiAccountOrderResponse,
   CompanyAiAccountsResponse,
   CreateMyAiAccount,
   InstanceAiAccountSummary,
@@ -15,6 +16,7 @@ import type {
   SetAgentAiAccount,
   SetAgentAiAccountResponse,
   SetAgentCodexFallback,
+  SetCompanyAiAccountOrder,
   UpdateInstanceAiAccount,
   UpdateMyAiAccount,
 } from "@paperclipai/shared";
@@ -33,6 +35,8 @@ export const aiAccountPoolKeys = {
   companyAccounts: (companyId: string, agentId?: string | null) =>
     ["ai-account-pool", "company", companyId, "accounts", agentId ?? null] as const,
   bindings: (companyId: string) => ["ai-account-pool", "company", companyId, "bindings"] as const,
+  /** Fork (2026-12-02): the company's automatic account order. */
+  companyOrder: (companyId: string) => ["ai-account-pool", "company", companyId, "order"] as const,
   agent: (agentId: string) => ["ai-account-pool", "agent", agentId] as const,
   codexFallback: (agentId: string) => ["ai-account-pool", "agent", agentId, "codex-fallback"] as const,
   instanceAccounts: ["ai-account-pool", "instance", "accounts"] as const,
@@ -58,7 +62,10 @@ export const aiAccountPoolApi = {
   listMine: () => api.get<MyAiAccountsResponse>("/me/ai-accounts"),
   /** A pasted value, the caller's own saved Claude connection, or (instance admins) the server's environment token. */
   create: (input: CreateMyAiAccount) => api.post<MyAiAccount>("/me/ai-accounts", input),
-  /** Label, plan, e-mail hint; `status` withdraws or resumes; `clearProjectRestriction` lifts a reservation. */
+  /**
+   * Label, plan, e-mail hint; `status` withdraws or resumes; `clearProjectRestriction` lifts a reservation;
+   * `usageCapPercent` (1–100, the owner only) sets the usage cap, and null or 100 removes it.
+   */
   update: (accountId: string, input: UpdateMyAiAccount) =>
     api.patch<MyAiAccount>(`/me/ai-accounts/${segment(accountId)}`, input),
   replaceCredential: (accountId: string, input: ReplaceAiAccountCredential) =>
@@ -79,9 +86,21 @@ export const aiAccountPoolApi = {
     ),
   listBindings: (companyId: string) =>
     api.get<CompanyAiAccountBindingsResponse>(`/companies/${segment(companyId)}/ai-account-bindings`),
+  /** Fork (2026-12-02): the company's automatic account order, first account first, and how many agents follow it. */
+  getCompanyOrder: (companyId: string) =>
+    api.get<CompanyAiAccountOrderResponse>(`/companies/${segment(companyId)}/ai-account-order`),
+  /**
+   * Company admins replace the whole order (at most `AI_ACCOUNT_AUTO_ORDER_MAX_ACCOUNTS`, each eligible here).
+   * 409 `ai_account_auto_order_in_use` for an empty order while agents follow it.
+   */
+  setCompanyOrder: (companyId: string, input: SetCompanyAiAccountOrder) =>
+    api.put<CompanyAiAccountOrderResponse>(`/companies/${segment(companyId)}/ai-account-order`, input),
   getAgentBinding: (agentId: string) =>
     api.get<AgentAiAccountBindingDetail>(`/agents/${segment(agentId)}/ai-account`),
-  /** Applies from the agent's next run; a running run keeps its account. */
+  /**
+   * Applies from the agent's next run; a running run keeps its account. `{ mode: "auto" }` (company admins) puts
+   * the agent on the company's automatic account order; a fixed account or the device's own login takes it off.
+   */
   setAgentBinding: (agentId: string, input: SetAgentAiAccount) =>
     api.put<SetAgentAiAccountResponse>(`/agents/${segment(agentId)}/ai-account`, input),
   /** Back to the agent's AI connection or the device's own login. */
