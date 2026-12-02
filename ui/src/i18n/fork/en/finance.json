@@ -384,6 +384,7 @@
         "checkStoppedApple": "Fix the user's access in Apple Ads, then Check again; sending starts again once the check passes.",
         "checkStopped": "Fix the user's access at the provider, then Check again; sending starts again once the check passes."
       },
+      "archiveNote": "The source leaves the list; its past records stay.",
       "actions": {
         "openKey": "Open connection",
         "openDevice": "Open setup",
@@ -393,6 +394,10 @@
         "resend": "Re-pull from a day",
         "disconnect": "Disconnect",
         "disconnecting": "Disconnecting…",
+        "archive": "Remove source",
+        "archiving": "Removing…",
+        "archiveConfirm": "Yes, remove",
+        "archiveCancel": "Cancel",
         "income": "Enter income",
         "expense": "Enter a cost"
       },

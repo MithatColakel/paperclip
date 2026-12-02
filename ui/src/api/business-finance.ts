@@ -162,6 +162,12 @@ export const businessFinanceApi = {
   disconnect: (companyId: string, sourceId: string, body: BusinessSourceDisconnectBody = {}) =>
     api.post<BusinessSourceView>(`${sourcePath(companyId, sourceId)}/disconnect`, body),
   /**
+   * Fork (owner 2026-12-03) "Kaynağı kaldır" (`POST /sources/:id/archive`, 204): a source that takes no data leaves
+   * Kaynaklar; its rows stay. 409 `source_already_connected` while it is connected, `source_wrong_mode` for manual ones.
+   */
+  archive: (companyId: string, sourceId: string) =>
+    api.post<void>(`${sourcePath(companyId, sourceId)}/archive`, {}),
+  /**
    * "Şu günden yeniden çek" (`POST /sources/:id/resend { from }`): a server pull reads again from that day up to
    * yesterday; a device source gets it back as `resumeFromDay` on its next send.
    */

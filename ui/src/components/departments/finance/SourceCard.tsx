@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -110,6 +110,9 @@ export function SourceCard({
   recheckError = null,
   resetup = null,
   digitalocean = null,
+  onArchive = null,
+  archiving = false,
+  archiveError = null,
 }: {
   source: BusinessSourceView;
   month: BusinessMonth;
@@ -140,7 +143,12 @@ export function SourceCard({
    * company's `servers:` keys) and, for owners, where its projects and invoice are changed.
    */
   digitalocean?: { options: readonly ReplacedKeyOption[]; edit: { companyId: string } | null } | null;
+  /** Fork (owner 2026-12-03) "Kaynağı kaldır" after an inline confirmation; null hides it (not an owner, or it takes data). */
+  onArchive?: (() => void) | null;
+  archiving?: boolean;
+  archiveError?: unknown;
 }) {
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const { t } = useForkTranslation();
   const fmt = useFinanceFormat();
   const ctx: SourceTextContext = { t, fmt, timeZone, disconnected };
@@ -316,8 +324,20 @@ export function SourceCard({
 
       {recheckError ? <ErrorNote>{recheckError}</ErrorNote> : null}
       {disconnectError ? <ErrorNote>{financeErrorText(disconnectError, t)}</ErrorNote> : null}
+      {archiveError ? <ErrorNote>{financeErrorText(archiveError, t)}</ErrorNote> : null}
+      {onArchive && confirmArchive ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-finance-archive-confirm="">
+          <span className="text-muted-foreground">{t("finance.card.archiveNote")}</span>
+          <Button type="button" size="sm" variant="destructive" disabled={archiving} onClick={onArchive}>
+            {archiving ? t("finance.card.actions.archiving") : t("finance.card.actions.archiveConfirm")}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" disabled={archiving} onClick={() => setConfirmArchive(false)}>
+            {t("finance.card.actions.archiveCancel")}
+          </Button>
+        </div>
+      ) : null}
 
-      {flow || canDisconnect || manualEntryPath || onResend || onRecheck ? (
+      {flow || canDisconnect || manualEntryPath || onResend || onRecheck || onArchive ? (
         <div className="mt-auto flex flex-wrap items-center gap-2">
           {flow ? (
             <Button asChild size="sm" variant={notConnected ? "default" : "outline"}>
@@ -355,6 +375,11 @@ export function SourceCard({
               onClick={onDisconnect}
             >
               {disconnecting ? t("finance.card.actions.disconnecting") : t("finance.card.actions.disconnect")}
+            </Button>
+          ) : null}
+          {onArchive && !confirmArchive ? (
+            <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={() => setConfirmArchive(true)}>
+              {t("finance.card.actions.archive")}
             </Button>
           ) : null}
         </div>

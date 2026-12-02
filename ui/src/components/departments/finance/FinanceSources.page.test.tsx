@@ -35,6 +35,7 @@ const financeApi = vi.hoisted(() => ({
   resend: vi.fn(),
   sourceSetup: vi.fn(),
   recheck: vi.fn(),
+  archive: vi.fn(),
 }));
 const projectsApi = vi.hoisted(() => ({ list: vi.fn() }));
 const openNewIssue = vi.hoisted(() => vi.fn());
@@ -229,6 +230,7 @@ describe("Finans › Kaynaklar", () => {
     financeApi.resend.mockReset();
     financeApi.sourceSetup.mockReset();
     financeApi.recheck.mockReset();
+    financeApi.archive.mockReset();
     projectsApi.list.mockReset().mockResolvedValue([
       { id: "project-a", name: "Örnek uygulama A", archivedAt: null },
       { id: "project-b", name: "Örnek uygulama B", archivedAt: null },
@@ -382,6 +384,28 @@ describe("Finans › Kaynaklar", () => {
     expect(card("adapty-a")?.textContent).toContain("Anahtarı sağlayıcıda iptal etmek senin işindir.");
     expect(card("adapty-a")?.textContent).not.toContain("Geri al");
     expect(linkIn(card("adapty-a"), "Bağla")).toBeDefined();
+  });
+
+  it("removes a source that takes no data after an inline confirmation; connected and manual ones offer no removal", async () => {
+    financeApi.archive.mockImplementation(async (_companyId: string, sourceId: string) => {
+      sources = sources.filter((source) => source.id !== sourceId);
+      return undefined;
+    });
+    await renderPage();
+    await waitFor(() => expect(card("adapty-c")).not.toBeNull());
+    // Connected and manual cards have no "Kaynağı kaldır".
+    expect(buttonIn(card("adapty-a"), "Kaynağı kaldır")).toBeUndefined();
+    expect(buttonIn(card("manual-income"), "Kaynağı kaldır")).toBeUndefined();
+    await act(async () => {
+      buttonIn(card("adapty-c"), "Kaynağı kaldır")!.click();
+    });
+    expect(card("adapty-c")?.textContent).toContain("Kaynak listeden kalkar; geçmiş kayıtları silinmez.");
+    expect(financeApi.archive).not.toHaveBeenCalled();
+    await act(async () => {
+      buttonIn(card("adapty-c"), "Evet, kaldır")!.click();
+    });
+    await waitFor(() => expect(financeApi.archive).toHaveBeenCalledWith("company-1", "adapty-c"));
+    await waitFor(() => expect(card("adapty-c")).toBeNull());
   });
 
   it("warns ahead of a key's expiry and about a different day boundary", async () => {

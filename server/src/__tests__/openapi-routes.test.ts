@@ -1077,7 +1077,18 @@ describe("openapi routes", () => {
     const bind = spec.paths["/api/agents/{agentId}/ai-account"].put;
     expect(codesOf(bind.responses["403"])).toEqual(["ai_account_binding_forbidden"]);
     expect(codesOf(bind.responses["409"])).toEqual(["device_account_limit"]);
-    expect(codesOf(bind.responses["422"])).toEqual(["ai_account_not_eligible", "ai_account_incompatible"]);
+    expect(codesOf(bind.responses["422"])).toEqual([
+      "ai_account_not_eligible",
+      "ai_account_incompatible",
+      "ai_account_auto_order_empty",
+      "ai_account_auto_order_unplaceable",
+    ]);
+    // Fork (2026-12-02): the company's automatic account order.
+    const orderPath = spec.paths["/api/companies/{companyId}/ai-account-order"];
+    expect(orderPath.get.responses["200"]).toBeDefined();
+    expect(orderPath.put.requestBody.content["application/json"].schema.properties).toMatchObject({ accountIds: { type: "array" } });
+    expect(codesOf(orderPath.put.responses["409"])).toEqual(["ai_account_auto_order_in_use"]);
+    expect(codesOf(orderPath.put.responses["422"])).toEqual(["ai_account_not_eligible"]);
     expect(bind.responses["409"].content["application/json"].schema.properties.details.properties).toMatchObject({
       limit: { type: "integer" },
       accounts: { type: "array" },

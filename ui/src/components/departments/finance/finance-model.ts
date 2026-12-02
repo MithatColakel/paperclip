@@ -281,6 +281,15 @@ export function sourceCanDisconnect(source: Pick<BusinessSourceView, "mode" | "d
 }
 
 /**
+ * Fork (owner 2026-12-03) "Kaynağı kaldır": a connection source that takes no data (not connected, or a device source
+ * whose setup is still running) can leave Kaynaklar; its rows stay. The server re-checks it (409 otherwise).
+ */
+export function sourceCanArchive(source: Pick<BusinessSourceView, "mode" | "displayStatus">): boolean {
+  if (!sourceNeedsConnection(source)) return false;
+  return source.displayStatus === "not_connected" || (source.mode === "device_push" && source.displayStatus === "setting_up");
+}
+
+/**
  * The hours of the "Gecikme uyarısı" rule (§7.2). Each connection source has its own `lateAfterHours`: one value when
  * they agree (the default 36 h while there is no connection source), else the smallest and the largest.
  */

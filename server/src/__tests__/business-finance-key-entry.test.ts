@@ -872,6 +872,40 @@ describeEmbeddedPostgres("finance key entry routes (routes + postgres)", () => {
       expect((await post(device.id, "disconnect", { reason: "other" })).status).toBe(400);
     });
 
+    it("archive removes a source that takes no data, revokes its pending keys and refuses connected and manual ones", async () => {
+      // A device source still waiting for its setup: its pending key is revoked and the source leaves the list.
+      const device = await newSource({ mode: "device_push", service: "apple_ads", connectionStatus: "not_connected" });
+      await db.insert(businessSourceKeys).values({
+        companyId: company.a,
+        sourceId: device.id,
+        publicKeySpki: "-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----",
+        fingerprint: randomUUID().replace(/-/g, "").padEnd(64, "0").slice(0, 64),
+        state: "pending",
+      });
+      const res = await post(device.id, "archive");
+      expect(res.status, JSON.stringify(res.body)).toBe(204);
+      expect((await sourceRow(device.id)).archivedAt?.toISOString()).toBe(clock.toISOString());
+      const keys = await db.select().from(businessSourceKeys).where(eq(businessSourceKeys.sourceId, device.id));
+      expect(keys).toMatchObject([{ state: "revoked", revokedReason: "source_archived" }]);
+      expect((await activities(device.id, "business_finance.source_archived")).at(-1)?.details).toEqual({
+        sourceId: device.id,
+        service: "apple_ads",
+        keysRevoked: 1,
+        setupCancelled: false,
+      });
+      // Archived sources are hidden: a second archive or any other action answers 404.
+      expect((await post(device.id, "archive")).status).toBe(404);
+
+      // A connected source must be disconnected first; manual sources cannot be removed.
+      const connected = await newSource({ mode: "device_push", service: "apple_ads", connectionStatus: "connected", connectedAt: NOW });
+      const refused = await post(connected.id, "archive");
+      expect(refused.status).toBe(409);
+      expect(refused.body.code).toBe("source_already_connected");
+      expect((await sourceRow(connected.id)).archivedAt).toBeNull();
+      const manual = await newSource({ mode: "manual", service: "manual_expenses", projectId: null });
+      expect((await post(manual.id, "archive")).body.code).toBe("source_wrong_mode");
+    });
+
     it("re-read: checks the day, keeps the earlier day and pulls a server source at once", async () => {
       const source = await connectedSource(FAKE_VALUE);
       const invalid: unknown[] = [

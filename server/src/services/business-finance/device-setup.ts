@@ -362,8 +362,11 @@ export async function settleExpiredDeviceSetups(
 export interface DisconnectDevicePushSourceInput {
   companyId: string;
   sourceId: string;
-  /** `leak_suspected` when the owner disconnects because a key may have leaked (§7.5). */
-  reason: Extract<BusinessSourceKeyRevokeReason, "disconnected" | "leak_suspected">;
+  /**
+   * `leak_suspected` when the owner disconnects because a key may have leaked (§7.5); `source_archived` when the owner
+   * removes the source (fork, 2026-12-03, `archiveBusinessSource`).
+   */
+  reason: Extract<BusinessSourceKeyRevokeReason, "disconnected" | "leak_suspected" | "source_archived">;
   actor: BusinessDeviceSetupActor;
   now?: Date;
   /** Activity publications of the cancelled tasks; the caller publishes them after commit (rows are written either way). */

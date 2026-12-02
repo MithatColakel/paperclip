@@ -145,6 +145,7 @@ import {
   linkDeviceTargetSchema,
   replaceAiAccountCredentialSchema,
   setAgentAiAccountSchema,
+  setCompanyAiAccountOrderSchema,
   setAgentCodexFallbackSchema,
   updateExecutionDeviceSchema,
   updateExecutionWaitSettingsSchema,
@@ -1726,6 +1727,8 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "DELETE /api/me/ai-accounts/{accountId}",
   "GET /api/companies/{companyId}/ai-accounts",
   "GET /api/companies/{companyId}/ai-account-bindings",
+  "GET /api/companies/{companyId}/ai-account-order",
+  "PUT /api/companies/{companyId}/ai-account-order",
   "PUT /api/agents/{agentId}/ai-account",
   "DELETE /api/agents/{agentId}/ai-account",
   "POST /api/agents/{agentId}/ai-account/review",
@@ -1772,6 +1775,7 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/activate",
   "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/pull-now",
   "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/disconnect",
+  "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/archive",
   "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/resend",
   "GET /api/companies/{companyId}/business-finance/sources/{sourceId}/device-candidates",
   "POST /api/companies/{companyId}/business-finance/sources/{sourceId}/device-setup",
@@ -11746,7 +11750,10 @@ registerForkRoute({
     "The owner only: another user's account, or a malformed id, answers 404. `status: 'disabled'` withdraws the " +
     "account for every company and `'active'` resumes it; a signed-out account answers 422 to both, because only a new " +
     "token brings it back. `clearProjectRestriction: true` removes the project reservation that limits it to some " +
-    "companies. Resuming and clearing the reservation wake the account's waits.",
+    "companies. Resuming and clearing the reservation wake the account's waits. Fork (2026-12-02): " +
+    "`usageCapPercent` (1–100; 100 or null removes it) is the owner's usage cap: once the provider's latest reading " +
+    "puts a window at or above it, the account counts as limited (`limitReason: 'usage_cap'`) until that window " +
+    "resets. A change applies to the stored reading at once, and agents on an automatic account order move on.",
   body: updateMyAiAccountSchema,
   responses: {
     200: sharedBody("MyAiAccount"),
@@ -11847,13 +11854,17 @@ registerForkRoute({
   method: "put",
   path: "/api/agents/{agentId}/ai-account",
   tags: ["ai-accounts", "agents"],
-  summary: "Bind an agent to a Claude account, or to its device's own login",
+  summary: "Bind an agent to a Claude account, its device's own login, or the automatic account order",
   description:
     "The account's owner or a company admin (spec 5.1); agents never change bindings. Checked in one transaction under " +
     "the bindings lock: the account is eligible in the agent's company, the agent is a Claude agent, every candidate " +
     "environment reaches a known device that accepts the credential type, and no device exceeds its account limit. The " +
     "binding applies from the agent's next run; running runs keep their account (`appliesFrom: 'next_run'`, " +
-    "`runningRunIds`, `warnings`).",
+    "`runningRunIds`, `warnings`). Fork (2026-12-02): `{mode: 'auto'}` (company admins) puts the agent on the " +
+    "company's automatic account order: the binding stays a `pool_account` row with `autoOrder: true`, and the server " +
+    "keeps it on the first account in the order that is not limited or over its usage cap. 422 " +
+    "`ai_account_auto_order_empty` without an order, `ai_account_auto_order_unplaceable` when no ordered account fits " +
+    "the agent's device.",
   body: setAgentAiAccountSchema,
   responses: {
     200: sharedBody("SetAgentAiAccountResponse"),
@@ -11864,10 +11875,47 @@ registerForkRoute({
     409: deviceAccountLimitResponse("a device would exceed its account limit. A terminated agent answers 409 without a code."),
     422: codedError(
       "Unprocessable. `ai_account_not_eligible`: the account is not available in the agent's company; only a reservation " +
-        "is named. `ai_account_incompatible`: see `details.reason`.",
+        "is named. `ai_account_incompatible`: see `details.reason`. `ai_account_auto_order_empty`: the company has no " +
+        "automatic account order. `ai_account_auto_order_unplaceable`: no account in the order fits the agent's device.",
       ["ai_account_not_eligible", aiAccountNotEligibleDetailsSchema],
       ["ai_account_incompatible", aiAccountIncompatibleDetailsSchema],
+      ["ai_account_auto_order_empty"],
+      ["ai_account_auto_order_unplaceable"],
     ),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/ai-account-order",
+  tags: ["ai-accounts"],
+  summary: "Get a company's automatic Claude account order",
+  description:
+    "Fork (owner decision 2026-12-02). Board users with access to the company; agents get 403. `accountIds` is the " +
+    "order, first account first; agents on the automatic order run on the first account there that is not limited or " +
+    "over its usage cap. `autoAgentCount` counts the agents that follow it; `canChange` is true for company admins.",
+  responses: { 200: sharedBody("CompanyAiAccountOrderResponse"), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/ai-account-order",
+  tags: ["ai-accounts"],
+  summary: "Set a company's automatic Claude account order",
+  description:
+    "Fork (owner decision 2026-12-02). Company admins only; agents and other members get 403. Replaces the whole " +
+    "order (at most 20 accounts, each once, each available in the company). The company's automatic agents are " +
+    "checked at once and move to the first account in the new order that can serve them; running runs keep their " +
+    "account. An empty order answers 409 `ai_account_auto_order_in_use` while agents follow it.",
+  body: setCompanyAiAccountOrderSchema,
+  responses: {
+    200: sharedBody("CompanyAiAccountOrderResponse"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: codedError("Conflict. `ai_account_auto_order_in_use`: agents still follow the order.", ["ai_account_auto_order_in_use"]),
+    422: codedError("Unprocessable. `ai_account_not_eligible`: an account is not available in the company.", ["ai_account_not_eligible"]),
   },
 });
 
@@ -16563,6 +16611,33 @@ registerForkRouteOptionalBody({
     403: businessFinanceOwnerForbidden,
     404: businessFinanceSourceNotFound,
     409: codedError("Conflict. `source_wrong_mode`: manual and Paperclip sources have no connection.", ["source_wrong_mode"]),
+  },
+});
+
+registerForkRouteOptionalBody({
+  method: "post",
+  path: "/api/companies/{companyId}/business-finance/sources/{sourceId}/archive",
+  tags: ["business-finance"],
+  summary: "Remove a source that takes no data (\"Kaynağı kaldır\")",
+  description:
+    "Fork (owner 2026-12-03). Company owners only. Only a source that takes no data now: a device source that is " +
+    "`not_connected` or `setting_up` (its keys are revoked with `source_archived` and an open setup is cancelled with " +
+    "its tasks), or a server-pull source that is `not_connected` with no key bound. The row stays with `archived_at`: " +
+    "it accepts nothing and is hidden, the ledger keeps what it booked, and its key is never reused. Activity: " +
+    "`business_finance.source_archived` `{ sourceId, service, keysRevoked, setupCancelled }`.",
+  body: businessFinanceEmptyBodySchema,
+  responses: {
+    204: r.noContent,
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: businessFinanceOwnerForbidden,
+    404: businessFinanceSourceNotFound,
+    409: codedError(
+      "Conflict. `source_already_connected`: the source takes data; disconnect it first. `source_wrong_mode`: manual " +
+        "and Paperclip sources cannot be removed.",
+      ["source_already_connected"],
+      ["source_wrong_mode"],
+    ),
   },
 });
 

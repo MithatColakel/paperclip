@@ -384,6 +384,7 @@
         "checkStoppedApple": "Apple Ads'te kullanıcının erişimini düzeltip Tekrar kontrol et; kontrol geçince gönderim yeniden başlar.",
         "checkStopped": "Sağlayıcıda kullanıcının erişimini düzeltip Tekrar kontrol et; kontrol geçince gönderim yeniden başlar."
       },
+      "archiveNote": "Kaynak listeden kalkar; geçmiş kayıtları silinmez.",
       "actions": {
         "openKey": "Bağlantıyı aç",
         "openDevice": "Kurulumu aç",
@@ -393,6 +394,10 @@
         "resend": "Şu günden yeniden çek",
         "disconnect": "Bağlantıyı kes",
         "disconnecting": "Kesiliyor…",
+        "archive": "Kaynağı kaldır",
+        "archiving": "Kaldırılıyor…",
+        "archiveConfirm": "Evet, kaldır",
+        "archiveCancel": "Vazgeç",
         "income": "Gelir gir",
         "expense": "Gider gir"
       },

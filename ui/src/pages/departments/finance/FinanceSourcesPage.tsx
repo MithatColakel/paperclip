@@ -23,6 +23,7 @@ import { SourceCard } from "../../../components/departments/finance/SourceCard";
 import { financeErrorText } from "../../../components/departments/finance/finance-errors";
 import { useFinanceFormat } from "../../../components/departments/finance/finance-format";
 import {
+  sourceCanArchive,
   FINANCE_ADD_SOURCE_PARAM,
   dayStripCells,
   financeAddSourceParam,
@@ -226,6 +227,8 @@ function SourcesView({ access, companyId }: FinancePageContext) {
   }, [googleParam, setSearchParams]);
   const [disconnected, setDisconnected] = useState<ReadonlySet<string>>(() => new Set());
   const [disconnectErrors, setDisconnectErrors] = useState<Readonly<Record<string, unknown>>>({});
+  // Fork (owner 2026-12-03) "Kaynağı kaldır": why a removal failed, per source.
+  const [archiveErrors, setArchiveErrors] = useState<Readonly<Record<string, unknown>>>({});
   // "Şu günden yeniden çek": the source whose dialog is open, and the first day asked on this page per source.
   const [resending, setResending] = useState<BusinessSourceView | null>(null);
   const [resendRequested, setResendRequested] = useState<Readonly<Record<string, BusinessDay>>>({});
@@ -266,6 +269,15 @@ function SourcesView({ access, companyId }: FinancePageContext) {
       await invalidate();
     },
     onError: (error, sourceId) => setDisconnectErrors((current) => ({ ...current, [sourceId]: error })),
+  });
+
+  const archive = useMutation({
+    mutationFn: (sourceId: string) => businessFinanceApi.archive(companyId, sourceId),
+    onMutate: (sourceId) => setArchiveErrors((current) => without(current, sourceId)),
+    onSuccess: async () => {
+      await invalidate();
+    },
+    onError: (error, sourceId) => setArchiveErrors((current) => ({ ...current, [sourceId]: error })),
   });
 
   const recheck = useMutation({
@@ -562,6 +574,9 @@ function SourcesView({ access, companyId }: FinancePageContext) {
                         disconnecting={disconnect.isPending && disconnect.variables === source.id}
                         disconnectError={disconnectErrors[source.id] ?? null}
                         onDisconnect={() => disconnect.mutate(source.id)}
+                        onArchive={owner && sourceCanArchive(source) ? () => archive.mutate(source.id) : null}
+                        archiving={archive.isPending && archive.variables === source.id}
+                        archiveError={archiveErrors[source.id] ?? null}
                         onResend={owner && sourceCanResend(source) ? () => setResending(source) : null}
                         resendRequestedFrom={resendRequested[source.id] ?? null}
                         onRecheck={() => recheck.mutate(source)}

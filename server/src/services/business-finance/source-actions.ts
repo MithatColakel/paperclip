@@ -644,6 +644,75 @@ export async function requestBusinessSourceResend(
 }
 
 // ---------------------------------------------------------------------------
+// "Kaynağı kaldır" (fork, owner 2026-12-03)
+// ---------------------------------------------------------------------------
+
+/**
+ * `POST /sources/:id/archive` (owner 2026-12-03: "VPN Platform'un reklamlaması yok … O reklamlanmıyor"): removes a
+ * source the owner does not need from Kaynaklar. Only a source that takes no data now:
+ * - device push: `not_connected` or `setting_up`; every pending or active key is revoked (`source_archived`) and an
+ *   open setup is cancelled with its open tasks, as "Bağlantıyı kes" does;
+ * - server pull: `not_connected` with no key bound (disconnect first);
+ * - a connected or failing source answers 409 `source_already_connected` ("Önce bağlantıyı kes"); manual and
+ *   Paperclip-internal sources answer 409 `source_wrong_mode`.
+ * The row stays with `archived_at`: archived sources accept nothing and are hidden (§6.2.4), the ledger keeps what
+ * the source booked, and its key is never reused. A new source for the same service and product can be added later.
+ * Activity `business_finance.source_archived { sourceId, service, keysRevoked, setupCancelled }`.
+ */
+export async function archiveBusinessSource(
+  db: Db,
+  input: { companyId: string; sourceId: string; userId: string; now: Date },
+): Promise<BusinessDataSourceRow> {
+  const { companyId, sourceId, userId, now } = input;
+  const peek = await loadBusinessSource(db, companyId, sourceId);
+  if (peek.mode !== "server_pull" && peek.mode !== "device_push") {
+    wrongMode(peek, "El ile girilen ve Paperclip içi kaynaklar kaldırılamaz");
+  }
+  const publications: ActivityPublication[] = [];
+  const postCommitActions: IssuePostCommitAction[] = [];
+  const row = await db.transaction(async (tx) => {
+    const source = await loadBusinessSource(tx, companyId, sourceId, { forUpdate: true });
+    const takesData = source.mode === "device_push"
+      ? source.connectionStatus !== "not_connected" && source.connectionStatus !== "setting_up"
+      : source.connectionStatus !== "not_connected" || source.secretId !== null;
+    if (takesData) {
+      throw financeError("source_already_connected", "Bağlı bir kaynak kaldırılamaz; önce bağlantıyı kes", {
+        connectionStatus: source.connectionStatus,
+      });
+    }
+    let keysRevoked = 0;
+    let setupCancelled = false;
+    if (source.mode === "device_push") {
+      ({ keysRevoked, setupCancelled } = await disconnectDevicePushSource(tx, {
+        companyId,
+        sourceId,
+        reason: "source_archived",
+        actor: { actorType: "user", actorId: userId },
+        now,
+        publications,
+        postCommitActions,
+      }));
+    }
+    const updated = await updateSource(tx, companyId, sourceId, {
+      archivedAt: now,
+      nextPullAt: null,
+      updatedAt: now,
+    });
+    await logSourceActivity(tx, publications, {
+      companyId,
+      userId,
+      sourceId,
+      action: "business_finance.source_archived",
+      details: { service: source.service, keysRevoked, setupCancelled },
+    });
+    return updated;
+  });
+  publishAll(publications);
+  await executeIssuePostCommitActions(db, postCommitActions);
+  return row;
+}
+
+// ---------------------------------------------------------------------------
 // "Bağlantıyı kes" (§7.3, §7.5)
 // ---------------------------------------------------------------------------
 

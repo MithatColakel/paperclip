@@ -51,6 +51,7 @@ import {
   activateBusinessSource,
   connectBusinessSource,
   createBusinessSourceTestLimiter,
+  archiveBusinessSource,
   disconnectBusinessSource,
   loadTestableSource,
   requestBusinessSourcePull,
@@ -181,6 +182,16 @@ export function businessFinanceKeyEntryRoutes(db: Db, options: BusinessFinanceKe
       now: at,
     });
     res.json(await sourceView(companyId, settings, row, at));
+  });
+
+  // Fork (owner 2026-12-03): "Kaynağı kaldır" — a source that takes no data leaves Kaynaklar; its rows stay.
+  router.post("/companies/:companyId/business-finance/sources/:sourceId/archive", async (req, res) => {
+    const sourceId = financeIdParam(req, "sourceId", "Kaynak bulunamadı");
+    const { companyId, viewer } = await loadFinanceRequestContext(db, req);
+    const owner = requireOwner(viewer);
+    businessFinanceEmptyBodySchema.parse(req.body ?? {});
+    await archiveBusinessSource(db, { companyId, sourceId, userId: owner.userId, now: now() });
+    res.status(204).end();
   });
 
   router.post("/companies/:companyId/business-finance/sources/:sourceId/resend", async (req, res) => {
