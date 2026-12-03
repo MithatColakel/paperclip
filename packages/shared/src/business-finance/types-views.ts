@@ -25,6 +25,7 @@ import type {
   BusinessVerdict, BusinessWriterKind,
 } from "./constants.js";
 import { BUSINESS_REPORTING_CURRENCY, type BusinessIncomeBasis } from "./settings.js";
+import type { BusinessCampaignAgentView } from "./types.js";
 
 /** `BusinessArea` (§6.3.1). */
 export interface BusinessArea {
@@ -552,6 +553,75 @@ export interface BusinessReturnDetail {
   freshness: { lastDataDay: BusinessDay | null; late: boolean };
   /** Fork (finance, phase 2): the linked Paperclip campaign's money; null when the campaign names none. */
   money: BusinessReturnDetailMoney | null;
+  /**
+   * Fork (finance campaign panel, owner 2026-12-03): the campaign's own facts for the panel's header: the channel's id
+   * and status, its countries, the first and last days with a row and the first day with spend (its start).
+   * Optional in the type (older fixtures); the server always sends it.
+   */
+  campaign?: {
+    externalId: string;
+    channel: string;
+    providerStatus: string | null;
+    countries: string[];
+    firstSeenDay: BusinessDay | null;
+    lastSeenDay: BusinessDay | null;
+    startDay: BusinessDay | null;
+  };
+  /**
+   * Fork (finance campaign panel): the install days the curve and `daily` count. Without `?from&to` the last 120 days
+   * (from the campaign's start when it is younger); `picked` when the request named them. Always sent.
+   */
+  window?: { fromDay: BusinessDay; throughDay: BusinessDay; picked: boolean };
+  /** Fork (finance campaign panel): the window's days, newest first: ad spend, taps and installs. Always sent. */
+  daily?: Array<{ day: BusinessDay; spendCents: BusinessCents; taps: number; installs: number }>;
+}
+/**
+ * Fork (finance campaign panel, owner 2026-12-03 "kelime bazlı o kampanyanın ne kadar başarılı olduğunu"):
+ * `GET /returns/campaigns/:id/keywords?from&to`: the campaign's Apple Ads keywords over the window, by spend. Amounts
+ * are in the report's currency (`currencies`, one in practice), not converted. `lastDay` is the newest day with a
+ * keyword row (null: the device kit has not sent keywords yet).
+ */
+export interface BusinessCampaignKeywordsView {
+  campaignId: string;
+  window: { fromDay: BusinessDay; throughDay: BusinessDay };
+  currencies: string[];
+  firstDay: BusinessDay | null;
+  lastDay: BusinessDay | null;
+  rows: Array<{
+    keywordId: string;
+    keyword: string;
+    matchType: string | null;
+    adGroupId: string;
+    adGroupName: string | null;
+    spendCents: BusinessCents;
+    impressions: number | null;
+    taps: number;
+    installs: number;
+    costPerInstallCents: BusinessCents | null;
+    conversionPercent: string | null;
+    spendSharePercent: string | null;
+    countries: string[];
+  }>;
+}
+/**
+ * Fork (finance campaign chat, owner 2026-12-03): `GET|POST /campaigns/:campaignId/chat`: the caller's conversation
+ * with the campaign agent about one ad campaign. `blocked` says why the agent cannot answer now (the panel shows it
+ * and keeps the message box closed): no agent in effect, Agent Chat switched off, the agent paused, or the agent not
+ * approved yet; null when a message starts its turn.
+ */
+export interface BusinessCampaignChatView {
+  campaignId: string;
+  campaignName: string;
+  chatEnabled: boolean;
+  agent: BusinessCampaignAgentView | null;
+  issue: {
+    id: string;
+    identifier: string | null;
+    title: string;
+    status: string;
+    conversationState: "active" | "waiting" | null;
+  } | null;
+  blocked: "no_agent" | "chat_disabled" | "agent_paused" | "agent_not_ready" | null;
 }
 /** `GET /campaigns` row (phase 2 mapping). */
 export interface BusinessCampaignListItem {

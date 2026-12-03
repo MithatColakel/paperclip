@@ -93,7 +93,7 @@ whatever the product).
 
 Finance has three kinds of caller. People and agents arrive through `req.actor` and get a finance role from
 [the role resolver](../../server/src/services/business-finance/access.ts): owner (an active owner membership or the
-local board; admins and instance admins are not owners), marketing decider, authorized agent (listed in the settings'
+local board; an admin member is an owner since 2026-12-03 and an instance admin outside the company is not), marketing decider, authorized agent (listed in the settings'
 `agentReaderIds`, without a task- or test-scoped key, and inside upstream's company-wide read boundary,
 `company_scope:read`, which refuses a low-trust run or agent) or `none`. The setup agent's run is accepted by one route only,
 the setup report. The device key is accepted by the signed device routes only and never through `req.actor`. Sources,
@@ -1745,3 +1745,51 @@ Verification: `not-run` — read `GET /attribution` with an authorized agent's k
 
 Gaps: none for the enumerated read. The figures depend on the AppsFlyer report's column names, which are unverified
 until the first real "Dene" (doc §8.9.1).
+
+## `campaign-panel`
+
+Capability ID: `business-finance/campaign-panel`.
+
+Review: `operation-reviewed`.
+
+The campaign sheet of Getiri (2026-12-03): the detail with its window and days, the keywords, and the campaign chat.
+Plan: `doc/plans/2026-12-03-finans-kampanya-paneli.md` (main checkout); design: doc/business-finance.md §6.4.9 and §9.6.1.
+
+### `keywords`
+
+API: `present` — `GET /api/companies/{companyId}/business-finance/returns/campaigns/{campaignId}/keywords`
+(`?from=&to=`), and the detail's `?from=&to=` with `campaign`, `window` and `daily`.
+
+Agent access: `available` — agent REST and native `call_api` for an authorized agent or the campaign agent in effect,
+also through the callback bridge (its Fork block lists the keywords route).
+
+Policy: the detail's readers, switch and 404 rules; `from` and `to` together, at most 366 days (400 `invalid_query`).
+Keyword amounts are in the report's currency; nothing is written.
+
+Evidence: `source-only` — [returns routes](../../server/src/routes/business-finance-returns.ts),
+[panel reads](../../server/src/services/business-finance/campaign-panel.ts) and the
+[returns suite](../../server/src/__tests__/business-finance-returns-routes.test.ts) (window, days, keywords).
+
+Verification: `not-run` — with an authorized agent's key read a campaign's keywords; another company's campaign answers 404.
+
+Gaps: keywords arrive only from a device kit that sends `keywordRows` (growth-pull 1.3.0, not built yet).
+
+### `chat`
+
+API: `present` — `GET|POST /api/companies/{companyId}/business-finance/campaigns/{campaignId}/chat`; messages through
+`POST /api/issues/{issueId}/comments`.
+
+Agent access: `restricted` — people only (agents 403 `business_finance_agent_forbidden`); the campaign agent answers
+the conversation in its chat turns, whose task text starts with the campaign's context.
+
+Policy: owners and marketing deciders; one conversation per person and campaign (`conversation_topic`
+`business_campaign:<id>`), beside the general chat; `blocked` names why the agent cannot answer (`no_agent`,
+`chat_disabled`, `agent_paused`, `agent_not_ready`). Opening logs `issue.conversation_opened`.
+
+Evidence: `source-only` — [chat route](../../server/src/routes/business-finance-campaign-chat.ts),
+[chat service](../../server/src/services/business-finance/campaign-chat.ts) and the
+[campaign chat suite](../../server/src/__tests__/business-finance-campaign-chat.test.ts).
+
+Verification: `not-run` — open a campaign's panel as an owner, send a message, and see the campaign agent's answer.
+
+Gaps: none recorded.

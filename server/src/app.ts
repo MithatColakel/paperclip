@@ -176,6 +176,7 @@ import { businessFinanceCardRoutes } from "./routes/business-finance-cards.js";
 import { businessFinanceSummaryRoutes } from "./routes/business-finance-summary.js";
 // Fork (finance): phase 2 routers: returns (Getiri), campaign mapping, stop cards, campaign money (§6.4).
 import { businessFinanceReturnRoutes } from "./routes/business-finance-returns.js";
+import { businessFinanceCampaignChatRoutes } from "./routes/business-finance-campaign-chat.js";
 import { businessFinanceCampaignRoutes } from "./routes/business-finance-campaigns.js";
 import { businessFinanceStopRoutes } from "./routes/business-finance-stops.js";
 import { businessFinanceCampaignMoneyRoutes } from "./routes/business-finance-campaign-money.js";
@@ -186,6 +187,7 @@ import { businessFinanceLongTermRoutes } from "./routes/business-finance-long-te
 // Fork (finance) AppsFlyer: the attribution read, what AppsFlyer counted (doc/business-finance.md §8.9).
 import { businessFinanceAttributionRoutes } from "./routes/business-finance-attribution.js";
 import { agentIntegrationRoutes } from "./routes/agent-integrations.js";
+import { agentKnowledgeRoutes } from "./routes/agent-knowledge.js";
 import { agentWorkRoutes } from "./routes/agent-work.js";
 import { releaseRoutes } from "./routes/releases.js"; // Fork: release notes, version history.
 import { releaseWorkRoutes } from "./routes/release-work.js"; // Fork (release-work): release tags, blocked waits, label sync.
@@ -1171,6 +1173,8 @@ export async function createApp(
   // sets no-store and the money normalizer on its own paths (businessFinanceRoutes above covers both roots as well).
   // Stop cards' host tasks are unassigned, so no router here needs the plugin workers.
   api.use(businessFinanceReturnRoutes(db));
+  // Fork (finance campaign chat, 2026-12-03): the campaign panel's conversation with the campaign agent.
+  api.use(businessFinanceCampaignChatRoutes(db));
   api.use(businessFinanceCampaignRoutes(db));
   api.use(businessFinanceStopRoutes(db));
   api.use(businessFinanceCampaignMoneyRoutes(db));
@@ -1183,6 +1187,8 @@ export async function createApp(
   // Fork (finance) AppsFlyer (§8.9): GET /attribution for owners, marketing deciders and authorized agents (as /returns).
   api.use(businessFinanceAttributionRoutes(db));
   api.use(agentIntegrationRoutes(db));
+  // Fork (agent knowledge, 2026-12-03): facts and advice saved for one agent, read by every run of it.
+  api.use(agentKnowledgeRoutes(db));
   api.use(agentWorkRoutes(db));
   api.use(releaseRoutes(db)); // Fork: release notes, checklist steps, version history.
   let publicMcpEvents: PublicMcpEvents | null = null;

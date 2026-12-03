@@ -34,6 +34,10 @@ const financeApi = vi.hoisted(() => ({
   updateCampaign: vi.fn(),
   openCampaignStop: vi.fn(),
   enable: vi.fn(),
+  // Fork (finance campaign panel, 2026-12-03): the panel's chat and keywords.
+  campaignChat: vi.fn(),
+  openCampaignChat: vi.fn(),
+  campaignKeywords: vi.fn(),
 }));
 const setBreadcrumbs = vi.hoisted(() => vi.fn());
 
@@ -107,7 +111,8 @@ function words(element: Element | null | undefined): string {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) parts.push(node.textContent ?? "");
   return n(parts.join(" "));
 }
-const q = <T extends Element = HTMLElement>(selector: string) => container.querySelector<T>(selector);
+// The campaign panel is a sheet portaled to the document's body, so every query reads the whole document.
+const q = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector);
 const textOf = (selector: string) => words(q(selector));
 const row = (id: string) => q(`[data-finance-returns-row="${id}"]`);
 const tile = (key: string) => textOf(`[data-finance-tile="${key}"]`);
@@ -139,6 +144,13 @@ describe("Finans › Getiri", () => {
     financeApi.updateCampaign.mockReset();
     financeApi.openCampaignStop.mockReset();
     financeApi.enable.mockReset();
+    financeApi.campaignChat.mockReset().mockImplementation(async (_companyId: string, campaignId: string) => ({
+      campaignId, campaignName: campaignId, chatEnabled: true, agent: null, issue: null, blocked: "no_agent",
+    }));
+    financeApi.openCampaignChat.mockReset();
+    financeApi.campaignKeywords.mockReset().mockImplementation(async (_companyId: string, campaignId: string) => ({
+      campaignId, window: { fromDay: "2026-10-29", throughDay: "2026-11-27" }, currencies: [], firstDay: null, lastDay: null, rows: [],
+    }));
     setBreadcrumbs.mockReset();
   });
 
@@ -310,7 +322,7 @@ describe("Finans › Getiri", () => {
   // Review 2 #15: the 1,00 $ line and the bars resolve their percentages against one box (the line used to resolve
   // against the padded chart box, so a bar of exactly 1,00 $ ended under the line).
   it("draws the payback line and the bars on one scale box", async () => {
-    await renderPage();
+    await renderPage("/TES/finance/returns?campaign=camp-abd");
     await waitFor(() => expect(q("[data-finance-curve-line]")).not.toBeNull());
     const scale = q("[data-finance-curve-line]")!.parentElement!;
     expect(scale.className.split(/\s+/)).toContain("relative");
@@ -322,24 +334,40 @@ describe("Finans › Getiri", () => {
     expect(q("[data-finance-curve-chart]")!.className.split(/\s+/)).not.toContain("relative");
   });
 
-  it("opens the first row's detail: the curve's text alternative, the weak funnel steps and the countries", async () => {
+  it("opens a picked row in the panel: the dated curve's text alternative, the weak funnel steps and the countries", async () => {
+    // Fork (finance campaign panel, 2026-12-03): no row opens by itself; the picked one opens in the sheet.
     await renderPage();
+    await waitFor(() => expect(row("camp-abd")).not.toBeNull());
+    expect(q("[data-finance-campaign-panel]")).toBeNull();
+    expect(financeApi.returnDetail).not.toHaveBeenCalled();
+    await click(row("camp-abd")?.querySelector("button"));
     await waitFor(() => expect(q("[data-finance-curve-chart]")).not.toBeNull());
-    expect(financeApi.returnDetail).toHaveBeenCalledWith("company-1", "camp-abd", null);
+    expect(location).toBe("/TES/finance/returns?campaign=camp-abd");
+    expect(financeApi.returnDetail).toHaveBeenCalledWith("company-1", "camp-abd", null, null);
     expect(row("camp-abd")?.querySelector("button[aria-pressed]")?.getAttribute("aria-pressed")).toBe("true");
+    expect(q('[data-finance-campaign-panel="camp-abd"]')).not.toBeNull();
 
     const chart = q("[data-finance-curve-chart]");
     expect(chart?.getAttribute("role")).toBe("img");
-    expect(n(chart?.getAttribute("aria-label"))).toBe(
-      "Gün gün her 1 $ için geri gelen: 7. gün 0,14 $, 14. gün 0,25 $, 21. gün 0,34 $, 30. gün 0,42 $, 45. gün 0,51 $, 60. gün 0,58 $. 1,00 $ çizgisi harcamanın geri döndüğü yer.",
-    );
+    expect(n(chart?.getAttribute("aria-label"))).toContain("Gün gün her 1 $ için geri gelen: 7. gün 0,14 $");
     expect(q('[data-finance-curve-bar="60"] span:last-child')?.getAttribute("style")).toContain("height: 52%");
     expect(textOf("[data-finance-curve-note]")).toBe(
       "60. günde harcanan her 1 $ için 0,58 $ geri gelmiş oluyor; çizgiye ulaşmıyor: kampanya 60 günde harcadığını geri getirmiyor.",
     );
+    expect(textOf("[data-finance-detail-fresh]")).toBe("Son veri günü 27 Kas");
 
-    // §4.7: ABD is weak at the tap and the download step.
+    // The open stop card waits in the Decision Center: no answer buttons here.
+    const side = q('[data-finance-side="decision-open"]');
+    expect(words(side)).toContain("Durdurma kartı cevap bekliyor");
+    expect(side?.querySelector("a")?.getAttribute("href")).toBe("/TES/decision-center/interaction/int-stop-1");
+    expect(buttonIn(q("[data-finance-detail]"), "Durdur")).toBeUndefined();
+    expect(q("[data-finance-open-stop]")).toBeNull();
+    expect(textOf('[data-finance-side="advice-decide"]')).toContain("Öneri: Karar bekliyor");
+
+    // §4.7: ABD is weak at the tap and the download step (the "Adımlar" tab).
+    await click(q('[data-finance-panel-tab="funnel"]'));
     const step = (key: string) => q(`[data-finance-funnel-step="${key}"]`);
+    await waitFor(() => expect(step("tap")).not.toBeNull());
     expect(step("tap")?.getAttribute("data-weak")).toBe("true");
     expect(step("download")?.getAttribute("data-weak")).toBe("true");
     expect(step("trial")?.getAttribute("data-weak")).toBeNull();
@@ -350,47 +378,50 @@ describe("Finans › Getiri", () => {
       "Zayıf adım: Reklama dokunan, İndiren. Bir adım, aynı kanaldaki öbür kampanyaların hepsinden kötüyse zayıf sayılır.",
     );
 
-    // Countries: spend, taps and installs; no per-country cohort split yet.
+    // Countries: spend, taps and installs; no per-country cohort split yet (the "Ülkeler" tab).
+    await click(q('[data-finance-panel-tab="countries"]'));
+    await waitFor(() => expect(q('[data-finance-country="US"]')).not.toBeNull());
     expect(textOf('[data-finance-country="US"]')).toBe("Amerika Birleşik Devletleri 1.240 $ 590 270 — — —");
     expect(q("[data-finance-countries-note]")).not.toBeNull();
-    expect(textOf("[data-finance-detail-fresh]")).toBe("Son veri günü 27 Kas");
 
-    // The open stop card waits in the Decision Center: no answer buttons here.
-    const side = q('[data-finance-side="decision-open"]');
-    expect(words(side)).toContain("Durdurma kartı cevap bekliyor");
-    expect(side?.querySelector("a")?.getAttribute("href")).toBe("/TES/decision-center/interaction/int-stop-1");
-    expect(buttonIn(q("[data-finance-detail]"), "Durdur")).toBeUndefined();
-    expect(q("[data-finance-open-stop]")).toBeNull();
-    expect(textOf('[data-finance-side="advice-decide"]')).toContain("Öneri: Karar bekliyor");
+    // Closing the sheet leaves the table and drops the campaign from the address.
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await waitFor(() => expect(location).toBe("/TES/finance/returns"));
   });
 
   it("selects another row: Türkiye is weak at the trial and paid steps, with a gap noted", async () => {
     await renderPage();
     await waitFor(() => expect(row("camp-tr")).not.toBeNull());
     await click(row("camp-tr")?.querySelector("button"));
-    await waitFor(() => expect(q('[data-finance-detail="camp-tr"] [data-finance-funnel]')).not.toBeNull());
+    await waitFor(() => expect(q('[data-finance-detail="camp-tr"] [data-finance-curve-note]')).not.toBeNull());
     expect(location).toBe("/TES/finance/returns?campaign=camp-tr");
-    expect(financeApi.returnDetail).toHaveBeenCalledWith("company-1", "camp-tr", null);
+    expect(financeApi.returnDetail).toHaveBeenCalledWith("company-1", "camp-tr", null, null);
+    expect(textOf("[data-finance-curve-note]")).toContain("Bazı günlerin verisi eksik geldiği için o günler hesaba katılmadı.");
+    expect(textOf('[data-finance-side="advice-watch"]')).toContain("her 1 $ için 0,92 $ geri geliyor");
+    await click(q('[data-finance-panel-tab="funnel"]'));
+    await waitFor(() => expect(q('[data-finance-funnel-step="trial"]')).not.toBeNull());
     expect(q('[data-finance-funnel-step="trial"]')?.getAttribute("data-weak")).toBe("true");
     expect(q('[data-finance-funnel-step="paid"]')?.getAttribute("data-weak")).toBe("true");
     expect(q('[data-finance-funnel-step="tap"]')?.getAttribute("data-weak")).toBeNull();
     expect(textOf("[data-finance-funnel-note]")).toContain("Zayıf adım: Denemeye başlayan, Ücretli olan.");
-    expect(textOf("[data-finance-curve-note]")).toContain("Bazı günlerin verisi eksik geldiği için o günler hesaba katılmadı.");
-    expect(textOf('[data-finance-side="advice-watch"]')).toContain("her 1 $ için 0,92 $ geri geliyor");
   });
 
   it("an early campaign says when its verdict comes, keeps the paid step pending and shows a late source", async () => {
     await renderPage("/TES/finance/returns?campaign=camp-gulf-b");
-    await waitFor(() => expect(q('[data-finance-detail="camp-gulf-b"] [data-finance-funnel]')).not.toBeNull());
+    await waitFor(() => expect(q('[data-finance-detail="camp-gulf-b"] [data-finance-curve-note]')).not.toBeNull());
     expect(textOf('[data-finance-detail-empty="early"]')).toBe("Henüz erken: kampanya 9 gündür yayında Hüküm 18 Oca tarihinde gelir (52 gün sonra).");
     expect(textOf("[data-finance-curve-note]")).toBe("Şimdilik 7. günde her 1 $ için 0,19 $ geldi; sonraki günlerin değeri o yaşa gelince ölçülür.");
     expect(n(q('[data-finance-curve-chart]')?.getAttribute("aria-label"))).toContain("14. gün ölçülmedi");
+    expect(textOf('[data-finance-detail-fresh="late"]')).toBe("Son veri günü 25 Kas · gecikti");
+    expect(textOf("[data-finance-stats]")).toContain("Hüküm tarihi 18 Oca hüküm 52 gün sonra");
+    await click(q('[data-finance-panel-tab="funnel"]'));
+    await waitFor(() => expect(q('[data-finance-funnel-step="paid"]')).not.toBeNull());
     const paid = q('[data-finance-funnel-step="paid"]');
     expect(paid?.getAttribute("data-pending")).toBe("true");
     expect(words(paid)).toBe("Ücretli olan 21 denemeler sürüyor henüz belli değil");
     expect(textOf("[data-finance-funnel-note]")).toContain("Denemeler sürdüğü için son adım henüz belli değil.");
-    expect(textOf('[data-finance-detail-fresh="late"]')).toBe("Son veri günü 25 Kas · gecikti");
-    expect(textOf("[data-finance-stats]")).toContain("Hüküm tarihi 18 Oca hüküm 52 gün sonra");
   });
 
   it("marks a brand-search campaign and warns that its figure looks better than it is", async () => {
@@ -404,14 +435,16 @@ describe("Finans › Getiri", () => {
 
   it("shows per-country subscribers, 60-day values and verdicts when the server splits cohorts by country", async () => {
     await renderPage("/TES/finance/returns?campaign=camp-gulf-a");
-    await waitFor(() => expect(q('[data-finance-country="AE"]')).not.toBeNull());
-    expect(textOf('[data-finance-country="AE"]')).toBe("Birleşik Arap Emirlikleri 760 $ 1.080 600 71 1,92 $ Kârlı");
-    expect(q('[data-finance-country="KW"] [data-finance-verdict="profitable"]')).not.toBeNull();
-    expect(q("[data-finance-countries-note]")).toBeNull();
+    await waitFor(() => expect(q("[data-finance-curve-note]")).not.toBeNull());
     expect(textOf("[data-finance-curve-note]")).toBe("Harcama 23. günde geri dönüyor; 60. günde her 1 $ için 1,71 $ gelmiş oluyor.");
     // A profitable campaign links to its area's budget request.
     expect(q("[data-finance-grow]")?.getAttribute("href")).toBe("/TES/finance/budget?request=new&areaId=area-apple-a");
     expect(words(q("[data-finance-grow]"))).toBe("Bu alanın bütçesini değiştir");
+    await click(q('[data-finance-panel-tab="countries"]'));
+    await waitFor(() => expect(q('[data-finance-country="AE"]')).not.toBeNull());
+    expect(textOf('[data-finance-country="AE"]')).toBe("Birleşik Arap Emirlikleri 760 $ 1.080 600 71 1,92 $ Kârlı");
+    expect(q('[data-finance-country="KW"] [data-finance-verdict="profitable"]')).not.toBeNull();
+    expect(q("[data-finance-countries-note]")).toBeNull();
   });
 
   it("explains how a Paperclip campaign and a non-ad area are measured, without a detail read", async () => {
@@ -419,14 +452,14 @@ describe("Finans › Getiri", () => {
     await waitFor(() => expect(q('[data-finance-detail-empty="campaign"]')).not.toBeNull());
     expect(financeApi.returnDetail).not.toHaveBeenCalled();
     expect(textOf('[data-finance-detail-empty="campaign"]')).toContain("Kampanya ekranlarından 3.260 $ gelir geldi; her 1 $ 7,95 $ getirdi.");
-    const open = [...container.querySelectorAll<HTMLAnchorElement>('[data-finance-detail="roadmap-bf"] a')].find((link) => n(link.textContent) === "Kampanyayı aç");
+    const open = [...document.querySelectorAll<HTMLAnchorElement>('[data-finance-detail="roadmap-bf"] a')].find((link) => n(link.textContent) === "Kampanyayı aç");
     // Campaign money has shipped (decision 8 of the phase-2 integration): the link opens the campaign's "Para" tab.
     expect(open?.getAttribute("href")).toBe("/TES/roadmap/roadmap-bf?tab=money");
 
     await click(row("area-store-a")?.querySelector("button"));
     await waitFor(() => expect(q('[data-finance-detail-empty="nonAd"]')).not.toBeNull());
     expect(financeApi.returnDetail).not.toHaveBeenCalled();
-    const budget = [...container.querySelectorAll<HTMLAnchorElement>('[data-finance-detail="area-store-a"] a')].find(
+    const budget = [...document.querySelectorAll<HTMLAnchorElement>('[data-finance-detail="area-store-a"] a')].find(
       (link) => n(link.textContent) === "Bu alanın bütçesini aç",
     );
     expect(budget?.getAttribute("href")).toBe("/TES/finance/budget");
@@ -470,8 +503,8 @@ describe("Finans › Getiri", () => {
     expect(words(q("[data-finance-total-picture]"))).toContain("Örnek uygulama B · 1–27 Kas");
     expect(textOf('[data-finance-picture-row="ad"]')).toContain("118 %38 1.090 $");
     expect(textOf("[data-finance-picture-ratio]")).toContain("1,13 $ getirdi");
-    // The first visible row is selected.
-    await waitFor(() => expect(q('[data-finance-detail="camp-uk"]')).not.toBeNull());
+    // Fork (finance campaign panel): picking a product opens no campaign by itself.
+    expect(q("[data-finance-campaign-panel]")).toBeNull();
   });
 
   it("states the confirmed verdict rule, Erken until the 60-day value", async () => {
@@ -504,8 +537,9 @@ describe("Finans › Getiri", () => {
     expect(textOf("[data-finance-rule-note]")).toContain("Gelir brüt satıştır");
     // Fork (finance, phase 3): the note's only link for a marketing decider is "60 günden sonrası", never the settings.
     expect(q('[data-finance-rule-note] a[href="/TES/finance/settings"]')).toBeNull();
+    // No campaign is picked, so "60 günden sonrası" opens the whole month.
     expect([...container.querySelectorAll("[data-finance-rule-note] a")].map((link) => link.getAttribute("href"))).toEqual([
-      "/TES/finance/returns/long-term?campaign=camp-abd",
+      "/TES/finance/returns/long-term",
     ]);
     // Marketing deciders see the Getiri tab and Bütçe only.
     expect([...container.querySelectorAll("[data-finance-tab]")].map((tab) => tab.getAttribute("data-finance-tab"))).toEqual(["budget", "returns"]);
@@ -515,7 +549,7 @@ describe("Finans › Getiri", () => {
     financeApi.access.mockResolvedValue(returnsAccess({ features: { ...returnsAccess().features, campaignMoney: false } }));
     await renderPage("/TES/finance/returns?campaign=roadmap-bf");
     await waitFor(() => expect(q('[data-finance-detail-empty="campaign"]')).not.toBeNull());
-    const open = [...container.querySelectorAll<HTMLAnchorElement>('[data-finance-detail="roadmap-bf"] a')].find((link) => n(link.textContent) === "Kampanyayı aç");
+    const open = [...document.querySelectorAll<HTMLAnchorElement>('[data-finance-detail="roadmap-bf"] a')].find((link) => n(link.textContent) === "Kampanyayı aç");
     expect(open?.getAttribute("href")).toBe("/TES/roadmap/roadmap-bf");
   });
 
@@ -541,7 +575,7 @@ describe("Finans › Getiri", () => {
 
   it("shows a failed campaign detail with the code's text and a retry, leaving the table in place", async () => {
     financeApi.returnDetail.mockRejectedValueOnce(new ApiError("not found", 404, { error: "Not found", code: "not_found" }));
-    await renderPage();
+    await renderPage("/TES/finance/returns?campaign=camp-abd");
     await waitFor(() => expect(q("[data-finance-detail-error]")).not.toBeNull());
     expect(row("camp-abd")).not.toBeNull();
     expect(textOf("[data-finance-detail-error]")).toContain("Kampanyanın ayrıntısı okunamadı.");

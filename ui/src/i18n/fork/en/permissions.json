@@ -264,7 +264,8 @@
       "language": "The agent gets the text in Turkish. Rules go as they were written.",
       "parts": {
         "permissions": "Permission summary",
-        "roomRules": "Room rules"
+        "roomRules": "Room rules",
+        "knowledge": "Knowledge"
       },
       "empty": "This agent holds no permission and has no room rule that is on; nothing is added to its runs.",
       "meta": "Systems that are not connected and rules that are switched off stay out. Key values are never written. Rules are changed on the room's Rules tab.",

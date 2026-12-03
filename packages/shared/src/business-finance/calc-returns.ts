@@ -37,11 +37,22 @@ export interface BusinessReturnCurvePoint {
   ageDays: number;
   ratio: BusinessRatio | null;
   basisSpendCents: BusinessCents;
+  /**
+   * Fork (finance, owner 2026-12-03 "başlangıç tarihini de görmek istiyoruz"): the first and the last install day this
+   * age counts (days with spend in the window that reached the age and have a cohort row); null when it counts none.
+   * Optional: curves built before the field existed (and test fixtures) leave it out.
+   */
+  installFromDay?: BusinessDay | null;
+  installThroughDay?: BusinessDay | null;
 }
 /**
  * §4.4: r(N) = Σ rev(d, N) ÷ Σ spend(d) over install days with spend inside the lookback window that reached age N
  * and have a cohort row. A matured day without a row is left out of both sums and flags the curve `incomplete`.
  * Several campaigns' rows give the aggregate (summed revenue ÷ summed spend, never an average of ratios).
+ *
+ * Fork (finance, 2026-12-03): `window` replaces the lookback with the install days a person picked (the campaign
+ * panel's "Tarih aralığı"); an age still counts only the days that reached it by `asOfDay`. Each point names the first
+ * and the last install day it counted.
  */
 export function returnCurve(input: {
   cohorts: readonly BusinessCohortInput[];
@@ -50,10 +61,12 @@ export function returnCurve(input: {
   basis: BusinessIncomeBasis;
   lookbackDays?: number;
   ages?: readonly number[];
+  window?: { fromDay: BusinessDay; throughDay: BusinessDay } | null;
 }): { curve: BusinessReturnCurvePoint[]; incomplete: boolean } {
   const lookback = input.lookbackDays ?? BUSINESS_RETURN_LOOKBACK_DAYS;
   const ages: readonly number[] = input.ages ?? BUSINESS_RETURN_AGES;
-  const windowStart = addDays(input.asOfDay, -(lookback - 1));
+  const windowStart = input.window ? input.window.fromDay : addDays(input.asOfDay, -(lookback - 1));
+  const windowEnd = input.window && input.window.throughDay < input.asOfDay ? input.window.throughDay : input.asOfDay;
   const keyOf = (campaignId: string | null | undefined, day: BusinessDay) => `${campaignId ?? ""}|${day}`;
   const spendByKey = new Map<string, { day: BusinessDay; units: bigint }>();
   for (const row of input.spend) {
@@ -70,8 +83,10 @@ export function returnCurve(input: {
   const curve = ages.map((ageDays): BusinessReturnCurvePoint => {
     let revenueSum = 0n;
     let spendSum = 0n;
+    let fromDay: BusinessDay | null = null;
+    let throughDay: BusinessDay | null = null;
     for (const [key, entry] of spendByKey) {
-      if (entry.units <= 0n || entry.day < windowStart || entry.day > input.asOfDay || dayDiff(input.asOfDay, entry.day) < ageDays) continue;
+      if (entry.units <= 0n || entry.day < windowStart || entry.day > windowEnd || dayDiff(input.asOfDay, entry.day) < ageDays) continue;
       const value = revenue.get(`${key}|${ageDays}`);
       if (value === undefined) {
         incomplete = true;
@@ -79,8 +94,16 @@ export function returnCurve(input: {
       }
       revenueSum += value;
       spendSum += entry.units;
+      if (fromDay === null || entry.day < fromDay) fromDay = entry.day;
+      if (throughDay === null || entry.day > throughDay) throughDay = entry.day;
     }
-    return { ageDays, ratio: unitsRatio(revenueSum, spendSum, 4), basisSpendCents: unitsToCents(spendSum) };
+    return {
+      ageDays,
+      ratio: unitsRatio(revenueSum, spendSum, 4),
+      basisSpendCents: unitsToCents(spendSum),
+      installFromDay: fromDay,
+      installThroughDay: throughDay,
+    };
   });
   return { curve, incomplete };
 }

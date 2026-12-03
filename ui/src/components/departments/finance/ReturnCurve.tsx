@@ -1,7 +1,8 @@
 import { useId } from "react";
-import type { BusinessPayback, BusinessReturnCurvePoint } from "@paperclipai/shared";
+import type { BusinessDay, BusinessPayback, BusinessReturnCurvePoint } from "@paperclipai/shared";
 import { useForkTranslation } from "../../../i18n";
 import { cn } from "../../../lib/utils";
+import { curveBarDays } from "./campaign-panel-model";
 import { financeToneStyle } from "./finance-model";
 import { useOverviewFormat } from "./overview-format";
 import { curveBars, curveNote } from "./returns-model";
@@ -16,11 +17,19 @@ export function ReturnCurve({
   curve,
   payback,
   incomplete,
+  window = null,
+  startDay = null,
 }: {
   curve: readonly BusinessReturnCurvePoint[];
   payback: BusinessPayback;
   /** A matured day without a cohort row was left out (a pull gap, §4.4). */
   incomplete: boolean;
+  /**
+   * Fork (finance campaign panel, owner 2026-12-03 "başlangıç tarihini de görmek istiyoruz"): the install days the curve
+   * counts and the campaign's start; with them the chart names its dates, and each bar the days it counted.
+   */
+  window?: { fromDay: BusinessDay; throughDay: BusinessDay } | null;
+  startDay?: BusinessDay | null;
 }) {
   const { t } = useForkTranslation();
   const fmt = useOverviewFormat();
@@ -28,8 +37,22 @@ export function ReturnCurve({
   const { bars, targetPercent } = curveBars(curve);
   const note = curveNote(curve, payback);
   const value = (ratio: string | null) => (ratio === null ? t("financeReturns.curve.notMeasured") : fmt.ratio(ratio));
+  const dated = window !== null;
+  const barDaysText = (index: number): string | null => {
+    if (!dated) return null;
+    const days = curveBarDays(curve[index] ?? {});
+    if (days.kind === "none") return t("financeReturns.panel.curve.barNone");
+    if (days.kind === "day") return fmt.day(days.day);
+    return t("financeReturns.panel.curve.barDays", { from: fmt.day(days.from), to: fmt.day(days.to) });
+  };
   const label = t("financeReturns.curve.label", {
-    values: bars.map((bar) => t("financeReturns.curve.point", { days: bar.ageDays, value: value(bar.ratio) })).join(", "),
+    values: bars
+      .map((bar, index) => {
+        const point = t("financeReturns.curve.point", { days: bar.ageDays, value: value(bar.ratio) });
+        const days = barDaysText(index);
+        return days ? `${point} (${days})` : point;
+      })
+      .join(", "),
     line: fmt.ratio("1.0000"),
   });
   const noteText =
@@ -54,6 +77,16 @@ export function ReturnCurve({
           {t("financeReturns.curve.legend", { line: fmt.ratio("1.0000") })}
         </span>
       </div>
+      {window ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-(length:--text-compact) text-muted-foreground" data-finance-curve-window="">
+          <span>
+            {t("financeReturns.panel.curve.window", {
+              range: t("financeReturns.panel.window.range", { from: fmt.day(window.fromDay), to: fmt.day(window.throughDay) }),
+            })}
+          </span>
+          {startDay ? <span data-finance-curve-start="">{t("financeReturns.panel.curve.start", { day: fmt.day(startDay) })}</span> : null}
+        </div>
+      ) : null}
       <div role="img" aria-label={label} className="h-56 border-b border-border px-2 pt-5" data-finance-curve-chart="">
         {/*
           Review 2 #15: the 1,00 $ line and the bars are measured against one box. The outer box keeps the label headroom
@@ -80,12 +113,21 @@ export function ReturnCurve({
         </div>
       </div>
       <div aria-hidden="true" className="flex gap-3 px-2">
-        {bars.map((bar) => (
-          <span key={bar.ageDays} className="min-w-0 flex-1 text-center text-xs text-muted-foreground">
-            {t("financeReturns.curve.age", { days: bar.ageDays })}
-          </span>
-        ))}
+        {bars.map((bar, index) => {
+          const days = barDaysText(index);
+          return (
+            <span key={bar.ageDays} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center text-xs text-muted-foreground">
+              <span>{t("financeReturns.curve.age", { days: bar.ageDays })}</span>
+              {days ? (
+                <span className="leading-tight text-muted-foreground" data-finance-curve-bar-days={bar.ageDays}>
+                  {days}
+                </span>
+              ) : null}
+            </span>
+          );
+        })}
       </div>
+      {dated ? <p className="text-xs text-muted-foreground">{t("financeReturns.panel.curve.ageHint")}</p> : null}
       <p className="text-(length:--text-compact) leading-relaxed text-foreground" data-finance-curve-note={note.kind}>
         {noteText}
         {incomplete ? ` ${t("financeReturns.curve.incomplete")}` : ""}

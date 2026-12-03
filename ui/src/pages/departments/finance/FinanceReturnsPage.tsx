@@ -11,7 +11,8 @@ import { UnmappedCampaigns } from "../../../components/departments/finance/Campa
 import { SourceStatusPill, ToneBox } from "../../../components/departments/finance/FinanceBits";
 import { FinanceHeader, type FinancePeriod } from "../../../components/departments/finance/FinanceHeader";
 import { FinanceOffNotice } from "../../../components/departments/finance/FinanceOffNotice";
-import { ReturnDetail } from "../../../components/departments/finance/ReturnDetail";
+import { CampaignPanel } from "../../../components/departments/finance/CampaignPanel";
+import { campaignWindowParam, parseCampaignWindowParam } from "../../../components/departments/finance/campaign-panel-model";
 import { VerdictCountPills } from "../../../components/departments/finance/ReturnsBits";
 import { ReturnsTable } from "../../../components/departments/finance/ReturnsTable";
 import { TotalPicture } from "../../../components/departments/finance/TotalPicture";
@@ -29,7 +30,6 @@ import {
   returnsChannelKey,
   rowDecision,
   rowInProduct,
-  selectedReturnsRow,
   totalPictureFor,
   unlinkedAdSpendCents,
   verdictCountItems,
@@ -235,9 +235,18 @@ function ReturnsView({ access, companyId }: FinancePageContext) {
     queryFn: () => businessFinanceApi.areas(companyId, { includeArchived: true }),
   });
   const areaTargets = useMemo(() => (areasQuery.data ? areaTargetMap(areasQuery.data.areas) : null), [areasQuery.data]);
+  // Fork (finance campaign panel, 2026-12-03): the panel names the campaign's area.
+  const areaNames = useMemo(
+    () => (areasQuery.data ? new Map(areasQuery.data.areas.map((area) => [area.id, area.name] as const)) : null),
+    [areasQuery.data],
+  );
+  const windowChoice = parseCampaignWindowParam(searchParams.get("window"));
   const product = parseReturnsProduct(searchParams.get("product"), view);
   const rows = view ? view.rows.filter((row) => rowInProduct(row, product)) : [];
-  const selected = selectedReturnsRow(rows, searchParams.get("campaign"));
+  // Fork (finance campaign panel, 2026-12-03): the panel opens only for a campaign a person picked (`?campaign=`),
+  // never by itself for the first row as the inline detail did.
+  const wantedCampaign = searchParams.get("campaign");
+  const selected = wantedCampaign ? (rows.find((row) => row.id === wantedCampaign) ?? null) : null;
 
   const invalidate = useCallback(
     () =>
@@ -259,7 +268,7 @@ function ReturnsView({ access, companyId }: FinancePageContext) {
 
   const setParams = (changes: Record<string, string | null>) => setSearchParams(withParams(searchParams, changes), { replace: true });
   const period: FinancePeriod | null = view
-    ? { month: view.month, asOfDay: view.asOfDay, onChange: (next) => setParams({ month: next, campaign: null }) }
+    ? { month: view.month, asOfDay: view.asOfDay, onChange: (next) => setParams({ month: next, campaign: null, window: null }) }
     : null;
   const days = view ? businessMonthDays(view.month, view.asOfDay) : null;
   const picture = view ? totalPictureFor(view, product) : null;
@@ -314,22 +323,28 @@ function ReturnsView({ access, companyId }: FinancePageContext) {
             view={view}
             rows={rows}
             selectedId={selected?.id ?? null}
-            onSelect={(rowId) => setParams({ campaign: rowId })}
+            onSelect={(rowId) => setParams({ campaign: rowId, window: null })}
             access={access}
             areaTargets={areaTargets}
             areaTargetsFailed={areasQuery.isError}
           />
           {selected ? (
-            <ReturnDetail
+            // Fork (finance campaign panel, owner 2026-12-03): the selected campaign opens in a sheet from the right
+            // (facts, dated returns, contents, keywords, the chat with the campaign agent and its knowledge).
+            <CampaignPanel
               key={selected.id}
               companyId={companyId}
               access={access}
               view={view}
               row={selected}
               month={month}
+              windowChoice={windowChoice}
+              onWindowChange={(choice) => setParams({ window: campaignWindowParam(choice) })}
+              onClose={() => setParams({ campaign: null, window: null })}
               onOpenStop={(row) => stop.mutate(row)}
               openingStop={stop.isPending && stop.variables?.id === selected.id}
               stopError={stop.isError && stop.variables?.id === selected.id ? stop.error : null}
+              areaNames={areaNames}
             />
           ) : null}
           {access.can.mapCampaigns ? <UnmappedCampaigns companyId={companyId} owner={owner} focus={searchParams.get("mapping") === "1"} /> : null}

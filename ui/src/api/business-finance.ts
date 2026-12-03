@@ -1,4 +1,6 @@
 import type {
+  BusinessCampaignChatView,
+  BusinessCampaignKeywordsView,
   BusinessDeviceCandidatesResponse,
   BusinessDeviceSetupStartBody,
   BusinessDeviceSetupView,
@@ -283,10 +285,30 @@ export const businessFinanceApi = {
    * `GET /returns/campaigns/:campaignId?month=` (owner, marketing decider, authorized agent): an ad campaign's curve,
    * payback, funnel, countries and freshness (Getiri's selected row); without a month: the current finance month.
    */
-  returnDetail: (companyId: string, campaignId: string, month?: string | null) =>
+  returnDetail: (companyId: string, campaignId: string, month?: string | null, window?: { from: string; to: string } | null) =>
     api.get<BusinessReturnDetail>(
-      `${financePath(companyId)}/returns/campaigns/${encodeURIComponent(campaignId)}${month ? `?month=${encodeURIComponent(month)}` : ""}`,
+      `${financePath(companyId)}/returns/campaigns/${encodeURIComponent(campaignId)}${ledgerQueryString({
+        month: month ?? undefined,
+        from: window?.from,
+        to: window?.to,
+      })}`,
     ),
+  /**
+   * Fork (finance campaign panel, 2026-12-03): `GET /returns/campaigns/:campaignId/keywords?from&to`: the campaign's
+   * Apple Ads keywords over the install days (default: the last 30 complete days), by spend.
+   */
+  campaignKeywords: (companyId: string, campaignId: string, window?: { from: string; to: string } | null) =>
+    api.get<BusinessCampaignKeywordsView>(
+      `${financePath(companyId)}/returns/campaigns/${encodeURIComponent(campaignId)}/keywords${ledgerQueryString({ from: window?.from, to: window?.to })}`,
+    ),
+  /**
+   * Fork (finance campaign chat, 2026-12-03): the caller's conversation with the campaign agent about one ad campaign.
+   * `GET` reads it (null `issue` until opened); `POST` opens it (before the first message).
+   */
+  campaignChat: (companyId: string, campaignId: string) =>
+    api.get<BusinessCampaignChatView>(`${financePath(companyId)}/campaigns/${encodeURIComponent(campaignId)}/chat`),
+  openCampaignChat: (companyId: string, campaignId: string) =>
+    api.post<BusinessCampaignChatView>(`${financePath(companyId)}/campaigns/${encodeURIComponent(campaignId)}/chat`, {}),
   // Fork (finance, phase 3): beyond 60 days (§6.5).
   /**
    * `GET /returns/long-term?month=` (owner, marketing decider, authorized agent): each ad campaign's return of every

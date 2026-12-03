@@ -856,6 +856,8 @@ export interface Issue {
   conversationState?: "active" | "waiting" | null;
   conversationSessionGeneration?: number;
   conversationBoundaryCommentId?: string | null;
+  /** Fork (finance campaign chat): what a conversation is about (`business_campaign:<id>`); null = the general chat. */
+  conversationTopic?: string | null;
   activeRun?: { id: string; status: string; agentId: string; invocationSource: string;
     triggerDetail: string | null; startedAt: Date | string | null; finishedAt: Date | string | null;
     createdAt: Date | string; execution?: ExecutionProjection } | null;

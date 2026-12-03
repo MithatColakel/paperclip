@@ -26,16 +26,26 @@ describe("splitRunBrief", () => {
   it("splits the run text at the room rules heading, and the parts joined give the text back", () => {
     const text = `${PERMISSIONS}\n\n${RULES}`;
     const parts = splitRunBrief(text);
-    expect(parts).toEqual({ permissions: PERMISSIONS, roomRules: RULES });
+    expect(parts).toEqual({ permissions: PERMISSIONS, roomRules: RULES, knowledge: null });
     expect(`${parts.permissions}\n\n${parts.roomRules}`).toBe(text);
-    expect(splitRunBrief(PERMISSIONS)).toEqual({ permissions: PERMISSIONS, roomRules: null });
-    expect(splitRunBrief(RULES)).toEqual({ permissions: null, roomRules: RULES });
+    expect(splitRunBrief(PERMISSIONS)).toEqual({ permissions: PERMISSIONS, roomRules: null, knowledge: null });
+    expect(splitRunBrief(RULES)).toEqual({ permissions: null, roomRules: RULES, knowledge: null });
+  });
+
+  it("splits the knowledge part off after the rules, and the parts joined give the text back", () => {
+    const knowledge = "## Hafızan: sana verilen bilgiler ve öğütler\n\nPaperclip bu listeyi …\n\n- [Kampanya: Marka] ABD'de teklifi 2 $'ın üstüne çıkarma.";
+    const text = `${PERMISSIONS}\n\n${RULES}\n\n${knowledge}`;
+    const parts = splitRunBrief(text);
+    expect(parts).toEqual({ permissions: PERMISSIONS, roomRules: RULES, knowledge });
+    expect([parts.permissions, parts.roomRules, parts.knowledge].join("\n\n")).toBe(text);
+    expect(splitRunBrief(knowledge)).toEqual({ permissions: null, roomRules: null, knowledge });
+    expect(splitRunBrief(`${PERMISSIONS}\n\n${knowledge}`)).toEqual({ permissions: PERMISSIONS, roomRules: null, knowledge });
   });
 
   it("starts the rules at the last heading line, since the rules come last", () => {
     // A permission note that holds the heading on a line of its own stays in the summary.
     const permissions = `${PERMISSIONS}\n  Not: alıntı\n\n## Odanın kalıcı kuralları\nbitti.`;
-    expect(splitRunBrief(`${permissions}\n\n${RULES}`)).toEqual({ permissions, roomRules: RULES });
+    expect(splitRunBrief(`${permissions}\n\n${RULES}`)).toEqual({ permissions, roomRules: RULES, knowledge: null });
     // The heading inside a line is not the heading.
     expect(splitRunBrief(`${PERMISSIONS}\n- Bkz. ## Odanın kalıcı kuralları`).roomRules).toBeNull();
   });

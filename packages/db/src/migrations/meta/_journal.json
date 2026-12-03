@@ -2738,6 +2738,13 @@
       "when": 1796250890974,
       "tag": "0392_majestic_maginty",
       "breakpoints": true
+    },
+    {
+      "idx": 393,
+      "version": "7",
+      "when": 1796322487776,
+      "tag": "0393_solid_fantastic_four",
+      "breakpoints": true
     }
   ]
 }

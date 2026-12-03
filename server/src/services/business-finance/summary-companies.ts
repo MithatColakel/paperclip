@@ -2,8 +2,9 @@
  * Fork (finance): the owner's all-companies summary, Şirketler (doc/business-finance.md §6.3.7, H6).
  *
  * A per-person read across companies (the AGENTS.md §5.1 exception of §12.4): the companies are the caller's active
- * memberships with role `owner`, archived companies left out; the implicit local board reads every live company in
- * which its own membership is an active owner (the Kararlarım rule, `server/src/routes/my-decisions.ts`). Each company
+ * memberships with role `owner` or `admin` (`FINANCE_OWNER_MEMBERSHIP_ROLES`, owner 2026-12-03), archived companies
+ * left out; the implicit local board reads every live company in which its own membership is an active owner or admin
+ * (the Kararlarım rule, `server/src/routes/my-decisions.ts`). Each company
  * is read with that company's own owner check (`resolveFinanceViewer` + `requireOwner`), in its own read-only snapshot,
  * by the same loaders and shared rules as `GET /summary` (`summary.ts`); a company the check refuses is left out, and
  * the first 50 companies that pass it, by name, are read (decision C of the phase-1b review, 2026-11-29: the cap comes
@@ -24,7 +25,15 @@ import {
   type BusinessMonth,
 } from "@paperclipai/shared";
 import { HttpError } from "../../errors.js";
-import { financeEnabled, loadFinanceSettings, requireOwner, resolveFinanceViewer, type BusinessFinanceSettingsRow } from "./access.js";
+import {
+  FINANCE_OWNER_MEMBERSHIP_ROLES,
+  financeEnabled,
+  isFinanceOwnerMembershipRole,
+  loadFinanceSettings,
+  requireOwner,
+  resolveFinanceViewer,
+  type BusinessFinanceSettingsRow,
+} from "./access.js";
 import { loadBusinessBudgetMonth } from "./budgets.js";
 import { businessReturnsViewOf, loadBusinessReturnsData } from "./returns.js";
 import { financeTimeZone } from "./sources.js";
@@ -72,13 +81,13 @@ export async function listOwnedFinanceCompanies(db: Db, req: Request): Promise<O
           eq(companyMemberships.principalType, "user"),
           eq(companyMemberships.principalId, localBoardUserId(req)),
           eq(companyMemberships.status, "active"),
-          eq(companyMemberships.membershipRole, "owner"),
+          inArray(companyMemberships.membershipRole, [...FINANCE_OWNER_MEMBERSHIP_ROLES]),
         ),
       );
     ownedIds = rows.map((row) => row.companyId);
   } else {
     ownedIds = (req.actor.memberships ?? [])
-      .filter((membership) => membership.status === "active" && membership.membershipRole === "owner")
+      .filter((membership) => membership.status === "active" && isFinanceOwnerMembershipRole(membership.membershipRole))
       .map((membership) => membership.companyId);
   }
   const unique = [...new Set(ownedIds)];

@@ -257,6 +257,9 @@ export const queryKeys = {
       ["agents", companyId, "auth-signal", adapterType, environmentId ?? null] as const,
     activeLoginSession: (companyId: string, adapterType: string) =>
       ["agents", companyId, "active-login-session", adapterType] as const,
+    // Fork (agent knowledge, 2026-12-03): the agent's knowledge entries (all, or one campaign's).
+    knowledgeAll: (agentId: string) => ["agents", "knowledge", agentId] as const,
+    knowledge: (agentId: string, subjectId: string | null) => ["agents", "knowledge", agentId, subjectId ?? "all"] as const,
   },
   builtInAgents: {
     list: (companyId: string) => ["built-in-agents", companyId] as const,
@@ -707,8 +710,12 @@ export const queryKeys = {
     returns: (companyId: string, month: string | null, projectId: string | null = null) =>
       ["business-finance", companyId, "returns", month ?? "current", projectId ?? "all"] as const,
     // Fork (finance, phase 2): Getiri's selected campaign by month, and the campaigns with their mapping.
-    returnDetail: (companyId: string, campaignId: string, month: string | null) =>
-      ["business-finance", companyId, "return-detail", campaignId, month ?? "current"] as const,
+    returnDetail: (companyId: string, campaignId: string, month: string | null, window: { from: string; to: string } | null = null) =>
+      ["business-finance", companyId, "return-detail", campaignId, month ?? "current", window ? `${window.from}..${window.to}` : "default"] as const,
+    // Fork (finance campaign panel, 2026-12-03): the campaign's keywords by window, and the caller's campaign chat.
+    campaignKeywords: (companyId: string, campaignId: string, window: { from: string; to: string } | null) =>
+      ["business-finance", companyId, "campaign-keywords", campaignId, window ? `${window.from}..${window.to}` : "default"] as const,
+    campaignChat: (companyId: string, campaignId: string) => ["business-finance", companyId, "campaign-chat", campaignId] as const,
     // Fork (finance, phase 3): Getiri's "60 günden sonrası" by month (null = the current finance month).
     longTermReturns: (companyId: string, month: string | null) =>
       ["business-finance", companyId, "long-term-returns", month ?? "current"] as const,

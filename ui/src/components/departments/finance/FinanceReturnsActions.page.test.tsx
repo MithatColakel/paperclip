@@ -34,6 +34,10 @@ const financeApi = vi.hoisted(() => ({
   updateCampaign: vi.fn(),
   openCampaignStop: vi.fn(),
   enable: vi.fn(),
+  // Fork (finance campaign panel, 2026-12-03): the panel's chat and keywords.
+  campaignChat: vi.fn(),
+  openCampaignChat: vi.fn(),
+  campaignKeywords: vi.fn(),
 }));
 const setBreadcrumbs = vi.hoisted(() => vi.fn());
 
@@ -73,7 +77,9 @@ async function waitFor(assertion: () => void) {
   throw lastError;
 }
 
-async function renderPage(entry = "/TES/finance/returns") {
+// Fork (finance campaign panel, 2026-12-03): no row opens by itself any more, so these tests of the selected campaign's
+// stop card and mapping open ABD's panel unless they name another entry.
+async function renderPage(entry = "/TES/finance/returns?campaign=camp-abd") {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   await act(async () => {
     root.render(
@@ -96,7 +102,8 @@ function words(element: Element | null | undefined): string {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) parts.push(node.textContent ?? "");
   return n(parts.join(" "));
 }
-const q = <T extends Element = HTMLElement>(selector: string) => container.querySelector<T>(selector);
+// The campaign panel is a sheet portaled to the document's body, so every query reads the whole document.
+const q = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector);
 
 async function click(element: HTMLElement | null | undefined) {
   expect(element).toBeTruthy();
@@ -128,6 +135,13 @@ describe("Finans › Getiri: stop cards and campaign mapping", () => {
     financeApi.updateCampaign.mockReset();
     financeApi.openCampaignStop.mockReset();
     financeApi.enable.mockReset();
+    financeApi.campaignChat.mockReset().mockImplementation(async (_companyId: string, campaignId: string) => ({
+      campaignId, campaignName: campaignId, chatEnabled: true, agent: null, issue: null, blocked: "no_agent",
+    }));
+    financeApi.openCampaignChat.mockReset();
+    financeApi.campaignKeywords.mockReset().mockImplementation(async (_companyId: string, campaignId: string) => ({
+      campaignId, window: { fromDay: "2026-10-29", throughDay: "2026-11-27" }, currencies: [], firstDay: null, lastDay: null, rows: [],
+    }));
     setBreadcrumbs.mockReset();
   });
 

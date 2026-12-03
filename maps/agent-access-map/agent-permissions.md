@@ -110,9 +110,9 @@ Agent access: `restricted` — the routes are board-only; instead every run of t
 run brief in its context (task context for CLI adapters, connection instructions for the native
 runner, the process and HTTP adapters), with no call needed.
 
-Policy: the run brief has two parts, each left out when empty: the permission summary (systems,
-limits and variable names, never a value) and the active standing rules of the rooms the agent
-works in or leads. An agent with neither gets nothing; the text holds no clock, and a failure to
+Policy: the run brief has three parts, each left out when empty: the permission summary (systems,
+limits and variable names, never a value), the active standing rules of the rooms the agent
+works in or leads, and the agent's knowledge (2026-12-03, `agent-knowledge-brief.ts`). An agent with neither gets nothing; the text holds no clock, and a failure to
 build a part never stops the run.
 
 Evidence: `source-only` — [run brief](../../server/src/services/agent-integration-run-brief.ts),
@@ -123,3 +123,29 @@ Verification: `not-run` — give an agent a permission and a room rule, start a 
 brief in the run context with `GET /api/agents/{agentId}/integrations/brief`.
 
 Gaps: none recorded.
+
+## `knowledge`
+
+Capability ID: `agent-permissions/knowledge`.
+
+Review: `baseline`.
+
+API: `present` — `GET|POST /api/agents/{agentId}/knowledge`, `PATCH /api/agent-knowledge/{id}` (people);
+`GET|POST /api/agents/me/knowledge`, `PATCH /api/agents/me/knowledge/{id}` (the agent).
+
+Agent access: `available` — an agent reads and saves its own entries through agent REST, native `call_api` and the
+callback bridge (its Fork block lists the three `/agents/me/knowledge` routes); it removes only entries it saved.
+Every run of the agent also gets the active entries in its run brief, with no call needed.
+
+Policy: people's writes: company owners and admins, deciders of a live room that lists or leads the agent, and for an
+entry about a Finance campaign the Finance owners and marketing deciders; viewers and other members only read. The
+agent's routes need a run-bound token of a standard key (task- or test-scoped keys 403). At most 200 active entries,
+1000 characters each; every write is logged in the agent's company. See [Agent knowledge](../../doc/agent-knowledge.md).
+
+Evidence: `source-only` — [routes](../../server/src/routes/agent-knowledge.ts),
+[service](../../server/src/services/agent-knowledge.ts), [brief](../../server/src/services/agent-knowledge-brief.ts) and
+the [agent knowledge suite](../../server/src/__tests__/agent-knowledge.test.ts).
+
+Verification: `not-run` — save an entry for an agent, start a run and find it under `## Hafızan` in the run context.
+
+Gaps: no agent-page tab lists the knowledge yet; people reach it from a campaign's panel.

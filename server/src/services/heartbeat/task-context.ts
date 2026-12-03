@@ -16,6 +16,7 @@ import { getTaskPlanContext } from "../task-plan-context.js";
 import { caseExecutionMarkdown, getCaseExecutionContext } from "../case-context.js";
 import type { TrustPresetResolution } from "../trust-preset-resolver.js";
 import { liveVoiceExecutionGuidance } from "../voice/voice-execution-guidance.js";
+import { businessCampaignChatContextMarkdown } from "../business-finance/campaign-chat.js";
 import { buildPaperclipWakePayload, PAPERCLIP_WAKE_PAYLOAD_KEY, type createHeartbeatRunPreparation } from "./run-preparation.js";
 import { buildPaperclipTaskMarkdown } from "./task-markdown.js";
 
@@ -275,7 +276,15 @@ export async function prepareHeartbeatTaskContext(db: Db, input: HeartbeatTaskCo
     : null;
   if (workflowCase) context.paperclipCase = workflowCase;
   else delete context.paperclipCase;
-  const assignmentPrefix = liveVoiceTaskPrefix + caseExecutionMarkdown(workflowCase);
+  // Fork (finance campaign chat, 2026-12-03): a campaign chat's turn names its campaign and where its numbers are.
+  const campaignChatPrefix = issueContext && isConversation(issueContext) && issueContext.conversationAgentId === agent.id
+    ? await businessCampaignChatContextMarkdown(db, {
+        companyId: agent.companyId,
+        originKind: issueContext.originKind,
+        originId: issueContext.originId,
+      })
+    : "";
+  const assignmentPrefix = liveVoiceTaskPrefix + campaignChatPrefix + caseExecutionMarkdown(workflowCase);
   let taskMarkdown = assignmentPrefix + buildPaperclipTaskMarkdown({ ...taskMarkdownInput, taskPlan }) + chatCompletionInstruction(context);
   let taskMarkdownAssignment = assignmentPrefix + buildPaperclipTaskMarkdown({
     ...taskMarkdownInput,

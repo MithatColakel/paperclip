@@ -21,18 +21,50 @@ describe("return calculations", () => {
     ];
     const { curve, incomplete } = returnCurve({ cohorts, spend, asOfDay: AS_OF, basis: "net" });
     expect(incomplete).toBe(true);
+    // Each age names the install days it counted (owner 2026-12-03: the chart shows its dates): 20 Oct has no 30-day
+    // row (left out) and is too young for 45 and 60 days; 25 Nov is too young for any age; 1 Jul is outside the window.
     expect(curve).toEqual([
-      { ageDays: 7, ratio: "0.2667", basisSpendCents: usd(150) },
-      { ageDays: 14, ratio: "0.4667", basisSpendCents: usd(150) },
-      { ageDays: 21, ratio: "0.6667", basisSpendCents: usd(150) },
-      { ageDays: 30, ratio: "0.9000", basisSpendCents: usd(100) },
-      { ageDays: 45, ratio: "1.1000", basisSpendCents: usd(100) },
-      { ageDays: 60, ratio: "1.3000", basisSpendCents: usd(100) },
+      { ageDays: 7, ratio: "0.2667", basisSpendCents: usd(150), installFromDay: "2026-09-01", installThroughDay: "2026-10-20" },
+      { ageDays: 14, ratio: "0.4667", basisSpendCents: usd(150), installFromDay: "2026-09-01", installThroughDay: "2026-10-20" },
+      { ageDays: 21, ratio: "0.6667", basisSpendCents: usd(150), installFromDay: "2026-09-01", installThroughDay: "2026-10-20" },
+      { ageDays: 30, ratio: "0.9000", basisSpendCents: usd(100), installFromDay: "2026-09-01", installThroughDay: "2026-09-01" },
+      { ageDays: 45, ratio: "1.1000", basisSpendCents: usd(100), installFromDay: "2026-09-01", installThroughDay: "2026-09-01" },
+      { ageDays: 60, ratio: "1.3000", basisSpendCents: usd(100), installFromDay: "2026-09-01", installThroughDay: "2026-09-01" },
     ]);
     expect(returnCurve({ cohorts, spend, asOfDay: AS_OF, basis: "gross" }).curve[0].ratio).toBe("0.5333");
     expect(paybackDay(curve)).toEqual({ day: 38, exact: "37.50" });
     expect(returnRatioAt(curve, 60)).toBe("1.3000");
-    expect(returnCurve({ cohorts: [], spend: [], asOfDay: AS_OF, basis: "net" }).curve[0]).toEqual({ ageDays: 7, ratio: null, basisSpendCents: usd(0) });
+    expect(returnCurve({ cohorts: [], spend: [], asOfDay: AS_OF, basis: "net" }).curve[0]).toEqual({
+      ageDays: 7,
+      ratio: null,
+      basisSpendCents: usd(0),
+      installFromDay: null,
+      installThroughDay: null,
+    });
+  });
+
+  it("measures only the install days of a picked window, each age still by the last complete day", () => {
+    const spend: BusinessSpendInput[] = [
+      { day: "2026-06-10", usdCents: usd(200) },
+      { day: "2026-09-01", usdCents: usd(100) },
+      { day: "2026-10-20", usdCents: usd(50) },
+    ];
+    const cohorts: BusinessCohortInput[] = [
+      { installDay: "2026-06-10", ageDays: 7, netCents: usd(20), grossCents: usd(40) },
+      { installDay: "2026-06-10", ageDays: 60, netCents: usd(260), grossCents: usd(520) },
+      { installDay: "2026-09-01", ageDays: 7, netCents: usd(30), grossCents: usd(60) },
+      { installDay: "2026-09-01", ageDays: 60, netCents: usd(130), grossCents: usd(260) },
+      { installDay: "2026-10-20", ageDays: 7, netCents: usd(10), grossCents: usd(20) },
+    ];
+    // June is older than the 120-day look-back: a window that starts in June counts it.
+    const { curve } = returnCurve({ cohorts, spend, asOfDay: AS_OF, basis: "net", ages: [7, 60], window: { fromDay: "2026-06-01", throughDay: "2026-09-30" } });
+    expect(curve).toEqual([
+      { ageDays: 7, ratio: "0.1667", basisSpendCents: usd(300), installFromDay: "2026-06-10", installThroughDay: "2026-09-01" },
+      { ageDays: 60, ratio: "1.3000", basisSpendCents: usd(300), installFromDay: "2026-06-10", installThroughDay: "2026-09-01" },
+    ]);
+    // A window that ends after the last complete day stops at that day.
+    const late = returnCurve({ cohorts, spend, asOfDay: AS_OF, basis: "net", ages: [7], window: { fromDay: "2026-10-01", throughDay: "2026-12-31" } });
+    expect(late.curve[0]).toMatchObject({ ratio: "0.2000", installFromDay: "2026-10-20", installThroughDay: "2026-10-20" });
   });
 
   it("aggregates the 30-day return of the ad campaigns to 1,05 $", () => {

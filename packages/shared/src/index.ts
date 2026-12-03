@@ -3,6 +3,7 @@ export * from "./slack-app-manifest.js";
 export * from "./password-reset.js";
 export * from "./departments.js";
 export * from "./agent-integrations.js";
+export * from "./agent-knowledge.js"; // Fork (agent knowledge, 2026-12-03): facts and advice saved for one agent.
 export * from "./agent-work.js";
 export * from "./releases.js";
 export * from "./release-work.js"; // Fork (release-work): release labels on tasks and blocked-task waits.

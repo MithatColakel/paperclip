@@ -166,7 +166,7 @@ function SubscribersCell({ row, fmt }: { row: ReturnsRow; fmt: OverviewFormat })
  * the rest; §11.4 #37): the month's spend, paid subscribers with the cost of one, the 7, 30 and 60-day returns of each
  * spent dollar as bars full at 1,00 $, the payback day, the verdict with a stop card's state, and the advice of the
  * verdict rule (an early row says when its verdict comes: "hüküm 52 gün sonra", counted to day 60). Picking a row opens
- * its detail below.
+ * it in the campaign panel, a sheet from the right (fork, owner 2026-12-03).
  */
 export function ReturnsTable({
   view,

@@ -97,7 +97,8 @@ describe("long-term forecast and expected verdict (§6.5)", () => {
 describe("measured long-term points (finality of long ages)", () => {
   it("measures each age over every spend day whose cohort reached it, the whole history, and flags a matured day without a row", () => {
     const { curve, incomplete } = longTermMeasuredCurve({ cohorts: COHORTS, spend: SPEND, asOfDay: AS_OF, basis: "net" });
-    expect(curve).toEqual([
+    // `toMatchObject`: each point also names its counted install days (fork 2026-12-03), not part of this rule.
+    expect(curve).toMatchObject([
       // D1 + D2 + D3 + D5 (D6 matured at 120 without a row: left out of both sums).
       { ageDays: 120, ratio: "1.0950", basisSpendCents: usd(200) },
       // D1 + D2 + D5: D3 is 150 days old, so its 180-day row (999 $) is not final and never counts.

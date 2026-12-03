@@ -70,6 +70,11 @@ export const businessFinanceSettings = pgTable(
     stopCardSuggestionsEnabled: boolean("stop_card_suggestions_enabled").notNull().default(true),
     /** Authorized agents (doc §5.1): same-company agent ids, validated on write. */
     agentReaderIds: jsonb("agent_reader_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /**
+     * Fork (finance campaign chat, owner 2026-12-03): the agent people talk to about an ad campaign ("Kampanya
+     * sorumlusu"); null = the lead agent of the room that decides `marketing`. It reads Finance as an authorized agent.
+     */
+    campaignAgentId: uuid("campaign_agent_id").references(() => agents.id, { onDelete: "set null" }),
     /** When the owner saved the return target in Kurulum step 4. */
     targetConfirmedAt: timestamp("target_confirmed_at", { withTimezone: true }),
     /** Phase 3 cash view; absent keys use the defaults 34, 2 and 21. */

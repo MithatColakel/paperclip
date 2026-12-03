@@ -395,6 +395,181 @@
       "label": "Where the figures come from",
       "lastDay": "last data day {{day}}",
       "noData": "no data yet"
+    },
+    "panel": {
+      "title": "Campaign detail",
+      "description": "The campaign's facts, returns, contents and a chat with the responsible agent.",
+      "close": "Close",
+      "views": {
+        "label": "View",
+        "info": "Details",
+        "chat": "Chat"
+      },
+      "tabs": {
+        "label": "The campaign's contents",
+        "returns": "Returns",
+        "daily": "Daily",
+        "countries": "Countries",
+        "funnel": "Steps",
+        "keywords": "Keywords"
+      },
+      "facts": {
+        "label": "The campaign's facts",
+        "channel": "Channel",
+        "externalId": "Channel id",
+        "status": "Status",
+        "start": "Start",
+        "startNote": "first day with spend",
+        "lastData": "Last data day",
+        "age": "Age",
+        "ageValue_one": "{{count}} day",
+        "ageValue_other": "{{count}} days",
+        "countries": "Countries",
+        "area": "Area",
+        "product": "Product",
+        "campaign": "Linked campaign",
+        "monthSpend": "{{month}} spend",
+        "lifetime": "Lifetime spend",
+        "paid": "Paid subscribers",
+        "perSubscriber": "Cost per subscriber",
+        "payback": "Payback",
+        "paybackDays_one": "day {{count}}",
+        "paybackDays_other": "day {{count}}",
+        "paybackNone": "not within 60 days",
+        "verdict": "Verdict",
+        "none": "—"
+      },
+      "providerStatus": {
+        "ENABLED": "On",
+        "PAUSED": "Paused",
+        "DELETED": "Deleted",
+        "unknown": "Unknown"
+      },
+      "window": {
+        "title": "Date range",
+        "hint": "The chart, the daily table and the keywords count these install days.",
+        "presets": {
+          "default": "Default",
+          "d30": "Last 30 days",
+          "d60": "Last 60 days",
+          "d90": "Last 90 days",
+          "all": "Since the start",
+          "custom": "Custom"
+        },
+        "defaultNote": "Default: the last 120 days, or from the campaign's start when it is younger.",
+        "from": "From",
+        "to": "To",
+        "apply": "Apply",
+        "range": "{{from}} – {{to}}",
+        "invalid": "The start cannot be after the end; at most 366 days."
+      },
+      "curve": {
+        "window": "Install days: {{range}}",
+        "start": "Campaign start: {{day}}",
+        "barDays": "{{from}}–{{to}}",
+        "barNone": "no days",
+        "ageHint": "Each bar counts the install days that reached that age; the dates under it are those days."
+      },
+      "daily": {
+        "title": "Day by day",
+        "day": "Day",
+        "spend": "Spend",
+        "taps": "Taps",
+        "installs": "Installs",
+        "total": "Total",
+        "empty": "No days in this range."
+      },
+      "keywords": {
+        "title": "By keyword",
+        "keyword": "Keyword",
+        "adGroup": "Ad group",
+        "match": "Match",
+        "matchTypes": {
+          "EXACT": "Exact",
+          "BROAD": "Broad"
+        },
+        "spend": "Spend",
+        "impressions": "Impressions",
+        "taps": "Taps",
+        "installs": "Installs",
+        "cpi": "Per install",
+        "conversion": "Conversion",
+        "share": "Share",
+        "countries": "Countries",
+        "loading": "Reading the keywords…",
+        "loadError": "The keywords could not be read. {{reason}}",
+        "noData": "No keyword data for this campaign yet.",
+        "noDataHint": "Keyword data will come with the version of the Apple Ads kit on the app's Mac that sends keywords (growth-pull 1.3.0). Until then the campaign-level figures apply.",
+        "emptyWindow": "No keyword data in this range. Last keyword data: {{day}}.",
+        "currencyNote": "Amounts are in the report's currency ({{currency}}).",
+        "noRevenue": "Revenue per keyword is not measured yet; read success by cost per install and conversion.",
+        "lastDay": "Last keyword data: {{day}}"
+      },
+      "chat": {
+        "title": "Chat",
+        "with": "with {{name}}",
+        "source": {
+          "setting": "Campaign agent",
+          "marketing_room_lead": "Lead of {{room}}"
+        },
+        "empty": "Talk with {{name}} about this campaign: ask questions, give advice. It saves lasting advice to its knowledge.",
+        "placeholder": "Write about this campaign…",
+        "send": "Send",
+        "sending": "Sending…",
+        "remember": "Also save to knowledge",
+        "rememberHint": "When ticked, your message is also saved to the agent's knowledge, which it uses in later decisions.",
+        "addToMemory": "Save to knowledge",
+        "addedToMemory": "In knowledge",
+        "working": "{{name}} is writing an answer…",
+        "waiting": "The agent answers when its turn comes.",
+        "you": "You",
+        "blocked": {
+          "no_agent": "This company has no campaign agent. Choose one in Finance › Settings.",
+          "chat_disabled": "Agent Chat is off on this instance.",
+          "agent_paused": "{{name}} is paused and does not answer. The chat works once the agent runs again.",
+          "agent_not_ready": "{{name}} is not approved yet; the chat opens once it is."
+        },
+        "openSettings": "Open settings",
+        "openAgent": "Open the agent",
+        "openFull": "Open full screen",
+        "loading": "Reading the chat…",
+        "loadError": "The chat could not be read. {{reason}}",
+        "sendError": "The message could not be sent. {{reason}}",
+        "rememberError": "The message was sent but not saved to knowledge. {{reason}}"
+      },
+      "memory": {
+        "title": "The agent's knowledge",
+        "sub": "{{name}} reads these in every run and uses them in its decisions.",
+        "scope": {
+          "label": "Entries shown",
+          "campaign": "This campaign",
+          "all": "All"
+        },
+        "empty": "No entries yet.",
+        "emptyCampaign": "No entries for this campaign yet.",
+        "add": "Add knowledge",
+        "addPlaceholder": "Advice or a fact the agent should remember…",
+        "noSecrets": "Never write keys, passwords or other secrets.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "archive": "Remove",
+        "pinned": "Pinned",
+        "byAgent": "Added by the agent",
+        "byPerson": "Added by {{name}}",
+        "byPersonUnknown": "Added by a person",
+        "campaign": "Campaign: {{name}}",
+        "general": "General",
+        "noWrite": "You may not change this agent's knowledge.",
+        "inBrief": "{{shown}} of {{active}} active entries reach every run of the agent.",
+        "inBriefAll": "{{active}} active entries reach every run of the agent.",
+        "loading": "Reading the knowledge…",
+        "loadError": "The knowledge could not be read. {{reason}}",
+        "saveError": "Could not save. {{reason}}"
+      },
+      "selectHint": "Open the campaign in the panel"
     }
   }
 }

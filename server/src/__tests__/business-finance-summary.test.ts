@@ -599,6 +599,8 @@ describeEmbeddedPostgres("finance summary (routes + postgres)", () => {
   it("is open to owners only, also while the module is off", async () => {
     // The local board is an owner of every company it reaches.
     expect((await summaryAs(actors.localBoard)).pnl.profitCents).toBe(usd(11200));
+    // Owner 2026-12-03: a company admin reads it as an owner does.
+    expect((await summaryAs(actors.admin)).pnl.profitCents).toBe(usd(11200));
     // Finance never switched on in B: the owner still reads it (empty).
     const off = await summaryAs(actors.owner, company.b);
     expect(off).toMatchObject({ freshness: [], attention: [], products: [], subscribers: null });
@@ -608,7 +610,6 @@ describeEmbeddedPostgres("finance summary (routes + postgres)", () => {
       [actors.decider, 403, "business_finance_owner_required"],
       [actors.member, 403, "business_finance_owner_required"],
       [actors.viewer, 403, "business_finance_owner_required"],
-      [actors.admin, 403, "business_finance_owner_required"],
       [actors.reader, 403, "business_finance_agent_forbidden"],
       [actors.otherAgent, 403, "business_finance_agent_forbidden"],
       [actors.instanceAdmin, 403, undefined],
@@ -630,8 +631,8 @@ describeEmbeddedPostgres("finance summary (routes + postgres)", () => {
     const badMonth = await request(app(actors.owner)).get(`/api/companies/${company.a}/business-finance/summary?month=2026-13`);
     expect(badMonth.status).toBe(400);
     expect(badMonth.body.code).toBe("invalid_query");
-    // Only the two reads that passed every check settled cards (the local board's and the owner's of B).
-    expect(settleMock).toHaveBeenCalledTimes(2);
+    // Only the three reads that passed every check settled cards (the local board's, the admin's and the owner's of B).
+    expect(settleMock).toHaveBeenCalledTimes(3);
   });
 
   it("lists every live company the person owns, each with its month, and writes nothing", async () => {
@@ -678,6 +679,8 @@ describeEmbeddedPostgres("finance summary (routes + postgres)", () => {
     const narrowed = board(users.owner, [membership(company.a, "owner"), membership(company.stranger, "owner")]);
     (narrowed.companyIds as string[]).splice((narrowed.companyIds as string[]).indexOf(company.stranger), 1);
     expect((await companiesAs(narrowed)).companies.map((row) => row.companyId)).toEqual([company.a]);
+    // Owner 2026-12-03: a company admin's companies are listed as an owner's are.
+    expect((await companiesAs(actors.admin)).companies.map((row) => row.companyId)).toEqual([company.a]);
     // A person who owns nothing gets an empty list, not a refusal.
     const member = await companiesAs(actors.member);
     expect(member).toEqual({

@@ -56,6 +56,11 @@ export interface BusinessFinanceSettings {
   lateSourceWarningEnabled: boolean;
   stopCardSuggestionsEnabled: boolean;
   agentReaderIds: string[];
+  /**
+   * Fork (finance campaign chat, owner 2026-12-03): the agent chosen as "Kampanya sorumlusu"; null = the lead agent of
+   * the room that decides `marketing` (see `campaignAgent` for the one in effect).
+   */
+  campaignAgentId: string | null;
   targetConfirmedAt: string | null;
   cashSettings: BusinessCashSettings;
   cashBalanceCents: BusinessCents | null;
@@ -74,6 +79,21 @@ export interface BusinessFinanceSettings {
    */
   setup: { areas: boolean; sourcesConnected: number; sourcesTotal: number; sourcesWaiting: number; budget: boolean; target: boolean };
   agentReaders: Array<{ id: string; name: string; status: string }>;
+  /** Fork (finance campaign chat): the campaign agent in effect, with where it comes from; null = none. */
+  campaignAgent: BusinessCampaignAgentView | null;
+}
+
+/**
+ * Fork (finance campaign chat, owner 2026-12-03): the agent people talk to about an ad campaign. `setting` = chosen in
+ * Finans › Ayarlar; `marketing_room_lead` = the lead agent of the room that decides `marketing` (no choice made).
+ */
+export interface BusinessCampaignAgentView {
+  id: string;
+  name: string;
+  status: string;
+  source: "setting" | "marketing_room_lead";
+  /** The room's name when `source` is `marketing_room_lead`. */
+  roomName: string | null;
 }
 
 export type BusinessSourceSchedule =

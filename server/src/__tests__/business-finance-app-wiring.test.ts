@@ -766,14 +766,18 @@ describeEmbeddedPostgres("the app wires the finance routers", () => {
 
   it("lists only the companies the caller owns in the all-companies summary", async () => {
     const me = "/api/me/business-finance/summary";
-    // An owner here and an admin in the other company: admins are not owners, so only this company is listed.
+    // An owner here and an admin in the other company: since 2026-12-03 an admin reads Finance as an owner, so both
+    // companies are listed (the other one with Finance off); a plain member's company never is.
     const mixedId = await person([[companyId, "owner"], [otherCompanyId, "admin"]]);
     const own = await as(mixedId, request(server!).get(me));
     expect(own.status, JSON.stringify(own.body)).toBe(200);
     expect(own.headers["cache-control"]).toBe("no-store");
-    expect(own.body.companies.map((row: { companyId: string }) => row.companyId)).toEqual([companyId]);
-    expect(own.body.companies[0]).toMatchObject({ companyId, name: "Örnek şirket", enabled: true });
-    expect(own.body.totals).toMatchObject({ companyCount: 1, enabledCount: 1 });
+    expect(own.body.companies.map((row: { companyId: string }) => row.companyId).sort()).toEqual([companyId, otherCompanyId].sort());
+    expect(own.body.companies.find((row: { companyId: string }) => row.companyId === companyId)).toMatchObject({ name: "Örnek şirket", enabled: true });
+    expect(own.body.totals).toMatchObject({ companyCount: 2, enabledCount: 1 });
+    const operatorId = await person([[companyId, "owner"], [otherCompanyId, "operator"]]);
+    const memberOwn = await as(operatorId, request(server!).get(me));
+    expect(memberOwn.body.companies.map((row: { companyId: string }) => row.companyId)).toEqual([companyId]);
     // The other company's owner sees only that company, which has Finance off: its name and the switch only.
     const stranger = await as(strangerId, request(server!).get(me));
     expect(stranger.status, JSON.stringify(stranger.body)).toBe(200);

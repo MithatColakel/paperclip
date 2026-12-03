@@ -317,3 +317,7 @@ export {
 } from "./business_finance.js";
 // Fork (finance) AppsFlyer: attribution counts per day (doc/business-finance.md §8.9; migration 0390).
 export { businessAttributionDays } from "./business_finance_attribution.js";
+// Fork (finance, 2026-12-03): Apple Ads keyword numbers per day and country (doc/business-finance.md §9.6).
+export { businessAdKeywordDays } from "./business_finance_keywords.js";
+// Fork (agent knowledge, 2026-12-03): facts and advice saved for one agent (doc/agent-knowledge.md).
+export { agentKnowledgeEntries } from "./agent_knowledge.js";

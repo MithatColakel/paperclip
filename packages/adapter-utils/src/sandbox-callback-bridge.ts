@@ -331,12 +331,20 @@ export const DEFAULT_SANDBOX_CALLBACK_BRIDGE_ROUTE_ALLOWLIST: readonly SandboxCa
   { method: "POST", path: /^\/api\/companies\/[^/]+\/business-finance\/budget-overruns$/ },
   { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/returns$/ },
   { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/returns\/campaigns\/[^/]+$/ },
+  // Fork (finance campaign panel, 2026-12-03): the campaign's Apple Ads keywords.
+  { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/returns\/campaigns\/[^/]+\/keywords$/ },
   { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/returns\/long-term$/ },
   { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/attribution$/ },
   { method: "GET", path: /^\/api\/companies\/[^/]+\/business-finance\/roadmap-items\/[^/]+\/money$/ },
   { method: "POST", path: /^\/api\/companies\/[^/]+\/business-finance\/campaign-stops$/ },
   { method: "POST", path: /^\/api\/companies\/[^/]+\/business-finance\/connection-requests$/ },
   { method: "POST", path: /^\/api\/companies\/[^/]+\/business-finance\/device-setups\/[^/]+\/report$/ },
+
+  // Fork (agent knowledge, 2026-12-03): the agent's own knowledge entries (SKILL.md "Your knowledge."): read them,
+  // save one a person gave it, and remove one it saved itself. The board routes stay off the bridge.
+  { method: "GET", path: /^\/api\/agents\/me\/knowledge$/ },
+  { method: "POST", path: /^\/api\/agents\/me\/knowledge$/ },
+  { method: "PATCH", path: /^\/api\/agents\/me\/knowledge\/[^/]+$/ },
 ] as const;
 
 // Keep the public alias for callers selecting the HTTP/2 transport.

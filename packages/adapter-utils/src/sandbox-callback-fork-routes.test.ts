@@ -53,6 +53,7 @@ const FORK_PARTS = [
   { file: "skills/paperclip/SKILL.md", start: "## Board policy: who creates and assigns work" },
   { file: "skills/paperclip/SKILL.md", start: "**Answer first.**" },
   { file: "skills/paperclip/SKILL.md", start: "**Your permissions and room rules.**" },
+  { file: "skills/paperclip/SKILL.md", start: "**Your knowledge.**" },
   { file: "skills/paperclip/SKILL.md", start: "**Chat turns.**" },
   { file: "skills/paperclip/SKILL.md", start: "**Company with rooms:**" },
   { file: "skills/paperclip/SKILL.md", start: "**Design work:**" },
@@ -130,6 +131,13 @@ const DENIED_ROUTES = [
   // The setup report takes exactly its one method and path.
   { method: "GET", path: "/api/companies/company-1/business-finance/device-setups/setup-1/report" },
   { method: "POST", path: "/api/companies/company-1/business-finance/device-setups/setup-1/report/extra" },
+  // Fork (agent knowledge, 2026-12-03): people's routes for an agent's knowledge, and the campaign panel's chat.
+  { method: "GET", path: "/api/agents/agent-1/knowledge" },
+  { method: "POST", path: "/api/agents/agent-1/knowledge" },
+  { method: "PATCH", path: "/api/agent-knowledge/entry-1" },
+  { method: "DELETE", path: "/api/agents/me/knowledge/entry-1" },
+  { method: "GET", path: "/api/companies/company-1/business-finance/campaigns/campaign-1/chat" },
+  { method: "POST", path: "/api/companies/company-1/business-finance/campaigns/campaign-1/chat" },
   // People's room setup, the Decision Center and Kararlarım.
   { method: "POST", path: "/api/companies/company-1/departments" },
   { method: "GET", path: "/api/companies/company-1/departments/settings" },

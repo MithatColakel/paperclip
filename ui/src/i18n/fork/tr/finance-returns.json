@@ -395,6 +395,181 @@
       "label": "Rakamların kaynağı",
       "lastDay": "son veri günü {{day}}",
       "noData": "henüz veri yok"
+    },
+    "panel": {
+      "title": "Kampanya ayrıntısı",
+      "description": "Kampanyanın bilgileri, getirisi, içeriği ve sorumlu ajanla sohbet.",
+      "close": "Kapat",
+      "views": {
+        "label": "Görünüm",
+        "info": "Bilgiler",
+        "chat": "Sohbet"
+      },
+      "tabs": {
+        "label": "Kampanyanın içeriği",
+        "returns": "Getiri",
+        "daily": "Günlük",
+        "countries": "Ülkeler",
+        "funnel": "Adımlar",
+        "keywords": "Kelimeler"
+      },
+      "facts": {
+        "label": "Kampanyanın bilgileri",
+        "channel": "Kanal",
+        "externalId": "Kanal kimliği",
+        "status": "Durum",
+        "start": "Başlangıç",
+        "startNote": "ilk harcama günü",
+        "lastData": "Son veri günü",
+        "age": "Yaş",
+        "ageValue_one": "{{count}} gün",
+        "ageValue_other": "{{count}} gün",
+        "countries": "Ülkeler",
+        "area": "Alan",
+        "product": "Ürün",
+        "campaign": "Bağlı kampanya",
+        "monthSpend": "{{month}} harcaması",
+        "lifetime": "Toplam harcama",
+        "paid": "Ücretli abone",
+        "perSubscriber": "Abone başı maliyet",
+        "payback": "Geri dönüş",
+        "paybackDays_one": "{{count}}. gün",
+        "paybackDays_other": "{{count}}. gün",
+        "paybackNone": "60 günde dönmüyor",
+        "verdict": "Hüküm",
+        "none": "—"
+      },
+      "providerStatus": {
+        "ENABLED": "Açık",
+        "PAUSED": "Duraklatıldı",
+        "DELETED": "Silindi",
+        "unknown": "Bilinmiyor"
+      },
+      "window": {
+        "title": "Tarih aralığı",
+        "hint": "Grafik, günlük tablo ve kelimeler bu kurulum günlerini sayar.",
+        "presets": {
+          "default": "Varsayılan",
+          "d30": "Son 30 gün",
+          "d60": "Son 60 gün",
+          "d90": "Son 90 gün",
+          "all": "Başından beri",
+          "custom": "Özel"
+        },
+        "defaultNote": "Varsayılan: son 120 gün; kampanya daha yeniyse başladığı günden.",
+        "from": "Başlangıç",
+        "to": "Bitiş",
+        "apply": "Uygula",
+        "range": "{{from}} – {{to}}",
+        "invalid": "Başlangıç bitişten sonra olamaz; aralık en çok 366 gün."
+      },
+      "curve": {
+        "window": "Kurulum günleri: {{range}}",
+        "start": "Kampanya başlangıcı: {{day}}",
+        "barDays": "{{from}}–{{to}}",
+        "barNone": "gün yok",
+        "ageHint": "Her çubuk, o yaşa ulaşmış kurulum günlerini sayar; altındaki tarih aralığı o günlerdir."
+      },
+      "daily": {
+        "title": "Gün gün",
+        "day": "Gün",
+        "spend": "Harcama",
+        "taps": "Dokunma",
+        "installs": "Kurulum",
+        "total": "Toplam",
+        "empty": "Bu aralıkta gün yok."
+      },
+      "keywords": {
+        "title": "Kelime bazında",
+        "keyword": "Kelime",
+        "adGroup": "Reklam grubu",
+        "match": "Eşleşme",
+        "matchTypes": {
+          "EXACT": "Tam",
+          "BROAD": "Geniş"
+        },
+        "spend": "Harcama",
+        "impressions": "Gösterim",
+        "taps": "Dokunma",
+        "installs": "Kurulum",
+        "cpi": "Kurulum başı",
+        "conversion": "Dönüşüm",
+        "share": "Pay",
+        "countries": "Ülkeler",
+        "loading": "Kelimeler okunuyor…",
+        "loadError": "Kelimeler okunamadı. {{reason}}",
+        "noData": "Bu kampanyanın kelime verisi henüz gelmiyor.",
+        "noDataHint": "Kelime verisi uygulamanın Mac'indeki Apple Ads aracının kelime gönderen sürümüyle (growth-pull 1.3.0) gelecek. O zamana kadar kampanya düzeyindeki rakamlar geçerli.",
+        "emptyWindow": "Bu aralıkta kelime verisi yok. Son kelime verisi: {{day}}.",
+        "currencyNote": "Tutarlar raporun para biriminde ({{currency}}).",
+        "noRevenue": "Kelime bazında gelir henüz ölçülmüyor; başarı kurulum başı maliyet ve dönüşümle okunur.",
+        "lastDay": "Son kelime verisi: {{day}}"
+      },
+      "chat": {
+        "title": "Sohbet",
+        "with": "{{name}} ile",
+        "source": {
+          "setting": "Kampanya sorumlusu",
+          "marketing_room_lead": "{{room}} lideri"
+        },
+        "empty": "Bu kampanya hakkında {{name}} ile konuşun: soru sorun, öğüt verin. Kalıcı öğütleri ajan hafızasına ekler.",
+        "placeholder": "Bu kampanya hakkında yazın…",
+        "send": "Gönder",
+        "sending": "Gönderiliyor…",
+        "remember": "Hafızaya da ekle",
+        "rememberHint": "İşaretliyse mesajınız ajanın hafızasına da kaydedilir; ajan sonraki kararlarında kullanır.",
+        "addToMemory": "Hafızaya ekle",
+        "addedToMemory": "Hafızada",
+        "working": "{{name}} cevap yazıyor…",
+        "waiting": "Ajan sırası gelince cevap verecek.",
+        "you": "Siz",
+        "blocked": {
+          "no_agent": "Bu şirkette kampanya sorumlusu yok. Finans › Ayarlar'dan bir ajan seçin.",
+          "chat_disabled": "Ajan sohbeti bu kurulumda kapalı.",
+          "agent_paused": "{{name}} duraklatılmış; mesajlara cevap vermez. Ajan açılınca sohbet çalışır.",
+          "agent_not_ready": "{{name}} henüz onaylanmadı; onaylanınca sohbet açılır."
+        },
+        "openSettings": "Ayarları aç",
+        "openAgent": "Ajanı aç",
+        "openFull": "Tam ekranda aç",
+        "loading": "Sohbet okunuyor…",
+        "loadError": "Sohbet okunamadı. {{reason}}",
+        "sendError": "Mesaj gönderilemedi. {{reason}}",
+        "rememberError": "Mesaj gönderildi ama hafızaya eklenemedi. {{reason}}"
+      },
+      "memory": {
+        "title": "Ajanın hafızası",
+        "sub": "{{name}} her çalışmasında bu bilgileri okur ve kararlarında kullanır.",
+        "scope": {
+          "label": "Gösterilen kayıtlar",
+          "campaign": "Bu kampanya",
+          "all": "Tümü"
+        },
+        "empty": "Henüz kayıt yok.",
+        "emptyCampaign": "Bu kampanya için henüz kayıt yok.",
+        "add": "Bilgi ekle",
+        "addPlaceholder": "Ajanın hatırlaması gereken öğüt ya da bilgi…",
+        "noSecrets": "Anahtar, şifre gibi gizli bilgileri yazmayın.",
+        "save": "Kaydet",
+        "cancel": "Vazgeç",
+        "edit": "Düzenle",
+        "pin": "Sabitle",
+        "unpin": "Sabitlemeyi kaldır",
+        "archive": "Kaldır",
+        "pinned": "Sabit",
+        "byAgent": "Ajan ekledi",
+        "byPerson": "{{name}} ekledi",
+        "byPersonUnknown": "Bir kişi ekledi",
+        "campaign": "Kampanya: {{name}}",
+        "general": "Genel",
+        "noWrite": "Bu ajanın hafızasını değiştirme yetkiniz yok.",
+        "inBrief": "{{shown}} / {{active}} etkin kayıt ajanın her çalışmasına gidiyor.",
+        "inBriefAll": "{{active}} etkin kayıt ajanın her çalışmasına gidiyor.",
+        "loading": "Hafıza okunuyor…",
+        "loadError": "Hafıza okunamadı. {{reason}}",
+        "saveError": "Kaydedilemedi. {{reason}}"
+      },
+      "selectHint": "Kampanyayı panelde aç"
     }
   }
 }

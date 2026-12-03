@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   activityLog,
   agents,
+  businessAdKeywordDays,
   authUsers,
   businessAreas,
   businessBudgets,
@@ -568,7 +569,10 @@ describeEmbeddedPostgres("finance returns (routes + postgres)", () => {
     const abd = await detailAs(actors.owner, campaign.abd);
     expect(abd).toMatchObject({ month: "2026-11", asOfDay: "2026-11-27", incomplete: false, payback: { day: null, exact: null }, money: null });
     expect(abd.row).toMatchObject({ id: campaign.abd, verdict: "losing", decision: { linkId: link.abdOpen, state: "open" } });
-    expect(abd.curve).toEqual(AGES.map((ageDays, index) => ({ ageDays, ratio: `${MATURED.abd.curve[index]}00`, basisSpendCents: usd(1240) })));
+    // Each age counts the 15 Sep install day only: 21 Nov is too young for 7 days, 1 Jun is before the look-back.
+    expect(abd.curve).toEqual(AGES.map((ageDays, index) => ({
+      ageDays, ratio: `${MATURED.abd.curve[index]}00`, basisSpendCents: usd(1240), installFromDay: "2026-09-15", installThroughDay: "2026-09-15",
+    })));
     expect(abd.funnel.map((step) => [step.step, step.count, step.weak, step.pending])).toEqual([
       ["tap", 590, true, false], ["download", 270, true, false], ["trial", 150, false, false], ["paid", 37, false, false],
     ]);
@@ -588,7 +592,91 @@ describeEmbeddedPostgres("finance returns (routes + postgres)", () => {
     const korfezB = await detailAs(actors.owner, campaign.korfezB);
     expect(korfezB.funnel[1]).toMatchObject({ step: "download", count: 690 });
     expect(korfezB.funnel[3]).toEqual({ step: "paid", count: 21, ratePercent: null, costCents: null, weak: false, pending: true });
-    expect(korfezB.curve[0]).toEqual({ ageDays: 7, ratio: "0.1900", basisSpendCents: usd(500) });
+    expect(korfezB.curve[0]).toEqual({ ageDays: 7, ratio: "0.1900", basisSpendCents: usd(500), installFromDay: "2026-11-19", installThroughDay: "2026-11-19" });
+  });
+
+  it("gives the campaign panel its facts, the install days the curve counts, the window's days and a picked window", async () => {
+    // Körfez B started on 19 Nov (its first day with spend), so its default window starts there, not 120 days back.
+    const korfezB = await detailAs(actors.owner, campaign.korfezB);
+    expect(korfezB.campaign).toEqual({
+      externalId: "1500000012", channel: "apple_ads", providerStatus: null, countries: [],
+      firstSeenDay: "2026-11-19", lastSeenDay: "2026-11-27", startDay: "2026-11-19",
+    });
+    expect(korfezB.window).toEqual({ fromDay: "2026-11-19", throughDay: "2026-11-27", picked: false });
+    // Newest first: spend from the ledger, taps and installs from the device's measures.
+    expect(korfezB.daily).toEqual([
+      { day: "2026-11-27", spendCents: usd(430), taps: 0, installs: 0 },
+      { day: "2026-11-20", spendCents: usd(0), taps: 1240, installs: 690 },
+      { day: "2026-11-19", spendCents: usd(500), taps: 0, installs: 0 },
+    ]);
+    // ABD is older than the look-back: the default window is its last 120 days.
+    const abd = await detailAs(actors.owner, campaign.abd);
+    expect(abd.window).toEqual({ fromDay: "2026-07-31", throughDay: "2026-11-27", picked: false });
+    expect(abd.campaign?.startDay).toBe("2026-06-01");
+    expect(abd.daily?.map((day) => day.day)).toEqual(["2026-11-21", "2026-09-15"]);
+
+    // A picked window: September only gives the 15 Sep cohort at every age.
+    const september = await detailAs(actors.owner, campaign.abd, "?from=2026-09-01&to=2026-09-30");
+    expect(september.window).toEqual({ fromDay: "2026-09-01", throughDay: "2026-09-30", picked: true });
+    expect(september.curve.map((point) => [point.ageDays, point.ratio, point.installFromDay])).toEqual(
+      AGES.map((ageDays, index) => [ageDays, `${MATURED.abd.curve[index]}00`, "2026-09-15"]),
+    );
+    expect(september.daily).toEqual([{ day: "2026-09-15", spendCents: usd(1240), taps: 0, installs: 0 }]);
+    // June is outside the 120 days the default counts; picked, it counts, and its missing cohort flags the curve.
+    const june = await detailAs(actors.owner, campaign.abd, "?from=2026-06-01&to=2026-06-30");
+    expect(june.incomplete).toBe(true);
+    expect(june.curve.every((point) => point.ratio === null && point.installFromDay === null)).toBe(true);
+    expect(june.daily).toEqual([{ day: "2026-06-01", spendCents: usd(5200 - 2 * 1240), taps: 0, installs: 0 }]);
+    // A window that ends after the last complete day stops there; the month of the funnel stays the page's.
+    const late = await detailAs(actors.owner, campaign.korfezB, "?from=2026-11-01&to=2026-12-31");
+    expect(late.window).toEqual({ fromDay: "2026-11-01", throughDay: "2026-11-27", picked: true });
+    expect(late.month).toBe("2026-11");
+
+    for (const query of ["?from=2026-09-01", "?to=2026-09-30", "?from=2026-09-30&to=2026-09-01", "?from=2025-01-01&to=2026-01-05", "?from=2026-13-01&to=2026-13-02"]) {
+      const res = await request(app(actors.owner)).get(`${base()}/returns/campaigns/${campaign.abd}${query}`);
+      expect(res.status, query).toBe(400);
+      expect(res.body.code, query).toBe("invalid_query");
+    }
+  });
+
+  it("lists the campaign's keywords over the window, by spend, and keeps the company boundary", async () => {
+    const empty = await request(app(actors.owner)).get(`${base()}/returns/campaigns/${campaign.abd}/keywords`);
+    expect(empty.status, JSON.stringify(empty.body)).toBe(200);
+    expect(empty.headers["cache-control"]).toBe("no-store");
+    expect(empty.body).toEqual({
+      campaignId: campaign.abd, window: { fromDay: "2026-10-29", throughDay: "2026-11-27" }, currencies: [], firstDay: null, lastDay: null, rows: [],
+    });
+    const keyword = (day: string, keywordId: string, text: string, spend: number, taps: number, installs: number, country: string | null = null) => ({
+      companyId: company.a, sourceId: source.appleA, businessCampaignId: campaign.abd, day, country, adGroupExternalId: "ag-1", adGroupName: "Genel",
+      keywordExternalId: keywordId, keyword: text, matchType: "EXACT", spendCents: usd(spend), currency: "USD", impressions: taps * 10, taps, installs,
+      dedupeKey: `test:k:${day}:${keywordId}:${country ?? "-"}`,
+    });
+    await db.insert(businessAdKeywordDays).values([
+      keyword(nov(20), "kw-vpn", "vpn", 300, 100, 40, "US"),
+      keyword(nov(21), "kw-vpn", "vpn", 100, 50, 10, "GB"),
+      keyword(nov(21), "kw-free", "free vpn", 100, 80, 0),
+      keyword("2026-09-15", "kw-old", "old keyword", 999, 1, 1),
+      { ...keyword(nov(21), "kw-other", "other company", 50, 5, 5), companyId: company.b, businessCampaignId: campaign.other, sourceId: source.appleOther, dedupeKey: "test:k:other" },
+    ]);
+    const res = await request(app(actors.owner)).get(`${base()}/returns/campaigns/${campaign.abd}/keywords?from=2026-11-01&to=2026-11-30`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({ window: { fromDay: "2026-11-01", throughDay: "2026-11-27" }, currencies: ["USD"], firstDay: "2026-09-15", lastDay: "2026-11-21" });
+    expect(res.body.rows).toEqual([
+      {
+        keywordId: "kw-vpn", keyword: "vpn", matchType: "EXACT", adGroupId: "ag-1", adGroupName: "Genel", spendCents: usd(400), impressions: 1500,
+        taps: 150, installs: 50, costPerInstallCents: usd(8), conversionPercent: "33.3", spendSharePercent: "80.0", countries: ["GB", "US"],
+      },
+      {
+        keywordId: "kw-free", keyword: "free vpn", matchType: "EXACT", adGroupId: "ag-1", adGroupName: "Genel", spendCents: usd(100), impressions: 800,
+        taps: 80, installs: 0, costPerInstallCents: null, conversionPercent: "0.0", spendSharePercent: "20.0", countries: [],
+      },
+    ]);
+    // An authorized agent reads them; another company's campaign, a screen row and a bad window are refused.
+    expect((await request(app(actors.reader)).get(`${base()}/returns/campaigns/${campaign.abd}/keywords`)).status).toBe(200);
+    expect((await request(app(actors.member)).get(`${base()}/returns/campaigns/${campaign.abd}/keywords`)).status).toBe(403);
+    expect((await request(app(actors.owner)).get(`${base()}/returns/campaigns/${campaign.other}/keywords`)).status).toBe(404);
+    expect((await request(app(actors.owner)).get(`${base()}/returns/campaigns/${campaign.screenA}/keywords`)).status).toBe(404);
+    expect((await request(app(actors.owner)).get(`${base()}/returns/campaigns/${campaign.abd}/keywords?from=2026-11-01`)).status).toBe(400);
   });
 
   it("shows the country table where data allows, freshness and the linked Paperclip campaign's money", async () => {

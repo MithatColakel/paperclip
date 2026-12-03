@@ -34,6 +34,11 @@ export const issues = pgTable(
     conversationState: text("conversation_state").$type<"active" | "waiting">(),
     conversationSessionGeneration: integer("conversation_session_generation").notNull().default(0),
     conversationBoundaryCommentId: uuid("conversation_boundary_comment_id"),
+    /**
+     * Fork (finance campaign chat, 2026-12-03): what a conversation is about, for a person's second thread with the
+     * same agent (`business_campaign:<campaign id>`); null = the person's general Agent Chat with the agent.
+     */
+    conversationTopic: text("conversation_topic"),
     projectId: uuid("project_id").references(() => projects.id),
     projectWorkspaceId: uuid("project_workspace_id").references(() => projectWorkspaces.id, { onDelete: "set null" }),
     goalId: uuid("goal_id").references(() => goals.id),
@@ -99,7 +104,16 @@ export const issues = pgTable(
   },
   (table) => ({
     visibilityCheck: check("issues_visibility_check", sql`${table.visibility} in ('open', 'private')`),
-    conversationIdentityIdx: uniqueIndex("issues_conversation_identity_idx").on(table.companyId, table.conversationAgentId, table.conversationUserId),
+    // Fork (finance campaign chat): one conversation per company, agent, person and topic (no topic = the general chat).
+    conversationIdentityIdx: uniqueIndex("issues_conversation_identity_idx").on(
+      table.companyId,
+      table.conversationAgentId,
+      table.conversationUserId,
+      sql`coalesce(${table.conversationTopic}, '')`,
+    ),
+    conversationTopicCheck: check("issues_conversation_topic_check", sql`${table.conversationTopic} is null or (
+      ${table.conversationAgentId} is not null and char_length(${table.conversationTopic}) between 1 and 200
+    )`),
     conversationIdentityCheck: check("issues_conversation_identity_check", sql`(
       ${table.conversationAgentId} is null and ${table.conversationUserId} is null and ${table.conversationState} is null
     ) or (

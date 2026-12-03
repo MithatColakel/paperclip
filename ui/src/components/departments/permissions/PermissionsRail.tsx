@@ -21,25 +21,50 @@ const EVENT_TONE_STYLES: Record<PermissionEventView["tone"], CSSProperties> = {
  */
 const ROOM_RULES_HEADING = "## Odanın kalıcı kuralları";
 
-/** The run text's two parts, each exactly as the text holds it; null when absent. */
+/**
+ * Fork (agent knowledge, 2026-12-03): the heading that starts the run text's third part, the agent's knowledge
+ * (`AGENT_KNOWLEDGE_BRIEF_TITLE` in `server/src/services/agent-knowledge-brief.ts`).
+ */
+const KNOWLEDGE_HEADING = "## Hafızan: sana verilen bilgiler ve öğütler";
+
+/** The run text's parts, each exactly as the text holds it; null when absent. */
 export interface RunBriefParts {
   permissions: string | null;
   roomRules: string | null;
+  knowledge: string | null;
 }
 
-/**
- * Splits the run text at its room rules heading. The server joins the two
- * parts with a blank line and the rules come last, so the last heading line
- * starts them, and joining the parts with a blank line gives the text back
- * exactly. A text without the heading is the permission summary alone.
- */
-export function splitRunBrief(text: string): RunBriefParts {
+/** The permission summary and the room rules: the rules come last, so the last rules heading line starts them. */
+function splitPermissionsAndRules(text: string): Pick<RunBriefParts, "permissions" | "roomRules"> {
+  if (!text) return { permissions: null, roomRules: null };
   if (text === ROOM_RULES_HEADING || text.startsWith(`${ROOM_RULES_HEADING}\n`)) {
     return { permissions: null, roomRules: text };
   }
   const at = text.lastIndexOf(`\n\n${ROOM_RULES_HEADING}\n`);
   if (at < 0) return { permissions: text, roomRules: null };
   return { permissions: text.slice(0, at), roomRules: text.slice(at + 2) };
+}
+
+/**
+ * Splits the run text at its headings. The server joins the parts with a blank line in a fixed order (permissions,
+ * room rules, knowledge), so the first knowledge heading starts the last part, the last rules heading before it
+ * starts the rules, and joining the parts with a blank line gives the text back exactly. A text without a heading is
+ * the permission summary alone.
+ */
+export function splitRunBrief(text: string): RunBriefParts {
+  let head = text;
+  let knowledge: string | null = null;
+  if (text === KNOWLEDGE_HEADING || text.startsWith(`${KNOWLEDGE_HEADING}\n`)) {
+    head = "";
+    knowledge = text;
+  } else {
+    const at = text.indexOf(`\n\n${KNOWLEDGE_HEADING}\n`);
+    if (at >= 0) {
+      head = text.slice(0, at);
+      knowledge = text.slice(at + 2);
+    }
+  }
+  return { ...splitPermissionsAndRules(head), knowledge };
 }
 
 /**
@@ -66,6 +91,7 @@ export function PermissionBrief({
   const blocks: Array<{ key: keyof RunBriefParts; text: string }> = [];
   if (parts?.permissions) blocks.push({ key: "permissions", text: parts.permissions });
   if (parts?.roomRules) blocks.push({ key: "roomRules", text: parts.roomRules });
+  if (parts?.knowledge) blocks.push({ key: "knowledge", text: parts.knowledge });
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">

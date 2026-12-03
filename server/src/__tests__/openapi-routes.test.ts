@@ -101,6 +101,8 @@ const apiPrefixes: Record<string, string> = {
   "user-profiles.ts": "/api",
   // Fork route files (doc/departments.md, doc/password-reset-links.md).
   "agent-integrations.ts": "/api",
+  "agent-knowledge.ts": "/api",
+  "business-finance-campaign-chat.ts": "/api",
   "agent-work.ts": "/api",
   "business-finance.ts": "/api", // Fork (finance): doc/business-finance.md §12.2.
   // Fork (finance): the device router is mounted with app.use("/api", …) before actorMiddleware.
@@ -2083,7 +2085,9 @@ describe("fork business-finance OpenAPI contract", () => {
     const queryNames = (operation: { parameters?: Array<{ in: string; name: string; required: boolean }> }) =>
       (operation.parameters ?? []).filter((parameter) => parameter.in === "query").map((parameter) => [parameter.name, parameter.required]);
     expect(queryNames(spec.paths[`${root}/returns`].get)).toEqual([["month", false], ["projectId", false], ["areaId", false]]);
-    expect(queryNames(spec.paths[`${root}/returns/campaigns/{campaignId}`].get)).toEqual([["month", false]]);
+    // Fork (finance campaign panel, 2026-12-03): the detail also takes the install days of the curve (`from`/`to`).
+    expect(queryNames(spec.paths[`${root}/returns/campaigns/{campaignId}`].get)).toEqual([["month", false], ["from", false], ["to", false]]);
+    expect(queryNames(spec.paths[`${root}/returns/campaigns/{campaignId}/keywords`].get)).toEqual([["month", false], ["from", false], ["to", false]]);
     expect(queryNames(spec.paths[`${root}/roadmap-items/{roadmapItemId}/money`].get)).toEqual([["month", false]]);
     expect(queryNames(spec.paths[`${root}/campaigns`].get)).toEqual([["sourceId", false], ["unmapped", false]]);
     expect(spec.paths[`${root}/campaigns`].get.parameters).toContainEqual({ name: "unmapped", in: "query", required: false, schema: { type: "string", enum: ["true"] } });

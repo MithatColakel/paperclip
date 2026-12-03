@@ -381,6 +381,9 @@ export const ISSUE_ORIGIN_KINDS = [
   "business_finance_device_recheck",
   // Fork (finance): the unassigned host task of a finance decision card (origin id = the decision link id).
   "business_finance_card",
+  // Fork (finance campaign chat, 2026-12-03): a person's chat with the campaign agent about one ad campaign (origin id =
+  // the `business_campaigns` id; a conversation with topic `business_campaign:<id>`).
+  "business_campaign_chat",
 ] as const;
 export type BuiltInIssueOriginKind = (typeof ISSUE_ORIGIN_KINDS)[number];
 export type PluginIssueOriginKind = `plugin:${string}`;

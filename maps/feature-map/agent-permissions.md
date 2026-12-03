@@ -17,7 +17,8 @@ Agent access: [companion](../agent-access-map/agent-permissions.md).
 - `grants`: `agent-permissions/grants` — give an agent its own key for a built-in or company system with limits and an expiry, check the key, renew it and take the permission back; values are stored as company secrets bound to that agent alone and never shown again.
 - `company-systems`: `agent-permissions/company-systems` — define a system that is not built in (its variables, key-creation steps, recommended limits, renewal period), change it and archive it once no agent holds it.
 - `overview`: `agent-permissions/overview` — the company settings page: every agent by every system, expiring and failing keys, and the company's own systems.
-- `run-brief`: `agent-permissions/run-brief` — the run brief every run of the agent receives (its permission summary and the active rules of its rooms), and the agent's permission history.
+- `run-brief`: `agent-permissions/run-brief` — the run brief every run of the agent receives (its permission summary, the active rules of its rooms and its knowledge), and the agent's permission history.
+- `knowledge`: `agent-permissions/knowledge` — the agent's knowledge (2026-12-03): facts and advice people (or the agent itself) saved for that agent, which every run of it reads; added, edited, pinned and removed from Finans › Getiri's campaign panel ("Hafızaya ekle", Ajanın hafızası).
 
 ## How to get to it (user POV)
 

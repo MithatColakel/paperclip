@@ -32,6 +32,7 @@ export function settingsView(overrides: Partial<BusinessFinanceSettings> = {}): 
     lateSourceWarningEnabled: d.lateSourceWarningEnabled,
     stopCardSuggestionsEnabled: d.stopCardSuggestionsEnabled,
     agentReaderIds: [],
+    campaignAgentId: null,
     targetConfirmedAt: null,
     cashSettings: {},
     cashBalanceCents: null,
@@ -43,6 +44,7 @@ export function settingsView(overrides: Partial<BusinessFinanceSettings> = {}): 
     updatedAt: "2026-11-01T08:00:00.000Z",
     setup: { areas: false, sourcesConnected: 0, sourcesTotal: 0, sourcesWaiting: 0, budget: false, target: false },
     agentReaders: [],
+    campaignAgent: null,
     ...overrides,
   };
 }

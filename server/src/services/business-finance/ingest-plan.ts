@@ -67,7 +67,7 @@ export function ingestError(code: BusinessFinanceErrorCode, message: string, det
 // Validation (§6.6.3, §6.6.4, §6.6.5, §6.6.9)
 // ---------------------------------------------------------------------------
 
-type InvalidList = "window" | "batch" | "ledger" | "measures" | "campaigns" | "cohorts" | "storeReport" | "rows" | "attribution";
+type InvalidList = "window" | "batch" | "ledger" | "measures" | "campaigns" | "cohorts" | "storeReport" | "rows" | "attribution" | "keywordRows";
 interface InvalidEntry { list: InvalidList; index: number | null; reason: string }
 
 export class InvalidRows {

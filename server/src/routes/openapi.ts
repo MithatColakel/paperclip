@@ -1824,6 +1824,13 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "GET /api/companies/{companyId}/integrations/catalog",
   "GET /api/agents/{agentId}/integrations",
   "GET /api/agents/{agentId}/integrations/brief",
+  // Fork (agent knowledge, 2026-12-03): people's routes for an agent's knowledge; agents use /api/agents/me/knowledge.
+  "GET /api/agents/{agentId}/knowledge",
+  "POST /api/agents/{agentId}/knowledge",
+  "PATCH /api/agent-knowledge/{id}",
+  // Fork (finance campaign chat, 2026-12-03): the campaign panel's conversation with the campaign agent.
+  "GET /api/companies/{companyId}/business-finance/campaigns/{campaignId}/chat",
+  "POST /api/companies/{companyId}/business-finance/campaigns/{campaignId}/chat",
   "GET /api/agents/{agentId}/integrations/events",
   "GET /api/companies/{companyId}/agent-integrations",
   "POST /api/agents/{agentId}/integrations/{key}",
@@ -4103,6 +4110,88 @@ registry.registerPath({
     404: r.notFound,
     409: r.conflict,
   },
+});
+
+// Fork (agent knowledge, 2026-12-03): facts and advice saved for one agent, read by every run of it.
+const agentKnowledgeEntryBody = z.object({
+  body: z.string().min(1).max(1000),
+  subjectKind: z.enum(["business_campaign"]).optional(),
+  subjectId: z.string().guid().optional(),
+  sourceIssueId: z.string().guid().optional(),
+  sourceCommentId: z.string().guid().optional(),
+  pinned: z.boolean().optional(),
+});
+const agentKnowledgeListQuery = z.object({
+  subjectKind: z.enum(["business_campaign"]).optional(),
+  subjectId: z.string().guid().optional(),
+  includeArchived: z.enum(["true", "false"]).optional(),
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/agents/me/knowledge",
+  tags: ["agent-knowledge"],
+  summary: "List the calling agent's knowledge entries",
+  description: "A run-bound agent token of a standard key. The entries people and the agent saved for it, pinned first.",
+  request: { query: agentKnowledgeListQuery },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/agents/me/knowledge",
+  tags: ["agent-knowledge"],
+  summary: "Save a fact or advice to the calling agent's knowledge",
+  description:
+    "A run-bound agent token of a standard key. Saved with `source: agent` (never pinned); every later run of the agent " +
+    "reads it in its run brief. At most 1000 characters; 422 `agent_knowledge_full` past 200 active entries.",
+  request: { body: jsonBody(agentKnowledgeEntryBody) },
+  responses: { 201: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden, 409: r.conflict, 422: r.unprocessable },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/agents/me/knowledge/{id}",
+  tags: ["agent-knowledge"],
+  summary: "Remove a knowledge entry the agent saved itself",
+  description: "`{ \"archived\": true }` only; an entry a person saved stays (409).",
+  request: { params: z.object({ id: z.string().guid() }), body: jsonBody(z.object({ archived: z.literal(true) })) },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden, 404: r.notFound, 409: r.conflict },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/agents/{agentId}/knowledge",
+  tags: ["agent-knowledge"],
+  summary: "List an agent's knowledge entries",
+  description:
+    "Board members of the agent's company. `canWrite` says whether the caller may change them: company owners and admins, " +
+    "deciders of the agent's rooms and, for entries about a Finance campaign, the Finance owners and marketing deciders.",
+  request: { params: z.object({ agentId: z.string().guid() }), query: agentKnowledgeListQuery },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/agents/{agentId}/knowledge",
+  tags: ["agent-knowledge"],
+  summary: "Save a fact or advice to an agent's knowledge",
+  description: "Logged as `agent.knowledge_created` in the agent's company. Who may write: see the list route.",
+  request: { params: z.object({ agentId: z.string().guid() }), body: jsonBody(agentKnowledgeEntryBody) },
+  responses: { 201: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden, 404: r.notFound, 409: r.conflict, 422: r.unprocessable },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/agent-knowledge/{id}",
+  tags: ["agent-knowledge"],
+  summary: "Change, pin, archive or restore a knowledge entry",
+  description: "Logged as `agent.knowledge_updated`, `agent.knowledge_archived` or `agent.knowledge_restored`.",
+  request: {
+    params: z.object({ id: z.string().guid() }),
+    body: jsonBody(z.object({ body: z.string().min(1).max(1000).optional(), pinned: z.boolean().optional(), archived: z.boolean().optional() })),
+  },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden, 404: r.notFound, 422: r.unprocessable },
 });
 
 registry.registerPath({
@@ -17054,6 +17143,12 @@ registerForkRoute({
 // Every response, refusals included, is `Cache-Control: no-store`; no activity row carries an amount, a name or a note.
 
 const businessFinanceMonthInvalid = codedError("Bad request. `invalid_query`: `month` is not YYYY-MM.", ["invalid_query"]);
+/** Fork (finance campaign panel, 2026-12-03): the detail's and the keywords' query, documented without its refinements. */
+const businessReturnDetailDocQuery = z.object({
+  month: z.string().optional().describe("YYYY-MM: the month of the funnel and the country table (default: the current month)."),
+  from: z.string().optional().describe("YYYY-MM-DD: the first install day counted (send with `to`)."),
+  to: z.string().optional().describe("YYYY-MM-DD: the last install day counted (send with `from`; at most 366 days)."),
+});
 const businessFinanceReaderForbidden = codedError(
   "Forbidden: a caller outside the company, or a viewer's write (company access, no code). `business_finance_forbidden`: " +
     "the caller is neither a company owner, nor a decider of the room that decides marketing, nor an authorized agent.",
@@ -17961,18 +18056,79 @@ registerForkRoute({
     "trial, paid; a step is `weak` against the other campaigns of its channel and `pending` while its count is not " +
     "final), the country table (spend, taps, installs, and paid subscribers where rows carry a country; the " +
     "per-country 60-day ratio and verdict stay null), its area and Paperclip campaign links, the freshness of its spend " +
-    "source and its product's Adapty sources, and the linked Paperclip campaign's money. Read-only apart from settling " +
-    "ended cards; no activity row.",
-  query: businessMonthQuerySchema,
+    "source and its product's Adapty sources, and the linked Paperclip campaign's money. Fork (campaign panel, " +
+    "2026-12-03): also the campaign's facts (`campaign`: channel id and status, countries, first and last seen days, " +
+    "`startDay`), the install days the curve counts (`window`: the last 120 days, from `startDay` when younger, or " +
+    "`from`/`to`) and the window's days (`daily`: spend, taps, installs); each curve point names its first and last " +
+    "counted install day. Read-only apart from settling ended cards; no activity row.",
+  query: businessReturnDetailDocQuery,
   responses: {
     200: businessFinanceBody("BusinessReturnDetail"),
-    400: businessFinanceMonthInvalid,
+    400: codedError(
+      "Bad request. `invalid_query`: a malformed `month`, `from` or `to`, only one of `from` and `to`, `from` after `to`, " +
+        "or more than 366 days.",
+      ["invalid_query"],
+    ),
     401: r.unauthorized,
     403: businessFinanceReaderForbidden,
     404: forkNotFound("a malformed or unknown company or campaign id, another company's campaign, or an Adapty screen."),
     409: businessFinanceDisabledForReaders,
   },
 });
+
+// Fork (finance campaign panel and chat, 2026-12-03)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/returns/campaigns/{campaignId}/keywords",
+  tags: ["business-finance"],
+  summary: "Read one ad campaign's Apple Ads keywords",
+  description:
+    `${businessFinanceReturnReaders} The campaign's keywords over the install days of \`from\`/\`to\` (default: the ` +
+    "last 30 complete days), by spend: spend in the report's currency (`currencies`), impressions, taps, installs, cost " +
+    "per install, conversion (installs ÷ taps), the share of the window's keyword spend, the ad group and the " +
+    "countries. `lastDay` is null until the app's device kit sends keywords. Read-only; no activity row.",
+  query: businessReturnDetailDocQuery,
+  responses: {
+    200: businessFinanceBody("BusinessCampaignKeywordsView"),
+    400: codedError("Bad request. `invalid_query`: a malformed window, only one of `from` and `to`, or more than 366 days.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkNotFound("a malformed or unknown company or campaign id, another company's campaign, or an Adapty screen."),
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+for (const method of ["get", "post"] as const) {
+  registerForkRoute({
+    method,
+    path: "/api/companies/{companyId}/business-finance/campaigns/{campaignId}/chat",
+    tags: ["business-finance"],
+    summary: method === "get" ? "Read my conversation about an ad campaign" : "Open my conversation about an ad campaign",
+    description:
+      "Company owners and the deciders of the room that decides marketing; agents get 403 " +
+      "`business_finance_agent_forbidden`, other members 403 `business_finance_forbidden`, non-owners 409 while the module " +
+      "is off. The caller's Agent Chat conversation with the campaign agent (the agent chosen in Ayarlar, else the lead " +
+      "of the room that decides marketing) about one ad campaign: topic `business_campaign:<id>`, beside the general chat " +
+      "with the same agent. " +
+      (method === "get"
+        ? "Read-only: `issue` is null until the conversation is opened."
+        : "Opens the conversation when missing (logged as `issue.conversation_opened`); messages go through `POST /api/issues/{id}/comments`.") +
+      " `blocked` says why the agent cannot answer now: `no_agent`, `chat_disabled`, `agent_paused` or `agent_not_ready`.",
+    responses: {
+      200: businessFinanceBody("BusinessCampaignChatView"),
+      401: r.unauthorized,
+      403: codedError(
+        "Forbidden. `business_finance_agent_forbidden`: agents never open a campaign chat. `business_finance_forbidden`: the " +
+          "caller is neither a company owner nor a decider of the room that decides marketing.",
+        ["business_finance_agent_forbidden"],
+        ["business_finance_forbidden"],
+      ),
+      404: forkNotFound("a malformed or unknown company or campaign id, another company's campaign, or an Adapty screen."),
+      409: businessFinanceDisabledForReaders,
+    },
+  });
+}
 
 // Campaign mapping (owners and marketing deciders)
 

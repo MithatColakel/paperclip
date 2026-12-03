@@ -94,6 +94,11 @@ export const businessFinanceSettingsUpdateSchema = z
     stopCardSuggestionsEnabled: z.boolean().optional(),
     /** Same-company, non-terminated agents (422 `agent_not_in_company`). */
     agentReaderIds: z.array(uuidSchema).max(20).optional(),
+    /**
+     * Fork (finance campaign chat, owner 2026-12-03): "Kampanya sorumlusu", a same-company non-terminated agent (422
+     * `agent_not_in_company`); null = the lead agent of the room that decides `marketing`.
+     */
+    campaignAgentId: uuidSchema.nullable().optional(),
     targetConfirmed: z.literal(true).optional(),
     cashSettings: businessCashSettingsSchema.optional(),
     /** The device kit the owner expects (phase0-facts: Ayarlar "Cihaz aracı: sürüm ve SHA-256"); null clears it. */
@@ -338,6 +343,33 @@ export const businessDeviceIngestSchema = z
     campaigns: z
       .array(z.object({ campaignId: businessExternalIdSchema, name: z.string().trim().min(1).max(200), status: z.string().trim().min(1).max(40).optional() }).strict())
       .default([]),
+    /**
+     * Fork (finance campaign panel, owner 2026-12-03): Apple Ads keyword numbers of the window's days (a kit that sends
+     * keywords: growth-pull 1.3.0 or later). Absent = the batch leaves the source's keyword rows alone; present (even
+     * empty) = it replaces them for the window's days, like the campaign rows. Each row belongs to a campaign of
+     * `rows`/`campaigns`; `country` may be null (all countries together keeps the body small). Spend is in `currency`.
+     */
+    keywordRows: z
+      .array(
+        z
+          .object({
+            day: businessDaySchema,
+            campaignId: businessExternalIdSchema,
+            adGroupId: z.string().trim().min(1).max(100),
+            adGroupName: z.string().trim().min(1).max(200).optional(),
+            keywordId: z.string().trim().min(1).max(100),
+            keyword: z.string().trim().min(1).max(200),
+            matchType: z.string().trim().min(1).max(20).optional(),
+            country: businessCountrySchema.nullable().default(null),
+            spend: z.string().regex(MAJOR_AMOUNT, "Use a non-negative decimal amount such as 44.10"),
+            impressions: z.number().int().min(0).optional(),
+            taps: z.number().int().min(0),
+            installs: z.number().int().min(0),
+            tapInstalls: z.number().int().min(0).optional(),
+          })
+          .strict(),
+      )
+      .optional(),
   })
   .strict();
 export type BusinessDeviceIngestBody = z.infer<typeof businessDeviceIngestSchema>;
@@ -612,6 +644,37 @@ export const businessReturnsQuerySchema = z.object({
   areaId: uuidSchema.optional(),
 });
 export type BusinessReturnsQuery = z.infer<typeof businessReturnsQuerySchema>;
+/** Fork (finance campaign panel): the longest install-day window a person can pick. */
+export const BUSINESS_RETURN_DETAIL_MAX_WINDOW_DAYS = 366;
+/**
+ * Fork (finance campaign panel, owner 2026-12-03 "zaman aralığı lazım"): `GET /returns/campaigns/:id` and its
+ * `/keywords`: the month (funnel and countries) plus the install days the curve, the days and the keywords count
+ * (`from` and `to` together, `from` ≤ `to`, at most 366 days; a `to` after the last complete day stops there).
+ */
+export const businessReturnDetailQuerySchema = z
+  .object({
+    month: businessMonthSchema.optional(),
+    projectId: uuidSchema.optional(),
+    areaId: uuidSchema.optional(),
+    from: businessDaySchema.optional(),
+    to: businessDaySchema.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if ((value.from === undefined) !== (value.to === undefined)) {
+      ctx.addIssue({ code: "custom", path: ["from"], message: "Send from and to together" });
+      return;
+    }
+    if (value.from === undefined || value.to === undefined) return;
+    if (value.from > value.to) {
+      ctx.addIssue({ code: "custom", path: ["from"], message: "from must not be after to" });
+      return;
+    }
+    const days = (Date.parse(`${value.to}T00:00:00Z`) - Date.parse(`${value.from}T00:00:00Z`)) / 86_400_000 + 1;
+    if (days > BUSINESS_RETURN_DETAIL_MAX_WINDOW_DAYS) {
+      ctx.addIssue({ code: "custom", path: ["to"], message: `Pick at most ${BUSINESS_RETURN_DETAIL_MAX_WINDOW_DAYS} days` });
+    }
+  });
+export type BusinessReturnDetailQuery = z.infer<typeof businessReturnDetailQuerySchema>;
 /** Fork (finance) AppsFlyer (doc §8.9): `GET /attribution?month=` (default: the current month of the finance time zone). */
 export const businessAttributionQuerySchema = z.object({ month: businessMonthSchema.optional() }).strict();
 export type BusinessAttributionQuery = z.infer<typeof businessAttributionQuerySchema>;

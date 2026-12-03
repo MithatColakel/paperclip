@@ -1,12 +1,13 @@
 import { useId, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronRight } from "lucide-react";
-import type { BusinessFinanceAccess, BusinessMonth, BusinessReturnsView } from "@paperclipai/shared";
+import type { BusinessFinanceAccess, BusinessMonth, BusinessReturnDetail, BusinessReturnsView } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { businessFinanceApi } from "../../../api/business-finance";
 import { useForkTranslation } from "../../../i18n";
 import { queryKeys } from "../../../lib/queryKeys";
+import { cn } from "../../../lib/utils";
 import { decisionDetailPath } from "../decisions/decision-list-model";
 import { CampaignFunnel } from "./CampaignFunnel";
 import { CampaignSettings } from "./CampaignMapping";
@@ -120,16 +121,43 @@ function Stats({ row, view, fmt, t }: { row: ReturnsRow; view: BusinessReturnsVi
   );
 }
 
+/**
+ * Fork (finance campaign panel, 2026-12-03): the detail the campaign panel already read (with its picked window), so
+ * the panel's Getiri tab shows the curve with its dates and leaves the funnel and the countries to their own tabs.
+ */
+export interface ReturnDetailPanelData {
+  detail: BusinessReturnDetail | undefined;
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+}
+
 /** The ad campaign's curve, funnel and countries from `GET /returns/campaigns/:id`, with their own loading and failure. */
-function AdCampaignDetail({ companyId, row, view, month }: { companyId: string; row: ReturnsRow; view: BusinessReturnsView; month: BusinessMonth | null }) {
+function AdCampaignDetail({
+  companyId,
+  row,
+  view,
+  month,
+  panel = null,
+}: {
+  companyId: string;
+  row: ReturnsRow;
+  view: BusinessReturnsView;
+  month: BusinessMonth | null;
+  panel?: ReturnDetailPanelData | null;
+}) {
   const { t } = useForkTranslation();
   const fmt = useOverviewFormat();
   const detailQuery = useQuery({
     queryKey: queryKeys.businessFinance.returnDetail(companyId, row.id, month),
     queryFn: () => businessFinanceApi.returnDetail(companyId, row.id, month),
+    enabled: panel === null,
   });
-  const detail = detailQuery.data;
-  if (detailQuery.isLoading && !detail) {
+  const detail = panel ? panel.detail : detailQuery.data;
+  const loading = panel ? panel.loading : detailQuery.isLoading;
+  const error = panel ? panel.error : detailQuery.error;
+  const retry = panel ? panel.onRetry : () => void detailQuery.refetch();
+  if (loading && !detail) {
     return (
       <p role="status" className="text-sm text-muted-foreground" data-finance-detail-loading="">
         {t("financeReturns.detail.loading")}
@@ -139,8 +167,8 @@ function AdCampaignDetail({ companyId, row, view, month }: { companyId: string; 
   if (!detail) {
     return (
       <div className="flex flex-wrap items-center gap-2" data-finance-detail-error="">
-        <ErrorNote>{t("financeReturns.detail.loadError", { reason: financeErrorText(detailQuery.error, t) })}</ErrorNote>
-        <Button type="button" variant="outline" size="sm" onClick={() => void detailQuery.refetch()}>
+        <ErrorNote>{t("financeReturns.detail.loadError", { reason: financeErrorText(error, t) })}</ErrorNote>
+        <Button type="button" variant="outline" size="sm" onClick={retry}>
           {t("finance.common.retry")}
         </Button>
       </div>
@@ -150,14 +178,20 @@ function AdCampaignDetail({ companyId, row, view, month }: { companyId: string; 
   return (
     <>
       {measured ? (
-        <ReturnCurve curve={detail.curve} payback={detail.payback} incomplete={detail.incomplete} />
+        <ReturnCurve
+          curve={detail.curve}
+          payback={detail.payback}
+          incomplete={detail.incomplete}
+          window={panel && detail.window ? detail.window : null}
+          startDay={panel ? (detail.campaign?.startDay ?? null) : null}
+        />
       ) : (
         <p className="text-(length:--text-compact) text-muted-foreground" data-finance-curve-empty="">
           {t("financeReturns.curve.noteNone")}
         </p>
       )}
-      <CampaignFunnel funnel={detail.funnel} month={detail.month ?? view.month} />
-      <CountryTable countries={detail.countries} />
+      {panel ? null : <CampaignFunnel funnel={detail.funnel} month={detail.month ?? view.month} />}
+      {panel ? null : <CountryTable countries={detail.countries} />}
       <span className="text-(length:--text-compact) text-muted-foreground" data-finance-detail-fresh={detail.freshness.late ? "late" : "ok"}>
         {detail.freshness.lastDataDay
           ? t(detail.freshness.late ? "financeReturns.detail.freshLate" : "financeReturns.detail.fresh", { day: fmt.day(detail.freshness.lastDataDay) })
@@ -204,6 +238,7 @@ export function ReturnDetail({
   onOpenStop,
   openingStop,
   stopError,
+  panel = null,
 }: {
   companyId: string;
   access: BusinessFinanceAccess;
@@ -215,6 +250,8 @@ export function ReturnDetail({
   openingStop: boolean;
   /** A refused "Durdurma kartı aç" of this row, shown with its code's text. */
   stopError: unknown;
+  /** Fork (finance campaign panel, 2026-12-03): inside the campaign panel, one column with the panel's detail. */
+  panel?: ReturnDetailPanelData | null;
 }) {
   const { t } = useForkTranslation();
   const fmt = useOverviewFormat();
@@ -243,11 +280,15 @@ export function ReturnDetail({
         : t(`financeReturns.adviceText.${advice}`, adviceValues);
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-6 rounded-xl border border-border p-5 lg:flex-row lg:items-start" data-finance-detail={row.id}>
+    <section
+      aria-labelledby={titleId}
+      className={cn("flex flex-col gap-6", panel ? null : "rounded-xl border border-border p-5 lg:flex-row lg:items-start")}
+      data-finance-detail={row.id}
+    >
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className={cn("flex flex-wrap items-center gap-2.5", panel ? "sr-only" : null)}>
               <h2 id={titleId} className="text-base font-semibold text-foreground">
                 {row.name}
               </h2>
@@ -297,7 +338,7 @@ export function ReturnDetail({
         ) : null}
 
         {row.kind === "ad_campaign" ? (
-          <AdCampaignDetail companyId={companyId} row={row} view={view} month={month} />
+          <AdCampaignDetail companyId={companyId} row={row} view={view} month={month} panel={panel} />
         ) : row.kind === "paperclip_campaign" ? (
           <EmptyBox
             kind="campaign"
@@ -313,7 +354,7 @@ export function ReturnDetail({
         )}
       </div>
 
-      <aside aria-label={t("financeReturns.detail.side")} className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
+      <aside aria-label={t("financeReturns.detail.side")} className={cn("flex w-full flex-col gap-4", panel ? null : "lg:w-80 lg:shrink-0")}>
         {decision ? (
           <SideBox kind={`decision-${decision.kind}`} tone={decision.kind === "open" ? "warn" : null}>
             <span className="text-xs font-medium text-muted-foreground">{t("financeReturns.decisionBox.category")}</span>

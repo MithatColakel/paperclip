@@ -53,6 +53,8 @@ export interface FinanceSettingsForm {
   /** Fork (finance, phase 2): "Zararda görünen kampanya için durdurma kartı öner" (shown once returns ship). */
   stopCardSuggestionsEnabled: boolean;
   agentReaderIds: string[];
+  /** Fork (finance campaign chat, 2026-12-03): "Kampanya sorumlusu"; null = the marketing room's lead. */
+  campaignAgentId: string | null;
   deviceKitVersion: string;
   deviceKitSha256: string;
 }
@@ -93,6 +95,7 @@ export function financeSettingsForm(settings: BusinessFinanceSettings, locale: B
     lateSourceWarningEnabled: settings.lateSourceWarningEnabled,
     stopCardSuggestionsEnabled: settings.stopCardSuggestionsEnabled,
     agentReaderIds: [...settings.agentReaderIds],
+    campaignAgentId: settings.campaignAgentId ?? null,
     deviceKitVersion: settings.deviceKitVersion ?? "",
     deviceKitSha256: settings.deviceKitSha256 ?? "",
   };
@@ -191,6 +194,8 @@ export function financeSettingsUpdate(
   const readers = [...new Set(form.agentReaderIds.map((id) => id.toLowerCase()))];
   const saved = new Set(settings.agentReaderIds.map((id) => id.toLowerCase()));
   if (readers.length !== saved.size || readers.some((id) => !saved.has(id))) body.agentReaderIds = readers;
+  const campaignAgent = form.campaignAgentId ? form.campaignAgentId.toLowerCase() : null;
+  if (campaignAgent !== (settings.campaignAgentId ? settings.campaignAgentId.toLowerCase() : null)) body.campaignAgentId = campaignAgent;
 
   const kitVersion = form.deviceKitVersion.trim();
   if (kitVersion.length > 40) problems.deviceKitVersion = "kitVersion";

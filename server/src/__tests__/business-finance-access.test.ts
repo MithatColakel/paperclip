@@ -46,8 +46,9 @@ import {
 
 /**
  * Fork (finance): who may see and change the Finans module (doc/business-finance.md §5). The roles are
- * resolved in order (owner, marketing decider, authorized agent, none), instance admins and admins are not
- * owners, scoped agent keys are refused, viewers cannot write, and another company's ids answer 403/404.
+ * resolved in order (owner, marketing decider, authorized agent, none), a company admin is an owner (owner
+ * 2026-12-03) while an instance admin outside the company is not, scoped agent keys are refused, viewers cannot write,
+ * and another company's ids answer 403/404.
  */
 
 type Actor = Record<string, unknown>;
@@ -160,7 +161,7 @@ describeEmbeddedPostgres("finance access (routes + postgres)", () => {
     decider: board(users.decider, [{ companyId: company.a, membershipRole: "operator" }]),
     member: board(users.member, [{ companyId: company.a, membershipRole: "operator" }]),
     viewer: board(users.viewer, [{ companyId: company.a, membershipRole: "viewer" }]),
-    // An admin of the company who is also an instance admin: still not an owner here.
+    // An admin of the company (also an instance admin): an owner of Finance since 2026-12-03.
     admin: board(users.admin, [{ companyId: company.a, membershipRole: "admin" }], { isInstanceAdmin: true }),
     // An instance admin who is not a member of the company at all.
     stranger: board(users.stranger, [], { isInstanceAdmin: true }),
@@ -342,13 +343,17 @@ describeEmbeddedPostgres("finance access (routes + postgres)", () => {
     expect(res.body.code).toBe("business_finance_agent_forbidden");
   });
 
-  it("does not make an admin or an instance admin an owner", async () => {
+  it("makes a company admin an owner, never an instance admin outside the company", async () => {
+    // Owner 2026-12-03 ("Ayarlara adminler erişemiyor … Bu doğru değil"): an admin member manages Finance as an owner.
     const access = await accessAs(actors.admin);
-    expect(access.role).toBe("none");
-    expect(access.counts).toBeNull();
+    expect(access.role).toBe("owner");
+    expect(access.tabs).toEqual(OWNER_TABS);
     const res = await request(app(actors.admin)).get(`/api/companies/${company.a}/business-finance/settings`);
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe("business_finance_owner_required");
+    expect(res.status).toBe(200);
+    // An admin of another company is no owner here.
+    const otherAdmin = board(users.admin, [{ companyId: company.b, membershipRole: "admin" }]);
+    const refused = await request(app(otherAdmin)).get(`/api/companies/${company.a}/business-finance/settings`);
+    expect(refused.status).toBe(403);
     // An instance admin who is not a member does not reach the company at all.
     const stranger = await request(app(actors.stranger)).get(`/api/companies/${company.a}/business-finance/access`);
     expect(stranger.status).toBe(403);

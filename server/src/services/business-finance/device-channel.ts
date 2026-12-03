@@ -40,6 +40,7 @@ import { businessDeviceSecretProblem } from "./device-report.js";
 import { businessDeviceHistoryFloor, businessDeviceReportTimeZone } from "./device-history.js";
 import { BUSINESS_DEVICE_CHECK_STATES, deviceSetupExpired, settleExpiredDeviceSetups } from "./device-setup.js";
 import { businessIngestErrorCode, deviceIngestBatch, ingestBusinessBatch, lockBusinessSourceForIngest } from "./ingest.js";
+import { validateDeviceKeywordRows, writeDeviceKeywordRows } from "./ingest-keywords.js";
 import { BUSINESS_SOURCE_ERROR_MESSAGES } from "./pull-schedule.js";
 import type { FinanceTx } from "./sources.js";
 
@@ -554,6 +555,9 @@ export async function ingestDeviceBatch(
   const publications: ActivityPublication[] = [];
   try {
     const batch = deviceIngestBatch(input.body, now);
+    // Fork (finance campaign panel, 2026-12-03): keyword rows are checked before anything is written.
+    const keywordRows = input.body.keywordRows;
+    if (keywordRows !== undefined) validateDeviceKeywordRows(keywordRows, batch.window);
     const outcome = await db.transaction(async (tx) => {
       await clampDeviceResendCursor(tx, { companyId, sourceId, batchTimeZone: batch.providerTimeZone, now });
       const result = await ingestBusinessBatch(tx, publications, {
@@ -563,6 +567,19 @@ export async function ingestDeviceBatch(
         batch,
         now,
       });
+      // After the campaign rows, so each campaign a keyword row names exists. The answer stays as it was (growth-pull
+      // 1.1.0 compares its `window` deep-equal and ignores unknown fields; nothing is added to it).
+      if (keywordRows !== undefined) {
+        await writeDeviceKeywordRows(tx, {
+          companyId,
+          sourceId,
+          window: batch.window,
+          currency: batch.currency,
+          batchKey: batch.batchKey,
+          rows: keywordRows,
+          now,
+        });
+      }
       const [source] = await tx
         .select({ resendFrom: businessDataSources.resendFrom, lastDataDay: businessDataSources.lastDataDay, providerTimeZone: businessDataSources.providerTimeZone })
         .from(businessDataSources)

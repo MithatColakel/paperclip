@@ -461,6 +461,18 @@
         "whoTextReturns": "The company owner sees everything and approves budgets. Marketing deciders see only Budget and Returns and make the marketing decisions; they don't see the company's total P&L.",
         "whoLink": "Changed in Finance › Settings after the setup"
       }
+    },
+    "campaignAgent": {
+      "title": "Campaign agent",
+      "intro": "The agent people chat with in Getiri's campaign panel, whose knowledge stores their advice. It reads budgets and returns in Finance; the P&L, ledger and sources stay closed to it too.",
+      "label": "Responsible agent",
+      "none": "Not chosen: the lead of the room that decides marketing",
+      "current": "Now: {{name}} ({{source}})",
+      "sourceSetting": "chosen",
+      "sourceRoom": "lead of {{room}}",
+      "noAgent": "No campaign agent now; campaign chats cannot open.",
+      "paused": "This agent is paused; it does not answer chats until it runs again.",
+      "loading": "Loading agents…"
     }
   }
 }

@@ -12,11 +12,13 @@
  *   6. state conflicts (409) and semantic problems (422), each with a `BUSINESS_FINANCE_ERROR_CODES` code.
  *
  * Roles (§5.1), resolved in this order:
- *   - owner: the implicit local board, or an active membership with role `owner` (admins and instance admins
- *     are not owners here);
+ *   - owner: the implicit local board, or an active membership with role `owner` or `admin` (owner 2026-12-03:
+ *     "Ayarlara adminler erişemiyor … Bu doğru değil": a company admin manages Finance as an owner does, as it
+ *     manages secrets, costs and integrations; an instance admin who is no admin member of the company is not one);
  *   - marketing decider: a board user among the deciders of the room that decides `marketing`
  *     (`resolveRoutingTarget`, which leaves out viewers and former members and falls back to the owners);
- *   - authorized agent: an agent listed in `agent_reader_ids`, unless its key is scoped to one task or test, or the
+ *   - authorized agent: an agent listed in `agent_reader_ids` or the campaign agent in effect (`campaign-agent.ts`,
+ *     2026-12-03), unless its key is scoped to one task or test, or the
  *     request is outside upstream's company-wide read boundary (`company_scope:read`: a low-trust run or agent; review
  *     1b #9, the rule `assertWideTaskReader` applies to the fork's company-wide lists);
  *   - everyone else: `none`.
@@ -40,6 +42,7 @@ import { assertCompanyAccess } from "../../routes/authz.js";
 import { hasScopedAgentKey } from "../../routes/departments-read-boundary.js";
 import { authorizationService } from "../authorization.js";
 import { departmentService } from "../departments/departments.js";
+import { isBusinessCampaignAgent } from "./campaign-agent.js";
 
 /** A `business_finance_settings` row; a company without one reads as the defaults (`enabledAt: null`). */
 export type BusinessFinanceSettingsRow = typeof businessFinanceSettings.$inferSelect;
@@ -56,6 +59,16 @@ export type FinanceViewer =
   | { role: "marketing_decider"; userId: string }
   | { role: "agent_reader"; agentId: string; runId: string | null }
   | { role: "none"; actorType: "board" | "agent"; outsideReadBoundary?: true };
+
+/**
+ * The company membership roles that read as the Finance owner (§5.1): `owner` and `admin`. Owner 2026-12-03: admins
+ * must reach Finans › Ayarlar, as they reach the company's secrets, costs and integrations.
+ */
+export const FINANCE_OWNER_MEMBERSHIP_ROLES = ["owner", "admin"] as const;
+
+export function isFinanceOwnerMembershipRole(role: string | null | undefined): boolean {
+  return (FINANCE_OWNER_MEMBERSHIP_ROLES as readonly string[]).includes(String(role ?? ""));
+}
 
 /** The default English text of a refusal; owner-facing route errors pass their own Turkish text. */
 const DEFAULT_MESSAGES: Partial<Record<BusinessFinanceErrorCode, string>> = {
@@ -140,7 +153,9 @@ export async function resolveFinanceViewer(
     const userId = actor.userId ?? null;
     const ownsCompany = (actor.memberships ?? []).some(
       (membership) =>
-        membership.companyId === companyId && membership.status === "active" && membership.membershipRole === "owner",
+        membership.companyId === companyId &&
+        membership.status === "active" &&
+        isFinanceOwnerMembershipRole(membership.membershipRole),
     );
     if (ownsCompany && userId) return { role: "owner", userId };
     if (userId) {
@@ -155,7 +170,9 @@ export async function resolveFinanceViewer(
     if (!(await agentWithinCompanyReadBoundary(db, req, companyId))) {
       return { role: "none", actorType: "agent", outsideReadBoundary: true };
     }
-    if ((settings?.agentReaderIds ?? []).includes(agentId)) {
+    // Fork (finance campaign chat, 2026-12-03): the campaign agent in effect reads Finance as an authorized agent does,
+    // so it can read the numbers of the campaign people talk to it about.
+    if ((settings?.agentReaderIds ?? []).includes(agentId) || (await isBusinessCampaignAgent(db, companyId, settings, agentId))) {
       return { role: "agent_reader", agentId, runId: actor.runId ?? null };
     }
     return { role: "none", actorType: "agent" };

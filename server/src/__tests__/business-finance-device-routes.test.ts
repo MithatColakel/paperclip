@@ -4,6 +4,7 @@ import request from "supertest";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  businessAdKeywordDays,
   activityLog,
   agents,
   aiAccountHostEnvironments,
@@ -333,6 +334,55 @@ describeEmbeddedPostgres("finance signed device routes (routes + postgres)", () 
     const afterBatch = await status(keys.a!);
     expect(afterBatch.body).toMatchObject({ resumeFromDay: "2026-09-01", currencyLocked: "USD", timeZoneLocked: "UTC" });
     expect((await sourceRow(source.a)).resendFrom).toBe("2026-09-01");
+  });
+
+  it("stores the keyword rows of a batch that carries them, replacing its window, and leaves them alone without the field", async () => {
+    // Fork (finance campaign panel, 2026-12-03): `keywordRows` (growth-pull 1.3.0 or later).
+    const keyword = (day: string, keywordId: string, keyword: string, spend: string, taps: number, installs: number, country: string | null = null) => ({
+      day, campaignId: CAMPAIGN, adGroupId: "ag-1", adGroupName: "Genel", keywordId, keyword, matchType: "EXACT", country, spend, impressions: taps * 10, taps, installs,
+    });
+    const stored = async () =>
+      (await db.select().from(businessAdKeywordDays).where(eq(businessAdKeywordDays.sourceId, source.a)))
+        .map((row) => [row.day, row.keyword, row.country, row.spendCents, row.taps, row.installs, row.currency])
+        .sort();
+    const body = ingestBody({
+      keywordRows: [
+        keyword("2026-11-27", "kw-1", "vpn", "30.10", 15, 6, "US"),
+        keyword("2026-11-27", "kw-2", "free vpn", "14.00", 6, 3, "US"),
+        keyword("2026-11-26", "kw-1", "vpn", "12.5", 3, 2),
+        // A campaign the source does not know is left out.
+        { ...keyword("2026-11-26", "kw-9", "unknown", "1.00", 1, 1), campaignId: "9999999999" },
+      ],
+    });
+    const res = await post(keys.a!, "ingest", body);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    // The answer keeps its shape: the kit compares `window` deep-equal and gets no new field.
+    expect(res.body.window).toStrictEqual(body.window);
+    expect(Object.keys(res.body).sort()).toEqual(["batchKey", "campaigns", "ledger", "measures", "resumeFromDay", "window"]);
+    expect(await stored()).toEqual([
+      ["2026-11-26", "vpn", null, "1250.0000000", 3, 2, "USD"],
+      ["2026-11-27", "free vpn", "US", "1400.0000000", 6, 3, "USD"],
+      ["2026-11-27", "vpn", "US", "3010.0000000", 15, 6, "USD"],
+    ]);
+    // A later batch with keywords replaces the window's keyword rows.
+    expect((await post(keys.a!, "ingest", ingestBody({ keywordRows: [keyword("2026-11-27", "kw-1", "vpn", "31.00", 16, 7, "US")] }))).status).toBe(200);
+    expect(await stored()).toEqual([["2026-11-27", "vpn", "US", "3100.0000000", 16, 7, "USD"]]);
+    // A batch without the field (an older kit) leaves them alone.
+    expect((await post(keys.a!, "ingest", ingestBody())).status).toBe(200);
+    expect(await stored()).toHaveLength(1);
+    // A day outside the window or a repeated (day, keyword, country) refuses the whole batch, nothing written.
+    for (const keywordRows of [
+      [keyword("2026-11-20", "kw-1", "vpn", "1.00", 1, 1)],
+      [keyword("2026-11-27", "kw-1", "vpn", "1.00", 1, 1, "US"), keyword("2026-11-27", "kw-1", "vpn", "2.00", 1, 1, "US")],
+    ]) {
+      const refused = await post(keys.a!, "ingest", ingestBody({ keywordRows }));
+      expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+      expect(refused.body.code).toBe("ingest_rows_invalid");
+      expect(refused.body.details.invalid[0]).toMatchObject({ list: "keywordRows" });
+    }
+    expect(await stored()).toEqual([["2026-11-27", "vpn", "US", "3100.0000000", 16, 7, "USD"]]);
+    // A malformed keyword row is a schema refusal.
+    expect((await post(keys.a!, "ingest", ingestBody({ keywordRows: [{ ...keyword("2026-11-27", "kw-1", "vpn", "1.00", 1, 1), extra: true }] }))).status).toBe(400);
   });
 
   it("refuses a changed currency or time zone (409), repeated rows (422), a text body (415) and a big body (413)", async () => {

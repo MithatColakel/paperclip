@@ -138,10 +138,10 @@ the owner owns and only what both of them may read. See
 
 Explicit exception (fork): the Finance all-companies summary
 (`GET /api/me/business-finance/summary`) reads one person's profit and loss in
-every company where that person is an active owner, on one page. It is a read
-only; nothing is written across companies. Archived companies stay out. Each
-company is read with that company's own owner check. See
-[Finance](doc/business-finance.md).
+every company where that person is an active owner or admin (admins since
+2026-12-03), on one page. It is a read only; nothing is written across
+companies. Archived companies stay out. Each company is read with that
+company's own owner check. See [Finance](doc/business-finance.md).
 
 2. Keep contracts synchronized.
 If you change schema/API behavior, update all impacted layers:

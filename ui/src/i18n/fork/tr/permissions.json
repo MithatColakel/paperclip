@@ -264,7 +264,8 @@
       "language": "Metin ajana Türkçe verilir. Kurallar yazıldığı gibi gider.",
       "parts": {
         "permissions": "Yetki özeti",
-        "roomRules": "Oda kuralları"
+        "roomRules": "Oda kuralları",
+        "knowledge": "Hafıza"
       },
       "empty": "Bu ajanın yetkisi yok, uyacağı açık bir oda kuralı da yok; çalışmalarına bir şey eklenmez.",
       "meta": "Bağlı olmayan sistemler ve kapalı kurallar özete girmez. Anahtar değerleri hiçbir zaman yazılmaz. Kurallar odanın Kurallar sekmesinde değiştirilir.",

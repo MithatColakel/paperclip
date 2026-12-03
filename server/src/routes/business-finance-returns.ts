@@ -27,7 +27,19 @@
  */
 import { Router, type NextFunction, type Request, type Response } from "express";
 import type { Db } from "@paperclipai/db";
-import { businessReturnsQuerySchema, type BusinessReturnDetail, type BusinessReturnsQuery, type BusinessReturnsView } from "@paperclipai/shared";
+import {
+  addDays,
+  asOfDay as financeAsOfDay,
+  businessReturnDetailQuerySchema,
+  businessReturnsQuerySchema,
+  type BusinessCampaignKeywordsView,
+  type BusinessReturnDetail,
+  type BusinessReturnDetailQuery,
+  type BusinessReturnsQuery,
+  type BusinessReturnsView,
+} from "@paperclipai/shared";
+import { and, eq } from "drizzle-orm";
+import { businessCampaigns } from "@paperclipai/db";
 import {
   financeError,
   financeIdParam,
@@ -39,6 +51,9 @@ import { settleBusinessDecisionLinks } from "../services/business-finance/decisi
 import { businessFinanceMoneyResponses } from "../services/business-finance/response-money.js";
 import { buildBusinessReturnDetail, buildBusinessReturnsView } from "../services/business-finance/returns.js";
 import { currentFinanceMonth } from "../services/business-finance/settings.js";
+import { loadCampaignKeywords } from "../services/business-finance/campaign-panel.js";
+import { financeTimeZone, type FinanceDbExecutor } from "../services/business-finance/sources.js";
+import { inFinanceReadSnapshot } from "../services/business-finance/summary.js";
 
 export interface BusinessFinanceReturnRoutesOptions {
   /** Tests fix the clock; months, asOfDay, ages and statuses are computed from it. */
@@ -62,6 +77,28 @@ function returnsQuery(req: Request): BusinessReturnsQuery {
   const parsed = businessReturnsQuerySchema.safeParse(raw);
   if (!parsed.success) throw financeError("invalid_query", "Invalid returns query", { issues: parsed.error.issues });
   return parsed.data;
+}
+
+/** Fork (finance campaign panel): the detail's query, with the picked install days (`from` and `to`). */
+function detailQuery(req: Request): BusinessReturnDetailQuery {
+  const raw: Record<string, unknown> = {};
+  for (const key of ["month", "projectId", "areaId", "from", "to"] as const) {
+    const value = req.query[key];
+    if (value === undefined || value === "") continue;
+    raw[key] = value;
+  }
+  const parsed = businessReturnDetailQuerySchema.safeParse(raw);
+  if (!parsed.success) throw financeError("invalid_query", "Invalid returns query", { issues: parsed.error.issues });
+  return parsed.data;
+}
+
+/** The ad campaign of the company, or 404 `not_found` (another company's, a missing one or a screen row). */
+async function adCampaignExists(executor: FinanceDbExecutor, companyId: string, campaignId: string): Promise<void> {
+  const [campaign] = await executor
+    .select({ id: businessCampaigns.id })
+    .from(businessCampaigns)
+    .where(and(eq(businessCampaigns.companyId, companyId), eq(businessCampaigns.id, campaignId), eq(businessCampaigns.kind, "ad_campaign")));
+  if (!campaign) throw financeError("not_found", "Kampanya bulunamadı");
 }
 
 export function businessFinanceReturnRoutes(db: Db, options: BusinessFinanceReturnRoutesOptions = {}) {
@@ -96,11 +133,31 @@ export function businessFinanceReturnRoutes(db: Db, options: BusinessFinanceRetu
     const campaignId = financeIdParam(req, "campaignId", "Kampanya bulunamadı");
     const { companyId, settings, viewer } = await loadFinanceRequestContext(db, req);
     requireEnabledFor(requireBudgetReader(viewer), settings);
-    const query = returnsQuery(req);
+    const query = detailQuery(req);
     const at = now();
     const month = query.month ?? currentFinanceMonth(settings, at);
     await settleBusinessDecisionLinks(db, companyId, at);
-    const body: BusinessReturnDetail = await buildBusinessReturnDetail(db, { companyId, settings, month, now: at, campaignId });
+    const window = query.from && query.to ? { fromDay: query.from, throughDay: query.to } : null;
+    const body: BusinessReturnDetail = await buildBusinessReturnDetail(db, { companyId, settings, month, now: at, campaignId, window });
+    res.json(body);
+  });
+
+  // Fork (finance campaign panel, 2026-12-03): the campaign's Apple Ads keywords over the picked install days (default:
+  // the last 30 complete days). The same readers as the detail; nothing is written.
+  router.get("/companies/:companyId/business-finance/returns/campaigns/:campaignId/keywords", async (req, res) => {
+    const campaignId = financeIdParam(req, "campaignId", "Kampanya bulunamadı").toLowerCase();
+    const { companyId, settings, viewer } = await loadFinanceRequestContext(db, req);
+    requireEnabledFor(requireBudgetReader(viewer), settings);
+    const query = detailQuery(req);
+    const asOf = financeAsOfDay(now(), financeTimeZone(settings));
+    const window = query.from && query.to
+      ? { fromDay: query.from, throughDay: query.to < asOf ? query.to : asOf }
+      : { fromDay: addDays(asOf, -29), throughDay: asOf };
+    const body: BusinessCampaignKeywordsView = await inFinanceReadSnapshot(db, async (tx) => {
+      await adCampaignExists(tx, companyId, campaignId);
+      const keywords = await loadCampaignKeywords(tx, { companyId, campaignId, window });
+      return { campaignId, window, ...keywords };
+    });
     res.json(body);
   });
 

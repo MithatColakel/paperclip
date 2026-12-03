@@ -461,6 +461,18 @@
         "whoTextReturns": "Şirketin sahibi her şeyi görür ve bütçeyi onaylar. Pazarlama karar verenleri yalnız Bütçe ve Getiri'yi görür ve pazarlama kararlarını verir; şirketin toplam kâr-zararını görmez.",
         "whoLink": "Kurulumdan sonra Finans › Ayarlar'da değiştirilir"
       }
+    },
+    "campaignAgent": {
+      "title": "Kampanya sorumlusu",
+      "intro": "Getiri'deki kampanya panelinde sohbet edilen ve öğütlerin hafızasına eklendiği ajan. Bu ajan Finans'ta bütçe ve getiriyi okuyabilir; kâr-zarar, kayıtlar ve kaynaklar ona da kapalı.",
+      "label": "Sorumlu ajan",
+      "none": "Seçilmedi: pazarlama kararlarını veren odanın lideri",
+      "current": "Şu an: {{name}} ({{source}})",
+      "sourceSetting": "seçildi",
+      "sourceRoom": "{{room}} lideri",
+      "noAgent": "Şu an sorumlu ajan yok; kampanya sohbeti açılamaz.",
+      "paused": "Bu ajan duraklatılmış; açılana kadar sohbete cevap vermez.",
+      "loading": "Ajanlar yükleniyor…"
     }
   }
 }

@@ -14,6 +14,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useForkTranslation } from "../../../i18n";
 import { cn } from "../../../lib/utils";
 import { AgentReadersEditor } from "./AgentReadersEditor";
+import { CampaignAgentPicker } from "./CampaignAgentPicker";
 import { joinNames } from "./budget-model";
 import { ErrorNote, FinancePill } from "./FinanceBits";
 import { FinanceChoiceChips } from "./FinanceChoiceChips";
@@ -465,6 +466,17 @@ export function ViewersSection({
           savedReaders={settings.agentReaders}
         />
       </div>
+      {/* Fork (finance campaign chat, 2026-12-03): who people talk to in Getiri's campaign panel (once Getiri ships). */}
+      {returns ? (
+        <div className="border-t border-border pt-4">
+          <CampaignAgentPicker
+            companyId={companyId}
+            value={form.campaignAgentId}
+            onChange={(campaignAgentId) => update({ campaignAgentId })}
+            settings={settings}
+          />
+        </div>
+      ) : null}
     </SettingsCard>
   );
 }

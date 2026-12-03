@@ -91,6 +91,7 @@ import { computeBusinessCampaignMoney, type BusinessCampaignItemRow, type Busine
 import { computeSourceDisplayStatus, financeTimeZone, listBusinessSources, type FinanceDbExecutor } from "./sources.js";
 import { loadCampaignStopDecisions, stopDecisionStands, type BusinessCampaignStopDecision } from "./stop-cards.js";
 import { inFinanceReadSnapshot, loadFinanceLedgerAggregates } from "./summary.js";
+import { loadCampaignDaily, loadCampaignWindowCurve, type CampaignWindow } from "./campaign-panel.js";
 
 /** What every returns read needs: the company, its settings row (null reads as the defaults), the month and the clock. */
 export interface BusinessReturnsContext {
@@ -876,12 +877,26 @@ function freshnessOf(sources: readonly ReturnsSource[], numbers: BusinessCampaig
  */
 export async function buildBusinessReturnDetail(
   db: Db,
-  input: BusinessReturnsContext & { campaignId: string },
+  input: BusinessReturnsContext & {
+    campaignId: string;
+    /** Fork (finance campaign panel, 2026-12-03): install days a person picked (`?from&to`); null = the default. */
+    window?: CampaignWindow | null;
+  },
 ): Promise<BusinessReturnDetail> {
-  const { campaignId, ...context } = input;
+  const { campaignId, window: pickedWindow, ...context } = input;
   return inFinanceReadSnapshot(db, async (tx) => {
     const [campaign] = await tx
-      .select({ id: businessCampaigns.id, sourceId: businessCampaigns.sourceId, roadmapItemId: businessCampaigns.roadmapItemId })
+      .select({
+        id: businessCampaigns.id,
+        sourceId: businessCampaigns.sourceId,
+        roadmapItemId: businessCampaigns.roadmapItemId,
+        externalId: businessCampaigns.externalId,
+        channel: businessCampaigns.channel,
+        providerStatus: businessCampaigns.providerStatus,
+        countries: businessCampaigns.countries,
+        firstSeenDay: businessCampaigns.firstSeenDay,
+        lastSeenDay: businessCampaigns.lastSeenDay,
+      })
       .from(businessCampaigns)
       .where(and(eq(businessCampaigns.companyId, context.companyId), eq(businessCampaigns.id, campaignId), eq(businessCampaigns.kind, "ad_campaign")));
     if (!campaign) throw financeError("not_found", "Kampanya bulunamadı");
@@ -912,13 +927,39 @@ export async function buildBusinessReturnDetail(
         };
       }
     }
+    // Fork (finance campaign panel, 2026-12-03): the install days the curve and the days count. The default is the
+    // 120-day look-back, from the campaign's start when it is younger; a picked window stops at the last complete day.
+    const startDay = own.startDay ?? null;
+    const window: CampaignWindow = pickedWindow
+      ? { fromDay: pickedWindow.fromDay, throughDay: pickedWindow.throughDay < clock.asOf ? pickedWindow.throughDay : clock.asOf }
+      : { fromDay: startDay && startDay > clock.lookbackFrom ? startDay : clock.lookbackFrom, throughDay: clock.asOf };
+    const curveOf = pickedWindow
+      ? await loadCampaignWindowCurve(tx, {
+          companyId: context.companyId,
+          campaignId: campaign.id,
+          window,
+          asOfDay: clock.asOf,
+          basis: businessIncomeBasisOf(context.settings),
+        })
+      : { curve: own.curve, incomplete: own.incomplete, payback: own.payback };
     return {
       month: context.month,
       asOfDay: clock.asOf,
       row: businessAdReturnsRow(own, decisions.get(campaign.id), context.now),
-      curve: own.curve,
-      incomplete: own.incomplete,
-      payback: own.payback,
+      curve: curveOf.curve,
+      incomplete: curveOf.incomplete,
+      payback: curveOf.payback,
+      campaign: {
+        externalId: campaign.externalId,
+        channel: campaign.channel,
+        providerStatus: campaign.providerStatus ?? null,
+        countries: [...(campaign.countries ?? [])],
+        firstSeenDay: campaign.firstSeenDay ?? null,
+        lastSeenDay: campaign.lastSeenDay ?? null,
+        startDay,
+      },
+      window: { ...window, picked: Boolean(pickedWindow) },
+      daily: await loadCampaignDaily(tx, { companyId: context.companyId, campaignId: campaign.id, window }),
       funnel,
       countries: await loadCountryTable(tx, context.companyId, campaign.id, clock.view, counts.get(campaign.id)?.usesTapInstalls ?? false),
       links: { areaId: own.areaId, roadmapItemId: campaign.roadmapItemId },

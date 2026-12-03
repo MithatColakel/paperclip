@@ -49,6 +49,7 @@ import {
 } from "./access.js";
 // Fork (finance, phase 1b): the Bütçe loader gives the `areasOver` count of `GET /access`.
 import { loadBusinessBudgetMonth } from "./budgets.js";
+import { resolveBusinessCampaignAgent } from "./campaign-agent.js";
 import { notifyBusinessPullSchedule } from "./pull-notifications.js";
 import {
   canonicalTimeZone,
@@ -71,7 +72,7 @@ export function currentFinanceMonth(settings: Pick<BusinessFinanceSettingsRow, "
   return businessMonthOfDay(localDay(now, financeTimeZone(settings)));
 }
 
-function settingsFields(companyId: string, row: BusinessFinanceSettingsRow | null): Omit<BusinessFinanceSettings, "setup" | "agentReaders"> {
+function settingsFields(companyId: string, row: BusinessFinanceSettingsRow | null): Omit<BusinessFinanceSettings, "setup" | "agentReaders" | "campaignAgent"> {
   const d = BUSINESS_FINANCE_SETTINGS_DEFAULTS;
   if (!row) {
     return {
@@ -94,6 +95,7 @@ function settingsFields(companyId: string, row: BusinessFinanceSettingsRow | nul
       lateSourceWarningEnabled: d.lateSourceWarningEnabled,
       stopCardSuggestionsEnabled: d.stopCardSuggestionsEnabled,
       agentReaderIds: [],
+      campaignAgentId: null,
       targetConfirmedAt: null,
       cashSettings: {},
       cashBalanceCents: null,
@@ -125,6 +127,7 @@ function settingsFields(companyId: string, row: BusinessFinanceSettingsRow | nul
     lateSourceWarningEnabled: row.lateSourceWarningEnabled,
     stopCardSuggestionsEnabled: row.stopCardSuggestionsEnabled,
     agentReaderIds: [...(row.agentReaderIds ?? [])],
+    campaignAgentId: row.campaignAgentId ?? null,
     targetConfirmedAt: iso(row.targetConfirmedAt),
     cashSettings: { ...(row.cashSettings ?? {}) },
     cashBalanceCents: row.cashBalanceCents === null ? null : normalizeCents(row.cashBalanceCents),
@@ -219,6 +222,7 @@ export async function buildFinanceSettingsView(
       const agent = byId.get(id);
       return agent ? [{ id: agent.id, name: agent.name, status: agent.status }] : [];
     }),
+    campaignAgent: await resolveBusinessCampaignAgent(executor, companyId, row),
   };
 }
 
@@ -313,6 +317,7 @@ export async function updateFinanceSettings(
     timeZone = canonical;
   }
   const agentReaderIds = body.agentReaderIds === undefined ? undefined : [...new Set(body.agentReaderIds.map((id) => id.toLowerCase()))];
+  const campaignAgentId = body.campaignAgentId === undefined ? undefined : (body.campaignAgentId?.toLowerCase() ?? null);
 
   const publications: ActivityPublication[] = [];
   const result = await db.transaction(async (tx) => {
@@ -332,6 +337,13 @@ export async function updateFinanceSettings(
       if (found.length !== agentReaderIds.length) {
         throw financeError("agent_not_in_company", "Yetkili ajanlar bu şirketin etkin ajanları olmalı");
       }
+    }
+    if (campaignAgentId) {
+      const [found] = await tx
+        .select({ id: agents.id })
+        .from(agents)
+        .where(and(eq(agents.companyId, companyId), eq(agents.id, campaignAgentId), ne(agents.status, "terminated")));
+      if (!found) throw financeError("agent_not_in_company", "Kampanya sorumlusu bu şirketin etkin bir ajanı olmalı");
     }
 
     const patch: Partial<SettingsInsert> = {};
@@ -367,6 +379,7 @@ export async function updateFinanceSettings(
       set("stopCardSuggestionsEnabled", body.stopCardSuggestionsEnabled);
     }
     if (agentReaderIds !== undefined && !sameIdSet(agentReaderIds, row.agentReaderIds ?? [])) set("agentReaderIds", agentReaderIds);
+    if (campaignAgentId !== undefined && campaignAgentId !== (row.campaignAgentId ?? null)) set("campaignAgentId", campaignAgentId);
     if (body.targetConfirmed === true && !row.targetConfirmedAt) set("targetConfirmedAt", now);
     if (body.cashSettings !== undefined) {
       // Decision 5 of the phase-3 integration: a partial `cashSettings` merges into the stored one.

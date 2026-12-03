@@ -5040,6 +5040,8 @@ const issueListSelect = {
   conversationState: issues.conversationState,
   conversationSessionGeneration: issues.conversationSessionGeneration,
   conversationBoundaryCommentId: issues.conversationBoundaryCommentId,
+  // Fork (finance campaign chat): what a conversation is about (null = the general chat).
+  conversationTopic: issues.conversationTopic,
   id: issues.id,
   companyId: issues.companyId,
   projectId: issues.projectId,
@@ -10254,12 +10256,21 @@ export function issueService(db: Db) {
       });
     },
 
+    // Fork (finance campaign chat): the general chats only; a topic conversation (a campaign's chat) opens from its topic.
     listConversations: async (companyId: string, userId: string) => db.select().from(issues).where(and(
       eq(issues.companyId, companyId), eq(issues.conversationUserId, userId), isNotNull(issues.conversationAgentId),
+      isNull(issues.conversationTopic),
     )).orderBy(desc(issues.updatedAt), asc(issues.id)),
 
     getConversation: async (companyId: string, agentId: string, userId: string) => db.select().from(issues).where(and(
       eq(issues.companyId, companyId), eq(issues.conversationAgentId, agentId), eq(issues.conversationUserId, userId),
+      isNull(issues.conversationTopic),
+    )).then((rows) => rows[0] ?? null),
+
+    /** Fork (finance campaign chat): a person's conversation with an agent about one topic (`business_campaign:<id>`). */
+    getTopicConversation: async (companyId: string, agentId: string, userId: string, topic: string) => db.select().from(issues).where(and(
+      eq(issues.companyId, companyId), eq(issues.conversationAgentId, agentId), eq(issues.conversationUserId, userId),
+      eq(issues.conversationTopic, topic),
     )).then((rows) => rows[0] ?? null),
 
     create: async (
@@ -10325,10 +10336,13 @@ export function issueService(db: Db) {
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`issue-privacy-tree:${companyId}`}, 0))`);
         await assertExecutionTaskParent(tx as unknown as Db, companyId, issueData.parentId);
         if (issueData.conversationAgentId && issueData.conversationUserId) {
-          const identity = `conversation:${companyId}:${issueData.conversationAgentId}:${issueData.conversationUserId}`;
+          // Fork (finance campaign chat): a topic is part of the conversation's identity (no topic = the general chat).
+          const topic = issueData.conversationTopic ?? null;
+          const identity = `conversation:${companyId}:${issueData.conversationAgentId}:${issueData.conversationUserId}${topic ? `:${topic}` : ""}`;
           await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${identity}, 0))`);
           const [existing] = await tx.select().from(issues).where(and(eq(issues.companyId, companyId),
-            eq(issues.conversationAgentId, issueData.conversationAgentId), eq(issues.conversationUserId, issueData.conversationUserId)));
+            eq(issues.conversationAgentId, issueData.conversationAgentId), eq(issues.conversationUserId, issueData.conversationUserId),
+            topic ? eq(issues.conversationTopic, topic) : isNull(issues.conversationTopic)));
           if (existing) {
             const [enriched] = await withIssueLabels(tx, [existing]);
             const [withRelations] = await withIssueRelationSummaries(companyId, [enriched], tx);

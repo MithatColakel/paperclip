@@ -95,8 +95,9 @@ and beyond 60 days.
 
 Conventions in this document:
 
-- "Owner" means an active company membership with role `owner`, or the implicit local board
-  (`local_trusted`). Company admins and instance admins are **not** owners here.
+- "Owner" means an active company membership with role `owner` or `admin`, or the implicit local board
+  (`local_trusted`). Owner decision 2026-12-03 ("Ayarlara adminler erişemiyor … Bu doğru değil"): a company admin
+  manages Finance as an owner does. An instance admin who is no owner or admin member of the company is not one.
 - Code facts were checked read-only in this worktree (branch `feat/departments-roadmap`, HEAD `2edf1257c7`
   plus the uncommitted Kararlarım and Finance work). File and line references are to that tree.
 - TypeScript shapes are given in zod-like notation. `Cents` is a canonical money string (see §3),
@@ -1687,13 +1688,15 @@ Resolution, in this order (every route calls it after the id checks):
 1. `assertCompanyAccess(req, companyId)` (`server/src/routes/authz.ts:75`): another company's agent gets 403,
    a viewer gets 403 on writes, a non-member board user gets 403.
 2. **Owner**: a board actor with `source === "local_implicit"`, or with an entry in `req.actor.memberships` for
-   this company whose `status === "active"` and `membershipRole === "owner"` (the Kararlarım pattern in
-   `server/src/routes/my-decisions.ts`). `isInstanceAdmin` alone never makes an owner.
+   this company whose `status === "active"` and `membershipRole` is `owner` or `admin` (`FINANCE_OWNER_MEMBERSHIP_ROLES`,
+   admins since 2026-12-03; the Kararlarım pattern in `server/src/routes/my-decisions.ts`). `isInstanceAdmin` alone
+   never makes an owner.
 3. **Marketing decider**: a board user whose id is in
    `departmentService(db).resolveRoutingTarget(companyId, { category: "marketing" }).deciderUserIds`
    (`server/src/services/departments/departments.ts:1135`). That list leaves out viewers and former members and
    falls back to the owners, who matched in step 2.
-4. **Authorized agent**: an agent actor whose `agentId` is in `settings.agent_reader_ids`, with no scoped key
+4. **Authorized agent**: an agent actor whose `agentId` is in `settings.agent_reader_ids`, or the campaign agent in
+   effect (2026-12-03, §6.4.9: `settings.campaign_agent_id`, else the lead agent of the room that decides marketing), with no scoped key
    (`hasScopedAgentKey(req)` from `server/src/routes/departments-read-boundary.ts:32` refuses task-bridge and
    skill-test keys). Until the planned "Pazarlama Yöneticisi" agent exists, the owner lists Growth Analyst here
    (plan §7). As built since review #9 of phase 1b (2026-11-29): the agent must also be inside upstream's company-wide
@@ -1702,8 +1705,7 @@ Resolution, in this order (every route calls it after the id checks):
    `low_trust_review` policy, an agent whose own trust preset is low trust and an agent not found in the company; a
    refused agent reads as `none` with `outsideReadBoundary: true`, even when it is listed. The check runs after the
    scoped-key check and before the list is read.
-5. Everyone else (other members, viewers, admins who are neither owner nor marketing decider, every other agent)
-   is `none`.
+5. Everyone else (other members, viewers, instance admins outside the company, every other agent) is `none`.
 
 Two principals never go through `req.actor`:
 
@@ -3228,6 +3230,42 @@ As built in phase 2 (round 10, 2026-11-29; routers `business-finance-returns.ts`
   row (decision E, §2.3.3) instead of round 10's uncoded 400 `campaign_budget_missing`, so screens and target save
   together; and any change of a screen row (filter, label, relink, unlink) sets its `mapped_at`, after which the pull
   reads that screen's older days again under the new filter (decision D, §8.8.2).
+
+#### 6.4.9 The campaign panel: dates, keywords and the campaign chat (owner 2026-12-03)
+
+Owner, 2026-12-03 (VPNProjects): a picked campaign opens in a sheet from the right with its facts on top, the return
+curve with its dates ("başlangıç tarihini de görmek istiyoruz"), a date range, its contents and its keywords ("kelime
+bazlı o kampanyanın ne kadar başarılı olduğunu"), and a chat with the agent responsible for campaigns, whose
+knowledge keeps the advice people give it ([Agent knowledge](agent-knowledge.md)). Plan:
+`doc/plans/2026-12-03-finans-kampanya-paneli.md` (main checkout).
+
+- `GET /returns/campaigns/:campaignId` takes `?from=&to=` (both or neither, `from ≤ to`, at most 366 days; a `to` after
+  the last complete day stops there; else 400 `invalid_query`) and always answers three more fields: `campaign`
+  (`externalId`, `channel`, `providerStatus`, `countries`, `firstSeenDay`, `lastSeenDay`, `startDay` = the first day with
+  spend), `window` (`fromDay`, `throughDay`, `picked`: without `from`/`to` the 120-day look-back, from `startDay` when
+  the campaign is younger) and `daily` (each day of the window, newest first: ledger ad spend, `ad_taps`,
+  `ad_installs`). Each curve point also names `installFromDay` and `installThroughDay`, the first and the last install
+  day it counted (`returnCurve` with a `window`; an age still counts only the days that reached it by `asOfDay`). The
+  funnel and the country table stay the month's.
+- `GET /returns/campaigns/:campaignId/keywords?from=&to=` (the detail's readers; default the last 30 complete days):
+  the campaign's Apple Ads keywords from `business_ad_keyword_days` (§9.6 `keywordRows`), by spend: spend in the
+  report's currency (`currencies`, not converted), impressions, taps, installs, cost per install, conversion
+  (installs ÷ taps), the share of the window's keyword spend, the ad group and the countries; `firstDay`/`lastDay` of
+  the campaign's keyword rows (null until a kit sends them). Revenue per keyword is not measured.
+- `GET|POST /campaigns/:campaignId/chat` (owners and marketing deciders; agents 403 `business_finance_agent_forbidden`):
+  the caller's Agent Chat conversation with the **campaign agent** about one ad campaign, an `issues` row with
+  `conversation_topic = business_campaign:<id>` and `origin_kind = business_campaign_chat` beside the person's general
+  chat with the same agent (the conversation identity index includes the topic since migration 0393). `GET` reads,
+  `POST` opens it (`issue.conversation_opened`). `blocked`: `no_agent`, `chat_disabled` (instance flag
+  `enableAgentChat` off), `agent_paused`, `agent_not_ready`. Messages use `POST /issues/:id/comments`. Each turn's task
+  text starts with the campaign's context (`businessCampaignChatContextMarkdown`): its name, channel and id, the two
+  reads above, that the agent may quote the figures it read to the person (never into cards, drafts, tasks, documents
+  or its knowledge), and that lasting advice goes to `POST /api/agents/me/knowledge` with the campaign as subject.
+- **Campaign agent** ("Kampanya sorumlusu", Finans › Ayarlar): `business_finance_settings.campaign_agent_id`
+  (`PUT /settings { campaignAgentId }`, a same-company non-terminated agent, else 422 `agent_not_in_company`; null =
+  the lead agent of the live room that decides `marketing`). `GET /settings` answers `campaignAgent` (the agent in
+  effect, with `source` `setting` or `marketing_room_lead`). The agent in effect reads Finance as an authorized agent
+  (§5.1 item 4).
 
 ### 6.5 Phase 3: month close, cash view, beyond 60 days
 
@@ -5949,6 +5987,18 @@ after a re-setup, an activated setup that never expires) and `business-finance-d
   `business_finance_disabled` (the module is off), 413, 415, 422 `ingest_rows_invalid` (first 20 indexes in `details`,
   or `too_many_rows`) / `fx_rate_missing`, 429, 503 during an idle drain.
 
+#### 9.6.1 Keyword rows (2026-12-03, server side; a kit that sends them: growth-pull 1.3.0)
+
+`keywordRows` is an optional list in the ingest body: `{ day, campaignId, adGroupId, adGroupName?, keywordId, keyword,
+matchType?, country (ISO or null), spend, impressions?, taps, installs, tapInstalls? }`, spend in the batch's
+`currency`. Absent = the batch leaves the source's keyword rows alone (every kit up to 1.2.1). Present, even empty =
+it replaces the source's keyword rows of the window's days, in the batch's transaction, after the campaign rows. A
+day outside the window, a repeated (day, keyword, country) or more rows than `BUSINESS_INGEST_LIMITS.deviceRows`
+refuse the whole batch with 422 `ingest_rows_invalid` (list `keywordRows`); a row of a campaign the source does not
+know is left out. The answer is unchanged (no new field; `window` echoes the request). Keep the body under the 2 MB
+limit: send keywords with `country: null` (all countries together) unless a per-country split is asked for, since
+the campaign rows of the same window must go in the same batch (a batch is authoritative for its window).
+
 ### 9.7 Rotate
 
 `POST /api/companies/:companyId/business-finance/device/rotate`, signed with the active key. Body
@@ -8116,7 +8166,8 @@ the shared `test-fixtures.ts`, the UI's `finance-test-fixtures.ts` and the synth
   helper lets through exactly the roles of the §5.1 table; non-owners are kept out while the module is off and agents
   are asked for a run; an active owner membership and the implicit local board are owners (every built tab and the
   counts); marketing deciders come from the room that decides marketing; a listed agent reads as an authorized agent
-  and never as an owner; its scoped key and every other agent are refused; admins and instance admins are not owners;
+  and never as an owner; its scoped key and every other agent are refused; an admin member is an owner since 2026-12-03
+  and an instance admin outside the company is not;
   other members and viewers read as role `none` and a viewer's writes are refused; another company's ids are refused
   and a malformed or unknown company answers 404; round 5 (D2): a stopped device source is counted in
   `sourcesNeedingAttention`, a read warning and a first setup are not. The full §5.2 matrix stays in the phase 1b
@@ -9172,8 +9223,8 @@ Notes marked "decided in the build, 2026-11-28" (§1.4, §4, §5, §6, §7.2, §
 made while building phase 1a.
 
 Binding build decisions of 2026-11-28 that the owner has not reviewed one by one either: device-signed requests instead of
-a bearer push token (`business_source_keys` replaces `business_source_tokens`); "owner" excludes admins and instance
-admins; budget cards go to the owners explicitly, not by room routing; agents only draft budget requests; key entry uses
+a bearer push token (`business_source_keys` replaces `business_source_tokens`); "owner" excluded admins and instance
+admins (changed by the owner on 2026-12-03: an admin member is an owner, see the conventions at the top); budget cards go to the owners explicitly, not by room routing; agents only draft budget requests; key entry uses
 the company vault with a system binding; one migration with every table; the all-companies page lists owned companies;
 no per-source commission-rate override for the Small Business Program (an override would count the correction twice
 once Adapty recalculates): the rate is fixed at the source by the owner's Adapty setting (§13.2), and the owner's
