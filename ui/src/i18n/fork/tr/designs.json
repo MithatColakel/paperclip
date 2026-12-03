@@ -9,6 +9,8 @@
     "roomLink": "Tasarımlar",
     "roomLinkLabel": "Tasarımlar: {{product}}",
     "productLink": "Ürünün tasarımları",
+    "productChip_one": "{{product}} · {{count}} ekran",
+    "productChip_other": "{{product}} · {{count}} ekran",
     "header": {
       "designer": "Tasarımcı: {{name}}",
       "builder": "Uygulayan: {{name}}",

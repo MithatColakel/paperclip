@@ -150,6 +150,31 @@ export function splitOldClosed<T extends Pick<CreativeItemSummary, "stage" | "up
 export type PipelineView = "all" | "marketing" | "technology" | "mine";
 
 /** Requesting rooms the board has a tab for (keys of the company presets). */
+/** Fork (owner, 2026-12-03): one "Ürün tasarımları" chip on the pipeline. */
+export interface DesignProductChip {
+  id: string;
+  name: string;
+  /** Catalogued screens; null while the product's catalog has not loaded. */
+  screenCount: number | null;
+}
+
+/**
+ * The products shown as design chips: every product with a design piece on the board, plus every product whose
+ * catalog names a designer or holds screens, so each app's designs stay one click away even on an empty board.
+ */
+export function designProductChips(
+  pieceProducts: readonly { id: string; name: string }[],
+  catalogs: readonly { project: { id: string; name: string }; screenCount: number; hasDesigner: boolean }[],
+): DesignProductChip[] {
+  const chips = new Map<string, DesignProductChip>();
+  for (const product of pieceProducts) chips.set(product.id, { id: product.id, name: product.name, screenCount: null });
+  for (const catalog of catalogs) {
+    if (!chips.has(catalog.project.id) && !catalog.hasDesigner && catalog.screenCount === 0) continue;
+    chips.set(catalog.project.id, { id: catalog.project.id, name: catalog.project.name, screenCount: catalog.screenCount });
+  }
+  return [...chips.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export const VIEW_ROOM_KEYS: Record<"marketing" | "technology", string> = {
   marketing: "pazarlama",
   technology: "teknoloji",

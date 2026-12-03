@@ -238,6 +238,11 @@ export function Sidebar({ children }: { children?: ReactNode }) {
               alert={inboxBadge.failedRuns > 0}
             />
           ) : null}
+          {/* Fork (owner, 2026-12-03): Creative and Routines are followed most often, so they sit right below Inbox. */}
+          {decisionCenter.enabled ? (
+            <SidebarNavItem to="/creative" label={forkT("nav.creative")} icon={Clapperboard} />
+          ) : null}
+          <SidebarNavItem to="/routines" label={forkT("nav.routines")} icon={Repeat} />
           {agentChatEnabled && !chatRail ? <SidebarNavItem to="/chats" label={forkT("nav.chat")} icon={MessageCircle} /> : null}
           {decisionCenter.enabled ? (
             <>
@@ -250,7 +255,6 @@ export function Sidebar({ children }: { children?: ReactNode }) {
                 badgeLabel="decisions"
               />
               <SidebarNavItem to="/roadmap" label={forkT("nav.roadmap")} icon={MapIcon} />
-              <SidebarNavItem to="/creative" label={forkT("nav.creative")} icon={Clapperboard} />
               <SidebarNavItem to="/agent-work" label={forkT("nav.agentWork")} icon={Activity} />
             </>
           ) : null}
@@ -314,7 +318,6 @@ export function Sidebar({ children }: { children?: ReactNode }) {
               <SidebarStarredProjects />
             </>
           ) : null}
-          <SidebarNavItem to="/routines" label={forkT("nav.routines")} icon={Repeat} />
           <SidebarNavItem to="/artifacts" label={forkT("nav.artifacts")} icon={Package} />
           {showCases ? (
             <SidebarNavItem to="/cases" label={forkT("nav.cases")} icon={Layers} textBadge="beta" />

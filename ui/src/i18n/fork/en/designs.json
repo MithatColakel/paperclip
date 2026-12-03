@@ -9,6 +9,8 @@
     "roomLink": "Designs",
     "roomLinkLabel": "Designs: {{product}}",
     "productLink": "The product's designs",
+    "productChip_one": "{{product}} · {{count}} screen",
+    "productChip_other": "{{product}} · {{count}} screens",
     "header": {
       "designer": "Designer: {{name}}",
       "builder": "Builder: {{name}}",

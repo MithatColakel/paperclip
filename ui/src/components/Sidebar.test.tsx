@@ -20,6 +20,11 @@ const mockInstanceSettingsApi = vi.hoisted(() => ({
   getExperimental: vi.fn(),
 }));
 
+const mockDepartmentsApi = vi.hoisted(() => ({
+  list: vi.fn(),
+  decisionCenter: vi.fn(),
+}));
+
 vi.mock("@/lib/router", () => ({
   NavLink: ({ to, children, className, ...props }: {
     to: string;
@@ -72,6 +77,10 @@ vi.mock("../api/heartbeats", () => ({
 
 vi.mock("../api/attention", () => ({
   attentionApi: mockAttentionApi,
+}));
+
+vi.mock("../api/departments", () => ({
+  departmentsApi: mockDepartmentsApi,
 }));
 
 vi.mock("../api/instanceSettings", () => ({
@@ -159,6 +168,8 @@ describe("Sidebar", () => {
     document.body.appendChild(container);
     mockHeartbeatsApi.liveRunsForCompany.mockResolvedValue([]);
     mockAttentionApi.list.mockResolvedValue({ items: [] });
+    mockDepartmentsApi.list.mockResolvedValue({ enabled: false, departments: [], categoryRoutes: {} });
+    mockDepartmentsApi.decisionCenter.mockResolvedValue({ counts: { mine: 0, byDepartment: {} }, items: [] });
     mockSidebar.isMobile = false;
     mockSidebar.collapsed = false;
     mockSidebar.collapseLocked = false;
@@ -517,12 +528,43 @@ describe("Sidebar", () => {
     const labels = (section: Element | undefined) => [...(section?.querySelectorAll("a") ?? [])]
       .map((anchor) => anchor.textContent?.trim());
 
-    expect(labels(workSection)).toEqual(["Tasks", "Projects", "Routines", "Artifacts"]);
+    expect(labels(workSection)).toEqual(["Tasks", "Projects", "Artifacts"]);
     expect(labels(orgSection)).toEqual(["Agents", "Skills", "Connectors", "Audit"]);
     expect(sections.indexOf(workSection!)).toBeLessThan(sections.indexOf(orgSection!));
     expect(
       workSection?.querySelector('a[href="/issues"] svg')?.classList.contains("lucide-circle-check"),
     ).toBe(true);
+
+    flushSync(() => {
+      root.unmount();
+    });
+  });
+
+  it("puts Creative and Routines right below Inbox in primary navigation (owner, 2026-12-03)", async () => {
+    mockInstanceSettingsApi.getExperimental.mockResolvedValue({});
+    mockDepartmentsApi.list.mockResolvedValue({ enabled: true, departments: [], categoryRoutes: {} });
+    const root = await renderSidebar();
+
+    const primaryHrefs = [...container.querySelectorAll("nav > div:first-child a")].map((anchor) => anchor.getAttribute("href"));
+    const inbox = primaryHrefs.indexOf("/inbox");
+    expect(inbox).toBeGreaterThan(-1);
+    expect(primaryHrefs.slice(inbox + 1, inbox + 3)).toEqual(["/creative", "/routines"]);
+    expect(primaryHrefs.indexOf("/building")).toBeGreaterThan(inbox + 2);
+    expect(container.querySelectorAll('nav a[href="/routines"]')).toHaveLength(1);
+    expect(container.querySelectorAll('nav a[href="/creative"]')).toHaveLength(1);
+
+    flushSync(() => {
+      root.unmount();
+    });
+  });
+
+  it("keeps Routines in primary navigation when the company has no rooms", async () => {
+    mockInstanceSettingsApi.getExperimental.mockResolvedValue({});
+    const root = await renderSidebar();
+
+    const primaryHrefs = [...container.querySelectorAll("nav > div:first-child a")].map((anchor) => anchor.getAttribute("href"));
+    expect(primaryHrefs).toContain("/routines");
+    expect(primaryHrefs).not.toContain("/creative");
 
     flushSync(() => {
       root.unmount();

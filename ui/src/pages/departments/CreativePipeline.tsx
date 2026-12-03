@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import type { DesignScreensResponse } from "@paperclipai/shared";
 import { Clapperboard, Inbox, Plus } from "lucide-react";
 import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { creativeApi, creativeKeys } from "../../api/creative";
 import { departmentsApi } from "../../api/departments";
+import { designScreenKeys, designScreensApi } from "../../api/designScreens";
+import { projectsApi } from "../../api/projects";
 import { useBreadcrumbs } from "../../context/BreadcrumbContext";
 import { useCompany } from "../../context/CompanyContext";
 import { useForkTranslation } from "../../i18n";
@@ -19,6 +22,7 @@ import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
 import {
   CLOSED_VISIBLE_DAYS,
   PIPELINE_FLOW_STAGES,
+  designProductChips,
   VIEW_ROOM_KEYS,
   filterItems,
   groupByStage,
@@ -88,6 +92,21 @@ export function CreativePipeline({ embedded = false }: { embedded?: boolean } = 
     enabled: Boolean(selectedCompanyId),
   });
 
+  /** Fork (owner, 2026-12-03): every product's design catalog, so each app's designs are one click away here. */
+  const projectsQuery = useQuery({
+    queryKey: queryKeys.projects.list(companyId),
+    queryFn: () => projectsApi.list(companyId),
+    enabled: Boolean(selectedCompanyId),
+    staleTime: 60_000,
+  });
+  const catalogQueries = useQueries({
+    queries: (projectsQuery.data ?? []).map((project) => ({
+      queryKey: designScreenKeys.list(project.id),
+      queryFn: () => designScreensApi.list(project.id),
+      staleTime: 60_000,
+    })),
+  });
+
   const departments = useMemo(() => departmentsQuery.data?.departments ?? [], [departmentsQuery.data]);
   const items = useMemo(() => itemsQuery.data?.items ?? [], [itemsQuery.data]);
   const roadmapItems = useMemo(() => roadmapQuery.data?.items ?? [], [roadmapQuery.data]);
@@ -103,6 +122,14 @@ export function CreativePipeline({ embedded = false }: { embedded?: boolean } = 
     for (const item of items) if (item.kind === "design" && item.project) products.set(item.project.id, item.project.name);
     return [...products].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   }, [items]);
+
+  const productChips = designProductChips(
+    designProducts,
+    catalogQueries
+      .map((query) => query.data)
+      .filter((data): data is DesignScreensResponse => Boolean(data))
+      .map((data) => ({ project: data.project, screenCount: data.screens.length, hasDesigner: Boolean(data.roles.designer) })),
+  );
 
   const views = useMemo<PipelineView[]>(() => {
     const roomViews = (["marketing", "technology"] as const).filter((key) =>
@@ -208,16 +235,16 @@ export function CreativePipeline({ embedded = false }: { embedded?: boolean } = 
         </div>
       </div>
 
-      {designProducts.length > 0 && kind !== "creative" ? (
+      {productChips.length > 0 && kind !== "creative" ? (
         <nav className="flex flex-wrap items-center gap-2" aria-label={t("designs.title")}>
           <span className="text-xs text-muted-foreground">{t("designs.title")}</span>
-          {designProducts.map((product) => (
+          {productChips.map((product) => (
             <Link
               key={product.id}
               to={`/designs/${product.id}`}
               className="inline-flex min-h-11 items-center rounded-full border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent md:min-h-9"
             >
-              {product.name}
+              {product.screenCount ? t("designs.productChip", { product: product.name, count: product.screenCount }) : product.name}
             </Link>
           ))}
         </nav>

@@ -14,6 +14,7 @@ import tr from "../../../i18n/fork/tr/creative.json";
 import { formatMetricValue, isCurrencyUnit } from "./CreativePerformanceCard";
 import {
   CLOSED_VISIBLE_DAYS,
+  designProductChips,
   KEYBOARD_PIN_START,
   VERDICT_TONE,
   activityText,
@@ -727,5 +728,28 @@ describe("agent messages", () => {
       { id: "c-2", agentId: "a-2", body: "önceki", createdAt: "2026-11-26T07:00:00.000Z" },
     ]);
     expect(latestAgentMessages([], 5)).toEqual([]);
+  });
+});
+
+describe("designProductChips", () => {
+  it("keeps products with design pieces and adds catalogued products with a designer or screens", () => {
+    const chips = designProductChips(
+      [{ id: "p-b", name: "App B" }],
+      [
+        { project: { id: "p-a", name: "App A" }, screenCount: 0, hasDesigner: true },
+        { project: { id: "p-b", name: "App B" }, screenCount: 12, hasDesigner: true },
+        { project: { id: "p-n", name: "Nodes" }, screenCount: 0, hasDesigner: false },
+        { project: { id: "p-c", name: "Admin panel" }, screenCount: 4, hasDesigner: false },
+      ],
+    );
+    expect(chips).toEqual([
+      { id: "p-c", name: "Admin panel", screenCount: 4 },
+      { id: "p-a", name: "App A", screenCount: 0 },
+      { id: "p-b", name: "App B", screenCount: 12 },
+    ]);
+  });
+
+  it("shows a piece's product before its catalog has loaded", () => {
+    expect(designProductChips([{ id: "p1", name: "App" }], [])).toEqual([{ id: "p1", name: "App", screenCount: null }]);
   });
 });
