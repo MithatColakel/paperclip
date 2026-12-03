@@ -41,6 +41,7 @@ import { AI_CONNECTION_POOL_WAIT_RETRY_REASON } from "../modules/run-dispatch/in
 import { localEncryptedProvider } from "../secrets/local-encrypted-provider.js";
 import type { StoredSecretVersionMaterial } from "../secrets/types.js";
 import { logActivity } from "./activity-log.js";
+import { hasAuthOverrideArgument } from "./ai-auth-arguments.js";
 import { credentialRefForAccount } from "./ai-account-credentials.js";
 import { createAiAccountAutoOrder, type AiAccountAutoOrder } from "./ai-account-auto-order.js";
 import { isCreditBalanceFailure } from "./ai-account-hosts.js";
@@ -161,7 +162,6 @@ const SETTINGS_CONFLICT_KEY_ERE = `"(${SETTINGS_CONFLICT_KEY_SOURCE})"[[:space:]
 const AUTH_CONFLICT_KEY_ERE =
   "apiKeyHelper|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|CLAUDE_CODE_OAUTH_TOKEN|OPENAI_API_KEY" +
   "|model_provider[[:space:]]*=|env_key[[:space:]]*=|experimental_bearer_token|cli_auth_credentials_store";
-const AUTH_OVERRIDE_ARGUMENT_RE = /^(--config|-c|--settings|--setting-sources|--api-key|--auth-token)(=|$)/;
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -859,7 +859,7 @@ export async function findRoutingConflict(input: FindRoutingConflictInput): Prom
   if (target?.kind === "remote") {
     // Fork: one remote scan decides the authentication and routing checks.
     const extraArgs = [...(Array.isArray(config.extraArgs) ? config.extraArgs : []), ...(Array.isArray(config.args) ? config.args : [])];
-    if (extraArgs.some((arg) => typeof arg === "string" && AUTH_OVERRIDE_ARGUMENT_RE.test(arg))) return { kind: "auth" };
+    if (hasAuthOverrideArgument(extraArgs)) return { kind: "auth" };
     const scan = await remoteProjectSettingsScan(input.scanId, target);
     if (scan === "auth") return { kind: "auth" };
     if (scan === "unreadable") return { kind: "settings_unchecked", where: "remote" };

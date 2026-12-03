@@ -13,6 +13,7 @@ import {
   aiConnectionMetadataSchema, aiRoutingHarness,
   type AiConnectionBinding,
 } from "@paperclipai/shared";
+import { hasAuthOverrideArgument } from "./ai-auth-arguments.js";
 import { managedProviderRouting } from "./ai-provider-routing.js";
 import { aiConnectionService } from "./ai-connections.js";
 import { subscriptionService } from "./subscriptions.js";
@@ -89,15 +90,7 @@ export async function assertManagedAiProjectAuth(
     ...(Array.isArray(config.extraArgs) ? config.extraArgs : []),
     ...(Array.isArray(config.args) ? config.args : []),
   ];
-  if (
-    extraArgs.some(
-      (arg) =>
-        typeof arg === "string" &&
-        /^(--config|-c|--settings|--setting-sources|--api-key|--auth-token)(=|$)/.test(
-          arg,
-        ),
-    )
-  ) {
+  if (hasAuthOverrideArgument(extraArgs)) {
     throw unprocessable(
       "Remove authentication/configuration overrides before selecting a managed AI connection",
       { code: "ai_connection_incompatible" },
