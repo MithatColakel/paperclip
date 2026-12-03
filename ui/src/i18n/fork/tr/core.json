@@ -81,7 +81,7 @@
     "overdue": "Süresi geçti",
     "escalated": "Sahibe yükseltildi",
     "preparedBy": "Hazırlayan: {{agent}}",
-    "deciders": "Karar verenler: {{names}}",
+    "deciders": "Sorumlular: {{names}}",
     "noDeciders": "Şirket sahibi",
     "notMine": "Senin kararın değil · görevde yorum yazabilirsin",
     "openInTask": "Görevde cevapla",
@@ -98,7 +98,7 @@
     "whyMe": "Neden bana geldi?",
     "whyMeIntro": "Kararın kime gideceğini türü belirler. Her oda kendi türlerindeki kararları verir:",
     "whyMeListLabel": "Odalar ve karar türleri",
-    "whyMeElse": "Türü bir odaya bağlı değilse karar, soran ajanın odasına gider; o da yoksa ürünün odasına. Odada karar veren yoksa şirket sahibine gelir.",
+    "whyMeElse": "Türü hiçbir odaya bağlı değilse ya da odanın sorumlusu yoksa karar şirket sahibine gelir.",
     "timeRules": "Süre kuralları",
     "timeRulesText": "Normal kararın süresi 24 saat; 48 saatte cevapsız kalırsa sahibe gider. Acil kararın süresi 2 saat; 4 saatte sahibe gider.",
     "decidedAnswered": "Cevaplandı",
@@ -106,7 +106,7 @@
     "listLabel": "Karar listesi",
     "card": {
       "asOwner": "Sahip olarak cevaplıyorsun",
-      "notMineNoTask": "Senin kararın değil; karar verenler cevaplar.",
+      "notMineNoTask": "Senin kararın değil; odanın sorumluları cevaplar.",
       "hireAgent": "Ajan: {{name}}",
       "seeAll": "Tamamını gör",
       "confirmationDetails": "Ajanın yazdığı ayrıntılar",
@@ -332,5 +332,14 @@
     "docs": "Belgeler",
     "signOut": "Çıkış yap",
     "signingOut": "Çıkış yapılıyor..."
+  },
+  "companyRoles": {
+    "owner": "Sahip",
+    "admin": "Yönetici",
+    "operator": "Üye",
+    "viewer": "İzleyici",
+    "member": "Üye",
+    "other": "Diğer",
+    "unset": "Seçilmedi"
   }
 }

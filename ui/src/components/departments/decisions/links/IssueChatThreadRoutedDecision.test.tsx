@@ -173,7 +173,7 @@ describe("routed decisions in the classic task thread", () => {
       await vi.waitFor(() => expect(notice()).not.toBeNull());
     });
     expect(notice()?.textContent).toContain("Kış bildirimi hangi metinle gitsin?");
-    expect(notice()?.textContent).toContain("Karar veren: Berk");
+    expect(notice()?.textContent).toContain("Sorumlu: Berk");
     expect(notice()?.querySelector("a")?.getAttribute("href")).toBe("/TES/decision-center/interaction/interaction-question-1");
     expect(submitButton()).toBeUndefined();
   });

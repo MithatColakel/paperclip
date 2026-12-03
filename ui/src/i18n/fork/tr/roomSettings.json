@@ -1,15 +1,15 @@
 {
   "roomSettings": {
-    "nav": "Odalar ve kararlar",
+    "nav": "Odalar",
     "settings": "Ayarlar",
-    "title": "Odalar ve kararlar",
-    "subtitle": "Her karar türü bir odaya gider; o odanın karar verenleri cevaplar. Odaları, kişileri, ajanları, ürünleri ve karar türlerini buradan kurar ve değiştirirsin.",
+    "title": "Odalar",
+    "subtitle": "Her karar türü bir odaya gider; o odanın sorumluları cevaplar. Odaları, kişileri, ajanları, ürünleri ve karar türlerini buradan kurar ve değiştirirsin.",
     "noCompany": "Önce bir şirket seç.",
     "loadError": "Odalar yüklenemedi.",
-    "readOnly": "Odaları şirket sahibi ve yöneticiler değiştirir; sen bu sayfayı yalnız görebilirsin.",
+    "readOnly": "Odaları şirket sahibi ve yöneticiler kurar; her odanın sorumlusu kendi odasını değiştirir. Sen bu sayfayı yalnız görebilirsin.",
     "setup": {
       "title": "Bu şirkette henüz oda yok",
-      "text": "Odalar kurulunca her karar türü bir odaya gider ve o odanın karar verenleri cevaplar. Şimdilik kararları şirketin bütün üyeleri görür ve cevaplar; izleyiciler yalnız görür.",
+      "text": "Odalar kurulunca her karar türü bir odaya gider ve o odanın sorumluları cevaplar. Şimdilik kararları şirketin bütün üyeleri görür ve cevaplar; izleyiciler yalnız görür.",
       "templateLabel": "Hazır yapı:",
       "typesLabel": "Bu odaya gelen karar türleri",
       "state": {
@@ -20,7 +20,7 @@
       "movesTitle": "Odası değişecek karar türleri",
       "move": "{{type}}: şimdi {{from}}, kurulunca {{to}}",
       "routingTitle": "Kararlar nereye gidecek?",
-      "afterNote": "Kurduktan sonra her odanın karar verenlerini, ekibini, ajanlarını ve ürünlerini bu sayfadan seçersin. Kişi seçilene kadar o odanın kararlarını şirket sahibi verir.",
+      "afterNote": "Kurduktan sonra her odanın sorumlularını, ekibini, ajanlarını ve ürünlerini bu sayfadan seçersin. Kişi seçilene kadar o odanın kararlarını şirket sahibi verir.",
       "apply": "Odaları kur",
       "applying": "Kuruluyor…",
       "addOne": "Ya da tek tek oda ekle",
@@ -35,13 +35,13 @@
     },
     "rooms": {
       "title": "Odalar",
-      "summary": "{{rooms}} · {{agents}}. Her odanın karar verenleri ve bir oda yöneticisi (ajan) olur.",
+      "summary": "{{rooms}} · {{agents}}. Her odanın sorumluları ve bir oda yöneticisi (ajan) olur.",
       "roomCount_one": "{{count}} oda",
       "roomCount_other": "{{count}} oda",
       "agentCount_one": "{{count}} ajan",
       "agentCount_other": "{{count}} ajan",
       "add": "Oda ekle",
-      "deciders": "Karar verenler",
+      "deciders": "Sorumlular",
       "members": "Ekip",
       "lead": "Oda yöneticisi",
       "agents": "Ajanlar",
@@ -49,8 +49,8 @@
       "types": "Karar türleri",
       "none": "Yok",
       "noTypes": "Bu oda henüz hiçbir türe karar vermiyor.",
-      "noDeciders": "Karar veren yok: kararları şirket sahibi ({{owners}}) verir.",
-      "noDecidersGeneric": "Karar veren yok: kararları şirket sahibi verir.",
+      "noDeciders": "Sorumlu yok: kararları şirket sahibi ({{owners}}) verir.",
+      "noDecidersGeneric": "Sorumlu yok: kararları şirket sahibi verir.",
       "firstAnswer": "İlk gelen cevap geçerli olur.",
       "rules_one": "Oda kuralları ({{count}} açık)",
       "rules_other": "Oda kuralları ({{count}} açık)",
@@ -69,19 +69,19 @@
     },
     "routing": {
       "title": "Kim neye karar verir",
-      "subtitle": "Ajan kart açarken kararın türünü seçer; kart o türün odasına, odanın karar verenlerine gider.",
+      "subtitle": "Ajan kart açarken kararın türünü seçer; kart o türün odasına, odanın sorumlularına gider. Türü olmayan ya da hiçbir odaya bağlı olmayan kart şirket sahibine gider.",
       "type": "Karar türü",
       "room": "Oda",
-      "deciders": "Karar verenler",
+      "deciders": "Sorumlular",
       "fallback": "Cevap gelmezse",
       "noRoom": "Oda seçilmedi",
-      "unroutedDeciders": "Kartı açan ajanın odası; o yoksa ürünün odası; o da yoksa şirket sahibi",
-      "ownersDecide": "Karar veren yok, şirket sahibi verir ({{owners}})",
-      "ownersDecideGeneric": "Karar veren yok, şirket sahibi verir",
+      "unroutedDeciders": "Şirket sahibi",
+      "ownersDecide": "Sorumlu yok, şirket sahibi verir ({{owners}})",
+      "ownersDecideGeneric": "Sorumlu yok, şirket sahibi verir",
       "ownersFallback": "{{hours}} saat sonra şirket sahibine ({{owners}})",
       "ownersFallbackGeneric": "{{hours}} saat sonra şirket sahibine",
       "noFallback": "Zaten şirket sahibinde",
-      "ownerNote": "Şirket sahibi her türden kararı görebilir ve verebilir. Bir odada birden çok karar veren varsa ilk gelen cevap geçerli olur."
+      "ownerNote": "Şirket sahibi her türden kararı görebilir ve verebilir. Bir odada birden çok sorumlu varsa ilk gelen cevap geçerli olur."
     },
     "timing": {
       "title": "Cevap süreleri",
@@ -111,7 +111,7 @@
       "created": "Oda oluşturuldu: {{room}}"
     },
     "editor": {
-      "back": "Odalar ve kararlar",
+      "back": "Odalar",
       "openRoom": "Odanın sayfasını aç",
       "notFound": "Bu oda bulunamadı; arşivlenmiş olabilir.",
       "legend": "Oda ayarları: {{room}}",
@@ -127,26 +127,18 @@
       },
       "people": {
         "title": "Kişiler",
-        "subtitle": "Karar veren odanın kararlarını verir. Üye fikir verir, iş hazırlar ve yorum yazar; karar vermez.",
+        "subtitle": "Sorumlu odanın kararlarını verir ve odasını yönetir. Ekip odayı menüsünde görür, fikir verir ve yorum yazar; karar vermez.",
         "roleLabel": "{{name}} için oda rolü",
         "none": "Odada değil",
-        "decider": "Karar veren",
-        "member": "Üye",
+        "decider": "Sorumlu",
+        "member": "Ekip",
         "inactive": "Artık şirket üyesi değil; odadan çıkar.",
         "companyRole": "Şirket rolü: {{role}}",
-        "roles": {
-          "owner": "Şirket sahibi",
-          "admin": "Yönetici",
-          "operator": "Operatör",
-          "viewer": "İzleyici",
-          "member": "Üye",
-          "other": "Diğer"
-        },
-        "viewerCannotDecide": "İzleyici karar veremez. Karar veren yapmak için rolünü Ayarlar › Üyeler sayfasından değiştir.",
-        "empty": "Şirkette kimse yok. Kişileri Ayarlar › Üyeler sayfasından davet edersin.",
-        "noDecider": "Bu odada karar veren yok: odanın kararlarını şirket sahibi ({{owners}}) verir.",
-        "noDeciderGeneric": "Bu odada karar veren yok: odanın kararlarını şirket sahibi verir.",
-        "twoDeciders": "Birden çok karar veren varsa hepsi aynı kartları görür; ilk gelen cevap geçerli olur.",
+        "viewerCannotDecide": "İzleyici karar veremez. Sorumlu yapmak için şirket rolünü Ayarlar › Üyeler ve davetler sayfasından değiştir.",
+        "empty": "Şirkette kimse yok. Kişileri Ayarlar › Üyeler ve davetler sayfasından davet edersin.",
+        "noDecider": "Bu odada sorumlu yok: odanın kararlarını şirket sahibi ({{owners}}) verir.",
+        "noDeciderGeneric": "Bu odada sorumlu yok: odanın kararlarını şirket sahibi verir.",
+        "twoDeciders": "Birden çok sorumlu varsa hepsi aynı kartları görür; ilk gelen cevap geçerli olur.",
         "loadError": "Kişiler yüklenemedi."
       },
       "agents": {
@@ -165,7 +157,9 @@
         "leaves": "Kaydedince bu odadan çıkar.",
         "now": "Şu an: {{room}}",
         "empty": "Şirkette ajan yok.",
-        "loadError": "Ajanlar yüklenemedi."
+        "loadError": "Ajanlar yüklenemedi.",
+        "otherRoomLocked": "Başka bir odada ({{room}}); bu ajanı yalnız şirket sahibi ya da yönetici taşıyabilir.",
+        "leadOptionOtherRoom": "{{name}} (başka odada: {{room}})"
       },
       "products": {
         "title": "Ürünler",
@@ -175,14 +169,15 @@
         "leaves": "Kaydedince bu odadan çıkar.",
         "now": "Şu an: {{room}}",
         "empty": "Şirkette ürün yok. Ürünleri Projeler sayfasından eklersin.",
-        "loadError": "Ürünler yüklenemedi."
+        "loadError": "Ürünler yüklenemedi.",
+        "otherRoomLocked": "Başka bir odada ({{room}}); bu ürünü yalnız şirket sahibi ya da yönetici taşıyabilir."
       },
       "types": {
         "title": "Bu odanın karar verdiği türler",
         "subtitle": "Her karar türü tek bir odaya gider. Başka bir odanın türünü seçersen o tür kaydedince oradan çıkar.",
         "takenIn": "Kaydedince şimdiki odasından ({{room}}) çıkar ve bu odaya gelir.",
         "claimed": "Odası yoktu; kaydedince bu odaya gelir.",
-        "released": "Kaydedince odasız kalır: kartları kartı açan ajanın odasına, o yoksa ürünün odasına, o da yoksa şirket sahibine gider.",
+        "released": "Kaydedince odasız kalır: kartları şirket sahibine gider.",
         "elsewhere": "Şu an: {{room}}",
         "free": "Şu an odası yok."
       },
@@ -192,7 +187,8 @@
         "count_one": "Bu odanın {{count}} açık kuralı var.",
         "count_other": "Bu odanın {{count}} açık kuralı var.",
         "none": "Bu odanın henüz kuralı yok.",
-        "open": "Kuralları aç"
+        "open": "Kuralları aç",
+        "listLabel": "Odanın açık kuralları"
       },
       "archive": {
         "title": "Odayı arşivle",
@@ -205,7 +201,7 @@
         "nameTooLong": "Ad en çok 80 karakter olabilir.",
         "descriptionTooLong": "Açıklama en çok 1000 karakter olabilir.",
         "memberInactive": "Şu kişiler artık şirket üyesi değil; önce odadan çıkar: {{names}}.",
-        "deciderCannotDecide": "Şu kişiler izleyici ve karar veremez; onları üye yap ya da odadan çıkar: {{names}}."
+        "deciderCannotDecide": "Şu kişiler izleyici ve karar veremez; onları ekibe al ya da odadan çıkar: {{names}}."
       },
       "steps": {
         "details": "bilgiler",
@@ -221,7 +217,9 @@
       "saved": "Oda kaydedildi: {{room}}",
       "unsaved": "Kaydedilmemiş değişiklik var.",
       "noChanges": "Değişiklik yok.",
-      "partial": "Bir kısmı kaydedildi ({{done}}). Kalanı kaydedilemedi: {{error}}"
+      "partial": "Bir kısmı kaydedildi ({{done}}). Kalanı kaydedilemedi: {{error}}",
+      "sorumluNote": "Bu odanın sorumlususun: adını, açıklamasını, rengini, oda yöneticisini, ajanlarını ve ürünlerini değiştirebilirsin. Kişiler, karar türleri, sıra ve arşiv şirket sahibi ve yöneticilerde.",
+      "adminOnly": "Bunu şirket sahibi ve yöneticiler değiştirir."
     },
     "archive": {
       "titleReady": "Arşivlensin mi: {{room}}",
@@ -230,7 +228,7 @@
       "textTypes": "Bu oda hâlâ şu türlere karar veriyor: {{types}}. Önce bu türleri başka bir odaya taşı ya da odasız bırak; sonra arşivle.",
       "goToTypes": "Karar türlerine git",
       "titleWarn": "Bu odada hâlâ iş var: {{room}}",
-      "textWarn": "Önce bunları başka bir odaya taşı. Yine de arşivlersen ajanlar ve ürünler odasız kalır (oda geri açılınca geri gelir); bekleyen kararlar şimdiki karar verenlerde kalır.",
+      "textWarn": "Önce bunları başka bir odaya taşı. Yine de arşivlersen ajanlar ve ürünler odasız kalır (oda geri açılınca geri gelir); bekleyen kararlar şimdiki sorumlularda kalır.",
       "checking": "Odada ne kaldığına bakılıyor…",
       "loadError": "Odada ne kaldığı okunamadı.",
       "agentsLine_one": "{{count}} ajan: {{names}}",
@@ -263,7 +261,7 @@
     },
     "errors": {
       "generic": "Kaydedilemedi. Yeniden dene.",
-      "forbidden": "Bu değişikliği yalnız şirket sahibi ve yöneticiler yapabilir.",
+      "forbidden": "Bu değişikliği yalnız şirket sahibi, yöneticiler ya da odanın sorumlusu yapabilir.",
       "notFound": "Bu oda bulunamadı; sayfayı yenile.",
       "agentLeadsOtherRoom": "{{agent}} şu an başka bir odanın yöneticisi ({{room}}). Önce orada başka bir oda yöneticisi seç.",
       "notEmpty": "Bu odada hâlâ iş var; önce taşınması gerekenleri taşı.",
@@ -271,9 +269,17 @@
       "orderStale": "Odalar bu arada değişti; liste yenilendi, yeniden sırala.",
       "orderInvalid": "Sıra kaydedilemedi; sayfayı yenile.",
       "memberInactive": "Seçtiğin kişilerden biri artık şirket üyesi değil.",
-      "deciderCannotDecide": "İzleyici karar veremez: {{names}}. Onu üye yap ya da önce şirketteki rolünü değiştir.",
+      "deciderCannotDecide": "İzleyici karar veremez: {{names}}. Onu ekibe al ya da önce şirketteki rolünü değiştir.",
       "notInCompany": "Seçtiğin ajan ya da ürün bu şirkette değil.",
-      "keyTaken": "Bu adla bir oda var; başka bir ad dene."
-    }
+      "keyTaken": "Bu adla bir oda var; başka bir ad dene.",
+      "roomManageForbidden": "Bu odayı yalnız odanın sorumlusu, şirket sahibi ya da yöneticiler değiştirebilir.",
+      "agentInOtherRoom": "Başka bir odadaki ajanı yalnız şirket sahibi ya da yönetici bu odaya taşıyabilir.",
+      "projectInOtherRoom": "Başka bir odadaki ürünü yalnız şirket sahibi ya da yönetici bu odaya taşıyabilir.",
+      "managerOutsideRoom": "Odadaki bir ajan yalnız kendi odasındaki birine bağlanabilir.",
+      "managerRequired": "Odadaki bir ajan kendi odasındaki birine bağlıdır; en azından oda yöneticisine bağla.",
+      "leadManagerNotLead": "Oda yöneticisi başka bir odanın yöneticisine bağlanır ya da kimseye bağlı olmaz.",
+      "agentNotInRoom": "Bu ajan artık bu odada değil; sayfayı yenile."
+    },
+    "sorumluListNote": "Sorumlusu olduğun odaları değiştirebilirsin; oda açmak, sıra ve diğer odalar şirket sahibi ve yöneticilerde."
   }
 }

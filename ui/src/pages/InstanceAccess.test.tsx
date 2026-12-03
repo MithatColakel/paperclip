@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(), directory: vi.fn(), detachInflightList: vi.fn(), detachInflightDirectory: vi.fn(),
   getSession: vi.fn(), searchAdminUsers: vi.fn(), getUserCompanyAccess: vi.fn(),
   setUserCompanyAccess: vi.fn(), setBreadcrumbs: vi.fn(), pushToast: vi.fn(),
+  getCurrentBoardAccess: vi.fn(),
 }));
 vi.mock("@/api/companies", () => ({ companiesApi: mocks }));
 vi.mock("@/api/auth", () => ({ authApi: mocks }));
@@ -67,6 +68,11 @@ beforeEach(() => {
   mocks.searchAdminUsers.mockResolvedValue([user]);
   mocks.getUserCompanyAccess.mockResolvedValue({ user, companyAccess: [membershipA] });
   mocks.setUserCompanyAccess.mockResolvedValue({});
+  // Fork (read-only Sunucu pages): the signed-in board is the server admin unless a test says otherwise.
+  mocks.getCurrentBoardAccess.mockResolvedValue({
+    userId: user.id, isInstanceAdmin: true, source: "session", companyIds: [companyA.id],
+    memberships: [{ companyId: companyA.id, membershipRole: "owner", status: "active" }],
+  });
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -116,6 +122,46 @@ describe("InstanceAccess company directory", () => {
     mocks.directory.mockResolvedValue([companyA, companyB]);
     await act(async () => button("Try again")!.click());
     await eventually(() => expect(button("Save organization access")).toBeDefined());
+  });
+
+  it("shows a company admin a read-only page with no promote, save or company toggles", async () => {
+    const colleague = { id: "colleague", name: "Colleague", email: "colleague@example.com", isInstanceAdmin: false };
+    mocks.getSession.mockResolvedValue({ session: { id: "session-colleague", userId: "company-admin" }, user });
+    mocks.getCurrentBoardAccess.mockResolvedValue({
+      userId: "company-admin", isInstanceAdmin: false, source: "session", companyIds: [companyA.id],
+      memberships: [{ companyId: companyA.id, membershipRole: "admin", status: "active" }],
+    });
+    // The server sends a company admin only the people and companies they share.
+    mocks.directory.mockResolvedValue([companyA]);
+    mocks.searchAdminUsers.mockResolvedValue([colleague]);
+    mocks.getUserCompanyAccess.mockResolvedValue({
+      user: colleague,
+      companyAccess: [{ ...membershipA, membershipRole: "operator" }],
+    });
+    await renderPage();
+    await eventually(() => {
+      expect(container.querySelector('[data-testid="server-settings-read-only"]')).not.toBeNull();
+      expect(container.textContent).toContain("Current memberships");
+      expect(container.querySelectorAll('[role="checkbox"]').length).toBeGreaterThan(0);
+    });
+    expect(container.textContent).toContain("Colleague");
+    expect(container.textContent).toContain("Only the server admin can change this page; you can view it.");
+    expect(container.textContent).toContain("You see only the people in the companies you belong to");
+    expect(button("Save organization access")).toBeUndefined();
+    expect(button("Promote to instance admin")).toBeUndefined();
+    expect(button("Remove instance admin")).toBeUndefined();
+    const checkboxes = [...container.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+    expect(checkboxes.length).toBeGreaterThan(0);
+    for (const checkbox of checkboxes) expect(checkbox.disabled).toBe(true);
+    await act(async () => checkboxes[0]!.click());
+    expect(mocks.setUserCompanyAccess).not.toHaveBeenCalled();
+  });
+
+  it("keeps every control for the server admin", async () => {
+    await renderPage();
+    await eventually(() => expect(button("Save organization access")).toBeDefined());
+    expect(button("Remove instance admin")).toBeDefined();
+    expect(container.querySelector('[data-testid="server-settings-read-only"]')).toBeNull();
   });
 
   it("does not request the directory when instance administration is forbidden", async () => {

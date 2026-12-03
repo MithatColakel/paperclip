@@ -3,7 +3,7 @@ import { accessApi } from "../../../api/access";
 import { queryKeys } from "../../../lib/queryKeys";
 import { forkMenuRole, isOwnerOrAdminRole } from "../nav/fork-nav-model";
 
-/** Where "Odaları kur" opens: Settings › Odalar ve kararlar, with the setup on screen. */
+/** Where "Odaları kur" opens: Settings › Odalar, with the setup on screen. */
 export const ROOMS_SETUP_PATH = "/company/settings/rooms?setup=1";
 
 /**

@@ -144,7 +144,7 @@
     },
     "owners": {
       "company_owner": "Şirket sahibi",
-      "deciders": "Karar verenler",
+      "deciders": "Sorumlular",
       "agents": "Ajanlar"
     },
     "steps": {
@@ -461,8 +461,8 @@
       "store": {
         "title": "Mağaza “Yenilikler” metinleri",
         "help": "Her mağaza dili için ayrı metin. Gönderimden önce onaylanır.",
-        "approversRoom": "Onaylayanlar: {{room}} odasının karar verenleri ({{names}}) ya da şirket sahipleri.",
-        "approversRoomNoDeciders": "{{room}} odasında karar veren yok; şirket sahipleri onaylar.",
+        "approversRoom": "Onaylayanlar: {{room}} odasının sorumluları ({{names}}) ya da şirket sahipleri.",
+        "approversRoomNoDeciders": "{{room}} odasında sorumlu yok; şirket sahipleri onaylar.",
         "approversOwners": "Onaylayanlar: şirket sahipleri.",
         "approvedCount": "{{approved}}/{{total}} dil onaylı",
         "languages": "Mağaza dilleri",
@@ -528,7 +528,7 @@
         "release_note_changed": "Bu not sen açtıktan sonra değişti; yeni hâli yüklendi.",
         "release_note_not_found": "Bu dilde metin yok.",
         "release_note_approve_requires_person": "Mağaza metnini bir kişi onaylar; ajanlar yalnız taslak yazar.",
-        "release_note_approve_forbidden": "Bu metni sürümün odasının karar verenleri ya da şirket sahipleri onaylar.",
+        "release_note_approve_forbidden": "Bu metni sürümün odasının sorumluları ya da şirket sahipleri onaylar.",
         "release_note_remove_requires_person": "Mağaza metnini bir kişi kaldırır; ajanlar yalnız metni değiştirebilir.",
         "release_note_no_store": "Bu sürüm mağazaya gitmiyor; mağaza metni yazılmaz.",
         "checklist_step_not_found": "Bu adım listede yok.",

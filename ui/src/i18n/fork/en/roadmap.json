@@ -144,7 +144,7 @@
     },
     "owners": {
       "company_owner": "Company owner",
-      "deciders": "Deciders",
+      "deciders": "Responsible",
       "agents": "Agents"
     },
     "steps": {
@@ -461,8 +461,8 @@
       "store": {
         "title": "Store “What's New” texts",
         "help": "One text per store language. It is approved before submission.",
-        "approversRoom": "Approved by: the deciders of {{room}} ({{names}}) or the company owners.",
-        "approversRoomNoDeciders": "{{room}} has no deciders; the company owners approve.",
+        "approversRoom": "Approved by: the Responsible people of {{room}} ({{names}}) or the company owners.",
+        "approversRoomNoDeciders": "{{room}} has no Responsible person; the company owners approve.",
         "approversOwners": "Approved by: the company owners.",
         "approvedCount": "{{approved}}/{{total}} languages approved",
         "languages": "Store languages",
@@ -528,7 +528,7 @@
         "release_note_changed": "This note changed after you opened it; the newer version is loaded.",
         "release_note_not_found": "There is no text in this language.",
         "release_note_approve_requires_person": "A person approves the store text; agents only write drafts.",
-        "release_note_approve_forbidden": "The deciders of the release's room or the company owners approve this text.",
+        "release_note_approve_forbidden": "The Responsible people of the release's room or the company owners approve this text.",
         "release_note_remove_requires_person": "A person removes a store text; agents can only change it.",
         "release_note_no_store": "This release never goes to a store, so it has no store text.",
         "checklist_step_not_found": "This step is not in the checklist.",

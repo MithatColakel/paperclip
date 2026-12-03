@@ -34,6 +34,7 @@ function RoomRow({
   index,
   total,
   canManage,
+  canEdit,
   ownerNames,
   skipped,
   busy,
@@ -43,6 +44,8 @@ function RoomRow({
   index: number;
   total: number;
   canManage: boolean;
+  /** Fork (2026-12-03): the viewer may change this room (an owner or admin, or its Responsible person). */
+  canEdit: boolean;
   ownerNames: string | null;
   /** People of this room who do not count (left the company, or viewers named as deciders). */
   skipped: readonly SkippedRoomPerson[];
@@ -95,9 +98,9 @@ function RoomRow({
           <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-9">
             <Link
               to={`/company/settings/rooms?room=${encodeURIComponent(room.id)}`}
-              aria-label={t(canManage ? "roomSettings.rooms.editLabel" : "roomSettings.rooms.viewLabel", { room: room.name })}
+              aria-label={t(canEdit ? "roomSettings.rooms.editLabel" : "roomSettings.rooms.viewLabel", { room: room.name })}
             >
-              {t(canManage ? "roomSettings.rooms.edit" : "roomSettings.rooms.view")}
+              {t(canEdit ? "roomSettings.rooms.edit" : "roomSettings.rooms.view")}
             </Link>
           </Button>
         </div>
@@ -220,6 +223,7 @@ export function RoomsOverview({
               index={index}
               total={rooms.length}
               canManage={settings.canManage}
+              canEdit={settings.canManage || (settings.manageableRoomIds ?? []).includes(room.id)}
               ownerNames={ownerNames}
               skipped={skippedPeople.filter((person) => person.departmentId === room.id)}
               busy={reordering}

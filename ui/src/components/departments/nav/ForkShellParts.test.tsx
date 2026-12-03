@@ -210,16 +210,16 @@ describe("settings menu (A4)", () => {
         <CompanySettingsSidebar />
       </ForkShellProvider>,
     );
-    await until(() => expect(groupLabels()).toContain("Sunucu (yöneticiler)"));
-    expect(groupLabels()).toEqual(["Kişisel", "Şirket", "Çalıştırma", "Sunucu (yöneticiler)"]);
+    await until(() => expect(groupLabels()).toContain("Sunucu"));
+    expect(groupLabels()).toEqual(["Kişisel", "Şirket", "Çalıştırma", "Sunucu"]);
     expect(link("/building")?.textContent).toBe("Uygulamaya dön");
     expect(link("/company/settings")?.textContent).toBe("Genel");
     expect(link("/company/settings/members")?.textContent).toBe("Üyeler ve davetler2");
     expect(link("/company/settings/instance/profile")?.textContent).toBe("Profil");
     expect(link("/company/settings/claude-accounts")?.textContent).toBe("Claude hesapları");
     expect(link("/company/settings/instance/ai-accounts")?.textContent).toBe("Bütün cihazlar ve hesaplar");
-    // No rooms yet: "Odalar ve kararlar" carries the "Kur" chip.
-    await until(() => expect(link("/company/settings/rooms")?.textContent).toBe("Odalar ve kararlarKur"));
+    // No rooms yet: "Odalar" carries the "Kur" chip for owners and admins.
+    await until(() => expect(link("/company/settings/rooms")?.textContent).toBe("OdalarKur"));
   });
 
   it("gives a company owner who is not an instance admin the server group, without every device and account", async () => {
@@ -230,7 +230,7 @@ describe("settings menu (A4)", () => {
         <CompanySettingsSidebar />
       </ForkShellProvider>,
     );
-    await until(() => expect(groupLabels()).toContain("Sunucu (yöneticiler)"));
+    await until(() => expect(groupLabels()).toContain("Sunucu"));
     expect(link("/company/settings/instance/access")?.textContent).toBe("Erişim");
     expect(link("/company/settings/instance/plugins")?.textContent).toBe("Eklentiler");
     expect(link("/company/settings/instance/ai-accounts")).toBeNull();
@@ -246,7 +246,7 @@ describe("settings menu (A4)", () => {
     );
     await until(() => expect(mocks.access).toHaveBeenCalled());
     await until(() => expect(mocks.departmentsList).toHaveBeenCalled());
-    await until(() => expect(link("/company/settings/rooms")?.textContent).toBe("Odalar ve kararlar"));
+    await until(() => expect(link("/company/settings/rooms")?.textContent).toBe("Odalar"));
     expect(groupLabels()).toEqual(["Kişisel", "Şirket", "Çalıştırma"]);
     expect(link("/company/settings/instance/access")).toBeNull();
     expect(link("/company/settings/instance/plugins")).toBeNull();
@@ -265,8 +265,8 @@ describe("settings menu (A4)", () => {
           <CompanySettingsSidebar />
         </ForkShellProvider>,
       );
-      await until(() => expect(groupLabels()).toContain("Server (admins)"));
-      expect(groupLabels()).toEqual(["Personal", "Company", "Runs", "Server (admins)"]);
+      await until(() => expect(groupLabels()).toContain("Server"));
+      expect(groupLabels()).toEqual(["Personal", "Company", "Runs", "Server"]);
       expect(link("/building")?.textContent).toBe("Back to app");
       // Paperclip's browser test reads these names (tests/e2e/sidebar-takeover.spec.ts).
       expect(link("/company/settings")?.textContent).toBe("General");

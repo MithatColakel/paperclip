@@ -28,13 +28,13 @@
         "personal": "Personal",
         "company": "Company",
         "running": "Runs",
-        "server": "Server (admins)"
+        "server": "Server"
       },
       "items": {
         "profile": "Profile",
         "general": "General",
         "members": "Members and invites",
-        "rooms": "Rooms and decisions",
+        "rooms": "Rooms",
         "agentPermissions": "Agent permissions",
         "secrets": "Secrets",
         "connections": "Connections",
@@ -48,6 +48,11 @@
         "adapters": "Adapters",
         "experimental": "Experimental",
         "allDevices": "All devices and accounts"
+      },
+      "serverReadOnly": {
+        "note": "Only the server admin can change this page; you can view it.",
+        "accessScope": "You see only the people in the companies you belong to, and only those companies.",
+        "pluginScope": "Logs and runs show only the rows that belong to your companies."
       }
     },
     "mobile": {

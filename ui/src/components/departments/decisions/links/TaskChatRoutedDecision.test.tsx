@@ -183,7 +183,7 @@ describe("routed decisions in the new task view", () => {
     const text = notice()?.textContent ?? "";
     expect(text).toContain("Bu karar Karar merkezinde");
     expect(text).toContain("Panel düzeltmesi canlıya çıksın mı?");
-    expect(text).toContain("Karar veren: Ayşe");
+    expect(text).toContain("Sorumlu: Ayşe");
     expect(text).toContain("Kalan süre: 5 sa.");
     expect(notice()?.id).toBe("interaction-confirmation-1");
     const link = notice()?.querySelector("a");
@@ -208,7 +208,7 @@ describe("routed decisions in the new task view", () => {
     });
     expect(notice()?.tagName).toBe("DIV");
     expect(notice()?.textContent).toContain("Panel düzeltmesi canlıya çıksın mı?");
-    expect(notice()?.textContent).toContain("Karar veren: Ayşe");
+    expect(notice()?.textContent).toContain("Sorumlu: Ayşe");
     expect(notice()?.textContent).toContain("Kalan süre: 5 sa.");
     expect(container.querySelector('[data-testid="task-chat-pending-request"]')).toBeNull();
   });
@@ -267,8 +267,8 @@ describe("routed decisions in the new task view", () => {
     });
     const link = notice()?.querySelector('a[href="/TES/decision-center/interaction/confirmation-1"]');
     expect(link?.textContent).toContain("Karar merkezinde aç");
-    expect(notice()?.textContent).toContain("Bu kararı Karar merkezinde karar verenler cevaplar.");
-    expect(notice()?.textContent).toContain("Karar veren: Ayşe");
+    expect(notice()?.textContent).toContain("Bu kararı Karar merkezinde odanın sorumluları cevaplar.");
+    expect(notice()?.textContent).toContain("Sorumlu: Ayşe");
   });
 
   it("reads the list once more when it was read before the question showed up, whatever the question's own time", async () => {

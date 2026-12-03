@@ -602,7 +602,7 @@ describe("CreativeItemPage", () => {
     await renderPage();
     await waitFor(() => expect(decisionPanel().textContent).toContain("Bu kararı verenler: Karar Veren B"));
     expect(button("Yayınla").disabled).toBe(true);
-    expect(decisionPanel().textContent).toContain("Karar verenler: Karar Veren B");
+    expect(decisionPanel().textContent).toContain("Sorumlular: Karar Veren B");
     expect(decisionPanel().textContent).not.toContain("Karar Veren A");
   });
 
@@ -643,7 +643,7 @@ describe("CreativeItemPage", () => {
     expect(decisionPanel().textContent).toContain("Kış videosu (v1) yayınlansın mı?");
     expect(decisionPanel().textContent).toContain("Hazırlayan ajan notlarla yeni sürüm getirir.");
     expect(versionButton("v1").textContent).toContain("Düzeltme istendi");
-    expect(decisionPanel().textContent).toContain("Karar veren: Karar Veren B");
+    expect(decisionPanel().textContent).toContain("Kararı veren: Karar Veren B");
     expect(decisionPanel().textContent).toContain("Not: Logo erken görünsün.");
     expect([...decisionPanel().querySelectorAll("button")]).toHaveLength(0);
   });
@@ -738,7 +738,7 @@ describe("CreativeItemPage", () => {
     expect(pin.style.left).toBe("50%");
     expect(pin.style.top).toBe("86%");
     expect(container.textContent).toContain("v1 · İğne 1");
-    expect(decisionPanel().textContent).toContain("Karar veren: Karar Veren A");
+    expect(decisionPanel().textContent).toContain("Kararı veren: Karar Veren A");
 
     // Enter or Space on the image (a click with no pointer) puts the pin in the middle; arrows move it.
     const imageButton = container.querySelector<HTMLButtonElement>("figure button")!;

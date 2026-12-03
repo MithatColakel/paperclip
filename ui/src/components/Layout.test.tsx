@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "./Layout";
+import { queryKeys } from "../lib/queryKeys";
 
 const mockDesignSandbox = vi.hoisted(() => ({ enabled: false }));
 vi.mock("@/context/DesignSandboxContext", () => ({ useDesignSandbox: () => mockDesignSandbox.enabled }));
@@ -618,6 +619,14 @@ describe("Layout", () => {
     const root = createRoot(container);
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
+    });
+    // Fork (read-only Sunucu pages): the server tabs (Plugins among them) are for the company's owners and admins.
+    queryClient.setQueryData(queryKeys.access.currentBoardAccess, {
+      userId: "user-1",
+      isInstanceAdmin: false,
+      source: "session",
+      companyIds: [mockCompanyState.selectedCompanyId],
+      memberships: [{ companyId: mockCompanyState.selectedCompanyId, membershipRole: "owner", status: "active" }],
     });
 
     await act(async () => {

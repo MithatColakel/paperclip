@@ -175,6 +175,41 @@ export function hasChanges(changes: RoomChanges): boolean {
   return Object.values(changes).some((value) => value !== null);
 }
 
+/**
+ * Fork (owner decision 2026-12-03): who is editing a room. `admin`: a company owner or admin (every part);
+ * `sorumlu`: the room's Responsible person (its name, description, colour, room lead, agents and products);
+ * `none`: read-only.
+ */
+export type RoomEditAccess = "admin" | "sorumlu" | "none";
+
+export function roomEditAccess(input: { canManage: boolean; manageableRoomIds?: readonly string[] | null; roomId: string }): RoomEditAccess {
+  if (input.canManage) return "admin";
+  return (input.manageableRoomIds ?? []).includes(input.roomId) ? "sorumlu" : "none";
+}
+
+/**
+ * What a save may send for `access`: a Responsible person never sends people, decision types or the room's
+ * place (the server refuses them with 403); read-only sends nothing.
+ */
+export function allowedRoomChanges(changes: RoomChanges, access: RoomEditAccess): RoomChanges {
+  if (access === "admin") return changes;
+  if (access === "none") {
+    return { details: null, members: null, agentIds: null, projectIds: null, categories: null, order: null };
+  }
+  return { ...changes, members: null, categories: null, order: null };
+}
+
+/**
+ * A Responsible person adds only agents and products that are in no other room (moving one between rooms is
+ * for owners and admins): true when `currentRoom` is another room and the item is not in this room now.
+ */
+export function lockedForSorumlu(
+  placement: { currentRoom: { id: string } | null; checked: boolean },
+  roomId: string,
+): boolean {
+  return Boolean(placement.currentRoom && placement.currentRoom.id !== roomId && !placement.checked);
+}
+
 export type RoomSaveStep = "details" | "members" | "agents" | "projects" | "categories" | "order";
 
 /** A save that stopped part way: `done` lists the steps the server took before `failure`. */
@@ -275,7 +310,7 @@ export function answeringDeciderCount(
   ).length;
 }
 
-/** The i18n key (under `roomSettings.editor.people.roles.`) of a company role. */
+/** The i18n key (under `companyRoles.`) of a company role. */
 export function companyRoleKey(role: string | null | undefined): "owner" | "admin" | "operator" | "viewer" | "member" | "other" {
   switch (role) {
     case "owner":
@@ -298,7 +333,8 @@ export function escalationAddsNobody(
   row: Pick<DecisionRoutingRow, "decidedBy" | "deciders">,
   owners: readonly DecisionCenterPerson[],
 ): boolean {
-  if (row.decidedBy === "owners") return true;
+  // Fork (2026-12-03, one rule): a type no room holds goes to the owners too.
+  if (row.decidedBy === "owners" || row.decidedBy === "unrouted") return true;
   if (row.decidedBy !== "room" || owners.length === 0) return false;
   const deciders = new Set(row.deciders.map((person) => person.userId));
   return owners.every((owner) => deciders.has(owner.userId));
@@ -478,6 +514,21 @@ export function errorText(error: unknown): { key: string; values?: Record<string
       return { key: "notInCompany" };
     case "department_key_taken":
       return { key: "keyTaken" };
+    // Fork (2026-12-03): a room's Responsible person changes only that room, and only what is in no other room.
+    case "room_manage_forbidden":
+      return { key: "roomManageForbidden" };
+    case "room_agent_in_other_room":
+      return { key: "agentInOtherRoom" };
+    case "room_project_in_other_room":
+      return { key: "projectInOtherRoom" };
+    case "room_agent_manager_outside_room":
+      return { key: "managerOutsideRoom" };
+    case "room_agent_manager_required":
+      return { key: "managerRequired" };
+    case "room_lead_manager_not_lead":
+      return { key: "leadManagerNotLead" };
+    case "agent_not_in_room":
+      return { key: "agentNotInRoom" };
     default:
       break;
   }

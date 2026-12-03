@@ -22,6 +22,11 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PageTabBar } from "@/components/PageTabBar";
+// Fork (read-only Sunucu pages): company owners and admins see this page; only the server admin changes it.
+import {
+  ServerSettingsReadOnlyNote,
+  useServerSettingsAccess,
+} from "@/components/departments/server-settings/ServerSettingsReadOnly";
 import {
   JsonSchemaForm,
   validateJsonSchemaForm,
@@ -66,6 +71,9 @@ export function PluginSettings() {
   const { companyPrefix, pluginId } = useParams<{ companyPrefix?: string; pluginId: string }>();
   const { hideHostPaths } = useManagedSandboxOnly();
   const [activeTab, setActiveTab] = useState<"configuration" | "status">("configuration");
+  // Fork: read-only viewers get their own companies' logs and runs from the server, and no controls.
+  const { loaded: accessLoaded, canChange } = useServerSettingsAccess();
+  const readOnly = !canChange;
 
   const { data: plugin, isLoading: pluginLoading } = useQuery({
     queryKey: queryKeys.plugins.detail(pluginId!),
@@ -183,6 +191,8 @@ export function PluginSettings() {
         </div>
       </div>
 
+      {accessLoaded && readOnly ? <ServerSettingsReadOnlyNote scope="plugins" /> : null}
+
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "configuration" | "status")} className="space-y-6">
         <PageTabBar
           align="start"
@@ -232,15 +242,18 @@ export function PluginSettings() {
               <div className="space-y-1">
                 <h2 className="text-base font-semibold">Settings</h2>
               </div>
+              {/* Fork (read-only Sunucu pages): a disabled fieldset turns every control below into a read-only view. */}
               {hasLocalFolders ? (
-                <PluginLocalFoldersSettings
-                  pluginId={pluginId!}
-                  companyId={selectedCompanyId}
-                  declarations={localFolderDeclarations}
-                />
+                <fieldset disabled={readOnly} className="min-w-0" data-testid="plugin-local-folders-fieldset">
+                  <PluginLocalFoldersSettings
+                    pluginId={pluginId!}
+                    companyId={selectedCompanyId}
+                    declarations={localFolderDeclarations}
+                  />
+                </fieldset>
               ) : null}
               {hasCustomSettingsPage ? (
-                <div className="space-y-3">
+                <fieldset disabled={readOnly} className="min-w-0 space-y-3" data-testid="plugin-settings-page-fieldset">
                   {pluginSlots.map((slot) => (
                     <PluginSlotMount
                       key={`${slot.pluginKey}:${slot.id}`}
@@ -252,17 +265,19 @@ export function PluginSettings() {
                       missingBehavior="placeholder"
                     />
                   ))}
-                </div>
+                </fieldset>
               ) : hasConfigSchema ? (
-                <PluginConfigForm
-                  pluginId={pluginId!}
-                  companyId={selectedCompanyId}
-                  schema={configSchema!}
-                  initialValues={configData?.configJson}
-                  isLoading={configLoading}
-                  pluginStatus={plugin.status}
-                  supportsConfigTest={(plugin as unknown as { supportsConfigTest?: boolean }).supportsConfigTest === true}
-                />
+                <fieldset disabled={readOnly} className="min-w-0" data-testid="plugin-config-fieldset">
+                  <PluginConfigForm
+                    pluginId={pluginId!}
+                    companyId={selectedCompanyId}
+                    schema={configSchema!}
+                    initialValues={configData?.configJson}
+                    isLoading={configLoading}
+                    pluginStatus={plugin.status}
+                    supportsConfigTest={(plugin as unknown as { supportsConfigTest?: boolean }).supportsConfigTest === true}
+                  />
+                </fieldset>
               ) : environmentDrivers.length > 0 ? (
                 <div className="rounded-md border border-border/60 bg-muted/20 px-4 py-3 text-sm">
                   <p className="font-medium text-foreground">Configure this plugin from Settings → Environments.</p>

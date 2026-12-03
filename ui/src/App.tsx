@@ -133,7 +133,7 @@ const ProductDesigns = lazy(() => import("./pages/departments/ProductDesigns").t
 const AgentWork = lazy(() => import("./pages/departments/AgentWork").then((module) => ({ default: module.AgentWork })));
 const VersionHistory = lazy(() => import("./pages/departments/VersionHistory").then((module) => ({ default: module.VersionHistory })));
 const AgentPermissionsOverview = lazy(() => import("./pages/departments/AgentPermissionsOverview").then((module) => ({ default: module.AgentPermissionsOverview })));
-// Fork (room setup): Settings › Odalar ve kararlar.
+// Fork (room setup): Settings › Odalar.
 const RoomSettings = lazy(() => import("./pages/departments/RoomSettings").then((module) => ({ default: module.RoomSettings })));
 const BoardChat = lazy(() => import("./pages/BoardChat").then((module) => ({ default: module.BoardChat })));
 const CompanySettings = lazy(() => import("./pages/CompanySettings").then((module) => ({ default: module.CompanySettings })));

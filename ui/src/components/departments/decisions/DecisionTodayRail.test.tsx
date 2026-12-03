@@ -152,7 +152,8 @@ describe("DecisionTodayRail", () => {
       "Teknoloji: Teknik",
       "Kreatif Stüdyo: Tasarım, Video ve kreatif",
     ]);
-    expect(container.textContent).toContain("Odada karar veren yoksa şirket sahibine gelir.");
+    // Fork (2026-12-03, one rule): no room for the type, or no Responsible person, means the owner.
+    expect(container.textContent).toContain("Türü hiçbir odaya bağlı değilse ya da odanın sorumlusu yoksa karar şirket sahibine gelir.");
     expect(container.textContent).not.toContain("Pazarlama ve Kreatif");
   });
 

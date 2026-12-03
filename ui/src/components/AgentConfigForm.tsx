@@ -83,6 +83,10 @@ import { ClaudeLocalAdvancedFields } from "../adapters/claude-local/config-field
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ChoosePathButton } from "./PathInstructionsModal";
 import { ReportsToPicker } from "./ReportsToPicker";
+// Fork (owner decision 2026-12-03): an agent in a room changes its manager on the room's page.
+import { useAgentRoom } from "./departments/rooms/useAgentRoom";
+import { useForkTranslation } from "../i18n";
+import { Link as RouterLink } from "@/lib/router";
 import {
   EnvironmentVariablesEditor,
   type EnvironmentVariablesEditorHandle,
@@ -377,6 +381,9 @@ export function AgentConfigForm(props: AgentConfigFormProps) {
   // Pending binding proposals targeting this agent (PAP-14731). Board-only route;
   // non-permitted viewers simply get an empty list.
   const editAgentId = !isCreate ? props.agent.id : null;
+  // Fork (2026-12-03): the room an edited agent is in; its "Reports to" then changes in the room.
+  const agentRoom = useAgentRoom(isCreate ? null : selectedCompanyId, editAgentId);
+  const { t: forkT } = useForkTranslation();
   const { data: pendingProposals = [] } = useQuery({
     queryKey: selectedCompanyId
       ? queryKeys.secrets.proposals(selectedCompanyId, "pending")
@@ -1618,13 +1625,32 @@ export function AgentConfigForm(props: AgentConfigFormProps) {
               />
             </Field>
             <Field label="Reports to" hint={help.reportsTo}>
-              <ReportsToPicker
-                agents={companyAgents}
-                value={eff("identity", "reportsTo", props.agent.reportsTo ?? null)}
-                onChange={(id) => mark("identity", "reportsTo", id)}
-                excludeAgentIds={[props.agent.id]}
-                chooseLabel="Choose manager…"
-              />
+              {agentRoom ? (
+                // Fork (owner decision 2026-12-03): the agent tree lives in the room, so this agent's manager
+                // changes on the room's page (where the room's rule is applied); here it only shows.
+                <div data-testid="reports-to-in-room" className="flex flex-col gap-1 text-sm">
+                  <span className="text-foreground">
+                    {companyAgents.find((agent) => agent.id === props.agent.reportsTo)?.name ?? forkT("rooms.agents.nobody")}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {forkT("rooms.agents.managedInRoom", { room: agentRoom.name })}
+                  </span>
+                  <RouterLink
+                    to={`/rooms/${encodeURIComponent(agentRoom.key)}?tab=agents`}
+                    className="self-start text-xs font-medium text-foreground underline-offset-4 hover:underline"
+                  >
+                    {forkT("rooms.agents.changeInRoom")}
+                  </RouterLink>
+                </div>
+              ) : (
+                <ReportsToPicker
+                  agents={companyAgents}
+                  value={eff("identity", "reportsTo", props.agent.reportsTo ?? null)}
+                  onChange={(id) => mark("identity", "reportsTo", id)}
+                  excludeAgentIds={[props.agent.id]}
+                  chooseLabel="Choose manager…"
+                />
+              )}
             </Field>
             {isLocal && !props.hidePromptTemplate && (
               <>

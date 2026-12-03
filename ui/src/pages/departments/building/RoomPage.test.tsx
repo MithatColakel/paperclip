@@ -68,11 +68,13 @@ vi.mock("../../../context/BreadcrumbContext", () => ({
 // Fork (UI tour A3, UX list A5): the setup guide's ready-made rooms and the Kreatif room's pipeline tab.
 const forkShellMocks = vi.hoisted(() => ({
   setupPreview: vi.fn(),
+  // Fork (2026-12-03): which rooms the viewer may change (owners and admins, or a room's Responsible person).
+  settings: vi.fn(),
   creative: { list: vi.fn(), roadmap: vi.fn() },
 }));
 vi.mock("../../../api/roomSettings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../api/roomSettings")>()),
-  roomSettingsApi: { setupPreview: forkShellMocks.setupPreview },
+  roomSettingsApi: { setupPreview: forkShellMocks.setupPreview, settings: forkShellMocks.settings },
 }));
 vi.mock("../../../api/creative", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../api/creative")>()),
@@ -92,9 +94,9 @@ const techRoom: DepartmentSummary = makeRoom({
   ],
   leadAgent: { id: "agent-be", name: "BackendEngineer", title: "Platform lideri", status: "idle" },
   agents: [
-    { id: "agent-qa", name: "QA", title: null, status: "idle" },
-    { id: "agent-be", name: "BackendEngineer", title: "Platform lideri", status: "idle" },
-    { id: "agent-no", name: "NodeOps", title: null, status: "error" },
+    { id: "agent-qa", name: "QA", title: null, status: "idle", reportsTo: "agent-be" },
+    { id: "agent-be", name: "BackendEngineer", title: "Platform lideri", status: "idle", reportsTo: null },
+    { id: "agent-no", name: "NodeOps", title: null, status: "error", reportsTo: "agent-be" },
   ],
   projects: [{ id: "project-ios", name: "Örnek iOS" }],
   categories: ["technical"],
@@ -121,6 +123,8 @@ const marketingRoom = makeRoom({
 const creativeRoom = makeRoom({ id: "room-kre", key: "kreatif", name: "Kreatif stüdyo", categories: ["design", "creative"] });
 
 function seedApis() {
+  // The owner may change every room.
+  forkShellMocks.settings.mockResolvedValue({ canManage: true, manageableRoomIds: ["room-tech", "room-mkt", "room-kre"] });
   // Fork (flow-waits): nothing waits unless a test says so.
   mocks.rooms.flowWaits.mockResolvedValue({
     departmentId: "room-tech",
@@ -532,14 +536,63 @@ describe("Room page", () => {
     expect(container.querySelector('header button[aria-label^="Chat with"]')).toBeNull();
   });
 
-  it("lists the room's agents with the lead first", async () => {
+  it("lists the room's agents as a tree, the lead first, and lets the owner set who each reports to", async () => {
     await render("/TES/rooms/teknoloji?tab=agents", "This room's agents");
-    const rows = [...container.querySelectorAll("tbody tr")].map((row) => row.textContent);
-    expect(rows).toEqual([
-      "BEBackendEngineerRoom leadPlatform lideriIdle",
-      "QAQATesting (QA)Working",
-      "NONodeOpsInfrastructure (DevOps)Error",
-    ]);
+    const rows = [...container.querySelectorAll("tbody tr")];
+    expect(rows.map((row) => row.querySelector("a")?.textContent)).toEqual(["BEBackendEngineer", "NONodeOps", "QAQA"]);
+    expect(rows[1]!.textContent).toContain("Infrastructure (DevOps)Error");
+    expect(rows[2]!.textContent).toContain("Testing (QA)Working");
+    await waitUntil(() => expect(container.querySelector('select[aria-label="Who QA reports to"]')).not.toBeNull());
+    expect(container.querySelector<HTMLSelectElement>('select[aria-label="Who QA reports to"]')?.value).toBe("agent-be");
+    // The lead's choices are the other rooms' leads (none here) and nobody.
+    expect(
+      [...container.querySelector<HTMLSelectElement>('select[aria-label="Who BackendEngineer reports to"]')!.options].map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(["Nobody"]);
+  });
+
+  it("shows the room's agents read-only, and no edit link, to a team member", async () => {
+    forkShellMocks.settings.mockResolvedValue({ canManage: false, manageableRoomIds: [] });
+    mocks.access.getCurrentBoardAccess.mockResolvedValue({
+      userId: "u-member",
+      source: "session",
+      isInstanceAdmin: false,
+      companyIds: ["company-1"],
+      memberships: [{ companyId: "company-1", membershipRole: "operator", status: "active" }],
+      user: null,
+      keyId: null,
+    });
+    await render("/TES/rooms/teknoloji?tab=agents", "This room's agents");
+    expect(container.querySelector("select")).toBeNull();
+    expect([...container.querySelectorAll("tbody tr")][2]!.textContent).toContain("BackendEngineer");
+    expect(container.querySelector('a[href="/TES/company/settings/rooms?room=room-tech"]')).toBeNull();
+  });
+
+  it("gives the people who may change the room an edit link, and the rules button only to rule writers", async () => {
+    await render("/TES/rooms/teknoloji", "Örnek 5.0.8");
+    await waitUntil(() =>
+      expect(container.querySelector('a[href="/TES/company/settings/rooms?room=room-tech"]')?.textContent).toBe("Edit room"),
+    );
+    expect(button("Edit rules")).toBeTruthy();
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    client.clear();
+    forkShellMocks.settings.mockResolvedValue({ canManage: false, manageableRoomIds: [] });
+    mocks.access.getCurrentBoardAccess.mockResolvedValue({
+      userId: "u-member",
+      source: "session",
+      isInstanceAdmin: false,
+      companyIds: ["company-1"],
+      memberships: [{ companyId: "company-1", membershipRole: "operator", status: "active" }],
+      user: null,
+      keyId: null,
+    });
+    await render("/TES/rooms/teknoloji", "Örnek 5.0.8");
+    await waitUntil(() => expect(mocks.access.getCurrentBoardAccess).toHaveBeenCalled());
+    expect(button("Edit rules")).toBeUndefined();
+    expect(container.querySelector('a[href="/TES/company/settings/rooms?room=room-tech"]')).toBeNull();
   });
 
   it("switches rules off and back on, keeps switched-off rules in their own group, and adds a new one", async () => {
@@ -596,7 +649,7 @@ describe("Room page", () => {
     await render("/TES/rooms/teknoloji?tab=rules", "Premium kullanıcıya teklif yok.");
     await click(ruleSwitch("Premium kullanıcıya teklif yok."));
     await waitUntil(() =>
-      expect(container.textContent).toContain("Only this room's deciders and the company owner can change its rules."),
+      expect(container.textContent).toContain("Only this room's Responsible people, the company owner and admins can change its rules."),
     );
     expect(ruleTexts()).toEqual(["Premium kullanıcıya teklif yok."]);
     expect(ruleSwitch("Premium kullanıcıya teklif yok.")?.getAttribute("aria-checked")).toBe("true");
@@ -614,7 +667,7 @@ describe("Room page", () => {
       user: null,
       keyId: null,
     });
-    await render("/TES/rooms/teknoloji?tab=rules", "Only this room's deciders");
+    await render("/TES/rooms/teknoloji?tab=rules", "Only this room's Responsible people");
     expect(ruleTexts()).toEqual(["Premium kullanıcıya teklif yok."]);
     // They see which rules are on and off, but the switches do not move.
     expect(ruleSwitch("Premium kullanıcıya teklif yok.")?.disabled).toBe(true);

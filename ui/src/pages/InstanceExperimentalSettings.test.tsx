@@ -22,6 +22,22 @@ vi.mock("@/api/instanceSettings", () => ({
   instanceSettingsApi: mockInstanceSettingsApi,
 }));
 
+// Fork (read-only Sunucu pages): the page reads the board access snapshot to decide who may change it.
+const SERVER_ADMIN_ACCESS = vi.hoisted(() => ({
+  userId: "user-1",
+  isInstanceAdmin: true,
+  source: "session",
+  companyIds: ["butter"],
+  memberships: [{ companyId: "butter", membershipRole: "owner", status: "active" }],
+}));
+const mockAccessApi = vi.hoisted(() => ({
+  getCurrentBoardAccess: vi.fn(async () => SERVER_ADMIN_ACCESS as Record<string, unknown>),
+}));
+
+vi.mock("@/api/access", () => ({
+  accessApi: mockAccessApi,
+}));
+
 vi.mock("@/context/CompanyContext", () => ({
   useCompany: () => ({ selectedCompany: { id: "butter", issuePrefix: "BUT" } }),
 }));
@@ -209,6 +225,41 @@ describe("InstanceExperimentalSettings — Conference Room Chat card (PAP-11233)
     setWorktreeRuntimeMeta(false);
     setWorktreeInstanceIdMeta(null);
     vi.clearAllMocks();
+  });
+
+  it("shows a company admin every toggle read-only and sends no change", async () => {
+    mockAccessApi.getCurrentBoardAccess.mockImplementation(async () => ({
+      ...SERVER_ADMIN_ACCESS,
+      isInstanceAdmin: false,
+      memberships: [{ companyId: "butter", membershipRole: "admin", status: "active" }],
+    }));
+    try {
+      await renderPage();
+
+      expect(container.querySelector('[data-testid="server-settings-read-only"]')).not.toBeNull();
+      expect(container.textContent).toContain("Only the server admin can change this page; you can view it.");
+      const toggle = container.querySelector<HTMLButtonElement>(STREAMLINED_TOGGLE_SELECTOR);
+      expect(toggle).not.toBeNull();
+      expect(toggle!.disabled).toBe(true);
+      const switches = [...container.querySelectorAll<HTMLButtonElement>('button[role="switch"]')];
+      expect(switches.length).toBeGreaterThan(0);
+      for (const element of switches) expect(element.disabled).toBe(true);
+      await act(async () => {
+        toggle!.click();
+      });
+      await flushReact();
+      expect(mockInstanceSettingsApi.updateExperimental).not.toHaveBeenCalled();
+    } finally {
+      mockAccessApi.getCurrentBoardAccess.mockImplementation(async () => SERVER_ADMIN_ACCESS as Record<string, unknown>);
+    }
+  });
+
+  it("keeps the toggles for the server admin", async () => {
+    await renderPage();
+
+    expect(container.querySelector('[data-testid="server-settings-read-only"]')).toBeNull();
+    const toggle = container.querySelector<HTMLButtonElement>(STREAMLINED_TOGGLE_SELECTOR);
+    expect(toggle?.disabled).toBe(false);
   });
 
   it("renders a page-level warning about instability and lack of guarantees", async () => {

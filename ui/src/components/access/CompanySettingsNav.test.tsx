@@ -16,6 +16,23 @@ vi.mock("@/lib/router", () => ({
   useNavigate: () => navigateMock,
 }));
 
+// Fork (read-only Sunucu pages): the server tabs follow the viewer's role in the selected company.
+vi.mock("@/context/CompanyContext", () => ({
+  useCompany: () => ({ selectedCompanyId: "company-1" }),
+}));
+
+/** A board access snapshot for a person with `role` in the selected company. */
+function memberAccess(role: "owner" | "admin" | "operator" | "viewer", overrides: Record<string, unknown> = {}) {
+  return {
+    userId: "user-1",
+    isInstanceAdmin: false,
+    source: "session",
+    companyIds: ["company-1"],
+    memberships: [{ companyId: "company-1", membershipRole: role, status: "active" }],
+    ...overrides,
+  };
+}
+
 vi.mock("@/components/ui/tabs", () => ({
   Tabs: ({ children }: { children: React.ReactNode }) => <div data-testid="tabs-root">{children}</div>,
 }));
@@ -99,7 +116,7 @@ describe("CompanySettingsNav", () => {
     root: ReturnType<typeof createRoot>,
     hiddenSettings?: string[],
     cloud?: { managed: boolean },
-    boardAccess?: { isInstanceAdmin: boolean; source: string },
+    boardAccess: Record<string, unknown> = memberAccess("owner"),
     fastResponsesEnabled = true,
   ) {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -109,7 +126,7 @@ describe("CompanySettingsNav", () => {
       ...(hiddenSettings ? { hiddenSettings } : {}),
       ...(cloud ? { cloud } : {}),
     });
-    if (boardAccess) queryClient.setQueryData(queryKeys.access.currentBoardAccess, boardAccess);
+    queryClient.setQueryData(queryKeys.access.currentBoardAccess, boardAccess);
     root.render(
       <QueryClientProvider client={queryClient}>
         <CompanySettingsNav />
@@ -141,7 +158,7 @@ describe("CompanySettingsNav", () => {
           { value: "export", label: "Export" },
           { value: "import", label: "Import" },
           { value: "members", label: "Members" },
-          { value: "rooms", label: "Rooms and decisions" },
+          { value: "rooms", label: "Rooms" },
           { value: "agent-permissions", label: "Agent permissions" },
           { value: "secrets", label: "Secrets" },
           { value: "instance-profile", label: "Profile" },
@@ -271,6 +288,38 @@ describe("CompanySettingsNav", () => {
     await act(async () => {
       root.unmount();
     });
+  });
+
+  it("shows the server tabs to the company's owners and admins and to the server admin only", async () => {
+    currentPathname = "/PAP/company/settings/members";
+    const serverTabs = ["instance-access", "instance-experimental", "instance-plugins", "instance-adapters"];
+    const cases: Array<[string, Record<string, unknown>, boolean]> = [
+      ["owner", memberAccess("owner"), true],
+      ["admin", memberAccess("admin"), true],
+      ["operator", memberAccess("operator"), false],
+      ["viewer", memberAccess("viewer"), false],
+      // A server admin who is not a member of the selected company still gets them.
+      ["server admin", memberAccess("operator", { isInstanceAdmin: true, memberships: [] }), true],
+      ["admin of another company", memberAccess("admin", {
+        memberships: [{ companyId: "company-2", membershipRole: "admin", status: "active" }],
+      }), false],
+    ];
+    for (const [label, access, visible] of cases) {
+      const root = createRoot(container);
+      await act(async () => {
+        renderNav(root, undefined, undefined, access);
+      });
+      const values = pageTabBarMock.mock.calls.at(-1)?.[0]?.items?.map((item: { value: string }) => item.value) ?? [];
+      for (const tab of serverTabs) {
+        expect(values.includes(tab), `${label}: ${tab}`).toBe(visible);
+      }
+      // Company tabs stay for everyone.
+      expect(values, label).toContain("general");
+      expect(values, label).toContain("rooms");
+      await act(async () => {
+        root.unmount();
+      });
+    }
   });
 
   it("suppresses the Import tab on a Cloud-managed instance", async () => {

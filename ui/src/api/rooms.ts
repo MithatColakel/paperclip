@@ -1,4 +1,10 @@
-import type { DepartmentFlowWaits, DepartmentOpenWork, RoadmapItemKind, RoadmapResponse } from "@paperclipai/shared";
+import type {
+  DepartmentFlowWaits,
+  DepartmentOpenWork,
+  DepartmentSummary,
+  RoadmapItemKind,
+  RoadmapResponse,
+} from "@paperclipai/shared";
 import { api } from "./client";
 
 /** A standing rule as the server returns it after a create or an update. */
@@ -48,6 +54,16 @@ export const roomsApi = {
   flowWaits: (departmentId: string, limit?: number) =>
     api.get<DepartmentFlowWaits>(
       `/departments/${encodeURIComponent(departmentId)}/flow-waits${limit ? `?limit=${encodeURIComponent(String(limit))}` : ""}`,
+    ),
+  /**
+   * Fork (owner decision 2026-12-03, the agent tree lives in the room): who one of the room's agents reports to
+   * (null: nobody, allowed for the room lead or in a room without a lead). Returns the room summary; 422 with
+   * `room_agent_manager_outside_room`, `room_agent_manager_required` or `room_lead_manager_not_lead`.
+   */
+  setAgentManager: (departmentId: string, agentId: string, reportsTo: string | null) =>
+    api.put<DepartmentSummary>(
+      `/departments/${encodeURIComponent(departmentId)}/agents/${encodeURIComponent(agentId)}/manager`,
+      { reportsTo },
     ),
 };
 

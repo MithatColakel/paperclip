@@ -154,13 +154,15 @@ const NOTHING_HELD: DepartmentArchiveBlockers = { categories: [], agents: [], pr
 function settingsFor(
   list: DepartmentsResponse,
   canManage = true,
-  extra: Partial<Pick<DepartmentSettingsResponse, "memberRoles" | "skippedRoomPeople">> = {},
+  extra: Partial<Pick<DepartmentSettingsResponse, "memberRoles" | "skippedRoomPeople" | "manageableRoomIds">> = {},
 ): DepartmentSettingsResponse {
   const byId = new Map(list.departments.map((entry) => [entry.id, entry]));
   return {
     companyId: "company-1",
     enabled: list.enabled,
     canManage,
+    // Owners and admins may change every room; others none unless a test names the rooms they are Sorumlu of.
+    manageableRoomIds: canManage ? list.departments.map((entry) => entry.id) : [],
     owners: [OWNER],
     routing: describeDecisionRouting({
       categoryRooms: Object.fromEntries(
@@ -352,13 +354,13 @@ describe("Settings › Odalar without rooms", () => {
     expect(mocks.rooms.setupPreview).toHaveBeenCalledWith("company-1", "app_company");
     expect(mocks.setBreadcrumbs).toHaveBeenCalledWith([
       { label: "Ayarlar", href: "/company/settings" },
-      { label: "Odalar ve kararlar" },
+      { label: "Odalar" },
     ]);
     const text = document.body.textContent ?? "";
     expect(text).toContain("Bu şirkette henüz oda yok");
     expect(text).toContain("Uygulama şirketi (4 oda)");
     expect(text).toContain("Kararlar nereye gidecek?");
-    expect(text).toContain("Karar veren yok, şirket sahibi verir (Mithat)");
+    expect(text).toContain("Sorumlu yok, şirket sahibi verir (Mithat)");
     expect(text).toContain("Normal karar: 24 saat içinde cevap beklenir; 48 saat cevapsız kalırsa şirket sahibine gider.");
     expect(mocks.rooms.applyPreset).not.toHaveBeenCalled();
 
@@ -397,7 +399,7 @@ describe("Settings › Odalar without rooms", () => {
     await render();
     const text = document.body.textContent ?? "";
     expect(text).toContain("Odaları şirket sahibi ya da yöneticiler kurar.");
-    expect(text).toContain("Odaları şirket sahibi ve yöneticiler değiştirir; sen bu sayfayı yalnız görebilirsin.");
+    expect(text).toContain("Odaları şirket sahibi ve yöneticiler kurar; her odanın sorumlusu kendi odasını değiştirir. Sen bu sayfayı yalnız görebilirsin.");
     expect(hasButton("Odaları kur")).toBe(false);
     expect(hasButton("Ya da tek tek oda ekle")).toBe(false);
   });
@@ -411,11 +413,11 @@ describe("Settings › Odalar with rooms", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("3 oda · 4 ajan");
     // Pazarlama has nobody who decides: the owner does, said plainly.
-    expect(text).toContain("Karar veren yok: kararları şirket sahibi (Mithat) verir.");
+    expect(text).toContain("Sorumlu yok: kararları şirket sahibi (Mithat) verir.");
     expect(text).toContain("Kim neye karar verir");
     const pricing = [...document.querySelectorAll("tbody tr")].find((row) => row.querySelector("th")?.textContent === "Fiyatlama")!;
     expect(pricing.textContent).toContain("Pazarlama ve büyüme");
-    expect(pricing.textContent).toContain("Karar veren yok, şirket sahibi verir (Mithat)");
+    expect(pricing.textContent).toContain("Sorumlu yok, şirket sahibi verir (Mithat)");
     // The owner decides Teknoloji already: nobody new gets its decisions after 48 hours.
     const technical = [...document.querySelectorAll("tbody tr")].find((row) => row.querySelector("th")?.textContent === "Teknik")!;
     expect(technical.textContent).toContain("Zaten şirket sahibinde");
@@ -491,14 +493,14 @@ describe("Settings › Odalar with rooms", () => {
     await render();
     const row = (category: string) => [...document.querySelectorAll("tbody tr")].find((item) => item.querySelector("th")?.textContent === category)!;
     // A viewer named as a decider does not count: the owner decides, and the page says why.
-    expect(row("Pazarlama").textContent).toContain("Karar veren yok, şirket sahibi verir (Mithat)");
+    expect(row("Pazarlama").textContent).toContain("Sorumlu yok, şirket sahibi verir (Mithat)");
     expect(row("Pazarlama").textContent).toContain("Salih sayılmıyor: izleyici, karar veremez.");
     // Kero decides Teknoloji: after 48 hours the owner gets it too. The owner decides Yönetim already.
     expect(row("Teknik").textContent).toContain("Kero");
     expect(row("Teknik").textContent).toContain("48 saat sonra şirket sahibine (Mithat)");
     expect(row("Bütçe ve para").textContent).toContain("Zaten şirket sahibinde");
     const marketingRow = [...document.querySelectorAll("ol > li")].find((item) => item.querySelector("h3")?.textContent === viewerMarketing.name)!;
-    expect(marketingRow.textContent).toContain("Karar veren yok: kararları şirket sahibi (Mithat) verir.");
+    expect(marketingRow.textContent).toContain("Sorumlu yok: kararları şirket sahibi (Mithat) verir.");
     expect(marketingRow.textContent).toContain("Salih sayılmıyor: izleyici, karar veremez.");
 
     // Adding a room to a company that has rooms says nothing about a first room.
@@ -518,10 +520,22 @@ describe("Settings › Odalar with rooms", () => {
     mocks.rooms.settings.mockResolvedValue(settingsFor(roomsList(), false));
     await render();
     const text = document.body.textContent ?? "";
-    expect(text).toContain("Odaları şirket sahibi ve yöneticiler değiştirir; sen bu sayfayı yalnız görebilirsin.");
+    expect(text).toContain("Odaları şirket sahibi ve yöneticiler kurar; her odanın sorumlusu kendi odasını değiştirir. Sen bu sayfayı yalnız görebilirsin.");
     expect(hasButton("Oda ekle")).toBe(false);
     expect(document.querySelector('[aria-label="Yukarı taşı: Teknoloji"]')).toBeNull();
     expect(byLabel("Görüntüle: Teknoloji").textContent).toBe("Görüntüle");
+  });
+
+  it("lets a room's Responsible person open their own room to change it, and only that room", async () => {
+    mocks.rooms.settings.mockResolvedValue(settingsFor(roomsList(), false, { manageableRoomIds: ["room-marketing"] }));
+    await render();
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Sorumlusu olduğun odaları değiştirebilirsin");
+    expect(byLabel("Düzenle: Pazarlama ve büyüme").textContent).toBe("Düzenle");
+    expect(byLabel("Görüntüle: Teknoloji").textContent).toBe("Görüntüle");
+    // Order and new rooms stay with owners and admins.
+    expect(hasButton("Oda ekle")).toBe(false);
+    expect(document.querySelector('[aria-label="Yukarı taşı: Pazarlama ve büyüme"]')).toBeNull();
   });
 });
 
@@ -530,7 +544,7 @@ describe("the room editor", () => {
     await render("/TES/company/settings/rooms?room=room-tech");
     expect(mocks.setBreadcrumbs).toHaveBeenLastCalledWith([
       { label: "Ayarlar", href: "/company/settings" },
-      { label: "Odalar ve kararlar", href: "/company/settings/rooms" },
+      { label: "Odalar", href: "/company/settings/rooms" },
       { label: "Teknoloji" },
     ]);
     expect(hasButton("Kaydet")).toBe(true);
@@ -566,7 +580,7 @@ describe("the room editor", () => {
 
     // Kero decides too.
     await choose(byLabel("Kero için oda rolü") as HTMLSelectElement, "decider");
-    expect(document.body.textContent).toContain("Birden çok karar veren varsa hepsi aynı kartları görür");
+    expect(document.body.textContent).toContain("Birden çok sorumlu varsa hepsi aynı kartları görür");
 
     expect(button("Kaydet").disabled).toBe(false);
     const footer = [...(button("Kaydet").closest("div")?.querySelectorAll("button") ?? [])].map((item) => item.textContent?.trim());
@@ -590,7 +604,7 @@ describe("the room editor", () => {
     mocks.rooms.setMembers.mockRejectedValue(new ApiError("x", 422, { code: "member_not_active" }));
     await render("/TES/company/settings/rooms?room=room-tech");
     await choose(byLabel("Mithat için oda rolü") as HTMLSelectElement, "none");
-    expect(document.body.textContent).toContain("Bu odada karar veren yok: odanın kararlarını şirket sahibi (Mithat) verir.");
+    expect(document.body.textContent).toContain("Bu odada sorumlu yok: odanın kararlarını şirket sahibi (Mithat) verir.");
     await click(button("Kaydet"));
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("Seçtiğin kişilerden biri artık şirket üyesi değil.");
   });
@@ -648,7 +662,7 @@ describe("the room editor", () => {
     const salihSelect = byLabel("Salih için oda rolü") as HTMLSelectElement;
     const salihRow = salihSelect.closest("li")!;
     expect(salihRow.textContent).toContain("Şirket rolü: İzleyici");
-    expect(salihRow.textContent).toContain("İzleyici karar veremez. Karar veren yapmak için rolünü Ayarlar › Üyeler sayfasından değiştir.");
+    expect(salihRow.textContent).toContain("İzleyici karar veremez. Sorumlu yapmak için şirket rolünü Ayarlar › Üyeler ve davetler sayfasından değiştir.");
     expect([...salihSelect.options].find((option) => option.value === "decider")?.disabled).toBe(true);
     expect(document.getElementById(salihSelect.getAttribute("aria-describedby")!)?.textContent).toContain("İzleyici");
     expect((byLabel("Kero için oda rolü") as HTMLSelectElement).closest("li")!.textContent).toContain("Şirket rolü: Yönetici");
@@ -681,7 +695,7 @@ describe("the room editor", () => {
       }),
     );
     await render("/TES/company/settings/rooms?room=room-tech");
-    expect(document.body.textContent).toContain("Şu kişiler izleyici ve karar veremez; onları üye yap ya da odadan çıkar: Salih.");
+    expect(document.body.textContent).toContain("Şu kişiler izleyici ve karar veremez; onları ekibe al ya da odadan çıkar: Salih.");
     await typeInto(document.querySelector("input") as HTMLInputElement, "Teknoloji ve altyapı");
     await flush();
     expect(button("Kaydet").disabled).toBe(true);
@@ -745,7 +759,7 @@ describe("the room editor", () => {
       expect(button("Odayı arşivle").disabled).toBe(true);
       expect(document.body.textContent).toContain("Kaydedilmemiş değişiklikler var. Arşivlemeden önce kaydet ya da vazgeç.");
 
-      const back = [...document.querySelectorAll("a")].find((item) => item.textContent?.trim() === "Odalar ve kararlar")!;
+      const back = [...document.querySelectorAll("a")].find((item) => item.textContent?.trim() === "Odalar")!;
       await click(back);
       expect(confirm).toHaveBeenCalledWith("Kaydedilmemiş değişiklikler var. Sayfadan çıkarsan kaybolur. Çıkılsın mı?");
       expect(mocks.location.search).toBe("?room=room-tech");
@@ -783,5 +797,47 @@ describe("the room editor", () => {
     expect(hasButton("Kaydet")).toBe(false);
     expect(hasButton("Odayı arşivle")).toBe(false);
     expect(document.body.textContent).toContain("Kuralları aç");
+    // The room's rules show in the editor too.
+    expect(document.querySelector('ul[aria-label="Odanın açık kuralları"]')?.textContent).toBe("Sunucu güncellemeleri gece yapılır.");
+  });
+
+  it("lets the room's Responsible person change its details, agents and products of no room, and nothing else", async () => {
+    mocks.rooms.settings.mockResolvedValue(settingsFor(roomsList(), false, { manageableRoomIds: ["room-marketing"] }));
+    await render("/TES/company/settings/rooms?room=room-marketing");
+    expect(document.querySelector("fieldset")?.disabled).toBe(false);
+    expect(document.querySelector('[data-testid="room-editor-sorumlu-note"]')?.textContent).toContain(
+      "Bu odanın sorumlususun",
+    );
+    // People, decision types and the room's place are for owners and admins.
+    expect((byLabel("Mithat için oda rolü") as HTMLSelectElement).disabled).toBe(true);
+    expect(checkRow("Teknik").querySelector("button")?.disabled).toBe(true);
+    const position = [...document.querySelectorAll("select")].find((item) =>
+      [...item.options].some((option) => option.textContent === "1. sıra (toplam 3)"),
+    )!;
+    expect(position.disabled).toBe(true);
+    // Agents and products of another room are locked; those of no room are free.
+    expect(checkRow("BackendEngineer").querySelector("button")?.disabled).toBe(true);
+    expect(checkRow("BackendEngineer").textContent).toContain("bu ajanı yalnız şirket sahibi ya da yönetici taşıyabilir");
+    expect(checkRow("Securezone iOS").querySelector("button")?.disabled).toBe(true);
+    expect(checkRow("Web sitesi").querySelector("button")?.disabled).toBe(false);
+    // The lead select offers this room's agents and agents of no room only.
+    const lead = [...document.querySelectorAll("select")].find((item) =>
+      [...item.options].some((option) => option.textContent === "Oda yöneticisi yok"),
+    )!;
+    expect([...lead.options].find((option) => option.value === "agent-backend")?.disabled).toBe(true);
+    expect([...lead.options].find((option) => option.value === "agent-writer")?.disabled).toBe(false);
+
+    await click(checkRow("Web sitesi").querySelector("button")!);
+    const name = document.querySelector<HTMLInputElement>("input")!;
+    await typeInto(name, "Pazarlama");
+    await flush();
+    await click(button("Kaydet"));
+    // Only the parts a Responsible person may change are sent.
+    expect(mocks.rooms.updateRoom).toHaveBeenCalledWith("room-marketing", { name: "Pazarlama" });
+    expect(mocks.rooms.setProjects).toHaveBeenCalledWith("room-marketing", ["project-site"]);
+    expect(mocks.rooms.setMembers).not.toHaveBeenCalled();
+    expect(mocks.rooms.setCategories).not.toHaveBeenCalled();
+    expect(mocks.rooms.reorder).not.toHaveBeenCalled();
+    expect(hasButton("Odayı arşivle")).toBe(false);
   });
 });

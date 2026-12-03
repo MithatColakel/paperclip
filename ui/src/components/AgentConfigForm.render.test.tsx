@@ -83,6 +83,13 @@ vi.mock("../api/agents", () => ({
   agentsApi: mockAgentsApi,
 }));
 
+// Fork (2026-12-03): the form reads the company's rooms to send an agent's manager to its room's page.
+const noRooms = { companyId: "company-1", enabled: false, categoryRoutes: {}, departments: [] };
+const mockDepartmentsApi = vi.hoisted(() => ({
+  list: vi.fn(async () => ({ companyId: "company-1", enabled: false, categoryRoutes: {}, departments: [] as unknown[] })),
+}));
+vi.mock("../api/departments", () => ({ departmentsApi: mockDepartmentsApi }));
+
 vi.mock("../api/grokBot", () => ({
   grokBotApi: {
     connection: async () => ({ enabled: true, canConfigureConnection: true, binding: null }),
@@ -684,6 +691,36 @@ async function flushUntil(check: () => boolean, timeoutMs = 4000) {
 
 describe("AgentConfigForm environment selector", () => {
   let roots: Root[] = [];
+
+  beforeEach(() => {
+    mockDepartmentsApi.list.mockResolvedValue(noRooms);
+  });
+
+  it("shows the manager of an agent in a room read-only, with a link to change it in the room", async () => {
+    mockDepartmentsApi.list.mockResolvedValue({
+      companyId: "company-1",
+      enabled: true,
+      categoryRoutes: {},
+      departments: [{ id: "room-tech", key: "teknoloji", name: "Teknoloji", leadAgentId: null, agents: [{ id: "agent-1", name: "Cody", title: null, status: "idle", reportsTo: null }] }],
+    });
+    const result = await renderForm([]);
+    roots.push(result.root);
+    await flushReact();
+    const block = result.container.querySelector('[data-testid="reports-to-in-room"]');
+    expect(block).not.toBeNull();
+    expect(block?.textContent).toContain("Nobody");
+    expect(block?.textContent).toContain("This agent is in the Teknoloji room; who it reports to changes on the room's page.");
+    expect(block?.querySelector("a")?.getAttribute("href")).toBe("/rooms/teknoloji?tab=agents");
+    expect(block?.querySelector("a")?.textContent).toBe("Change in the room");
+  });
+
+  it("keeps the manager picker for an agent in no room", async () => {
+    const result = await renderForm([]);
+    roots.push(result.root);
+    await flushReact();
+    expect(result.container.querySelector('[data-testid="reports-to-in-room"]')).toBeNull();
+    expect(result.container.textContent).toContain("Reports to");
+  });
 
   it.each(["paperclip", "legacy"] as const)("uses the resolved %s Claude form to preserve the correct turn limit", async defaultRunner => {
     mockAdaptersApi.list.mockResolvedValue([{ type: "claude_local", supportedRunners: defaultRunner === "paperclip" ? ["paperclip", "legacy"] : ["legacy"], defaultRunner }]);

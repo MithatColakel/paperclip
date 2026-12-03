@@ -239,7 +239,7 @@ describe("CompanySettingsSidebar", () => {
     expect(sidebarNavItemMock).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "/company/settings/rooms",
-        label: "Rooms and decisions",
+        label: "Rooms",
         end: true,
       }),
     );

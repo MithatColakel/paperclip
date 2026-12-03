@@ -6,7 +6,7 @@
     "loadError": "Kreatif işler yüklenemedi.",
     "openTasks": "Görevleri aç",
     "rules": {
-      "everyone": "Herkes yorum yazabilir; kararı yalnız karar verenler verir."
+      "everyone": "Herkes yorum yazabilir; kararı yalnız sorumlular verir."
     },
     "views": {
       "label": "Görünümler",
@@ -90,7 +90,7 @@
     },
     "form": {
       "title": "Yeni kreatif iş",
-      "intro": "Brief'i doldur. Kararı, işin türüne göre ilgili odanın karar verenleri verir.",
+      "intro": "Brief'i doldur. Kararı, işin türüne göre ilgili odanın sorumluları verir.",
       "whatSection": "Ne üretilecek",
       "kind": "Tür",
       "kinds": {
@@ -244,7 +244,7 @@
         "noVersion": "Sürüm gelince karar burada görünür.",
         "none": "Bu sürüm için karar istenmedi.",
         "defaultQuestion": "{{version}} onaylansın mı?",
-        "decidedBy": "Karar veren: {{name}}",
+        "decidedBy": "Kararı veren: {{name}}",
         "note": "Not: {{note}}",
         "changesNext": "Hazırlayan ajan notlarla yeni sürüm getirir.",
         "cancelled": "Bu sürümün karar kartı kapandı.",

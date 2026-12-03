@@ -104,7 +104,7 @@
       "rules": "Kurallar"
     },
     "people": {
-      "deciders": "Karar veren",
+      "deciders": "Sorumlu",
       "members": "Ekip",
       "lead": "Oda yöneticisi",
       "noLead": "Atanmadı",
@@ -223,7 +223,28 @@
       "role": "Rolü",
       "status": "Durum",
       "lead": "Oda yöneticisi",
-      "empty": "Bu odada ajan yok."
+      "empty": "Bu odada ajan yok.",
+      "manager": "Kime bağlı",
+      "managerLabel": "{{name}} kime bağlı",
+      "nobody": "Kimse",
+      "otherRoomManager": "{{name}} (başka bir oda)",
+      "outsideManager": "Başka odadaki birine bağlı: {{name}}. Bunu odadaki birine çevir.",
+      "treeHint": "Her ajan bağlı olduğu ajanın altında görünür. Odadaki bir ajan kendi odasındaki birine, oda yöneticisi başka bir odanın yöneticisine bağlanır ya da kimseye bağlı olmaz.",
+      "saving": "Kaydediliyor…",
+      "managerSaved": "{{name}} artık {{manager}} ajanına bağlı.",
+      "managerCleared": "{{name}} artık kimseye bağlı değil.",
+      "managerErrors": {
+        "room_agent_manager_outside_room": "Odadaki bir ajan yalnız kendi odasındaki birine bağlanabilir.",
+        "room_agent_manager_required": "Odadaki bir ajan kendi odasındaki birine bağlıdır; en azından oda yöneticisine bağla.",
+        "room_lead_manager_not_lead": "Oda yöneticisi başka bir odanın yöneticisine bağlanır ya da kimseye bağlı olmaz.",
+        "agent_not_in_room": "Bu ajan artık bu odada değil; sayfayı yenile.",
+        "forbidden": "Bunu yalnız odanın sorumlusu, şirket sahibi ya da yöneticiler değiştirebilir.",
+        "cycle": "Bu bağlantı bir döngü kurar (ajan dolaylı olarak kendine bağlanır).",
+        "generic": "Kaydedilemedi: {{message}}"
+      },
+      "changeInRoom": "Odada değiştir",
+      "managedInRoom": "Bu ajan {{room}} odasında; kime bağlı olduğu odanın sayfasında değişir.",
+      "noManager": "Kimseye bağlı değil; odadaki birine bağla."
     },
     "rules": {
       "title": "Kalıcı kurallar",
@@ -239,7 +260,7 @@
       "newLabel": "Yeni kural",
       "placeholder": "Kuralı kısa ve açık bir cümleyle yaz",
       "save": "Kaydet",
-      "noPermission": "Kuralları yalnız bu odanın karar verenleri ve şirket sahibi değiştirebilir.",
+      "noPermission": "Kuralları yalnız bu odanın sorumluları, şirket sahibi ve yöneticiler değiştirebilir.",
       "added": "Kural eklendi",
       "switchedOn": "Kural açıldı",
       "switchedOff": "Kural kapatıldı",
@@ -282,6 +303,7 @@
       "loadingAll": "Tüm işler yükleniyor…",
       "ageHint": "Odanın ürünlerindeki ya da açık sürüm ve kampanyalarına bağlı, henüz başlamamış (Başlatılmadı ya da Yapılacak) işler sayılır; koordinatör listesinde koordinatörün açık bir sürüme ya da kampanyaya bağlı işleri sayılır. Süre, işin açıldığı ya da son kez el değiştirdiği andan sayılır (koordinatördeki işte durum değişikliği de sayılır); yorumlar süreyi değiştirmez.",
       "loadError": "Bekleyen işler yüklenemedi."
-    }
+    },
+    "editRoom": "Odayı düzenle"
   }
 }

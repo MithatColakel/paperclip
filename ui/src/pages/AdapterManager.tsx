@@ -32,6 +32,11 @@ import { cn } from "@/lib/utils";
 import { ChoosePathButton } from "@/components/PathInstructionsModal";
 import { invalidateDynamicParser } from "@/adapters/dynamic-loader";
 import { invalidateConfigSchemaCache } from "@/adapters/schema-config-fields";
+// Fork (read-only Sunucu pages): company owners and admins see this page; only the server admin changes it.
+import {
+  ServerSettingsReadOnlyNote,
+  useServerSettingsAccess,
+} from "@/components/departments/server-settings/ServerSettingsReadOnly";
 
 function AdapterRow({
   adapter,
@@ -50,6 +55,8 @@ function AdapterRow({
   toggleTitleDisabled,
   /** Custom label for the disabled badge (defaults to "Hidden from menus"). */
   disabledBadgeLabel,
+  /** Fork (read-only Sunucu pages): the row shows no action buttons. */
+  readOnly = false,
 }: {
   adapter: AdapterInfo;
   canRemove: boolean;
@@ -65,6 +72,7 @@ function AdapterRow({
   toggleTitleEnabled?: string;
   toggleTitleDisabled?: string;
   disabledBadgeLabel?: string;
+  readOnly?: boolean;
 }) {
   return (
     <li>
@@ -112,55 +120,57 @@ function AdapterRow({
             {" · "}{adapter.modelsCount} models
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {onReinstall && (
+        {readOnly ? null : (
+          <div className="flex items-center gap-2 shrink-0">
+            {onReinstall && (
+              <Button
+                variant="outline"
+                size="icon-sm"
+                className="h-8 w-8"
+                title="Reinstall adapter (pull latest from npm)"
+                disabled={isReinstalling}
+                onClick={() => onReinstall(adapter.type)}
+              >
+                <Download className={cn("h-4 w-4", isReinstalling && "animate-bounce")} />
+              </Button>
+            )}
+            {onReload && (
+              <Button
+                variant="outline"
+                size="icon-sm"
+                className="h-8 w-8"
+                title="Reload adapter (hot-swap)"
+                disabled={isReloading}
+                onClick={() => onReload(adapter.type)}
+              >
+                <RefreshCw className={cn("h-4 w-4", isReloading && "animate-spin")} />
+              </Button>
+            )}
             <Button
               variant="outline"
               size="icon-sm"
               className="h-8 w-8"
-              title="Reinstall adapter (pull latest from npm)"
-              disabled={isReinstalling}
-              onClick={() => onReinstall(adapter.type)}
+              title={adapter.disabled
+                ? (toggleTitleEnabled ?? "Show in agent menus")
+                : (toggleTitleDisabled ?? "Hide from agent menus")}
+              disabled={isToggling}
+              onClick={() => onToggle(adapter.type, !adapter.disabled)}
             >
-              <Download className={cn("h-4 w-4", isReinstalling && "animate-bounce")} />
+              <Power className={cn("h-4 w-4", !adapter.disabled ? "text-green-600" : "text-muted-foreground")} />
             </Button>
-          )}
-          {onReload && (
-            <Button
-              variant="outline"
-              size="icon-sm"
-              className="h-8 w-8"
-              title="Reload adapter (hot-swap)"
-              disabled={isReloading}
-              onClick={() => onReload(adapter.type)}
-            >
-              <RefreshCw className={cn("h-4 w-4", isReloading && "animate-spin")} />
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            size="icon-sm"
-            className="h-8 w-8"
-            title={adapter.disabled
-              ? (toggleTitleEnabled ?? "Show in agent menus")
-              : (toggleTitleDisabled ?? "Hide from agent menus")}
-            disabled={isToggling}
-            onClick={() => onToggle(adapter.type, !adapter.disabled)}
-          >
-            <Power className={cn("h-4 w-4", !adapter.disabled ? "text-green-600" : "text-muted-foreground")} />
-          </Button>
-          {canRemove && (
-            <Button
-              variant="outline"
-              size="icon-sm"
-              className="h-8 w-8 text-destructive hover:text-destructive"
-              title="Remove adapter"
-              onClick={() => onRemove(adapter.type)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+            {canRemove && (
+              <Button
+                variant="outline"
+                size="icon-sm"
+                className="h-8 w-8 text-destructive hover:text-destructive"
+                title="Remove adapter"
+                onClick={() => onRemove(adapter.type)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </li>
   );
@@ -266,6 +276,8 @@ export function AdapterManager() {
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
   const [removeType, setRemoveType] = useState<string | null>(null);
   const [reinstallTarget, setReinstallTarget] = useState<AdapterInfo | null>(null);
+  const { loaded: accessLoaded, canChange } = useServerSettingsAccess();
+  const readOnly = !canChange;
 
   useEffect(() => {
     setBreadcrumbs([
@@ -407,111 +419,115 @@ export function AdapterManager() {
           </Badge>
         </div>
 
-        <Dialog open={installDialogOpen} onOpenChange={setInstallDialogOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" className="gap-2">
-              <Plus className="h-4 w-4" />
-              Install Adapter
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Install External Adapter</DialogTitle>
-              <DialogDescription>
-                Add an adapter from npm or a local path. The adapter package must export <code className="text-xs bg-muted px-1 py-0.5 rounded">createServerAdapter()</code>.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              {/* Source toggle */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors",
-                    !isLocalPath
-                      ? "border-foreground bg-accent text-foreground"
-                      : "border-border text-muted-foreground hover:text-foreground hover:bg-accent/50"
-                  )}
-                  onClick={() => setIsLocalPath(false)}
-                >
-                  <Package className="h-3.5 w-3.5" />
-                  npm package
-                </button>
-                <button
-                  type="button"
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors",
-                    isLocalPath
-                      ? "border-foreground bg-accent text-foreground"
-                      : "border-border text-muted-foreground hover:text-foreground hover:bg-accent/50"
-                  )}
-                  onClick={() => setIsLocalPath(true)}
-                >
-                  <FolderOpen className="h-3.5 w-3.5" />
-                  Local path
-                </button>
-              </div>
-
-              {isLocalPath ? (
-                /* Local path input */
-                <div className="grid gap-2">
-                  <Label htmlFor="adapterLocalPath">Path to adapter package</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="adapterLocalPath"
-                      className="flex-1 font-mono text-xs"
-                      placeholder="/mnt/e/Projects/my-adapter  or  E:\Projects\my-adapter"
-                      value={installPackage}
-                      onChange={(e) => setInstallPackage(e.target.value)}
-                    />
-                    <ChoosePathButton />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Accepts Linux, WSL, and Windows paths. Windows paths are auto-converted.
-                  </p>
-                </div>
-              ) : (
-                /* npm package input */
-                <>
-                  <div className="grid gap-2">
-                    <Label htmlFor="adapterPackageName">Package Name</Label>
-                    <Input
-                      id="adapterPackageName"
-                      placeholder="my-paperclip-adapter"
-                      value={installPackage}
-                      onChange={(e) => setInstallPackage(e.target.value)}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="adapterVersion">Version (optional)</Label>
-                    <Input
-                      id="adapterVersion"
-                      placeholder="latest"
-                      value={installVersion}
-                      onChange={(e) => setInstallVersion(e.target.value)}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setInstallDialogOpen(false)}>Cancel</Button>
-              <Button
-                onClick={() =>
-                  installMutation.mutate({
-                    packageName: installPackage,
-                    version: installVersion || undefined,
-                    isLocalPath,
-                  })
-                }
-                disabled={!installPackage || installMutation.isPending}
-              >
-                {installMutation.isPending ? "Installing..." : "Install"}
+        {readOnly ? null : (
+          <Dialog open={installDialogOpen} onOpenChange={setInstallDialogOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="gap-2">
+                <Plus className="h-4 w-4" />
+                Install Adapter
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Install External Adapter</DialogTitle>
+                <DialogDescription>
+                  Add an adapter from npm or a local path. The adapter package must export <code className="text-xs bg-muted px-1 py-0.5 rounded">createServerAdapter()</code>.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                {/* Source toggle */}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors",
+                      !isLocalPath
+                        ? "border-foreground bg-accent text-foreground"
+                        : "border-border text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                    )}
+                    onClick={() => setIsLocalPath(false)}
+                  >
+                    <Package className="h-3.5 w-3.5" />
+                    npm package
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors",
+                      isLocalPath
+                        ? "border-foreground bg-accent text-foreground"
+                        : "border-border text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                    )}
+                    onClick={() => setIsLocalPath(true)}
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    Local path
+                  </button>
+                </div>
+
+                {isLocalPath ? (
+                  /* Local path input */
+                  <div className="grid gap-2">
+                    <Label htmlFor="adapterLocalPath">Path to adapter package</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="adapterLocalPath"
+                        className="flex-1 font-mono text-xs"
+                        placeholder="/mnt/e/Projects/my-adapter  or  E:\Projects\my-adapter"
+                        value={installPackage}
+                        onChange={(e) => setInstallPackage(e.target.value)}
+                      />
+                      <ChoosePathButton />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Accepts Linux, WSL, and Windows paths. Windows paths are auto-converted.
+                    </p>
+                  </div>
+                ) : (
+                  /* npm package input */
+                  <>
+                    <div className="grid gap-2">
+                      <Label htmlFor="adapterPackageName">Package Name</Label>
+                      <Input
+                        id="adapterPackageName"
+                        placeholder="my-paperclip-adapter"
+                        value={installPackage}
+                        onChange={(e) => setInstallPackage(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="adapterVersion">Version (optional)</Label>
+                      <Input
+                        id="adapterVersion"
+                        placeholder="latest"
+                        value={installVersion}
+                        onChange={(e) => setInstallVersion(e.target.value)}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setInstallDialogOpen(false)}>Cancel</Button>
+                <Button
+                  onClick={() =>
+                    installMutation.mutate({
+                      packageName: installPackage,
+                      version: installVersion || undefined,
+                      isLocalPath,
+                    })
+                  }
+                  disabled={!installPackage || installMutation.isPending}
+                >
+                  {installMutation.isPending ? "Installing..." : "Install"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
+
+      {accessLoaded && readOnly ? <ServerSettingsReadOnlyNote /> : null}
 
       {/* Alpha notice */}
       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3">
@@ -559,6 +575,7 @@ export function AdapterManager() {
 
               return (
                 <AdapterRow
+                  readOnly={readOnly}
                   key={adapter.type}
                   adapter={effectiveAdapter}
                   canRemove={true}
@@ -598,6 +615,7 @@ export function AdapterManager() {
           <ul className="divide-y">
             {builtinAdapters.map((adapter) => (
               <AdapterRow
+                readOnly={readOnly}
                 key={adapter.type}
                 adapter={adapter}
                 canRemove={false}
@@ -608,6 +626,7 @@ export function AdapterManager() {
             ))}
             {overriddenBuiltins.map((virtual) => (
               <AdapterRow
+                readOnly={readOnly}
                 key={virtual.type}
                 adapter={{
                   type: virtual.type,

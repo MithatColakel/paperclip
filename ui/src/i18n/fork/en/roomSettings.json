@@ -1,15 +1,15 @@
 {
   "roomSettings": {
-    "nav": "Rooms and decisions",
+    "nav": "Rooms",
     "settings": "Settings",
-    "title": "Rooms and decisions",
-    "subtitle": "Each decision type goes to one room, and that room's deciders answer it. Set up and change the rooms, people, agents, products and decision types here.",
+    "title": "Rooms",
+    "subtitle": "Each decision type goes to one room, and that room's Responsible people answer it. Set up and change the rooms, people, agents, products and decision types here.",
     "noCompany": "Choose a company first.",
     "loadError": "The rooms could not be loaded.",
-    "readOnly": "Company owners and admins change the rooms; you can view this page only.",
+    "readOnly": "Company owners and admins set up the rooms, and each room's Responsible people change their own room; you can view this page only.",
     "setup": {
       "title": "This company has no rooms yet",
-      "text": "Once rooms are set up, each decision type goes to a room and that room's deciders answer it. For now every member of the company sees and answers decisions; viewers can only see them.",
+      "text": "Once rooms are set up, each decision type goes to a room and that room's Responsible people answer it. For now every member of the company sees and answers decisions; viewers can only see them.",
       "templateLabel": "Ready-made setup:",
       "typesLabel": "Decision types for this room",
       "state": {
@@ -20,7 +20,7 @@
       "movesTitle": "Decision types that change room",
       "move": "{{type}}: now {{from}}, after setup {{to}}",
       "routingTitle": "Where will decisions go?",
-      "afterNote": "After setting up, choose each room's deciders, team, agents and products on this page. Until someone is chosen, the company owner decides for that room.",
+      "afterNote": "After setting up, choose each room's Responsible people, team, agents and products on this page. Until someone is chosen, the company owner decides for that room.",
       "apply": "Set up the rooms",
       "applying": "Setting up…",
       "addOne": "Or add rooms one by one",
@@ -35,13 +35,13 @@
     },
     "rooms": {
       "title": "Rooms",
-      "summary": "{{rooms}} · {{agents}}. Each room has its deciders and a room lead (an agent).",
+      "summary": "{{rooms}} · {{agents}}. Each room has its Responsible people and a room lead (an agent).",
       "roomCount_one": "{{count}} room",
       "roomCount_other": "{{count}} rooms",
       "agentCount_one": "{{count}} agent",
       "agentCount_other": "{{count}} agents",
       "add": "Add a room",
-      "deciders": "Deciders",
+      "deciders": "Responsible",
       "members": "Team",
       "lead": "Room lead",
       "agents": "Agents",
@@ -49,8 +49,8 @@
       "types": "Decision types",
       "none": "None",
       "noTypes": "This room decides no type yet.",
-      "noDeciders": "No decider: the company owner ({{owners}}) decides.",
-      "noDecidersGeneric": "No decider: the company owner decides.",
+      "noDeciders": "No Responsible person: the company owner ({{owners}}) decides.",
+      "noDecidersGeneric": "No Responsible person: the company owner decides.",
       "firstAnswer": "The first answer counts.",
       "rules_one": "Room rules ({{count}} on)",
       "rules_other": "Room rules ({{count}} on)",
@@ -69,19 +69,19 @@
     },
     "routing": {
       "title": "Who decides what",
-      "subtitle": "When an agent opens a card it picks the decision type; the card goes to that type's room and its deciders.",
+      "subtitle": "When an agent opens a card it picks the decision type; the card goes to that type's room and its Responsible people. A card without a type, or of a type no room takes, goes to the company owner.",
       "type": "Decision type",
       "room": "Room",
-      "deciders": "Deciders",
+      "deciders": "Responsible",
       "fallback": "If nobody answers",
       "noRoom": "No room chosen",
-      "unroutedDeciders": "The room of the agent who asks; else the product's room; else the company owner",
-      "ownersDecide": "No decider, so the company owner decides ({{owners}})",
-      "ownersDecideGeneric": "No decider, so the company owner decides",
+      "unroutedDeciders": "The company owner",
+      "ownersDecide": "No Responsible person, so the company owner decides ({{owners}})",
+      "ownersDecideGeneric": "No Responsible person, so the company owner decides",
       "ownersFallback": "To the company owner after {{hours}} hours ({{owners}})",
       "ownersFallbackGeneric": "To the company owner after {{hours}} hours",
       "noFallback": "Already with the company owner",
-      "ownerNote": "The company owner can see and answer every decision. When a room has more than one decider, the first answer counts."
+      "ownerNote": "The company owner can see and answer every decision. When a room has more than one Responsible person, the first answer counts."
     },
     "timing": {
       "title": "Answer times",
@@ -111,7 +111,7 @@
       "created": "Room created: {{room}}"
     },
     "editor": {
-      "back": "Rooms and decisions",
+      "back": "Rooms",
       "openRoom": "Open the room's page",
       "notFound": "This room was not found; it may be archived.",
       "legend": "Room settings: {{room}}",
@@ -127,26 +127,18 @@
       },
       "people": {
         "title": "People",
-        "subtitle": "A decider answers the room's decisions. A member gives ideas, prepares work and comments, but does not decide.",
+        "subtitle": "A Responsible person answers the room's decisions and runs the room. The team sees the room in their menu, gives ideas and comments, but does not decide.",
         "roleLabel": "Room role of {{name}}",
         "none": "Not in the room",
-        "decider": "Decider",
-        "member": "Member",
+        "decider": "Responsible",
+        "member": "Team",
         "inactive": "No longer a member of the company; take them out of the room.",
         "companyRole": "Company role: {{role}}",
-        "roles": {
-          "owner": "Company owner",
-          "admin": "Admin",
-          "operator": "Operator",
-          "viewer": "Viewer",
-          "member": "Member",
-          "other": "Other"
-        },
-        "viewerCannotDecide": "A viewer cannot decide. To make them a decider, change their role on Settings › Members.",
-        "empty": "Nobody is in the company. Invite people on Settings › Members.",
-        "noDecider": "This room has no decider: the company owner ({{owners}}) decides for it.",
-        "noDeciderGeneric": "This room has no decider: the company owner decides for it.",
-        "twoDeciders": "With more than one decider, all of them see the same cards and the first answer counts.",
+        "viewerCannotDecide": "A Viewer cannot decide. To make them Responsible, change their company role on Settings › Members and invites.",
+        "empty": "Nobody is in the company. Invite people on Settings › Members and invites.",
+        "noDecider": "This room has no Responsible person: the company owner ({{owners}}) decides for it.",
+        "noDeciderGeneric": "This room has no Responsible person: the company owner decides for it.",
+        "twoDeciders": "With more than one Responsible person, all of them see the same cards and the first answer counts.",
         "loadError": "The people could not be loaded."
       },
       "agents": {
@@ -165,7 +157,9 @@
         "leaves": "Leaves this room when you save.",
         "now": "Now: {{room}}",
         "empty": "The company has no agents.",
-        "loadError": "The agents could not be loaded."
+        "loadError": "The agents could not be loaded.",
+        "otherRoomLocked": "In another room ({{room}}); only a company owner or admin can move this agent.",
+        "leadOptionOtherRoom": "{{name}} (in another room: {{room}})"
       },
       "products": {
         "title": "Products",
@@ -175,14 +169,15 @@
         "leaves": "Leaves this room when you save.",
         "now": "Now: {{room}}",
         "empty": "The company has no products. Add them on the Projects page.",
-        "loadError": "The products could not be loaded."
+        "loadError": "The products could not be loaded.",
+        "otherRoomLocked": "In another room ({{room}}); only a company owner or admin can move this product."
       },
       "types": {
         "title": "Decision types this room decides",
         "subtitle": "Each decision type goes to one room. If you pick another room's type, it leaves that room when you save.",
         "takenIn": "Leaves its current room ({{room}}) and comes to this room when you save.",
         "claimed": "Had no room; comes to this room when you save.",
-        "released": "Has no room after you save: its cards go to the room of the agent who asks, else to the product's room, else to the company owner.",
+        "released": "Has no room after you save: its cards go to the company owner.",
         "elsewhere": "Now: {{room}}",
         "free": "No room now."
       },
@@ -192,7 +187,8 @@
         "count_one": "This room has {{count}} rule switched on.",
         "count_other": "This room has {{count}} rules switched on.",
         "none": "This room has no rules yet.",
-        "open": "Open the rules"
+        "open": "Open the rules",
+        "listLabel": "The room's rules that are on"
       },
       "archive": {
         "title": "Archive the room",
@@ -205,7 +201,7 @@
         "nameTooLong": "The name can be at most 80 characters.",
         "descriptionTooLong": "The description can be at most 1000 characters.",
         "memberInactive": "These people are no longer members of the company; take them out of the room first: {{names}}.",
-        "deciderCannotDecide": "These people are viewers and cannot decide; make them members or take them out of the room: {{names}}."
+        "deciderCannotDecide": "These people are viewers and cannot decide; put them in the team or take them out of the room: {{names}}."
       },
       "steps": {
         "details": "details",
@@ -221,7 +217,9 @@
       "saved": "Room saved: {{room}}",
       "unsaved": "There are unsaved changes.",
       "noChanges": "No changes.",
-      "partial": "Part of it was saved ({{done}}). The rest could not be saved: {{error}}"
+      "partial": "Part of it was saved ({{done}}). The rest could not be saved: {{error}}",
+      "sorumluNote": "You are Responsible for this room: you can change its name, description, colour, room lead, agents and products. People, decision types, order and archiving stay with company owners and admins.",
+      "adminOnly": "Company owners and admins change this."
     },
     "archive": {
       "titleReady": "Archive this room: {{room}}?",
@@ -230,7 +228,7 @@
       "textTypes": "This room still decides these types: {{types}}. Move them to another room or leave them without a room first, then archive.",
       "goToTypes": "Go to decision types",
       "titleWarn": "This room still holds work: {{room}}",
-      "textWarn": "Move these to another room first. If you archive anyway, the agents and products are left without a room (they come back when the room is opened again), and pending decisions stay with their current deciders.",
+      "textWarn": "Move these to another room first. If you archive anyway, the agents and products are left without a room (they come back when the room is opened again), and pending decisions stay with their current Responsible people.",
       "checking": "Checking what the room still holds…",
       "loadError": "Could not read what the room still holds.",
       "agentsLine_one": "{{count}} agent: {{names}}",
@@ -263,7 +261,7 @@
     },
     "errors": {
       "generic": "Could not save. Try again.",
-      "forbidden": "Only company owners and admins can make this change.",
+      "forbidden": "Only company owners, admins or the room's Responsible people can make this change.",
       "notFound": "This room was not found; reload the page.",
       "agentLeadsOtherRoom": "{{agent}} leads another room now ({{room}}). Pick another room lead there first.",
       "notEmpty": "This room still holds work; move what needs moving first.",
@@ -271,9 +269,17 @@
       "orderStale": "The rooms changed meanwhile; the list was reloaded, order them again.",
       "orderInvalid": "The order could not be saved; reload the page.",
       "memberInactive": "One of the people you picked is no longer a member of the company.",
-      "deciderCannotDecide": "A viewer cannot decide: {{names}}. Make them a member, or change their company role first.",
+      "deciderCannotDecide": "A Viewer cannot decide: {{names}}. Put them in the team, or change their company role first.",
       "notInCompany": "The agent or product you picked is not in this company.",
-      "keyTaken": "A room with this name exists; try another name."
-    }
+      "keyTaken": "A room with this name exists; try another name.",
+      "roomManageForbidden": "Only the room's Responsible people, a company owner or an admin can change this room.",
+      "agentInOtherRoom": "Only a company owner or admin can move an agent from another room into this one.",
+      "projectInOtherRoom": "Only a company owner or admin can move a product from another room into this one.",
+      "managerOutsideRoom": "An agent of a room can only report to someone in its room.",
+      "managerRequired": "An agent of a room reports to someone in its room; at least to the room lead.",
+      "leadManagerNotLead": "A room lead reports to another room's lead, or to nobody.",
+      "agentNotInRoom": "This agent is no longer in this room; reload the page."
+    },
+    "sorumluListNote": "You can change the rooms you are Responsible for; adding rooms, the order and the other rooms stay with company owners and admins."
   }
 }

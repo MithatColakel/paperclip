@@ -10,6 +10,11 @@ import { Card } from "@/components/ui/card";
 import { companyDirectoryQueryOptions, useAccountIdentity } from "@/api/companies-query";
 import { useToast } from "@/context/ToastContext";
 import { queryKeys } from "@/lib/queryKeys";
+// Fork (read-only Sunucu pages): company owners and admins read this page; only the server admin changes it.
+import {
+  ServerSettingsReadOnlyNote,
+  useServerSettingsAccess,
+} from "@/components/departments/server-settings/ServerSettingsReadOnly";
 
 export function InstanceAccess() {
   const { userId: accountUserId, settled: accountSettled } = useAccountIdentity();
@@ -19,6 +24,9 @@ export function InstanceAccess() {
   const [search, setSearch] = useState("");
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [selectedCompanyIds, setSelectedCompanyIds] = useState<Set<string>>(new Set());
+  // Fork: the server sends a company owner or admin only the people and companies they share.
+  const { loaded: accessLoaded, canChange } = useServerSettingsAccess();
+  const readOnly = !canChange;
 
   useEffect(() => {
     setBreadcrumbs([
@@ -125,6 +133,7 @@ export function InstanceAccess() {
         <p className="max-w-3xl text-sm text-muted-foreground">
           Search users, manage instance-admin status, and control which organizations they can access.
         </p>
+        {accessLoaded && readOnly ? <ServerSettingsReadOnlyNote scope="access" /> : null}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-(--gtc-34)">
@@ -187,13 +196,15 @@ export function InstanceAccess() {
                     {selectedUser?.email || selectedUserId}
                   </div>
                 </div>
-                <Button
-                  variant={selectedUser?.isInstanceAdmin ? "outline" : "default"}
-                  onClick={() => setAdminMutation.mutate(!(selectedUser?.isInstanceAdmin ?? false))}
-                  disabled={setAdminMutation.isPending}
-                >
-                  {selectedUser?.isInstanceAdmin ? "Remove instance admin" : "Promote to instance admin"}
-                </Button>
+                {readOnly ? null : (
+                  <Button
+                    variant={selectedUser?.isInstanceAdmin ? "outline" : "default"}
+                    onClick={() => setAdminMutation.mutate(!(selectedUser?.isInstanceAdmin ?? false))}
+                    disabled={setAdminMutation.isPending}
+                  >
+                    {selectedUser?.isInstanceAdmin ? "Remove instance admin" : "Promote to instance admin"}
+                  </Button>
+                )}
               </div>
 
               <div className="space-y-3">
@@ -211,7 +222,9 @@ export function InstanceAccess() {
                     >
                       <Checkbox
                         checked={selectedCompanyIds.has(company.id)}
+                        disabled={readOnly}
                         onCheckedChange={(checked) => {
+                          if (readOnly) return;
                           setSelectedCompanyIds((current) => {
                             const next = new Set(current);
                             if (checked) next.add(company.id);
@@ -227,14 +240,16 @@ export function InstanceAccess() {
                     </label>
                   ))}
                 </div>
-                <div className="flex justify-end">
-                  <Button
-                    onClick={() => updateCompanyAccessMutation.mutate()}
-                    disabled={updateCompanyAccessMutation.isPending}
-                  >
-                    {updateCompanyAccessMutation.isPending ? "Saving…" : "Save organization access"}
-                  </Button>
-                </div>
+                {readOnly ? null : (
+                  <div className="flex justify-end">
+                    <Button
+                      onClick={() => updateCompanyAccessMutation.mutate()}
+                      disabled={updateCompanyAccessMutation.isPending}
+                    >
+                      {updateCompanyAccessMutation.isPending ? "Saving…" : "Save organization access"}
+                    </Button>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">

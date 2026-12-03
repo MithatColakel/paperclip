@@ -4,6 +4,9 @@ import { ApiError } from "../../../api/client";
 import {
   RoomSaveError,
   agentPlacement,
+  allowedRoomChanges,
+  lockedForSorumlu,
+  roomEditAccess,
   answeringDeciderCount,
   archivePlan,
   blockersFromError,
@@ -366,7 +369,8 @@ describe("who decides, in words", () => {
     expect(escalationAddsNobody({ decidedBy: "room", deciders: [{ userId: "user-kero", name: "Kero" }] }, [owner])).toBe(false);
     // With two owners, both must decide already.
     expect(escalationAddsNobody({ decidedBy: "room", deciders: [owner] }, [owner, { userId: "user-2", name: "Ece" }])).toBe(false);
-    expect(escalationAddsNobody({ decidedBy: "unrouted", deciders: [] }, [owner])).toBe(false);
+    // Fork (2026-12-03, one rule): a type no room holds is the owners' already.
+    expect(escalationAddsNobody({ decidedBy: "unrouted", deciders: [owner] }, [owner])).toBe(true);
     expect(escalationAddsNobody({ decidedBy: "room", deciders: [owner] }, [])).toBe(false);
   });
 
@@ -375,5 +379,52 @@ describe("who decides, in words", () => {
     expect(companyRoleKey("owner")).toBe("owner");
     expect(companyRoleKey(null)).toBe("other");
     expect(companyRoleKey("auditor")).toBe("other");
+  });
+});
+
+describe("a room's Responsible person (owner decision 2026-12-03)", () => {
+  const changes = {
+    details: { name: "Pazarlama" },
+    members: [{ userId: "user-kero", role: "decider" as const }],
+    agentIds: ["agent-writer"],
+    projectIds: ["project-site"],
+    categories: ["marketing" as const],
+    order: ["room-b", "room-a"],
+  };
+
+  it("tells owners and admins, a room's Responsible person and everyone else apart", () => {
+    expect(roomEditAccess({ canManage: true, manageableRoomIds: [], roomId: "room-a" })).toBe("admin");
+    expect(roomEditAccess({ canManage: false, manageableRoomIds: ["room-a"], roomId: "room-a" })).toBe("sorumlu");
+    expect(roomEditAccess({ canManage: false, manageableRoomIds: ["room-b"], roomId: "room-a" })).toBe("none");
+    expect(roomEditAccess({ canManage: false, manageableRoomIds: undefined, roomId: "room-a" })).toBe("none");
+  });
+
+  it("sends only what a Responsible person may change", () => {
+    expect(allowedRoomChanges(changes, "admin")).toEqual(changes);
+    expect(allowedRoomChanges(changes, "sorumlu")).toEqual({
+      details: { name: "Pazarlama" },
+      members: null,
+      agentIds: ["agent-writer"],
+      projectIds: ["project-site"],
+      categories: null,
+      order: null,
+    });
+    expect(hasChanges(allowedRoomChanges(changes, "none"))).toBe(false);
+  });
+
+  it("locks agents and products of another room for a Responsible person", () => {
+    expect(lockedForSorumlu({ currentRoom: { id: "room-b" }, checked: false }, "room-a")).toBe(true);
+    expect(lockedForSorumlu({ currentRoom: { id: "room-a" }, checked: true }, "room-a")).toBe(false);
+    expect(lockedForSorumlu({ currentRoom: null, checked: false }, "room-a")).toBe(false);
+  });
+
+  it("names the room rule refusals in words", () => {
+    const refusal = (code: string, status = 403) => new ApiError("x", status, { code });
+    expect(errorText(refusal("room_manage_forbidden"))).toEqual({ key: "roomManageForbidden" });
+    expect(errorText(refusal("room_agent_in_other_room"))).toEqual({ key: "agentInOtherRoom" });
+    expect(errorText(refusal("room_project_in_other_room"))).toEqual({ key: "projectInOtherRoom" });
+    expect(errorText(refusal("room_agent_manager_outside_room", 422))).toEqual({ key: "managerOutsideRoom" });
+    expect(errorText(refusal("room_agent_manager_required", 422))).toEqual({ key: "managerRequired" });
+    expect(errorText(refusal("room_lead_manager_not_lead", 422))).toEqual({ key: "leadManagerNotLead" });
   });
 });

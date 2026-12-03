@@ -21,7 +21,7 @@ interface RoomsSetupGuideProps {
  * Fork (UI tour A3): shown in place of the rooms (Bina's room area and
  * `/rooms/:key`) while a company has none. It says what rooms are, shows the
  * ready-made setup's rooms from the setup preview (`GET …/departments/setup-preview`),
- * and sends owners and admins to Settings › Odalar ve kararlar; everyone else
+ * and sends owners and admins to Settings › Odalar; everyone else
  * learns that the owner sets them up and goes on to the Karar merkezi.
  */
 export function RoomsSetupGuide({ companyId, headingLevel = "h2", className }: RoomsSetupGuideProps) {

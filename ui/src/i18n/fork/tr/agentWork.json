@@ -157,7 +157,7 @@
     "rail": {
       "title": "Akışta nerede bekliyoruz?",
       "decisions": "Karar bekleyen",
-      "decisionsDeciders": "Karar veren: {{names}}",
+      "decisionsDeciders": "Sorumlu: {{names}}",
       "decisionsNone": "Bekleyen karar yok",
       "oldestWithTask": "En eskisi: {{age}} · {{task}}",
       "oldest": "En eskisi: {{age}}",

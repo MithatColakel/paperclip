@@ -6,13 +6,13 @@
     "row": {
       "listLabel": "Waiting decisions",
       "timeLeft": "Time left: {{time}}",
-      "deciders": "Decided by: {{names}}",
-      "ownerDecides": "Decided by: the company owner"
+      "deciders": "Responsible: {{names}}",
+      "ownerDecides": "Responsible: the company owner"
     },
     "notice": {
       "label": "This decision is in the Decision center",
       "text": "You answer it in the Decision center. Its reason and history are there too.",
-      "textNotMine": "The people who decide answer it in the Decision center. Its reason and history are there too.",
+      "textNotMine": "The room's Responsible people answer it in the Decision center. Its reason and history are there too.",
       "loading": "Loading the decision…",
       "openPlan": "See the plan"
     },

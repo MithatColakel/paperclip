@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  managerChoices,
+  managerErrorKey,
+  roomAgentTree,
+  roomDescendants,
   agentCode,
   agentDisplayStatus,
   canManageRoomRules,
@@ -474,5 +478,73 @@ describe("open work by priority", () => {
   it("knows the task priorities", () => {
     expect(isOpenWorkPriority("high")).toBe(true);
     expect(isOpenWorkPriority("urgent")).toBe(false);
+  });
+});
+
+describe("a room's agent tree (owner decision 2026-12-03)", () => {
+  const agent = (id: string, name: string, reportsTo: string | null) => ({ id, name, title: null, status: "idle", reportsTo });
+  const tech = {
+    id: "room-tech",
+    leadAgentId: "hot",
+    leadAgent: { id: "hot", name: "Head of Technology", title: null, status: "idle" },
+    agents: [
+      agent("hot", "Head of Technology", "pm"),
+      agent("be", "BackendEngineer", "hot"),
+      agent("nodeops", "NodeOps", "be"),
+      agent("fe", "Frontend Engineer", "hot"),
+      agent("ios", "SecurezoneiOS", "fe"),
+      agent("stray", "Stray", "mm"),
+      agent("lost", "Lost", null),
+    ],
+  };
+  const rooms = [
+    { id: "room-yonetim", name: "Yönetim", leadAgentId: "pm", leadAgent: { id: "pm", name: "Project Manager", title: null, status: "idle" } },
+    { id: "room-tech", name: "Teknoloji", leadAgentId: "hot", leadAgent: tech.leadAgent },
+    { id: "room-mkt", name: "Pazarlama", leadAgentId: "mm", leadAgent: { id: "mm", name: "Marketing Manager", title: null, status: "idle" } },
+  ];
+  const collator = new Intl.Collator("en-US");
+
+  it("puts the lead on top and each agent under the agent it reports to", () => {
+    const rows = roomAgentTree(tech, collator);
+    expect(rows.map((row) => `${"-".repeat(row.depth)}${row.agent.name}`)).toEqual([
+      "Head of Technology",
+      "-BackendEngineer",
+      "--NodeOps",
+      "-Frontend Engineer",
+      "--SecurezoneiOS",
+      "Lost",
+      "Stray",
+    ]);
+    const stray = rows.find((row) => row.agent.id === "stray")!;
+    expect(stray.managerOutside).toBe(true);
+    expect(rows.find((row) => row.agent.id === "lost")!.managerMissing).toBe(true);
+    // The lead reports to another room's lead: that is the rule, not a flag.
+    expect(rows[0]!.managerOutside).toBe(false);
+  });
+
+  it("shows every agent once even when the data has a loop", () => {
+    const loop = { ...tech, agents: [agent("hot", "Head", null), agent("a", "A", "b"), agent("b", "B", "a")] };
+    expect(roomAgentTree(loop, collator).map((row) => row.agent.id).sort()).toEqual(["a", "b", "hot"]);
+  });
+
+  it("offers an agent the room's agents except itself and those under it, and the lead other rooms' leads", () => {
+    expect([...roomDescendants(tech, "be")]).toEqual(["nodeops"]);
+    expect(managerChoices(tech, "be", rooms).map((choice) => choice.id)).toEqual(["hot", "fe", "ios", "stray", "lost"]);
+    expect(managerChoices(tech, "hot", rooms)).toEqual([
+      { id: null, name: null },
+      { id: "pm", name: "Project Manager", roomName: "Yönetim" },
+      { id: "mm", name: "Marketing Manager", roomName: "Pazarlama" },
+    ]);
+    // A room without a lead also offers "nobody".
+    const leaderless = { ...tech, leadAgentId: null, leadAgent: null };
+    expect(managerChoices(leaderless, "be", rooms)[0]).toEqual({ id: null, name: null });
+  });
+
+  it("names a refused manager by the server's code", () => {
+    const refusal = (status: number, body: unknown) => Object.assign(new Error("x"), { status, body });
+    expect(managerErrorKey(refusal(422, { code: "room_agent_manager_outside_room" }))).toBe("room_agent_manager_outside_room");
+    expect(managerErrorKey(refusal(403, { error: "no" }))).toBe("forbidden");
+    expect(managerErrorKey(refusal(422, { error: "Reporting relationship would create cycle" }))).toBe("cycle");
+    expect(managerErrorKey(refusal(500, { error: "boom" }))).toBe("generic");
   });
 });

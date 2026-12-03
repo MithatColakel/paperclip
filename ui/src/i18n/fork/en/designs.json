@@ -192,7 +192,7 @@
       "invalid_design_screen": "This screen is not of this product.",
       "invalid_design_version": "This revision is not of this screen.",
       "invalid_design_proposal": "This proposal is of another product.",
-      "design_build_forbidden": "A company owner, an admin or the design's decider opens the build task.",
+      "design_build_forbidden": "A company owner, an admin or the design's Responsible person opens the build task.",
       "issue_write_denied": "You may not write on this screen's open task.",
       "task_list_access_denied": "You may not see this product's design work.",
       "not_found": "Not found; reload the page.",

@@ -467,7 +467,7 @@ describe("DecisionCenterCard", () => {
       item({ subjectKind: "approval", subjectId: "approval-3", kind: "request_board_approval", issue: null, viewerCanAnswer: false }),
     );
     expect(hasButton("Onayla")).toBe(false);
-    expect(container.textContent).toContain("Senin kararın değil; karar verenler cevaplar.");
+    expect(container.textContent).toContain("Senin kararın değil; odanın sorumluları cevaplar.");
     expect(container.textContent).not.toContain("görevde yorum");
   });
 

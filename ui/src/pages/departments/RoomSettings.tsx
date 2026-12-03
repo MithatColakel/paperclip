@@ -17,16 +17,18 @@ import { AddRoomDialog } from "./room-settings/AddRoomDialog";
 import { RoomEditor } from "./room-settings/RoomEditor";
 import { RoomsOverview } from "./room-settings/RoomsOverview";
 import { SetupPanel } from "./room-settings/SetupPanel";
-import { errorText, moveBy, suggestColor } from "./room-settings/room-form";
+import { errorText, moveBy, roomEditAccess, suggestColor } from "./room-settings/room-form";
 
 const ROOMS_PATH = "/company/settings/rooms";
 
 /**
- * Settings › Odalar ve kararlar (fork; plan §3, §4, §5.3, §7.5, §8–9): the
- * company owner sets up the rooms and later changes them without the API —
- * rooms, who decides and who is a member, agents and the lead, products,
- * which decision types go to which room, the order, archiving. Everyone else
- * of the company sees it read-only. `?room=<id>` opens one room's editor.
+ * Settings › Odalar (fork; plan §3, §4, §5.3, §7.5, §8–9): the company owner
+ * sets up the rooms and later changes them without the API — rooms, who is
+ * Responsible (Sorumlu) and who is in the team, agents and the lead,
+ * products, which decision types go to which room, the order, archiving. A
+ * room's Responsible person changes that room (owner decision 2026-12-03,
+ * `manageableRoomIds`); everyone else of the company sees it read-only.
+ * `?room=<id>` opens one room's editor.
  */
 export function RoomSettings() {
   const { t } = useForkTranslation();
@@ -162,7 +164,7 @@ export function RoomSettings() {
           list={list}
           owners={settings.owners}
           timing={settings.timing}
-          canManage={settings.canManage}
+          access={roomEditAccess({ canManage: settings.canManage, manageableRoomIds: settings.manageableRoomIds, roomId: room.id })}
           memberRoles={settings.memberRoles ?? []}
           skippedRoomPeople={settings.skippedRoomPeople ?? []}
           onBack={backToRooms}
@@ -183,7 +185,7 @@ export function RoomSettings() {
         <p className="max-w-3xl text-sm text-muted-foreground">{t("roomSettings.subtitle")}</p>
         {!settings.canManage ? (
           <p className="max-w-3xl rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
-            {t("roomSettings.readOnly")}
+            {(settings.manageableRoomIds ?? []).length > 0 ? t("roomSettings.sorumluListNote") : t("roomSettings.readOnly")}
           </p>
         ) : null}
         {roomId ? (

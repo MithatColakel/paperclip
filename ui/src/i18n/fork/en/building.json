@@ -104,7 +104,7 @@
       "rules": "Rules"
     },
     "people": {
-      "deciders": "Decides",
+      "deciders": "Responsible",
       "members": "Team",
       "lead": "Room lead",
       "noLead": "Not assigned",
@@ -223,7 +223,28 @@
       "role": "Role",
       "status": "Status",
       "lead": "Room lead",
-      "empty": "No agents in this room."
+      "empty": "No agents in this room.",
+      "manager": "Reports to",
+      "managerLabel": "Who {{name}} reports to",
+      "nobody": "Nobody",
+      "otherRoomManager": "{{name}} (another room)",
+      "outsideManager": "Reports to someone in another room: {{name}}. Change it to someone in this room.",
+      "treeHint": "Each agent shows under the agent it reports to. An agent of a room reports to someone in its room; the room lead reports to another room's lead, or to nobody.",
+      "saving": "Saving…",
+      "managerSaved": "{{name}} now reports to {{manager}}.",
+      "managerCleared": "{{name}} now reports to nobody.",
+      "managerErrors": {
+        "room_agent_manager_outside_room": "An agent of a room can only report to someone in its room.",
+        "room_agent_manager_required": "An agent of a room reports to someone in its room; at least to the room lead.",
+        "room_lead_manager_not_lead": "A room lead reports to another room's lead, or to nobody.",
+        "agent_not_in_room": "This agent is no longer in this room; reload the page.",
+        "forbidden": "Only the room's Responsible people, a company owner or an admin can change this.",
+        "cycle": "This would make a loop (the agent would report to itself through others).",
+        "generic": "Could not save: {{message}}"
+      },
+      "changeInRoom": "Change in the room",
+      "managedInRoom": "This agent is in the {{room}} room; who it reports to changes on the room's page.",
+      "noManager": "Reports to nobody; pick someone in this room."
     },
     "rules": {
       "title": "Standing rules",
@@ -239,7 +260,7 @@
       "newLabel": "New rule",
       "placeholder": "Write the rule as one short, clear sentence",
       "save": "Save",
-      "noPermission": "Only this room's deciders and the company owner can change its rules.",
+      "noPermission": "Only this room's Responsible people, the company owner and admins can change its rules.",
       "added": "Rule added",
       "switchedOn": "Rule switched on",
       "switchedOff": "Rule switched off",
@@ -282,6 +303,7 @@
       "loadingAll": "Loading all tasks…",
       "ageHint": "Counts tasks not started yet (Not started or To do) in the room's products or linked to its open releases and campaigns; the coordinator list counts the coordinator's tasks linked to an open release or campaign. Time counts from when the task was opened or last changed hands (for the coordinator's tasks, a status change counts too); comments do not change it.",
       "loadError": "Waiting work could not be loaded."
-    }
+    },
+    "editRoom": "Edit room"
   }
 }

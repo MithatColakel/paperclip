@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, FlaskConical, Lock, Play } from "lucide-react";
 import type {
@@ -19,6 +19,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/lib/router";
+// Fork (read-only Sunucu pages): company owners and admins see this page; only the server admin changes it.
+import {
+  ServerSettingsReadOnlyNote,
+  useServerSettingsAccess,
+} from "@/components/departments/server-settings/ServerSettingsReadOnly";
 
 type WorktreeRunExecutionDisplayState =
   | { kind: "off" }
@@ -60,6 +65,9 @@ function formatActivationTimestamp(iso: string): string {
 // PAP-11233: keep Conference Room code intact, but hide the user-facing opt-in for now.
 const SHOW_CONFERENCE_ROOM_EXPERIMENTAL_SETTING = false;
 
+/** Fork (read-only Sunucu pages): true while the viewer may only read this page; every toggle reads it. */
+const ExperimentalReadOnlyContext = createContext(false);
+
 function ManagedByCloudBadge() {
   return (
     <Badge variant="outline" className="text-muted-foreground">
@@ -92,6 +100,7 @@ function ExperimentalToggleCard({
   ariaLabel: string;
 }) {
   const { hidden: hiddenSettings } = useHiddenSettings();
+  const readOnly = useContext(ExperimentalReadOnlyContext);
   const isManaged = managed?.managed === true;
   if (hiddenSettings.has(experimentalSettingKey(settingKey))) return null;
   return (
@@ -108,10 +117,10 @@ function ExperimentalToggleCard({
         <ToggleSwitch
           checked={checked}
           onCheckedChange={(next) => {
-            if (isManaged) return;
+            if (isManaged || readOnly) return;
             onCheckedChange(next);
           }}
-          disabled={disabled || isManaged}
+          disabled={disabled || isManaged || readOnly}
           aria-label={ariaLabel}
         />
       </div>
@@ -124,6 +133,8 @@ export function InstanceExperimentalSettings() {
   const queryClient = useQueryClient();
   const { hidden: hiddenSettings } = useHiddenSettings();
   const [actionError, setActionError] = useState<string | null>(null);
+  const { loaded: accessLoaded, canChange } = useServerSettingsAccess();
+  const readOnly = !canChange;
 
   useEffect(() => {
     setBreadcrumbs([
@@ -251,6 +262,7 @@ export function InstanceExperimentalSettings() {
   ] satisfies InstanceFeatureKey[]).some(isVisible);
   const showLegacySection = isVisible("enableClassicTaskInterface") || isVisible("enableGoalsSidebarLink");
   return (
+    <ExperimentalReadOnlyContext.Provider value={readOnly}>
     <div className="max-w-6xl space-y-6">
       <div className="space-y-2">
         <div className="flex items-center gap-2">
@@ -260,6 +272,7 @@ export function InstanceExperimentalSettings() {
         <p className="text-sm text-muted-foreground">
           Opt into features that are still being evaluated before they become default behavior.
         </p>
+        {accessLoaded && readOnly ? <ServerSettingsReadOnlyNote /> : null}
       </div>
 
       <div
@@ -699,10 +712,10 @@ export function InstanceExperimentalSettings() {
                   <ToggleSwitch
                     checked={enableWorktreeRunExecution}
                     onCheckedChange={(checked) => {
-                      if (worktreeRunExecutionManaged) return;
+                      if (worktreeRunExecutionManaged || readOnly) return;
                       toggleMutation.mutate({ enableWorktreeRunExecution: checked });
                     }}
-                    disabled={toggleMutation.isPending || worktreeRunExecutionManaged}
+                    disabled={toggleMutation.isPending || worktreeRunExecutionManaged || readOnly}
                     aria-label="Toggle worktree run execution setting"
                   />
                 </div>
@@ -815,5 +828,6 @@ export function InstanceExperimentalSettings() {
         </section>
       ) : null}
     </div>
+    </ExperimentalReadOnlyContext.Provider>
   );
 }

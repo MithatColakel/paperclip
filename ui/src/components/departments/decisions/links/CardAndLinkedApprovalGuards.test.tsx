@@ -177,7 +177,7 @@ describe("decisions only in the center: the interaction card and the task page's
         await vi.waitFor(() => expect(notice()).not.toBeNull());
       });
       expect(notice()?.textContent).toContain("Ödeme ekranı planı onaylansın mı?");
-      expect(notice()?.textContent).toContain("Karar veren: Ayşe");
+      expect(notice()?.textContent).toContain("Sorumlu: Ayşe");
       expect(link("Karar merkezinde cevapla")?.getAttribute("href")).toBe("/TES/decision-center/interaction/confirmation-1");
       expect(buttonTexts()).not.toContain("Approve");
       expect(onAcceptInteraction).not.toHaveBeenCalled();

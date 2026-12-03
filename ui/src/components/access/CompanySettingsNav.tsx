@@ -6,6 +6,9 @@ import { useIsInstanceAdmin } from "@/hooks/useIsInstanceAdmin";
 import { INSTANCE_SETTINGS_PATH_PREFIX } from "@/lib/instance-settings";
 import { useLocation, useNavigate } from "@/lib/router";
 import { useForkTranslation } from "@/i18n";
+import { useCompany } from "@/context/CompanyContext";
+// Fork (read-only Sunucu pages): the same rule as the desktop settings menu (ForkSettingsSidebar).
+import { useViewerIsOwnerOrAdmin } from "@/components/departments/setup/useCanSetUpRooms";
 
 const items = [
   { value: "general", label: "General", href: "/company/settings" },
@@ -13,7 +16,7 @@ const items = [
   { value: "import", label: "Import", href: "/company/import" },
   { value: "members", label: "Members", href: "/company/settings/members" },
   // Fork (room setup): rooms and who decides what; the label is localized below.
-  { value: "rooms", label: "Rooms and decisions", href: "/company/settings/rooms" },
+  { value: "rooms", label: "Rooms", href: "/company/settings/rooms" },
   // Fork: every agent's own keys at a glance; the label is localized below.
   { value: "agent-permissions", label: "Agent permissions", href: "/company/settings/agent-permissions" },
   { value: "secrets", label: "Secrets", href: "/company/settings/secrets" },
@@ -31,6 +34,18 @@ const items = [
 ] as const;
 
 type CompanySettingsTab = (typeof items)[number]["value"];
+
+/**
+ * Fork (read-only Sunucu pages): the server tabs, shown to the company's owners
+ * and admins and to the server admin, as in the desktop settings menu; only the
+ * server admin changes them. Their fork labels follow the viewer's language.
+ */
+const serverTabLabelKey: Partial<Record<CompanySettingsTab, string>> = {
+  "instance-access": "nav2.settings.items.access",
+  "instance-experimental": "nav2.settings.items.experimental",
+  "instance-plugins": "nav2.settings.items.plugins",
+  "instance-adapters": "nav2.settings.items.adapters",
+};
 
 /** Tab values suppressed when their page is operator-hidden. */
 const hiddenSettingKeyByTab: Partial<Record<CompanySettingsTab, string>> = {
@@ -137,10 +152,14 @@ export function CompanySettingsNav() {
   const isCloud = Boolean(useCloudInstance());
   // Every device and account across companies: only instance admins get that tab.
   const isInstanceAdmin = useIsInstanceAdmin();
+  const { selectedCompanyId } = useCompany();
+  const ownerOrAdmin = useViewerIsOwnerOrAdmin(selectedCompanyId);
+  const showServerTabs = isInstanceAdmin || ownerOrAdmin === true;
   const activeTab = getCompanySettingsTab(location.pathname);
   const visibleItems = items.filter((item) => {
     if (item.value === "import" && isCloud) return false;
     if (item.value === "instance-ai-accounts" && !isInstanceAdmin) return false;
+    if (serverTabLabelKey[item.value] && !showServerTabs) return false;
     const hiddenKey = hiddenSettingKeyByTab[item.value];
     return !hiddenKey || !hiddenSettings.has(hiddenKey);
   });
@@ -161,7 +180,9 @@ export function CompanySettingsNav() {
               ? forkT("permissions.settingsNav")
               : value === "rooms"
                 ? forkT("roomSettings.nav")
-                : label,
+                : serverTabLabelKey[value]
+                  ? forkT(serverTabLabelKey[value]!)
+                  : label,
         }))}
         value={activeTab}
         onValueChange={handleTabChange}

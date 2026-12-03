@@ -81,7 +81,7 @@
     "overdue": "Overdue",
     "escalated": "Moved to the owner",
     "preparedBy": "Prepared by {{agent}}",
-    "deciders": "Deciders: {{names}}",
+    "deciders": "Responsible: {{names}}",
     "noDeciders": "Company owner",
     "notMine": "Not your decision · you can comment on the task",
     "openInTask": "Answer in the task",
@@ -98,7 +98,7 @@
     "whyMe": "Why did this come to me?",
     "whyMeIntro": "The decision's type decides who gets it. Each room decides its own types:",
     "whyMeListLabel": "Rooms and their decision types",
-    "whyMeElse": "If no room takes the type, the decision goes to the asking agent's room, or else to the product's room. If that room has no deciders, it comes to the company owners.",
+    "whyMeElse": "If no room takes the type, or that room has no Responsible person, the decision comes to the company owner.",
     "timeRules": "Time rules",
     "timeRulesText": "A normal decision is due in 24 hours and moves to the owner after 48 hours. An urgent one is due in 2 hours and moves after 4 hours.",
     "decidedAnswered": "Answered",
@@ -106,7 +106,7 @@
     "listLabel": "Decision list",
     "card": {
       "asOwner": "You are answering as the owner",
-      "notMineNoTask": "Not your decision; its deciders answer it.",
+      "notMineNoTask": "Not your decision; the room's Responsible people answer it.",
       "hireAgent": "Agent: {{name}}",
       "seeAll": "See all",
       "confirmationDetails": "What the agent wrote",
@@ -332,5 +332,14 @@
     "docs": "Documentation",
     "signOut": "Sign out",
     "signingOut": "Signing out..."
+  },
+  "companyRoles": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "operator": "Member",
+    "viewer": "Viewer",
+    "member": "Member",
+    "other": "Other",
+    "unset": "Unset"
   }
 }

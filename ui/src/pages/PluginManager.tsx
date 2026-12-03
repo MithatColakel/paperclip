@@ -29,6 +29,11 @@ import {
 } from "@/components/ui/dialog";
 import { useToastActions } from "@/context/ToastContext";
 import { cn } from "@/lib/utils";
+// Fork (read-only Sunucu pages): company owners and admins see this page; only the server admin changes it.
+import {
+  ServerSettingsReadOnlyNote,
+  useServerSettingsAccess,
+} from "@/components/departments/server-settings/ServerSettingsReadOnly";
 
 function firstNonEmptyLine(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -96,6 +101,8 @@ export function PluginManager() {
   const [uninstallPluginId, setUninstallPluginId] = useState<string | null>(null);
   const [uninstallPluginName, setUninstallPluginName] = useState<string>("");
   const [errorDetailsPlugin, setErrorDetailsPlugin] = useState<PluginRecord | null>(null);
+  const { loaded: accessLoaded, canChange } = useServerSettingsAccess();
+  const readOnly = !canChange;
 
   useEffect(() => {
     setBreadcrumbs([
@@ -195,44 +202,48 @@ export function PluginManager() {
           <Puzzle className="h-6 w-6 text-muted-foreground" />
           <h1 className="text-xl font-semibold">Plugin Manager</h1>
         </div>
-        
-        <Dialog open={installDialogOpen} onOpenChange={setInstallDialogOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" className="gap-2">
-              <Plus className="h-4 w-4" />
-              Install Plugin
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Install Plugin</DialogTitle>
-              <DialogDescription>
-                Enter the npm package name of the plugin you wish to install.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid gap-2">
-                <Label htmlFor="packageName">npm Package Name</Label>
-                <Input
-                  id="packageName"
-                  placeholder="@paperclipai/plugin-example"
-                  value={installPackage}
-                  onChange={(e) => setInstallPackage(e.target.value)}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setInstallDialogOpen(false)}>Cancel</Button>
-              <Button
-                onClick={() => installMutation.mutate({ packageName: installPackage })}
-                disabled={!installPackage || installMutation.isPending}
-              >
-                {installMutation.isPending ? "Installing..." : "Install"}
+
+        {readOnly ? null : (
+          <Dialog open={installDialogOpen} onOpenChange={setInstallDialogOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="gap-2">
+                <Plus className="h-4 w-4" />
+                Install Plugin
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Install Plugin</DialogTitle>
+                <DialogDescription>
+                  Enter the npm package name of the plugin you wish to install.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="packageName">npm Package Name</Label>
+                  <Input
+                    id="packageName"
+                    placeholder="@paperclipai/plugin-example"
+                    value={installPackage}
+                    onChange={(e) => setInstallPackage(e.target.value)}
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setInstallDialogOpen(false)}>Cancel</Button>
+                <Button
+                  onClick={() => installMutation.mutate({ packageName: installPackage })}
+                  disabled={!installPackage || installMutation.isPending}
+                >
+                  {installMutation.isPending ? "Installing..." : "Install"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
+
+      {accessLoaded && readOnly ? <ServerSettingsReadOnlyNote /> : null}
 
       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3">
         <div className="flex items-start gap-3">
@@ -311,7 +322,7 @@ export function PluginManager() {
                     <div className="flex items-center gap-2 shrink-0">
                       {installedPlugin ? (
                         <>
-                          {installedPlugin.status !== "ready" && (
+                          {!readOnly && installedPlugin.status !== "ready" && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -327,7 +338,7 @@ export function PluginManager() {
                             </Link>
                           </Button>
                         </>
-                      ) : (
+                      ) : readOnly ? null : (
                         <Button
                           size="sm"
                           disabled={installPending || installMutation.isPending}
@@ -449,35 +460,39 @@ export function PluginManager() {
                         >
                           {plugin.status}
                         </Badge>
-                        <Button
-                          variant="outline"
-                          size="icon-sm"
-                          className="h-8 w-8"
-                          title={plugin.status === "ready" ? "Disable" : "Enable"}
-                          onClick={() => {
-                            if (plugin.status === "ready") {
-                              disableMutation.mutate(plugin.id);
-                            } else {
-                              enableMutation.mutate(plugin.id);
-                            }
-                          }}
-                          disabled={enableMutation.isPending || disableMutation.isPending}
-                        >
-                          <Power className={cn("h-4 w-4", plugin.status === "ready" ? "text-green-600" : "")} />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="icon-sm"
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                          title="Uninstall"
-                          onClick={() => {
-                            setUninstallPluginId(plugin.id);
-                            setUninstallPluginName(plugin.manifestJson.displayName ?? plugin.packageName);
-                          }}
-                          disabled={uninstallMutation.isPending}
-                        >
-                          <Trash className="h-4 w-4" />
-                        </Button>
+                        {readOnly ? null : (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              className="h-8 w-8"
+                              title={plugin.status === "ready" ? "Disable" : "Enable"}
+                              onClick={() => {
+                                if (plugin.status === "ready") {
+                                  disableMutation.mutate(plugin.id);
+                                } else {
+                                  enableMutation.mutate(plugin.id);
+                                }
+                              }}
+                              disabled={enableMutation.isPending || disableMutation.isPending}
+                            >
+                              <Power className={cn("h-4 w-4", plugin.status === "ready" ? "text-green-600" : "")} />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              className="h-8 w-8 text-destructive hover:text-destructive"
+                              title="Uninstall"
+                              onClick={() => {
+                                setUninstallPluginId(plugin.id);
+                                setUninstallPluginName(plugin.manifestJson.displayName ?? plugin.packageName);
+                              }}
+                              disabled={uninstallMutation.isPending}
+                            >
+                              <Trash className="h-4 w-4" />
+                            </Button>
+                          </>
+                        )}
                       </div>
                       <Button variant="outline" size="sm" className="mt-2 h-8" asChild>
                         <Link to={`/company/settings/instance/plugins/${plugin.id}`}>

@@ -58,10 +58,10 @@ export interface ForkSettingsSidebarProps {
 
 /**
  * Fork (UI tour A4): the settings menu in four groups — Kişisel, Şirket,
- * Çalıştırma and Sunucu (yöneticiler: the company's owners and admins and the
- * instance admins; Paperclip showed these rows to every board member) — with
- * Turkish and English names. "Uygulamaya dön" opens Bina, and "Odalar ve
- * kararlar" carries a "Kur" chip while the company has no rooms. Addresses and
+ * Çalıştırma and Sunucu (the company's owners and admins and the instance
+ * admins; Paperclip showed these rows to every board member) — with Turkish
+ * and English names. "Uygulamaya dön" opens Bina, and "Odalar" carries a "Kur"
+ * chip for owners and admins while the company has no rooms. Addresses and
  * Paperclip's rules for hidden pages stay as they are.
  */
 export function ForkSettingsSidebar({
@@ -83,10 +83,12 @@ export function ForkSettingsSidebar({
     staleTime: 60_000,
   });
   const roomsMissing = rooms.data?.enabled === false;
-  // "Sunucu (yöneticiler)": which admins are meant is an open owner question; until then the
-  // company's owners and admins keep these links (plugin pages such as Mac Fleet among them).
+  // "Sunucu" (owner decision 2026-12-03): the company's owners and admins see these pages, read-only unless
+  // they are the server admin; nobody sees another company's data there.
   const ownerOrAdmin = useViewerIsOwnerOrAdmin(selectedCompanyId);
   const showServerGroup = isInstanceAdmin || ownerOrAdmin === true;
+  // Fork (2026-12-03): only people who can set the rooms up see the "Kur" chip.
+  const showSetUpChip = roomsMissing && (isInstanceAdmin || ownerOrAdmin === true);
   const label = (key: string) => t(`nav2.settings.items.${key}`);
   const settingsPrefix = INSTANCE_SETTINGS_PATH_PREFIX;
   const showProfile = showPage("instance.profile");
@@ -131,9 +133,9 @@ export function ForkSettingsSidebar({
             to="/company/settings/rooms"
             label={label("rooms")}
             icon={LayoutGrid}
-            // A slimmer chip than SidebarNavItem's text badge, so "Odalar ve kararlar" keeps its full name.
+            // A slimmer chip than SidebarNavItem's text badge, so "Odalar" keeps its full name.
             trailing={
-              roomsMissing ? (
+              showSetUpChip ? (
                 <span
                   data-testid="settings-rooms-setup-chip"
                   className="ml-auto shrink-0 rounded bg-amber-100 px-1 py-0.5 text-(length:--text-nano) font-medium leading-none text-amber-800 dark:bg-amber-900/30 dark:text-amber-400"
@@ -142,7 +144,7 @@ export function ForkSettingsSidebar({
                 </span>
               ) : undefined
             }
-            trailingLabel={roomsMissing ? t("nav2.settings.setUpChipLabel") : undefined}
+            trailingLabel={showSetUpChip ? t("nav2.settings.setUpChipLabel") : undefined}
             end
           />
           <SidebarNavItem

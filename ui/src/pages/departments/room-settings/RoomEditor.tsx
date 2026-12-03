@@ -35,6 +35,7 @@ import {
   ROOM_NAME_MAX,
   RoomSaveError,
   agentPlacement,
+  allowedRoomChanges,
   answeringDeciderCount,
   categoryHint,
   companyRoleKey,
@@ -42,6 +43,7 @@ import {
   draftsEqual,
   errorText,
   hasChanges,
+  lockedForSorumlu,
   projectPlacement,
   roomChanges,
   saveRoomChanges,
@@ -53,6 +55,7 @@ import {
   validateDraft,
   type PersonRole,
   type RoomDraft,
+  type RoomEditAccess,
   type RoomSaveStep,
 } from "./room-form";
 
@@ -178,8 +181,11 @@ function QueryProblem({ text, onRetry }: { text: string; onRetry: () => void }) 
 /**
  * Settings › Odalar › one room: name, colour, description and place; who
  * decides and who is a member; the lead and the agents; the products; the
- * decision types it decides; a link to its rules; archiving. One "Kaydet"
- * sends only what changed. People who may not change rooms see it read-only.
+ * decision types it decides; its rules; archiving. One "Kaydet" sends only
+ * what changed. Fork (owner decision 2026-12-03): the room's Responsible
+ * person (Sorumlu) changes its name, description, colour, room lead, agents
+ * and products of no other room; people, decision types, place and archiving
+ * stay with owners and admins. Everyone else sees it read-only.
  */
 export function RoomEditor({
   companyId,
@@ -187,7 +193,7 @@ export function RoomEditor({
   list,
   owners,
   timing,
-  canManage,
+  access,
   memberRoles,
   skippedRoomPeople,
   onBack,
@@ -197,7 +203,8 @@ export function RoomEditor({
   list: DepartmentsResponse;
   owners: readonly DecisionCenterPerson[];
   timing: Record<DecisionUrgency, DecisionTiming>;
-  canManage: boolean;
+  /** Who is editing: an owner or admin, the room's Responsible person, or nobody (read-only). */
+  access: RoomEditAccess;
   /** Company roles of the active people (sent to room managers only). */
   memberRoles: readonly DepartmentSettingsMemberRole[];
   /** People of the active rooms who do not count (left, or viewers named as deciders). */
@@ -319,7 +326,10 @@ export function RoomEditor({
     return listed.sort((a, b) => collator.compare(a.name, b.name));
   }, [baseDraft.projectIds, collator, draft.projectIds, projectsQuery.data, room.projects]);
 
-  const changes = useMemo(() => roomChanges(room, draft, roomIds), [draft, room, roomIds]);
+  const canManage = access === "admin";
+  const canEdit = access !== "none";
+  // A Responsible person never sends people, decision types or the room's place.
+  const changes = useMemo(() => allowedRoomChanges(roomChanges(room, draft, roomIds), access), [access, draft, room, roomIds]);
   const dirty = hasChanges(changes);
   const activeUserIds = useMemo(
     () => new Set((directoryQuery.data?.users ?? []).map((entry) => entry.principalId)),
@@ -363,10 +373,10 @@ export function RoomEditor({
     },
   });
 
-  const readOnly = !canManage;
+  const readOnly = !canEdit;
   const busy = save.isPending;
-  const canSave = canManage && dirty && problems.length === 0 && !busy;
-  useLeaveGuard(canManage && dirty, t("roomSettings.editor.leaveConfirm"));
+  const canSave = canEdit && dirty && problems.length === 0 && !busy;
+  useLeaveGuard(canEdit && dirty, t("roomSettings.editor.leaveConfirm"));
   const lead = draft.leadAgentId ? agentPlacement(draft.leadAgentId, draft, room, list) : null;
   const leadName = draft.leadAgentId ? agents.find((agent) => agent.id === draft.leadAgentId)?.name ?? room.leadAgent?.name ?? null : null;
 
@@ -401,6 +411,10 @@ export function RoomEditor({
         </div>
         {readOnly ? (
           <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">{t("roomSettings.readOnly")}</p>
+        ) : access === "sorumlu" ? (
+          <p data-testid="room-editor-sorumlu-note" className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
+            {t("roomSettings.editor.sorumluNote")}
+          </p>
         ) : null}
       </header>
 
@@ -426,6 +440,8 @@ export function RoomEditor({
                 id={ids.position}
                 className="min-h-11 sm:min-h-9"
                 value={String(draft.position)}
+                disabled={!canManage}
+                aria-describedby={!canManage ? `${ids.position}-admin` : undefined}
                 onChange={(event) => setDraft({ ...draft, position: Number(event.target.value) })}
               >
                 {roomIds.map((id, index) => (
@@ -434,6 +450,11 @@ export function RoomEditor({
                   </option>
                 ))}
               </NativeSelect>
+              {!canManage && canEdit ? (
+                <span id={`${ids.position}-admin`}>
+                  <Hint>{t("roomSettings.editor.adminOnly")}</Hint>
+                </span>
+              ) : null}
             </div>
             <div className="flex flex-col gap-1.5 md:col-span-2">
               <Label htmlFor={ids.description}>{t("roomSettings.editor.details.description")}</Label>
@@ -464,6 +485,7 @@ export function RoomEditor({
         </SectionCard>
 
         <SectionCard title={t("roomSettings.editor.people.title")} description={t("roomSettings.editor.people.subtitle")}>
+          {!canManage && canEdit ? <Hint>{t("roomSettings.editor.adminOnly")}</Hint> : null}
           {directoryQuery.isLoading ? (
             <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
           ) : directoryQuery.isError ? (
@@ -483,7 +505,7 @@ export function RoomEditor({
                   hints.push(
                     <Hint key="role">
                       {t("roomSettings.editor.people.companyRole", {
-                        role: t(`roomSettings.editor.people.roles.${companyRoleKey(person.companyRole)}`),
+                        role: t(`companyRoles.${companyRoleKey(person.companyRole)}`),
                       })}
                     </Hint>,
                   );
@@ -511,6 +533,7 @@ export function RoomEditor({
                       aria-label={t("roomSettings.editor.people.roleLabel", { name: person.name })}
                       aria-describedby={hints.length > 0 ? hintId : undefined}
                       aria-invalid={person.inactive || viewerDecides ? true : undefined}
+                      disabled={!canManage}
                       onChange={(event) => setDraft(setPersonRole(draft, person.userId, event.target.value as PersonRole))}
                     >
                       <option value="none">{t("roomSettings.editor.people.none")}</option>
@@ -555,11 +578,15 @@ export function RoomEditor({
                   <option value="">{t("roomSettings.editor.agents.noLead")}</option>
                   {agents.map((agent) => {
                     const placement = agentPlacement(agent.id, draft, room, list);
+                    // A Responsible person picks a lead only among this room's agents and agents of no room.
+                    const otherRoom = !canManage && placement.currentRoom && placement.currentRoom.id !== room.id ? placement.currentRoom : null;
                     return (
-                      <option key={agent.id} value={agent.id} disabled={Boolean(placement.leadsOtherRoom)}>
+                      <option key={agent.id} value={agent.id} disabled={Boolean(placement.leadsOtherRoom) || Boolean(otherRoom)}>
                         {placement.leadsOtherRoom
                           ? t("roomSettings.editor.agents.leadOptionTaken", { name: agent.name, room: placement.leadsOtherRoom.name })
-                          : agent.name}
+                          : otherRoom
+                            ? t("roomSettings.editor.agents.leadOptionOtherRoom", { name: agent.name, room: otherRoom.name })
+                            : agent.name}
                       </option>
                     );
                   })}
@@ -577,8 +604,11 @@ export function RoomEditor({
                   {agents.map((agent) => {
                     const placement = agentPlacement(agent.id, draft, room, list);
                     const blocked = Boolean(placement.leadsOtherRoom);
+                    // Fork (2026-12-03): a Responsible person does not take agents from other rooms.
+                    const sorumluLocked = !canManage && lockedForSorumlu(placement, room.id);
                     let hint: ReactNode = null;
                     if (placement.isLead) hint = <Hint>{t("roomSettings.editor.agents.leadLocked")}</Hint>;
+                    else if (sorumluLocked) hint = <Hint>{t("roomSettings.editor.agents.otherRoomLocked", { room: placement.currentRoom!.name })}</Hint>;
                     else if (blocked) hint = <Hint tone="blocked">{t("roomSettings.editor.agents.leadsOther", { room: placement.leadsOtherRoom!.name })}</Hint>;
                     else if (placement.movesIn && placement.currentRoom) hint = <Hint tone="change">{t("roomSettings.editor.agents.movesIn", { room: placement.currentRoom.name })}</Hint>;
                     else if (placement.leaves) hint = <Hint tone="change">{t("roomSettings.editor.agents.leaves")}</Hint>;
@@ -588,7 +618,7 @@ export function RoomEditor({
                         key={agent.id}
                         id={`${ids.agents}-${agent.id}`}
                         checked={placement.checked}
-                        disabled={placement.isLead || (blocked && !placement.checked)}
+                        disabled={placement.isLead || sorumluLocked || (blocked && !placement.checked)}
                         onChange={(checked) => setDraft(toggleAgent(draft, agent.id, checked))}
                         label={agent.name}
                         badge={placement.isLead ? t("roomSettings.editor.agents.isLead") : null}
@@ -613,8 +643,10 @@ export function RoomEditor({
             <ul aria-label={t("roomSettings.editor.products.listLabel")} className="flex flex-col">
               {products.map((project) => {
                 const placement = projectPlacement(project.id, draft, room, list);
+                const sorumluLocked = !canManage && lockedForSorumlu(placement, room.id);
                 let hint: ReactNode = null;
-                if (placement.movesIn && placement.currentRoom) hint = <Hint tone="change">{t("roomSettings.editor.products.movesIn", { room: placement.currentRoom.name })}</Hint>;
+                if (sorumluLocked) hint = <Hint>{t("roomSettings.editor.products.otherRoomLocked", { room: placement.currentRoom!.name })}</Hint>;
+                else if (placement.movesIn && placement.currentRoom) hint = <Hint tone="change">{t("roomSettings.editor.products.movesIn", { room: placement.currentRoom.name })}</Hint>;
                 else if (placement.leaves) hint = <Hint tone="change">{t("roomSettings.editor.products.leaves")}</Hint>;
                 else if (placement.currentRoom && placement.currentRoom.id !== room.id) hint = <Hint>{t("roomSettings.editor.products.now", { room: placement.currentRoom.name })}</Hint>;
                 return (
@@ -622,6 +654,7 @@ export function RoomEditor({
                     key={project.id}
                     id={`${ids.products}-${project.id}`}
                     checked={placement.checked}
+                    disabled={sorumluLocked}
                     onChange={(checked) => setDraft(toggleProject(draft, project.id, checked))}
                     label={project.name}
                     hint={hint}
@@ -633,6 +666,7 @@ export function RoomEditor({
         </SectionCard>
 
         <SectionCard id={ids.types} title={t("roomSettings.editor.types.title")} description={t("roomSettings.editor.types.subtitle")}>
+          {!canManage && canEdit ? <Hint>{t("roomSettings.editor.adminOnly")}</Hint> : null}
           <ul aria-label={t("roomSettings.editor.types.title")} className="flex flex-col">
             {DECISION_CATEGORIES.map((category) => {
               const hint = categoryHint(category, draft, room.id, list);
@@ -657,6 +691,7 @@ export function RoomEditor({
                   key={category}
                   id={`${ids.types}-${category}`}
                   checked={draft.categories.includes(category)}
+                  disabled={!canManage}
                   onChange={(checked) => setDraft(toggleCategory(draft, category, checked))}
                   label={t(`categories.${category}`)}
                   hint={text ? <Hint tone={tone}>{text}</Hint> : null}
@@ -670,6 +705,18 @@ export function RoomEditor({
       <TimingCard timing={timing} />
 
       <SectionCard title={t("roomSettings.editor.rules.title")} description={t("roomSettings.editor.rules.hint")}>
+        {room.standingRules.length > 0 ? (
+          <ul
+            aria-label={t("roomSettings.editor.rules.listLabel")}
+            className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-foreground"
+          >
+            {room.standingRules.map((rule) => (
+              <li key={rule.id} className="wrap-anywhere">
+                {rule.body}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-foreground">
             {room.standingRules.length > 0
@@ -698,7 +745,7 @@ export function RoomEditor({
         </SectionCard>
       ) : null}
 
-      {canManage ? (
+      {canEdit ? (
         <div
           id={ids.footer}
           className="sticky bottom-(--tc-composer-bottom) z-10 -mx-1 flex flex-col gap-2 rounded-xl border border-border bg-background/95 p-3 shadow-sm backdrop-blur md:bottom-0"

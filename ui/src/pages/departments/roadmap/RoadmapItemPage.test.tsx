@@ -477,7 +477,7 @@ describe("RoadmapItemPage", () => {
   it("ticks one checklist step without saving the whole list", async () => {
     await renderPage(`/TES/roadmap/${ITEM_ID}?tab=checklist`);
     await waitFor(() => expect(container.textContent).toContain("1 / 2 done"));
-    expect(container.textContent).toContain("Owner: Deciders");
+    expect(container.textContent).toContain("Owner: Responsible");
     const checkbox = container.querySelector('[role="checkbox"][aria-checked="false"]')!;
     await dispatch(checkbox, "click");
     await waitFor(() => expect(releasesApi.setChecklistStep).toHaveBeenCalledWith(ITEM_ID, "device_test", { done: true }));
@@ -807,7 +807,7 @@ describe("RoadmapItemPage", () => {
     });
     await renderPage(`/TES/roadmap/${ITEM_ID}?tab=release-notes`);
     await waitFor(() => expect(container.textContent).toContain("1/2 languages approved"));
-    expect(container.textContent).toContain("Approved by: the deciders of Tech room (Board) or the company owners.");
+    expect(container.textContent).toContain("Approved by: the Responsible people of Tech room (Board) or the company owners.");
     // Turkish comes first; the English viewer starts on the English text.
     const languages = container.querySelector('[role="group"][aria-label="Store languages"]')!;
     expect([...languages.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["TR", "EN-US"]);

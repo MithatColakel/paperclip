@@ -94,6 +94,143 @@ export function roomAgentsWithLead(
   return [lead, ...room.agents];
 }
 
+// ---------------------------------------------------------------------------
+// Fork (owner decision 2026-12-03): the agent tree of a room
+// ---------------------------------------------------------------------------
+
+type TreeAgent = DepartmentSummary["agents"][number];
+
+/** One row of a room's agent tree: the agent, how deep it sits, and whether its manager is outside the room. */
+export interface RoomAgentTreeRow {
+  agent: TreeAgent;
+  depth: number;
+  /** Who it reports to (`reportsTo`), in or outside the room; null: nobody. */
+  managerId: string | null;
+  /** Its manager is an agent outside this room (the rule wants someone in the room, or another room's lead). */
+  managerOutside: boolean;
+  /** It reports to nobody although the room has a lead (the rule wants someone in the room). */
+  managerMissing: boolean;
+}
+
+/**
+ * A room's agents as a tree by `reportsTo`: the room lead first, then every agent under the agent of the room it
+ * reports to; an agent whose manager is outside the room (or nobody) starts its own branch after the lead's.
+ * Branches are ordered by name; a loop in the data cannot hide an agent (each agent shows once).
+ */
+export function roomAgentTree(
+  room: Pick<DepartmentSummary, "agents" | "leadAgent" | "leadAgentId">,
+  collator: Pick<Intl.Collator, "compare"> = new Intl.Collator("tr-TR"),
+): RoomAgentTreeRow[] {
+  const agents = roomAgentsWithLead(room);
+  const leadId = room.leadAgentId ?? room.leadAgent?.id ?? null;
+  const inRoom = new Set(agents.map((agent) => agent.id));
+  const children = new Map<string, TreeAgent[]>();
+  const roots: TreeAgent[] = [];
+  for (const agent of agents) {
+    const manager = agent.reportsTo ?? null;
+    if (agent.id !== leadId && manager && inRoom.has(manager) && manager !== agent.id) {
+      const list = children.get(manager) ?? [];
+      list.push(agent);
+      children.set(manager, list);
+    } else {
+      roots.push(agent);
+    }
+  }
+  const byName = (a: TreeAgent, b: TreeAgent) => collator.compare(a.name, b.name);
+  roots.sort((a, b) => (a.id === leadId ? -1 : b.id === leadId ? 1 : byName(a, b)));
+  const rows: RoomAgentTreeRow[] = [];
+  const seen = new Set<string>();
+  const visit = (agent: TreeAgent, depth: number) => {
+    if (seen.has(agent.id)) return;
+    seen.add(agent.id);
+    const managerId = agent.reportsTo ?? null;
+    rows.push({
+      agent,
+      depth,
+      managerId,
+      managerOutside: agent.id !== leadId && Boolean(managerId && !inRoom.has(managerId)),
+      managerMissing: agent.id !== leadId && !managerId && Boolean(leadId),
+    });
+    for (const child of [...(children.get(agent.id) ?? [])].sort(byName)) visit(child, depth + 1);
+  };
+  for (const root of roots) visit(root, 0);
+  // Agents caught in a loop of the data (each reports to another of the loop) have no root: show them at the top level.
+  for (const agent of agents) if (!seen.has(agent.id)) visit(agent, 0);
+  return rows;
+}
+
+/** The agents of the room that report to `agentId`, directly or through others. */
+export function roomDescendants(room: Pick<DepartmentSummary, "agents" | "leadAgent">, agentId: string): Set<string> {
+  const agents = roomAgentsWithLead(room);
+  const found = new Set<string>();
+  let frontier = [agentId];
+  while (frontier.length > 0) {
+    const next: string[] = [];
+    for (const agent of agents) {
+      if (agent.reportsTo && frontier.includes(agent.reportsTo) && !found.has(agent.id) && agent.id !== agentId) {
+        found.add(agent.id);
+        next.push(agent.id);
+      }
+    }
+    frontier = next;
+  }
+  return found;
+}
+
+/** One choice of the "Kime bağlı" select: an agent (`id`) or nobody (`id` null). */
+export interface ManagerChoice {
+  id: string | null;
+  name: string | null;
+  /** The other room an option comes from (the room lead's choices are other rooms' leads). */
+  roomName?: string;
+}
+
+/**
+ * Who an agent of the room may report to, by the rule the server keeps: an agent reports to an agent of the
+ * same room (except itself and the agents under it; to nobody only while the room has no lead); the room lead
+ * reports to another active room's lead, or to nobody.
+ */
+export function managerChoices(
+  room: Pick<DepartmentSummary, "id" | "agents" | "leadAgent" | "leadAgentId">,
+  agentId: string,
+  rooms: ReadonlyArray<Pick<DepartmentSummary, "id" | "name" | "leadAgentId" | "leadAgent">>,
+): ManagerChoice[] {
+  const leadId = room.leadAgentId ?? room.leadAgent?.id ?? null;
+  if (agentId === leadId) {
+    const others = rooms
+      .filter((entry) => entry.id !== room.id && entry.leadAgentId && entry.leadAgentId !== agentId)
+      .map((entry) => ({ id: entry.leadAgentId as string, name: entry.leadAgent?.name ?? null, roomName: entry.name }));
+    return [{ id: null, name: null }, ...others];
+  }
+  const below = roomDescendants(room, agentId);
+  const choices: ManagerChoice[] = roomAgentsWithLead(room)
+    .filter((agent) => agent.id !== agentId && !below.has(agent.id))
+    .map((agent) => ({ id: agent.id, name: agent.name }));
+  return leadId ? choices : [{ id: null, name: null }, ...choices];
+}
+
+/**
+ * The i18n key (under `rooms.agents.managerErrors.`) of a refused manager change, from the server's `code`
+ * (the room rule), a loop the agent checks refuse, or the status.
+ */
+export function managerErrorKey(error: unknown): string {
+  const status = (error as { status?: unknown } | null)?.status;
+  const body = (error as { body?: unknown } | null)?.body as { code?: unknown; error?: unknown } | null | undefined;
+  const code = typeof body?.code === "string" ? body.code : null;
+  if (
+    code === "room_agent_manager_outside_room"
+    || code === "room_agent_manager_required"
+    || code === "room_lead_manager_not_lead"
+    || code === "agent_not_in_room"
+  ) {
+    return code;
+  }
+  if (status === 403) return "forbidden";
+  const message = typeof body?.error === "string" ? body.error : error instanceof Error ? error.message : "";
+  if (status === 422 && /cycle|itself/i.test(message)) return "cycle";
+  return "generic";
+}
+
 /** Agents that have a run in progress right now. */
 export function runningAgentIds(runs: ReadonlyArray<{ agentId: string; status: string }>): Set<string> {
   return new Set(runs.filter((run) => run.status === "running").map((run) => run.agentId));

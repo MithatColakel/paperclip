@@ -192,7 +192,7 @@
       "invalid_design_screen": "Bu ekran bu ürünün değil.",
       "invalid_design_version": "Bu revizyon bu ekranın değil.",
       "invalid_design_proposal": "Bu öneri başka bir ürünün.",
-      "design_build_forbidden": "Yapım görevini şirket sahibi, yönetici ya da tasarımın karar vereni açar.",
+      "design_build_forbidden": "Yapım görevini şirket sahibi, yönetici ya da tasarımın sorumlusu açar.",
       "issue_write_denied": "Bu ekranın açık işine yazma iznin yok.",
       "task_list_access_denied": "Bu ürünün tasarım işlerini görme iznin yok.",
       "not_found": "Bulunamadı; sayfayı yenile.",

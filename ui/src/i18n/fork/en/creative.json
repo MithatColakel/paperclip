@@ -6,7 +6,7 @@
     "loadError": "Could not load the creative jobs.",
     "openTasks": "Open tasks",
     "rules": {
-      "everyone": "Anyone can comment; only the deciders decide."
+      "everyone": "Anyone can comment; only the Responsible people decide."
     },
     "views": {
       "label": "Views",
@@ -90,7 +90,7 @@
     },
     "form": {
       "title": "New creative job",
-      "intro": "Fill in the brief. The deciders of the room for this type make the decision.",
+      "intro": "Fill in the brief. The Responsible people of the room for this type make the decision.",
       "whatSection": "What to make",
       "kind": "Type",
       "kinds": {

@@ -36,12 +36,15 @@ import { useCloudInstance } from "@/hooks/useCloudInstance";
 import { InvitesSection } from "@/components/access/InvitesSection";
 import { MemberPasswordResetAction } from "@/components/access/MemberPasswordResetAction";
 import { passwordResetQueryKeys } from "@/api/passwordReset";
+// Fork (owner decision 2026-12-03): company roles carry the same names everywhere (Sahip, Yönetici, Üye, İzleyici).
+import { useForkTranslation } from "@/i18n";
 
 const reassignmentIssueStatuses = "backlog,todo,in_progress,in_review,blocked,failed,timed_out";
 type EditableMemberStatus = "pending" | "active" | "suspended";
 
 export function CompanyAccess() {
   const { selectedCompany, selectedCompanyId } = useCompany();
+  const { t: forkT } = useForkTranslation();
   const { setBreadcrumbs } = useBreadcrumbs();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
@@ -398,8 +401,8 @@ export function CompanyAccess() {
                     </td>
                     <td className="px-3 py-3">
                       {member.membershipRole
-                        ? HUMAN_COMPANY_MEMBERSHIP_ROLE_LABELS[member.membershipRole]
-                        : "Unset"}
+                        ? forkT(`companyRoles.${member.membershipRole}`)
+                        : forkT("companyRoles.unset")}
                     </td>
                     <td className="px-3 py-3">
                       <Badge variant={member.status === "active" ? "secondary" : member.status === "suspended" ? "destructive" : "outline"}>
@@ -408,9 +411,12 @@ export function CompanyAccess() {
                     </td>
                     <td className="px-3 py-3 text-right">
                       <div className="flex justify-end gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setEditingMemberId(member.id)}>
-                          Edit
-                        </Button>
+                        {/* Fork (2026-12-03): only people who may change members get the edit action. */}
+                        {access?.canManageMembers !== false ? (
+                          <Button size="sm" variant="outline" onClick={() => setEditingMemberId(member.id)}>
+                            Edit
+                          </Button>
+                        ) : null}
                         {selectedCompanyId ? (
                           <MemberPasswordResetAction companyId={selectedCompanyId} member={member} />
                         ) : null}
@@ -459,10 +465,10 @@ export function CompanyAccess() {
                       setDraftRole((event.target.value || null) as CompanyMember["membershipRole"])
                     }
                   >
-                    <option value="">Unset</option>
-                    {Object.entries(HUMAN_COMPANY_MEMBERSHIP_ROLE_LABELS).map(([value, label]) => (
+                    <option value="">{forkT("companyRoles.unset")}</option>
+                    {Object.keys(HUMAN_COMPANY_MEMBERSHIP_ROLE_LABELS).map((value) => (
                       <option key={value} value={value}>
-                        {label}
+                        {forkT(`companyRoles.${value}`)}
                       </option>
                     ))}
                   </select>

@@ -6,13 +6,13 @@
     "row": {
       "listLabel": "Bekleyen kararlar",
       "timeLeft": "Kalan süre: {{time}}",
-      "deciders": "Karar veren: {{names}}",
-      "ownerDecides": "Karar veren: şirket sahibi"
+      "deciders": "Sorumlu: {{names}}",
+      "ownerDecides": "Sorumlu: şirket sahibi"
     },
     "notice": {
       "label": "Bu karar Karar merkezinde",
       "text": "Cevabı Karar merkezinden verirsin. Nedeni ve geçmişi de orada.",
-      "textNotMine": "Bu kararı Karar merkezinde karar verenler cevaplar. Nedeni ve geçmişi de orada.",
+      "textNotMine": "Bu kararı Karar merkezinde odanın sorumluları cevaplar. Nedeni ve geçmişi de orada.",
       "loading": "Karar bilgisi yükleniyor…",
       "openPlan": "Planı gör"
     },

@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CompanyAccess, CompanyAccessLegacyRoute } from "./CompanyAccess";
+import { i18n } from "@/i18n";
 
 const listMembersMock = vi.hoisted(() => vi.fn());
 const listJoinRequestsMock = vi.hoisted(() => vi.fn());
@@ -220,6 +221,48 @@ describe("CompanyAccess", () => {
     container.remove();
     document.body.innerHTML = "";
     vi.clearAllMocks();
+  });
+
+  // Fork (owner decision 2026-12-03): the same role names everywhere, and no edit action without the right.
+  it("names company roles in the viewer's language and hides Edit from people who cannot change members", async () => {
+    const renderPage = async () => {
+      const root = createRoot(container);
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <CompanyAccess />
+          </QueryClientProvider>,
+        );
+      });
+      await flushReact();
+      await flushReact();
+      return root;
+    };
+    const roleCells = () => [...container.querySelectorAll("tbody tr")].map((row) => row.querySelectorAll("td")[2]?.textContent);
+    const editButtons = () => [...container.querySelectorAll("button")].filter((button) => button.textContent === "Edit");
+
+    await i18n.changeLanguage("tr");
+    try {
+      let root = await renderPage();
+      expect(roleCells()).toEqual(["Sahip", "Üye"]);
+      await act(async () => root.unmount());
+
+      await i18n.changeLanguage("en");
+      root = await renderPage();
+      expect(roleCells()).toEqual(["Owner", "Member"]);
+      expect(editButtons()).toHaveLength(2);
+      await act(async () => root.unmount());
+
+      const current = (await listMembersMock("company-1")) as { members: unknown[]; access: Record<string, unknown> };
+      listMembersMock.mockResolvedValue({ ...current, access: { ...current.access, canManageMembers: false } });
+      root = await renderPage();
+      expect(roleCells()).toEqual(["Owner", "Member"]);
+      expect(editButtons()).toHaveLength(0);
+      await act(async () => root.unmount());
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("renders a compact member table without redundant explanatory copy", async () => {

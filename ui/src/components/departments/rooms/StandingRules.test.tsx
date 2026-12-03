@@ -90,7 +90,7 @@ describe("StandingRules", () => {
     await render(false);
     const text = container.textContent ?? "";
 
-    expect(text).toContain("Kuralları yalnız bu odanın karar verenleri ve şirket sahibi değiştirebilir.");
+    expect(text).toContain("Kuralları yalnız bu odanın sorumluları, şirket sahibi ve yöneticiler değiştirebilir.");
     expect(text).not.toContain("Kapattığın");
     expect(text).not.toContain("Açtığında");
   });

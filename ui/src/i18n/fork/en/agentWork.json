@@ -157,7 +157,7 @@
     "rail": {
       "title": "Where is the flow waiting?",
       "decisions": "Waiting for a decision",
-      "decisionsDeciders": "Decides: {{names}}",
+      "decisionsDeciders": "Responsible: {{names}}",
       "decisionsNone": "No decisions waiting",
       "oldestWithTask": "Oldest: {{age}} · {{task}}",
       "oldest": "Oldest: {{age}}",

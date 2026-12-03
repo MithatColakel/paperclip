@@ -28,13 +28,13 @@
         "personal": "Kişisel",
         "company": "Şirket",
         "running": "Çalıştırma",
-        "server": "Sunucu (yöneticiler)"
+        "server": "Sunucu"
       },
       "items": {
         "profile": "Profil",
         "general": "Genel",
         "members": "Üyeler ve davetler",
-        "rooms": "Odalar ve kararlar",
+        "rooms": "Odalar",
         "agentPermissions": "Ajan yetkileri",
         "secrets": "Gizli anahtarlar",
         "connections": "Bağlantılar",
@@ -48,6 +48,11 @@
         "adapters": "Adaptörler",
         "experimental": "Deneysel",
         "allDevices": "Bütün cihazlar ve hesaplar"
+      },
+      "serverReadOnly": {
+        "note": "Bu sayfayı yalnız sunucu yöneticisi değiştirir; sen sadece görüyorsun.",
+        "accessScope": "Burada yalnız senin üyesi olduğun şirketlerdeki kişiler ve o şirketler görünür.",
+        "pluginScope": "Kayıtlarda ve çalıştırmalarda yalnız senin şirketlerine ait satırlar görünür."
       }
     },
     "mobile": {

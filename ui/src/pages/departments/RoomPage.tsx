@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { accessApi } from "../../api/access";
 import { agentsApi } from "../../api/agents";
 import { departmentsApi } from "../../api/departments";
+// Fork (owner decision 2026-12-03): who may change this room (owners and admins, or its Responsible person).
+import { roomSettingsApi, roomSettingsKeys } from "../../api/roomSettings";
 import { heartbeatsApi } from "../../api/heartbeats";
 import { useBreadcrumbs } from "../../context/BreadcrumbContext";
 import { useCompany } from "../../context/CompanyContext";
@@ -68,9 +70,12 @@ const MONEY_TAB = "money";
 function RoomHeader({
   room,
   urlKeyOf,
+  canEdit,
 }: {
   room: DepartmentSummary;
   urlKeyOf: (agentId: string) => string | null;
+  /** Fork (2026-12-03): the viewer may change this room; shows "Odayı düzenle". */
+  canEdit: boolean;
 }) {
   const { t } = useForkTranslation();
   const { deciders, members } = membersByRole(room);
@@ -81,13 +86,20 @@ function RoomHeader({
           <RoomDot color={room.color} className="size-3" />
           <h1 className="text-2xl font-semibold text-foreground">{room.name}</h1>
         </div>
-        {room.leadAgent ? (
-          <ChatWithAgentButton
-            agent={room.leadAgent}
-            size="default"
-            label={t("chat.button.label", { name: room.leadAgent.name })}
-          />
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit ? (
+            <Button asChild variant="outline" className="min-h-11 sm:min-h-9">
+              <Link to={`/company/settings/rooms?room=${encodeURIComponent(room.id)}`}>{t("rooms.editRoom")}</Link>
+            </Button>
+          ) : null}
+          {room.leadAgent ? (
+            <ChatWithAgentButton
+              agent={room.leadAgent}
+              size="default"
+              label={t("chat.button.label", { name: room.leadAgent.name })}
+            />
+          ) : null}
+        </div>
       </div>
       {room.description ? (
         <p className="max-w-3xl text-sm text-muted-foreground wrap-anywhere">{room.description}</p>
@@ -171,6 +183,12 @@ export function RoomPage() {
     retry: false,
     staleTime: 30_000,
   });
+  // Fork (2026-12-03): which rooms the viewer may change (the server's `manageableRoomIds`).
+  const roomSettingsQuery = useQuery({
+    queryKey: roomSettingsKeys.settings(companyId),
+    queryFn: () => roomSettingsApi.settings(companyId),
+    enabled: ready,
+  });
   // Fork (finance): Finans access decides the money tab; read only for the room that decides marketing.
   const financeAccess = useBusinessFinanceAccess(selectedCompanyId, { enabled: ready && Boolean(room && handlesMarketing(room)) });
 
@@ -251,6 +269,10 @@ export function RoomPage() {
   }
 
   const canManage = canManageRoomRules(accessQuery.data, companyId, room);
+  const canEditRoom = Boolean(
+    roomSettingsQuery.data
+      && (roomSettingsQuery.data.canManage || (roomSettingsQuery.data.manageableRoomIds ?? []).includes(room.id)),
+  );
   const creativeRoom = room.categories.includes("creative");
   // Fork (finance): owners and marketing deciders get the money tab while Finans is on and returns have shipped.
   const moneyTab = roomMoneyTabVisible(financeAccess.access, room);
@@ -283,7 +305,7 @@ export function RoomPage() {
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
-      <RoomHeader room={room} urlKeyOf={urlKeyOf} />
+      <RoomHeader room={room} urlKeyOf={urlKeyOf} canEdit={canEditRoom} />
 
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("rooms.tabsLabel")}>
         {pageTabs.map((key) => {
@@ -412,15 +434,18 @@ export function RoomPage() {
                   ))}
                 </ul>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-1 self-start"
-                onClick={() => setTab("rules")}
-              >
-                {t("rooms.overview.editRules")}
-              </Button>
+              {/* Fork (2026-12-03): only people who may write the room's rules see the edit button. */}
+              {canManage === true ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-1 self-start"
+                  onClick={() => setTab("rules")}
+                >
+                  {t("rooms.overview.editRules")}
+                </Button>
+              ) : null}
             </section>
           </aside>
         </div>
@@ -471,7 +496,13 @@ export function RoomPage() {
               onRetry={() => void agentsQuery.refetch()}
             />
           ) : null}
-          <RoomAgentsTable room={room} agentsById={agentsById} statusOf={statusOf} />
+          <RoomAgentsTable
+            room={room}
+            agentsById={agentsById}
+            statusOf={statusOf}
+            rooms={departmentsQuery.data?.departments ?? [room]}
+            canEdit={canEditRoom}
+          />
         </section>
       ) : null}
 

@@ -119,9 +119,24 @@ function folderStatus(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** Fork (read-only Sunucu pages): the board access snapshot the page reads to decide who may change it. */
+const SERVER_ADMIN_ACCESS = {
+  userId: "user-1",
+  isInstanceAdmin: true,
+  source: "session",
+  companyIds: ["company-1"],
+  memberships: [{ companyId: "company-1", membershipRole: "owner", status: "active" }],
+};
+const COMPANY_ADMIN_ACCESS = {
+  ...SERVER_ADMIN_ACCESS,
+  isInstanceAdmin: false,
+  memberships: [{ companyId: "company-1", membershipRole: "admin", status: "active" }],
+};
+
 async function renderSettings(
   container: HTMLDivElement,
   experimentalSettings: Record<string, unknown> = {},
+  boardAccess: Record<string, unknown> = SERVER_ADMIN_ACCESS,
 ) {
   const root = createRoot(container);
   const queryClient = new QueryClient({
@@ -131,6 +146,7 @@ async function renderSettings(
   // the managed-sandbox-only policy is known. Seed the policy as off; the tests
   // below are about folder rendering, not about the gate.
   queryClient.setQueryData(queryKeys.instance.experimentalSettings, experimentalSettings);
+  queryClient.setQueryData(queryKeys.access.currentBoardAccess, boardAccess);
 
   await act(async () => {
     root.render(
@@ -176,6 +192,73 @@ describe("PluginSettings", () => {
     expect(container.textContent).toContain("secret bindings still resolve through the selected organization context");
     const link = container.querySelector('a[href="/company/settings/instance/environments"]');
     expect(link?.textContent).toContain("Open Environments");
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("shows a company admin the page read-only, with the folder controls disabled", async () => {
+    const declaration = wikiFolderDeclaration();
+    mockPluginsApi.get.mockResolvedValue(basePlugin({
+      pluginKey: "paperclipai.plugin-llm-wiki",
+      packageName: "@paperclipai/plugin-llm-wiki",
+      status: "ready",
+      manifestJson: {
+        displayName: "LLM Wiki",
+        version: "0.1.0",
+        description: "Local-file LLM Wiki plugin.",
+        author: "Paperclip",
+        capabilities: ["local.folders"],
+        localFolders: [declaration],
+      },
+    }));
+    mockPluginsApi.listLocalFolders.mockResolvedValue({
+      pluginId: "plugin-1",
+      companyId: "company-1",
+      declarations: [declaration],
+      folders: [folderStatus()],
+    });
+
+    const root = await renderSettings(container, {}, COMPANY_ADMIN_ACCESS);
+
+    expect(container.querySelector('[data-testid="server-settings-read-only"]')).not.toBeNull();
+    expect(container.textContent).toContain("Only the server admin can change this page; you can view it.");
+    expect(container.textContent).toContain("Logs and runs show only the rows that belong to your companies.");
+    const fieldset = container.querySelector<HTMLFieldSetElement>('[data-testid="plugin-local-folders-fieldset"]');
+    expect(fieldset?.disabled).toBe(true);
+    expect(container.textContent).toContain("Wiki root");
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("keeps the folder controls for the server admin", async () => {
+    const declaration = wikiFolderDeclaration();
+    mockPluginsApi.get.mockResolvedValue(basePlugin({
+      status: "ready",
+      manifestJson: {
+        displayName: "LLM Wiki",
+        version: "0.1.0",
+        description: "Local-file LLM Wiki plugin.",
+        author: "Paperclip",
+        capabilities: ["local.folders"],
+        localFolders: [declaration],
+      },
+    }));
+    mockPluginsApi.listLocalFolders.mockResolvedValue({
+      pluginId: "plugin-1",
+      companyId: "company-1",
+      declarations: [declaration],
+      folders: [folderStatus()],
+    });
+
+    const root = await renderSettings(container);
+
+    expect(container.querySelector('[data-testid="server-settings-read-only"]')).toBeNull();
+    const fieldset = container.querySelector<HTMLFieldSetElement>('[data-testid="plugin-local-folders-fieldset"]');
+    expect(fieldset?.disabled).toBe(false);
 
     await act(async () => {
       root.unmount();
