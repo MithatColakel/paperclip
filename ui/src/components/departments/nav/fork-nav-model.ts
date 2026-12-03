@@ -70,7 +70,17 @@ export function roomsOfPerson<R extends RoomPeople>(rooms: readonly R[], userId:
 }
 
 /** Rows of the menu's first group, in order. Fork (finance): "finance" follows "roadmap" (doc/business-finance.md §11.2). */
-export type ForkMenuRow = "decisionCenter" | "building" | "roadmap" | "finance" | "agentWork" | "inbox" | "chat" | "plugins";
+export type ForkMenuRow =
+  | "decisionCenter"
+  | "building"
+  | "roadmap"
+  | "finance"
+  | "agentWork"
+  | "inbox"
+  | "creative"
+  | "routines"
+  | "chat"
+  | "plugins";
 
 export type ForkMenuRooms<R> =
   /** Each room with its pending decisions. */
@@ -115,7 +125,8 @@ export interface ForkMenuPlan<R> {
 /**
  * The menu for one person.
  * - Full (owners and admins by default): Karar merkezi, Bina, Yol haritası, Ajanların
- *   işleri, Gelen kutusu, Sohbet, the plugins' rows (Mac Fleet), every room, and
+ *   işleri, Gelen kutusu, Kreatif hattı and Rutinler (owner, 2026-12-03: followed most often),
+ *   Sohbet, the plugins' rows (Mac Fleet), every room, and
  *   "Daha fazla" for owners and admins.
  * - Simple (everyone else by default): Karar merkezi, Bina, Gelen kutusu, Yol haritası,
  *   their own rooms and Sohbet (plan §2.2: Bina is the home, and the marketing deciders'
@@ -139,7 +150,7 @@ export function forkMenuPlan<R extends RoomPeople>(input: ForkMenuInput<R>): For
   // Fork (finance): the "Finans" row after "Yol haritası" (doc/business-finance.md §11.2).
   const finance: ForkMenuRow[] = input.showFinance ? ["finance"] : [];
   const rows: ForkMenuRow[] = full
-    ? ["decisionCenter", "building", "roadmap", ...finance, "agentWork", ...inbox, ...chat, "plugins"]
+    ? ["decisionCenter", "building", "roadmap", ...finance, "agentWork", ...inbox, "creative", "routines", ...chat, "plugins"]
     : ["decisionCenter", "building", ...inbox, "roadmap", ...finance, ...chat];
   let rooms: ForkMenuRooms<R>;
   if (input.hasRooms === false) {
@@ -166,11 +177,9 @@ const MORE_ROUTE_ROOTS = new Set([
   "issues",
   "tasks",
   "projects",
-  "creative",
   "decisions",
   "status",
   "board-chat",
-  "routines",
   "artifacts",
   "cases",
   "goals",

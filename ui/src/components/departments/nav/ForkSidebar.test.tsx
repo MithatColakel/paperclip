@@ -247,7 +247,7 @@ describe("the fork's left menu", () => {
         </ForkShellProvider>,
       );
       expect(forkNav()).not.toBeNull();
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/inbox", "/chats"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/inbox", "/creative", "/routines", "/chats"]);
       expect(container.querySelector('[data-fork-nav-group="main"] [data-plugin-slot="sidebar"]')).not.toBeNull();
       expect(roomLinks()).toEqual(["/rooms/yonetim", "/rooms/teknoloji", "/rooms/pazarlama", "/rooms/kreatif"]);
       // Karar merkezi: the dark badge with my decisions; the rooms: light badges with each room's decisions.
@@ -284,8 +284,6 @@ describe("the fork's left menu", () => {
       expect(hrefs).toEqual([
         "/issues",
         "/projects",
-        "/creative",
-        "/routines",
         "/artifacts",
         "/agents",
         "/skills",
@@ -344,7 +342,7 @@ describe("the fork's left menu", () => {
       expect(full.getAttribute("aria-pressed")).toBe("false");
       await act(async () => full.click());
       expect(JSON.parse(window.localStorage.getItem(MENU_MODE_STORAGE_KEY) ?? "{}")).toEqual({ "member-1": "full" });
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/inbox"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/inbox", "/creative", "/routines"]);
       expect(roomLinks()).toHaveLength(4);
       expect(moreButton()).toBeUndefined();
       // Back to the role's own default forgets the choice.
@@ -362,7 +360,7 @@ describe("the fork's left menu", () => {
         </ForkShellProvider>,
       );
       expect(forkNav()?.getAttribute("data-menu-role")).toBe("unknown");
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/inbox", "/chats"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/inbox", "/creative", "/routines", "/chats"]);
       expect(container.querySelector('[data-fork-nav-group="main"] [data-plugin-slot="sidebar"]')).not.toBeNull();
       expect(roomLinks()).toHaveLength(4);
       expect(moreButton()).toBeDefined();
@@ -379,7 +377,7 @@ describe("the fork's left menu", () => {
       await act(async () => {
         await vi.waitFor(() => expect(mainLinks()).toContain("/issues"));
       });
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/issues", "/chats"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/issues", "/creative", "/routines", "/chats"]);
       expect(link("/issues")?.textContent).toBe("Görevler3");
       expect(link("/inbox")).toBeNull();
       // Not a second time under "Daha fazla".

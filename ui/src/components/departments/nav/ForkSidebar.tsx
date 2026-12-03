@@ -228,6 +228,10 @@ export function ForkSidebar({
             }
           />
         );
+      case "creative":
+        return <SidebarNavItem key={row} to="/creative" label={t("nav.creative")} icon={Clapperboard} />;
+      case "routines":
+        return <SidebarNavItem key={row} to="/routines" label={t("nav.routines")} icon={Repeat} />;
       case "chat":
         return <SidebarNavItem key={row} to="/chats" label={t("nav.chat")} icon={MessageCircle} />;
       case "plugins":
@@ -380,7 +384,6 @@ export function ForkSidebar({
               )}
               <SidebarNavItem to="/projects" label={t("nav.projects")} icon={FolderOpen} />
               <SidebarStarredProjects />
-              <SidebarNavItem to="/creative" label={t("nav.creative")} icon={Clapperboard} />
               {upstream.showDecisions ? (
                 upstream.forkSystemAlerts ? (
                   <SystemAlertsNavItem companyId={shell.companyId} feed={upstream.attentionFeed} />
@@ -400,7 +403,6 @@ export function ForkSidebar({
               {upstream.conferenceRoomChatEnabled ? (
                 <SidebarNavItem to="/board-chat" label={t("nav.conferenceRoom")} icon={MessagesSquare} />
               ) : null}
-              <SidebarNavItem to="/routines" label={t("nav.routines")} icon={Repeat} />
               <SidebarNavItem to="/artifacts" label={t("nav.artifacts")} icon={Package} />
               {upstream.showCases ? (
                 <SidebarNavItem to="/cases" label={t("nav.cases")} icon={Layers} textBadge="beta" />

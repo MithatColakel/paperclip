@@ -121,7 +121,17 @@ function plan(role: ForkMenuRole | null, overrides: Partial<ForkMenuInput<Room>>
 describe("forkMenuPlan: four roles in a company with rooms", () => {
   it("gives the owner every row, every room and Daha fazla", () => {
     const result = plan("owner");
-    expect(result.rows).toEqual(["decisionCenter", "building", "roadmap", "agentWork", "inbox", "chat", "plugins"]);
+    expect(result.rows).toEqual([
+      "decisionCenter",
+      "building",
+      "roadmap",
+      "agentWork",
+      "inbox",
+      "creative",
+      "routines",
+      "chat",
+      "plugins",
+    ]);
     expect(result.rooms.kind === "list" ? result.rooms.rooms.map((room) => room.key) : null).toEqual([
       "yonetim",
       "teknoloji",
@@ -231,7 +241,9 @@ describe("isMoreRoute", () => {
   it("knows the pages that moved under Daha fazla", () => {
     expect(isMoreRoute("/issues/TES-1")).toBe(true);
     expect(isMoreRoute("/projects")).toBe(true);
-    expect(isMoreRoute("/creative?view=all")).toBe(true);
+    // Owner 2026-12-03: Kreatif hattı and Rutinler moved up into the main rows.
+    expect(isMoreRoute("/creative?view=all")).toBe(false);
+    expect(isMoreRoute("/routines")).toBe(false);
     expect(isMoreRoute("/dashboard")).toBe(true);
     expect(isMoreRoute("/building")).toBe(false);
     expect(isMoreRoute("/decision-center")).toBe(false);
