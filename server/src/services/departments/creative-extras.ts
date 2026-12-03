@@ -33,6 +33,9 @@ import {
   DESIGN_APPROVED_STAGES,
   DESIGN_OPEN_PROPOSAL_STAGES,
   ROADMAP_ITEM_KINDS,
+  designProposalIntentOf,
+  type DesignProposalIntent,
+  type DesignReplacedBaseline,
   type CreativeActivityEntry,
   type CreativeActivityKind,
   type CreativeStage,
@@ -45,6 +48,7 @@ import {
 } from "@paperclipai/shared";
 import { unprocessable } from "../../errors.js";
 import { effectiveDecisionOutcome, interactionOutcome } from "./decision-outcome.js";
+import { replacedBaselineOf } from "./design-brief.js";
 
 /**
  * Fork (design revisions): a design piece's screen is a live screen of the
@@ -253,6 +257,10 @@ export interface ScreenProposal {
    * too, so every reader sees the same numbers.
    */
   ordinal: number;
+  /** Fork (design fix): `fix` or `change` (`brief.intent`); null for a proposal made before intents. */
+  intent: DesignProposalIntent | null;
+  /** Fork (design fix): the screen picture this approved fix replaced (`brief.replacedBaseline`). */
+  replacedBaseline: DesignReplacedBaseline | null;
 }
 
 /** One version of a screen's proposal, with the answer to its decision card. */
@@ -269,6 +277,19 @@ export interface ScreenVersion {
   /** The version's decision card, when it has one. */
   decisionInteractionId: string | null;
   verdict: CreativeVersionVerdict;
+  /** Fork (design fix): the reason or note a person gave with the card's answer (none for a withdrawn card). */
+  decisionNote: string | null;
+  /** Fork (design fix): the person who answered the card. */
+  decidedByUserId: string | null;
+}
+
+/** Verdicts that are a person's answer to the card (a withdrawn or open card has no decider's note). */
+const ANSWERED_VERDICTS: ReadonlySet<CreativeVersionVerdict> = new Set(["approved", "rejected", "changes_requested", "answered"]);
+
+function decisionNoteOf(result: unknown): string | null {
+  const record = readRecord(result);
+  const value = record.reason ?? record.note;
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
 export interface DesignScreenState {
@@ -329,6 +350,8 @@ export async function designScreenStates(
       createdAt: creativeItems.createdAt,
       title: issues.title,
       identifier: issues.identifier,
+      // Fork (design fix): the proposal's intent and the picture an approved fix replaced.
+      brief: creativeItems.brief,
     })
     .from(creativeItems)
     .innerJoin(issues, eq(issues.id, creativeItems.issueId))
@@ -373,6 +396,7 @@ export async function designScreenStates(
           interactionKind: issueThreadInteractions.kind,
           interactionStatus: issueThreadInteractions.status,
           interactionResult: issueThreadInteractions.result,
+          resolvedByUserId: issueThreadInteractions.resolvedByUserId,
           routeOutcome: decisionRoutes.outcome,
         })
         .from(creativeVersions)
@@ -391,19 +415,25 @@ export async function designScreenStates(
       : Promise.resolve([]),
   ]);
   const buildStatus = new Map(buildRows.map((row) => [row.id, row.status]));
-  const versions: ScreenVersion[] = versionRows.map((row) => ({
-    id: row.id,
-    creativeItemId: row.creativeItemId,
-    versionNumber: row.versionNumber,
-    attachmentId: row.attachmentId ?? null,
-    contentType: row.contentType ?? null,
-    note: row.note ?? null,
-    createdByAgentId: row.createdByAgentId ?? null,
-    createdByUserId: row.createdByUserId ?? null,
-    createdAt: row.createdAt,
-    decisionInteractionId: row.decisionInteractionId ?? null,
-    verdict: versionVerdict(row),
-  }));
+  const versions: ScreenVersion[] = versionRows.map((row) => {
+    const verdict = versionVerdict(row);
+    const answered = ANSWERED_VERDICTS.has(verdict);
+    return {
+      id: row.id,
+      creativeItemId: row.creativeItemId,
+      versionNumber: row.versionNumber,
+      attachmentId: row.attachmentId ?? null,
+      contentType: row.contentType ?? null,
+      note: row.note ?? null,
+      createdByAgentId: row.createdByAgentId ?? null,
+      createdByUserId: row.createdByUserId ?? null,
+      createdAt: row.createdAt,
+      decisionInteractionId: row.decisionInteractionId ?? null,
+      verdict,
+      decisionNote: answered ? decisionNoteOf(row.interactionResult) : null,
+      decidedByUserId: answered ? row.resolvedByUserId ?? null : null,
+    };
+  });
 
   for (const row of rows) {
     const ofScreen = allProposals.filter((proposal) => proposal.designScreenId === row.id);
@@ -420,6 +450,8 @@ export async function designScreenStates(
         title: proposal.title,
         identifier: proposal.identifier ?? null,
         ordinal: ordinals.get(proposal.id) ?? 0,
+        intent: designProposalIntentOf(proposal.brief),
+        replacedBaseline: replacedBaselineOf(proposal.brief),
       }))
       .reverse();
     const proposalIds = new Set(proposals.map((proposal) => proposal.id));
@@ -461,7 +493,7 @@ export async function designScreenStates(
           label: revisionLabel(ordinalOf(newest.creativeItemId), newest.versionNumber),
         }
         : null,
-      openProposal: open ? { id: open.id, issueId: open.issueId, title: open.title, stage: open.stage } : null,
+      openProposal: open ? { id: open.id, issueId: open.issueId, title: open.title, stage: open.stage, intent: open.intent } : null,
       proposals,
       versions: screenVersions,
       hiddenProposalCount: ofScreen.length - proposals.length,

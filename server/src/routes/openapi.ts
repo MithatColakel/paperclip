@@ -4765,6 +4765,14 @@ registry.registerPath({
     200: r.ok(),
     400: r.badRequest,
     401: r.unauthorized,
+    // Fork (design fix): an agent closing an open design fix's task.
+    403: upstreamCodedError(
+      "Forbidden. `design_fix_open`: an agent may not set a design fix's proposal task `done` or `cancelled` while " +
+        "the fix is open and has a revision (unless its newest card was just approved); it posts the next revision " +
+        "from the decider's reason, and only a person cancels a fix (`details.params.creativeItemId`). Other refusals " +
+        "carry their own codes.",
+      ["design_fix_open", z.object({ code: z.literal("design_fix_open"), params: z.object({ creativeItemId: z.string() }) })],
+    ),
     404: r.notFound,
     409: r.conflict,
     // Fork (release-work): the release-wait refusals; `details.params` names the tasks the caller may read.
@@ -8557,6 +8565,13 @@ registry.registerPath({
     400: r.badRequest,
     401: r.unauthorized,
     404: r.notFound,
+    // Fork (design fix): a design version card is rejected with a reason.
+    422: upstreamCodedError(
+      "Unprocessable. `design_reject_reason_required`: the card decides a version of a design piece and `reason` is " +
+        "blank (also for cards made before their payload said so). A card whose payload has `rejectRequiresReason` " +
+        "answers 422 without a code for a blank reason. Other refusals carry their own codes.",
+      ["design_reject_reason_required", z.object({ code: z.literal("design_reject_reason_required"), params: z.object({ interactionId: z.string() }) })],
+    ),
   },
 });
 
@@ -15174,10 +15189,12 @@ const creativeWriteForbidden = codedError(
     "routes. `creative_stage_deciders_only`: from `final` on (approved, live, measuring, closed) a piece moves only " +
     "by its deciders, a company owner or admin, or the agent doing its task. `creative_stage_needs_approval`: the " +
     "agent doing the task moves a piece into `final`, `live` or `measuring` from any other stage only after a person " +
-    "approved its newest version.",
+    "approved its newest version. `design_fix_open` (design fix): no agent moves an open design fix (`brief.intent` " +
+    "`fix`, brief to revision) that has a revision into a closed stage; a person cancels it.",
   ["issue_write_denied"],
   ["creative_stage_deciders_only", z.object({ code: z.literal("creative_stage_deciders_only"), stage: z.string() })],
   ["creative_stage_needs_approval", z.object({ code: z.literal("creative_stage_needs_approval"), stage: z.string() })],
+  ["design_fix_open", z.object({ code: z.literal("design_fix_open"), params: z.object({ creativeItemId: z.string() }) })],
 );
 const creativeVersionRefusal = codedError(
   "Unprocessable. `decision_already_answered`: the decision card is not open any more. `decision_not_for_people`: " +
@@ -15282,8 +15299,9 @@ registerForkRoute({
     "Board users and agents who may change the piece's task. Moving to `final` or later needs its deciders. A new " +
     "`sourceItemId` moves the task out of the old release or campaign and into the new one, in the same " +
     "transaction. Moving the piece to `stopped`, `finished` or `cancelled` withdraws its version cards that still " +
-    "wait, so a closed design is never approved. Activity: `creative_item.updated`, `issue.roadmap_item_set` when " +
-    "the source moved, and `issue.thread_interaction_withdrawn` for each withdrawn card.",
+    "wait, so a closed design is never approved. `brief.intent` and `brief.replacedBaseline` are server-owned " +
+    "(design fix): a new `brief` keeps the piece's values. Activity: `creative_item.updated`, " +
+    "`issue.roadmap_item_set` when the source moved, and `issue.thread_interaction_withdrawn` for each withdrawn card.",
   body: updateCreativeItemSchema,
   responses: {
     200: sharedBody("CreativeItem"),
@@ -15536,8 +15554,10 @@ registerForkRoute({
   description:
     "The checks of the product's screen list (404, then 403 for a caller outside company-wide read access). " +
     "`revisions`, newest first: every version of every proposal of the screen whose task the caller may read " +
-    "(`proposal` with its `ordinal`, `label` \"Öneri n · vN\", picture, note, author, verdict, `isLive`), then the " +
-    "baseline picture as kind `baseline`. `comments`: the chat of those proposals, oldest first, each with its " +
+    "(`proposal` with its `ordinal` and `intent`, `label` \"Öneri n · vN\", picture, note, author, verdict, `isLive`, " +
+    "`isCurrent`, the decider's `decisionNote` and `decidedByName`), then each picture an approved fix replaced " +
+    "(kind `replaced`, key `replaced:<proposal id>`), then the screen's stored picture as kind `baseline` only when " +
+    "it is no listed version's picture (else that version is `isCurrent`). `comments`: the chat of those proposals, oldest first, each with its " +
     "`proposalId`. `activity`: the decisions and build tasks of those proposals, newest first, each with its " +
     "`proposalId` (they stay after a proposal is approved or closed). `proposals` with their build task, " +
     "`openProposal` (the open one in full, for its decision panel), `roles`, `deciders` and `hiddenProposalCount` " +
@@ -15558,7 +15578,9 @@ registerForkRoute({
   description:
     "Board users and agents (the PM from a chat); low-trust agents and scoped keys get 403. Serialized per screen: " +
     "the message goes to the screen's open proposal (brief to revision) or opens one: a task \"<product> · <screen>: " +
-    "tasarım değişikliği\" assigned to the product's designer (the caller needs `tasks:assign` for it; the caller " +
+    "düzeltme\" (`intent` `fix`, the default: bring the screen back to its intended design) or \"<product> · " +
+    "<screen>: tasarım değişikliği\" (`intent` `change`), stored as the piece's `brief.intent` and ignored when the " +
+    "message joins an open proposal, assigned to the product's designer (the caller needs `tasks:assign` for it; the caller " +
     "is its creator with its run, so a chat turn links it back) and a design piece in stage `revision` linked to " +
     "the screen (and to `sourceItemId`, an open release or campaign, checked only when a proposal opens). An open " +
     "proposal whose task is done or cancelled is over: it is cancelled, its waiting cards are withdrawn and a new " +

@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { useForkTranslation } from "../../../i18n";
 import { ToneChip } from "../creative/CreativeChips";
 import { VERDICT_TONE, localeOf } from "../creative/creative-model";
-import { revisionLabelParts } from "./design-model";
+import { PROPOSAL_STATE_TONE, designIntentKey, proposalHistoryState, revisionLabelParts } from "./design-model";
 
 interface RevisionListProps {
-  /** Newest first; the baseline last. */
+  /** Newest first; the baseline and the replaced pictures last. */
   revisions: DesignRevision[];
   selectedKey: string | null;
   onSelect: (key: string) => void;
@@ -20,7 +20,13 @@ interface RevisionListProps {
   onGoBack?: (label: string, key: string) => void;
 }
 
-/** Every revision of every proposal of the screen; picking one shows it. */
+/**
+ * Every revision of every proposal of the screen; picking one shows it.
+ * Fork (design fix): each version names its proposal's intent (fix or change)
+ * and state (open, approved, in the app, cancelled…), the decider's reason
+ * when it was turned down, and the screen's current design; pictures an
+ * approved fix replaced stay listed as "Önceki".
+ */
 export function RevisionList({
   revisions,
   selectedKey,
@@ -33,6 +39,15 @@ export function RevisionList({
   const dateFormat = new Intl.DateTimeFormat(localeOf(i18n.language), { day: "numeric", month: "short" });
   /** The newest revision of the open proposal: the one its decision waits on. */
   const newestOpenKey = revisions.find((revision) => revision.proposal?.id === openProposalId)?.key ?? null;
+  /** Fork (design fix): each proposal's newest revision (the list is newest first) carries the proposal's state. */
+  const newestOfProposal = new Set<string>();
+  const seenProposals = new Set<string>();
+  for (const revision of revisions) {
+    const proposalId = revision.proposal?.id;
+    if (!proposalId || seenProposals.has(proposalId)) continue;
+    seenProposals.add(proposalId);
+    newestOfProposal.add(revision.key);
+  }
 
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-labelledby="design-revisions-title">
@@ -49,6 +64,19 @@ export function RevisionList({
             const label = revisionLabelParts(revision, baselineVersionLabel);
             const labelText = t(label.key, label.values);
             const author = revision.createdBy?.name ?? null;
+            const intentKey = designIntentKey(revision.proposal?.intent);
+            const state = revision.proposal ? proposalHistoryState(revision.proposal.stage) : null;
+            // A proposal's state shows once, on its newest revision, and only when the revision's own decision
+            // chip does not already say it: an open or approved proposal reads from its versions' decisions.
+            const stateKey =
+              state && newestOfProposal.has(revision.key) && state !== "open" && state !== "approved"
+                ? `designs.revisions.state.${state}`
+                : null;
+            const reason = revision.decisionNote?.trim()
+              ? revision.decidedByName
+                ? t("designs.revisions.reasonBy", { name: revision.decidedByName, note: revision.decisionNote.trim() })
+                : t("designs.revisions.reason", { note: revision.decisionNote.trim() })
+              : null;
             const meta = [
               revision.createdAt ? dateFormat.format(new Date(revision.createdAt)) : null,
               author ? t("designs.revisions.by", { name: author }) : null,
@@ -76,12 +104,25 @@ export function RevisionList({
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-foreground">{labelText}</span>
                     {revision.isLive ? <ToneChip tone="--status-task-done">{t("designs.revisions.live")}</ToneChip> : null}
+                    {revision.isCurrent && !revision.isLive ? (
+                      <ToneChip tone="--status-task-done">{t("designs.revisions.current")}</ToneChip>
+                    ) : null}
                     {revision.verdict !== "none" ? (
                       <ToneChip tone={VERDICT_TONE[revision.verdict]}>{t(`designs.revisions.verdict.${revision.verdict}`)}</ToneChip>
                     ) : null}
                   </span>
+                  {intentKey || stateKey ? (
+                    <span className="flex flex-wrap items-center gap-1.5 text-xs">
+                      {intentKey ? <span className="font-medium text-foreground">{t(intentKey)}</span> : null}
+                      {stateKey && state ? <ToneChip tone={PROPOSAL_STATE_TONE[state]}>{t(stateKey)}</ToneChip> : null}
+                      {revision.proposal?.identifier ? (
+                        <span className="text-muted-foreground">{revision.proposal.identifier}</span>
+                      ) : null}
+                    </span>
+                  ) : null}
                   {meta ? <span className="text-xs text-muted-foreground">{meta}</span> : null}
                   {revision.note ? <span className="text-sm leading-snug text-foreground">{revision.note}</span> : null}
+                  {reason ? <span className="text-sm leading-snug text-muted-foreground">{reason}</span> : null}
                 </button>
                 {canGoBack ? (
                   <Button

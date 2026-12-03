@@ -495,7 +495,7 @@ describe("ProductDesigns", () => {
     await click(container.querySelector("ul[aria-label='Ekranlar'] button")!);
     await waitFor(() => expect(container.querySelector("[data-testid='location']")?.textContent).toBe(`/TES/designs/${PROJECT_ID}?screen=screen-paywall`));
     await waitFor(() => expect(designScreensApi.detail).toHaveBeenCalledWith("screen-paywall"));
-    await waitFor(() => expect(container.textContent).toContain("Yazdığınızda SecurezoneDesigner için bir değişiklik işi açılır."));
+    await waitFor(() => expect(container.textContent).toContain("Yazdığınızda SecurezoneDesigner için bir düzeltme işi açılır."));
   });
 
   it("switches between revisions, compares two, and offers going back to an older one", async () => {

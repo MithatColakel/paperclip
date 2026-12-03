@@ -447,7 +447,8 @@ describeEmbeddedPostgres("design revisions: screen chat, revisions, approval (ro
     const [piece] = await proposalsOf(screen.id);
     const [proposalTask] = await db.select().from(issues).where(eq(issues.id, piece!.issueId));
     expect(proposalTask).toMatchObject({
-      title: "Securezone iOS · Ana ekran: tasarım değişikliği",
+      // Fork (design fix): a message opens a fix unless it asks for a design change.
+      title: "Securezone iOS · Ana ekran: düzeltme",
       projectId: mainProjectId,
       assigneeAgentId: designerId,
       status: "todo",
@@ -455,7 +456,7 @@ describeEmbeddedPostgres("design revisions: screen chat, revisions, approval (ro
     });
     expect(proposalTask!.description).toContain("İstek: Bağlan düğmesi daha büyük olsun");
     expect(proposalTask!.description).toContain(`Ekran: /designs/${mainProjectId}?screen=${screen.id}`);
-    expect(piece!.brief).toEqual({ goal: "Ana ekran: Bağlan düğmesi daha büyük olsun" });
+    expect(piece!.brief).toEqual({ goal: "Ana ekran: Bağlan düğmesi daha büyük olsun", intent: "fix" });
     const [screenRow] = await db.select().from(designScreens).where(eq(designScreens.id, screen.id));
     expect(screenRow!.lastProposalItemId).toBe(piece!.id);
     // The task joined the release with the brief's goal as its line.
@@ -598,7 +599,7 @@ describeEmbeddedPostgres("design revisions: screen chat, revisions, approval (ro
       createdByAgentId: designerId,
       sourceRunId: designerRunId,
       idempotencyKey: `creative-version:${first.version.id}`,
-      title: `Securezone iOS · Bildirimler: tasarım değişikliği v1`,
+      title: `Securezone iOS · Bildirimler: düzeltme v1`,
     });
     expect(interaction!.payload).toMatchObject({ version: 1, prompt: card.question, acceptLabel: "Onayla", rejectLabel: "Düzelt" });
     const [route] = await db.select().from(decisionRoutes).where(eq(decisionRoutes.subjectId, interaction!.id));

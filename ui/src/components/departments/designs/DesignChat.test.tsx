@@ -69,6 +69,8 @@ const DECISION_V1: DesignScreenActivityEntry = {
 interface HarnessProps {
   designerName: string | null;
   open: boolean;
+  /** Fork (design fix): what the open proposal is for. */
+  openIntent?: "fix" | "change" | null;
   pin?: { x: number; y: number } | null;
   activity?: DesignScreenActivityEntry[];
   retired?: boolean;
@@ -83,7 +85,9 @@ function Harness(props: HarnessProps) {
       comments={[COMMENT]}
       revisions={[V2]}
       activity={props.activity ?? [DECISION_V1]}
-      openProposal={props.open ? { issueId: "issue-1", assigneeName: "SecurezoneDesigner" } : null}
+      openProposal={
+        props.open ? { issueId: "issue-1", assigneeName: "SecurezoneDesigner", intent: props.openIntent } : null
+      }
       designerName={props.designerName}
       retired={props.retired}
       baselineVersionLabel="5.0.8"
@@ -243,8 +247,43 @@ describe("DesignChat", () => {
 
   it("says a message opens a task for the designer when nothing is open", async () => {
     await render({ designerName: "SecurezoneDesigner", open: false });
-    expect(container.textContent).toContain("Yazdığınızda SecurezoneDesigner için bir değişiklik işi açılır.");
+    // Fork (design fix): a new proposal is a fix by default.
+    expect(container.textContent).toContain("Yazdığınızda SecurezoneDesigner için bir düzeltme işi açılır.");
     expect(heartbeatsApi.liveRunsForIssue).not.toHaveBeenCalled();
+  });
+
+  it("opens a fix by default and a design change when that is picked (design fix)", async () => {
+    designScreensApi.comment.mockResolvedValue({ comment: {}, proposal: {}, openedProposal: true });
+    await render({ designerName: "SecurezoneDesigner", open: false });
+    const fix = button("Düzeltme");
+    const change = button("Tasarım değişikliği");
+    expect(fix.getAttribute("aria-pressed")).toBe("true");
+    expect(change.getAttribute("aria-pressed")).toBe("false");
+    const box = container.querySelector<HTMLTextAreaElement>("#design-chat-body")!;
+    await typeInto(box, "Paywall bozuk");
+    await click(button("Gönder"));
+    await waitFor(() => expect(designScreensApi.comment).toHaveBeenCalledTimes(1));
+    expect(designScreensApi.comment).toHaveBeenLastCalledWith("screen-1", expect.objectContaining({ body: "Paywall bozuk", intent: "fix" }));
+
+    await click(button("Tasarım değişikliği"));
+    expect(button("Tasarım değişikliği").getAttribute("aria-pressed")).toBe("true");
+    expect(container.textContent).toContain("Yazdığınızda SecurezoneDesigner için bir tasarım değişikliği işi açılır.");
+    expect(container.textContent).toContain("Reddedilirse kapanabilir.");
+    await typeInto(box, "Yeni bir karşılama ekranı");
+    await click(button("Gönder"));
+    await waitFor(() => expect(designScreensApi.comment).toHaveBeenCalledTimes(2));
+    expect(designScreensApi.comment).toHaveBeenLastCalledWith(
+      "screen-1",
+      expect.objectContaining({ body: "Yeni bir karşılama ekranı", intent: "change" }),
+    );
+    // After a message the choice is back on the default.
+    await waitFor(() => expect(button("Düzeltme").getAttribute("aria-pressed")).toBe("true"));
+  });
+
+  it("offers no choice while a proposal is open and names what it is for (design fix)", async () => {
+    await render({ designerName: "SecurezoneDesigner", open: true, openIntent: "fix" });
+    expect(container.textContent).not.toContain("Bu mesaj ne için?");
+    expect(container.querySelector("[data-testid='design-chat-open-intent']")?.textContent).toBe("Açık iş: Düzeltme");
   });
 
   it("explains a missing designer and links to the roles", async () => {

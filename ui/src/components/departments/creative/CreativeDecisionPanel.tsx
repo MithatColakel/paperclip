@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { CreativeItemDetail, CreativeVersion } from "@paperclipai/shared";
+import { DESIGN_OPEN_PROPOSAL_STAGES, designProposalIntentOf, type CreativeItemDetail, type CreativeVersion } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +18,9 @@ import { payloadButtonWord } from "../decisions/decision-card-model";
 import { useDecisionsOnlyInCenter } from "../../../lib/fork-decisions";
 import { CenterDecisionLink } from "../decisions/links/CenterDecisionLink";
 import { centerAnswersKind, questionCenterPath } from "../decisions/links/decision-link-model";
+// Fork (design fix): a design card says what a "no" does, and always asks for a reason.
+import { DesignRejectHint } from "../designs/DesignRejectHint";
+import { designIntentKey } from "../designs/design-model";
 
 /**
  * `reject` is the card's own no (its label may be "İptal et"); `change` is
@@ -69,16 +72,24 @@ export function CreativeDecisionPanel({
 
   const decision = version?.decision ?? null;
   const versionLabel = version ? `v${version.versionNumber}` : "";
-  const categoryLabel = t(item.kind === "design" ? "categories.design" : "categories.creative");
+  const isDesign = item.kind === "design";
+  const designIntent = isDesign ? designProposalIntentOf(item.brief) : null;
+  const designIntentLabelKey = designIntentKey(designIntent);
+  const categoryLabel = designIntentLabelKey
+    ? `${t("categories.design")} · ${t(designIntentLabelKey)}`
+    : t(isDesign ? "categories.design" : "categories.creative");
+  /** A fix that is still open after a "no": the designer makes the next version. */
+  const fixStaysOpen =
+    designIntent === "fix" && (DESIGN_OPEN_PROPOSAL_STAGES as readonly string[]).includes(item.stage);
   /** The card's own deciders when it has a route; otherwise who decides this kind of piece. */
   const deciders = decision && decision.deciders.length > 0 ? decision.deciders : item.deciders;
   const deciderNames = deciders.map((person) => person.name ?? "—").join(", ") || t("decisionCenter.noDeciders");
   const card = decision?.card ?? null;
   const question = decision?.question ?? t("creative.item.decision.defaultQuestion", { version: versionLabel });
   // The version card's stored words ("Onayla" / "Düzelt") read in the viewer's language.
-  const approveLabel = payloadButtonWord(decision, "acceptLabel", t) ?? t("common.approve");
-  const rejectLabel = payloadButtonWord(decision, "rejectLabel", t) ?? t("common.reject");
-  const rejectNeedsNote = decision?.rejectRequiresReason === true;
+  const approveLabel = payloadButtonWord(decision, "acceptLabel", t, isDesign) ?? t("common.approve");
+  const rejectLabel = payloadButtonWord(decision, "rejectLabel", t, isDesign) ?? t("common.reject");
+  const rejectNeedsNote = decision?.rejectRequiresReason === true || isDesign;
   const mode = pendingDecisionMode(decision);
   const overdue = isPastDeadline(decision?.deadlineAt, now);
   // UI tour B6: the panel shows the status and the link; the chat and the versions stay on the page.
@@ -160,6 +171,8 @@ export function CreativeDecisionPanel({
           ) : null}
           {verdict === "changes_requested" ? (
             <p className="text-xs text-muted-foreground">{t("creative.item.decision.changesNext")}</p>
+          ) : verdict === "rejected" && fixStaysOpen ? (
+            <p className="text-xs text-muted-foreground">{t("decisionCenter.card.designFixRejectedNote")}</p>
           ) : null}
         </div>
       ) : (
@@ -250,6 +263,7 @@ export function CreativeDecisionPanel({
                       type="button"
                       variant="outline"
                       className="min-h-11 flex-1"
+                      aria-describedby={isDesign ? "creative-design-reject-hint" : undefined}
                       aria-expanded={rejectNeedsNote ? noteMode === "reject" : undefined}
                       disabled={!canDecide || answer.isPending}
                       onClick={() =>
@@ -271,11 +285,14 @@ export function CreativeDecisionPanel({
                   >
                     {t("creative.item.decision.requestChanges")}
                   </Button>
+                  {isDesign ? <DesignRejectHint id="creative-design-reject-hint" intent={designIntent} /> : null}
                   {noteMode ? (
                     <div className="flex flex-col gap-2">
                       <label className="text-xs text-muted-foreground" htmlFor="creative-decision-note">
                         {noteMode === "reject"
-                          ? t("creative.item.decision.rejectNoteLabel", { label: rejectLabel })
+                          ? isDesign
+                            ? t("decisionCenter.card.designReasonLabel")
+                            : t("creative.item.decision.rejectNoteLabel", { label: rejectLabel })
                           : t("creative.item.decision.changeNoteLabel")}
                       </label>
                       <Textarea

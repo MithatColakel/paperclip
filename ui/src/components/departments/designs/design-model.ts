@@ -5,8 +5,11 @@
  */
 import {
   DESIGN_ERROR_CODES,
+  DESIGN_OPEN_PROPOSAL_STAGES,
   type CreativeActivityEntry,
+  type CreativeStage,
   type DesignErrorCode,
+  type DesignProposalIntent,
   type DesignRevision,
   type DesignScreen,
   type DesignScreenComment,
@@ -15,9 +18,15 @@ import {
 import { ApiError } from "../../../api/client";
 import type { ChipTone } from "../creative/CreativeChips";
 
-/** The i18n key and values of a revision's label ("Öneri 1 · v2", "Uygulamadaki · 5.0.8"). */
+/** The server's label of a picture registered from the app with no version label of its own. */
+const SERVER_BASELINE_LABEL = "Uygulamadaki";
+
+/**
+ * The i18n key and values of a revision's label ("Öneri 1 · v2", "Uygulamadaki · 5.0.8").
+ * Fork (design fix): a picture an approved fix replaced reads "Önceki · <its label>".
+ */
 export function revisionLabelParts(
-  revision: Pick<DesignRevision, "kind" | "proposal" | "versionNumber">,
+  revision: Pick<DesignRevision, "kind" | "proposal" | "versionNumber"> & { label?: string },
   baselineVersionLabel: string | null,
 ): { key: string; values: Record<string, string | number> } {
   if (revision.kind === "version" && revision.proposal && revision.versionNumber !== null) {
@@ -25,6 +34,12 @@ export function revisionLabelParts(
       key: "designs.revisions.label",
       values: { proposal: revision.proposal.ordinal, version: revision.versionNumber },
     };
+  }
+  if (revision.kind === "replaced") {
+    const stored = revision.label?.trim() ?? "";
+    return stored && stored !== SERVER_BASELINE_LABEL
+      ? { key: "designs.revisions.replaced", values: { label: stored } }
+      : { key: "designs.revisions.replacedBaseline", values: {} };
   }
   return baselineVersionLabel
     ? { key: "designs.revisions.baselineVersion", values: { label: baselineVersionLabel } }
@@ -43,11 +58,16 @@ export function picturedRevisions<T extends Pick<DesignRevision, "attachment">>(
  * (newest first); null when there is nothing to put there.
  */
 export function compareDefaults(
-  revisions: readonly Pick<DesignRevision, "key" | "kind" | "isLive" | "attachment">[],
+  revisions: readonly (Pick<DesignRevision, "key" | "kind" | "isLive" | "attachment"> & { isCurrent?: boolean })[],
 ): { left: string | null; right: string | null } {
   const pictured = picturedRevisions(revisions);
   const newest = pictured.find((revision) => revision.kind === "version") ?? null;
-  const live = pictured.find((revision) => revision.isLive) ?? pictured.find((revision) => revision.kind === "baseline") ?? null;
+  const live =
+    pictured.find((revision) => revision.isLive) ??
+    // Fork (design fix): the screen's current design (an approved fix overwrites it), else the stored picture.
+    pictured.find((revision) => revision.isCurrent) ??
+    pictured.find((revision) => revision.kind === "baseline") ??
+    null;
   let left = live?.key ?? null;
   let right = newest?.key ?? null;
   if (left && left === right) left = pictured.find((revision) => revision.key !== right)?.key ?? null;
@@ -112,6 +132,33 @@ export function chatTimeline(input: {
     return diff !== 0 ? diff : a.key.localeCompare(b.key);
   });
 }
+
+/** Fork (design fix): the i18n key of a proposal's intent ("Düzeltme" / "Tasarım değişikliği"); null when it has none. */
+export function designIntentKey(intent: DesignProposalIntent | null | undefined): string | null {
+  return intent === "fix" || intent === "change" ? `designs.intent.${intent}` : null;
+}
+
+/** Fork (design fix): a proposal's state as the screen's history shows it. */
+export type ProposalHistoryState = "open" | "approved" | "inApp" | "cancelled" | "stopped" | "finished";
+
+/** The state of the proposal a revision belongs to: open, approved (not built yet), in the app, or closed. */
+export function proposalHistoryState(stage: CreativeStage): ProposalHistoryState {
+  if ((DESIGN_OPEN_PROPOSAL_STAGES as readonly string[]).includes(stage)) return "open";
+  if (stage === "final") return "approved";
+  if (stage === "live" || stage === "measuring") return "inApp";
+  if (stage === "stopped" || stage === "finished") return stage;
+  return "cancelled";
+}
+
+/** The pill hue of a proposal's state in the history. */
+export const PROPOSAL_STATE_TONE: Record<ProposalHistoryState, ChipTone> = {
+  open: "--status-task-in_progress",
+  approved: "--status-task-done",
+  inApp: "--status-task-done",
+  cancelled: "--status-task-cancelled",
+  stopped: "--status-task-blocked",
+  finished: "--status-task-cancelled",
+};
 
 /** The pill of a screen's display status. */
 export const SCREEN_STATUS_TONE: Record<DesignScreenStatus, ChipTone> = {

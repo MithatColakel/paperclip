@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Columns2, ExternalLink, Inbox, LayoutGrid, Users } from "lucide-react";
-import type { CreativeVersion, DesignRevision, DesignScreenDetail, DesignScreensResponse } from "@paperclipai/shared";
+import {
+  designProposalIntentOf,
+  type CreativeVersion,
+  type DesignRevision,
+  type DesignScreenDetail,
+  type DesignScreensResponse,
+} from "@paperclipai/shared";
 import { Link, useNavigate, useParams, useSearchParams } from "@/lib/router";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { accessApi } from "../../api/access";
 import { ApiError } from "../../api/client";
@@ -29,17 +34,19 @@ import { DesignChat } from "../../components/departments/designs/DesignChat";
 import { DesignRolesDialog } from "../../components/departments/designs/DesignRolesDialog";
 import { RevisionCompare, type CompareOption } from "../../components/departments/designs/RevisionCompare";
 import { RevisionList } from "../../components/departments/designs/RevisionList";
-import { ScreenGrid } from "../../components/departments/designs/ScreenGrid";
+// Fork (design fix, decision 1): the screen list scrolls in a panel of its own instead of stretching the page.
+import { ScreenListPanel } from "../../components/departments/designs/ScreenListPanel";
 import {
   SCREEN_STATUS_TONE,
   canManageDesignRoles,
   compareDefaults,
+  designIntentKey,
   picturedRevisions,
   revisionLabelParts,
-  screenAreas,
   screenStatusKey,
   webLink,
 } from "../../components/departments/designs/design-model";
+import { screenTitle } from "../../components/departments/designs/screen-list-model";
 // Fork (UI tour A3): a product's screens open without rooms too, with a one-line band.
 import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
 
@@ -47,6 +54,23 @@ import { RoomlessBand } from "../../components/departments/setup/RoomlessBand";
 function retryUnlessMissing(failureCount: number, error: unknown) {
   if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return false;
   return failureCount < 2;
+}
+
+/** The selected screen's column: on narrow screens a pick in the list above scrolls it into view. */
+const SCREEN_PANEL_ID = "design-screen-panel";
+
+/**
+ * Fork (design fix, decision 1): below the two-column width the list sits
+ * above the screen, so a picked screen is brought into view; on wide screens
+ * the panel and the screen are side by side and nothing moves.
+ */
+function revealPickedScreen() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+  if (!window.matchMedia("(max-width: 1023px)").matches) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.requestAnimationFrame(() => {
+    document.getElementById(SCREEN_PANEL_ID)?.scrollIntoView?.({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  });
 }
 
 /** A revision as the media viewer shows it (it reads a piece's version). */
@@ -84,7 +108,6 @@ export function ProductDesigns() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
-  const [area, setArea] = useState<string | null>(null);
   const [rolesOpen, setRolesOpen] = useState(false);
   const validId = isUuid(projectId);
   const companyId = selectedCompanyId ?? "";
@@ -110,8 +133,6 @@ export function ProductDesigns() {
 
   const data = listQuery.data ?? null;
   const screens = data?.screens ?? [];
-  const areas = useMemo(() => screenAreas(screens), [screens]);
-  const shownScreens = area ? screens.filter((screen) => screen.area === area) : screens;
   const requestedScreenId = searchParams.get("screen");
   const selectedScreenId =
     requestedScreenId && screens.some((screen) => screen.id === requestedScreenId) ? requestedScreenId : screens[0]?.id ?? null;
@@ -126,6 +147,7 @@ export function ProductDesigns() {
     const next = new URLSearchParams(searchParams);
     next.set("screen", screenId);
     setSearchParams(next, { replace: true });
+    revealPickedScreen();
   };
 
   if (!selectedCompanyId || departmentsQuery.isLoading) return <PageSkeleton variant="detail" />;
@@ -153,32 +175,9 @@ export function ProductDesigns() {
       {screens.length === 0 ? (
         <EmptyState icon={LayoutGrid} title={t("designs.emptyTitle")} message={t("designs.empty")} />
       ) : (
-        <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
-          <div className="flex w-full flex-col gap-3 xl:w-80 xl:shrink-0">
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t("designs.areas.label")}>
-              {[null, ...areas].map((entry) => {
-                const pressed = area === entry;
-                const count = entry ? screens.filter((screen) => screen.area === entry).length : screens.length;
-                return (
-                  <button
-                    key={entry ?? "all"}
-                    type="button"
-                    aria-pressed={pressed}
-                    onClick={() => setArea(entry)}
-                    className={cn(
-                      "inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors md:min-h-9",
-                      pressed ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-accent",
-                    )}
-                  >
-                    {entry ?? t("designs.areas.all")}
-                    <span className={pressed ? "text-background" : "text-muted-foreground"}>{count}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <ScreenGrid screens={shownScreens} selectedId={selectedScreenId} onSelect={selectScreen} />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <ScreenListPanel screens={screens} selectedId={selectedScreenId} onSelect={selectScreen} />
+          <div id={SCREEN_PANEL_ID} className="flex min-w-0 flex-1 scroll-mt-24 flex-col gap-6">
             {selectedScreenId ? (
               <ScreenPanel
                 key={selectedScreenId}
@@ -321,8 +320,11 @@ function ScreenPanel({
   }
 
   const { screen } = detail;
-  const name = screen.area && screen.area !== screen.name ? `${screen.area} · ${screen.name}` : screen.name;
+  const name = screenTitle(screen);
   const open = detail.openProposal;
+  // Fork (design fix): what the open proposal is for (a fix or a design change; null when made before intents).
+  const openIntent = open ? designProposalIntentOf(open.brief) : null;
+  const openIntentKey = designIntentKey(openIntent);
   const openVersions = open?.versions ?? [];
   const decisionVersion = latestVersion(openVersions);
   const canDecide = open
@@ -350,7 +352,12 @@ function ScreenPanel({
               to={`/creative/${open.id}`}
               className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-foreground underline-offset-4 hover:underline"
             >
-              {t("designs.screen.proposal", { task: open.issue.identifier ?? open.issue.title })}
+              {openIntentKey
+                ? t("designs.screen.proposalWithIntent", {
+                  intent: t(openIntentKey),
+                  task: open.issue.identifier ?? open.issue.title,
+                })
+                : t("designs.screen.proposal", { task: open.issue.identifier ?? open.issue.title })}
             </Link>
           ) : null}
           {sourceUrl ? (
@@ -383,8 +390,9 @@ function ScreenPanel({
           </Button>
         ) : null}
 
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
-          <div className="flex min-w-0 flex-col gap-3 xl:flex-1">
+        {/* Fork (design fix, decision 1): the picture takes the whole column until the widest screens. */}
+        <div className="flex flex-col gap-5 2xl:flex-row 2xl:items-start">
+          <div className="flex min-w-0 flex-col gap-3 2xl:flex-1">
             {compareOpen ? (
               <RevisionCompare options={compareOptions} defaultLeft={defaults.left} defaultRight={defaults.right} />
             ) : selected ? (
@@ -404,7 +412,7 @@ function ScreenPanel({
               <p className="rounded-xl bg-muted p-6 text-center text-sm text-muted-foreground">{t("designs.screen.noLive")}</p>
             )}
           </div>
-          <div className="flex w-full flex-col gap-3 xl:w-72 xl:shrink-0">
+          <div className="flex w-full flex-col gap-3 2xl:w-72 2xl:shrink-0">
             <RevisionList
               revisions={revisions}
               selectedKey={selected?.key ?? null}
@@ -432,7 +440,9 @@ function ScreenPanel({
             comments={detail.comments}
             revisions={revisions}
             activity={detail.activity}
-            openProposal={open ? { issueId: open.issueId, assigneeName: open.issue.assigneeAgentName } : null}
+            openProposal={
+              open ? { issueId: open.issueId, assigneeName: open.issue.assigneeAgentName, intent: openIntent } : null
+            }
             designerName={detail.roles.designer?.name ?? null}
             retired={screen.status === "retired"}
             baselineVersionLabel={baselineLabel}

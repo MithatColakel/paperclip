@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { GitCommitVertical, Hammer, Scale, X } from "lucide-react";
-import type { DesignRevision, DesignScreenActivityEntry, DesignScreenComment } from "@paperclipai/shared";
+import {
+  DEFAULT_DESIGN_PROPOSAL_INTENT,
+  DESIGN_PROPOSAL_INTENTS,
+  type DesignProposalIntent,
+  type DesignRevision,
+  type DesignScreenActivityEntry,
+  type DesignScreenComment,
+} from "@paperclipai/shared";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,7 +19,7 @@ import { useForkTranslation } from "../../../i18n";
 import { Avatar, ToneChip } from "../creative/CreativeChips";
 import { VERDICT_TONE, formatDateTime, pinPercent } from "../creative/creative-model";
 import { AgentRunState } from "./AgentRunState";
-import { chatTimeline, designErrorText, revisionLabelParts } from "./design-model";
+import { chatTimeline, designErrorText, designIntentKey, revisionLabelParts } from "./design-model";
 
 interface DesignChatProps {
   screenId: string;
@@ -20,8 +28,11 @@ interface DesignChatProps {
   revisions: DesignRevision[];
   /** The decisions and build tasks of every proposal of the screen (approved and closed ones too). */
   activity?: readonly DesignScreenActivityEntry[];
-  /** The open proposal's task and who works on it; null when no proposal is open. */
-  openProposal: { issueId: string; assigneeName: string | null } | null;
+  /**
+   * The open proposal's task and who works on it; null when no proposal is open.
+   * Fork (design fix): `intent` is what the open proposal is for (null: made before intents).
+   */
+  openProposal: { issueId: string; assigneeName: string | null; intent?: DesignProposalIntent | null } | null;
   designerName: string | null;
   /** A retired screen takes no message (the server answers 409 `design_screen_retired`). */
   retired?: boolean;
@@ -61,6 +72,8 @@ export function DesignChat({
   const queryClient = useQueryClient();
   const [sent, setSent] = useState(false);
   const [aboutRevision, setAboutRevision] = useState(true);
+  // Fork (design fix): what a message that opens a proposal is for; a message joining an open one keeps its intent.
+  const [intent, setIntent] = useState<DesignProposalIntent>(DEFAULT_DESIGN_PROPOSAL_INTENT);
   // A newly picked revision is what the next message is about.
   useEffect(() => {
     setAboutRevision(true);
@@ -88,6 +101,7 @@ export function DesignChat({
     return t(parts.key, parts.values);
   };
   const target = selectedRevision?.kind === "version" && aboutRevision ? selectedRevision : null;
+  const openIntentKey = designIntentKey(openProposal?.intent);
   // A point is only sent with the revision it was marked on, so the designer knows which picture it means.
   const pin = target ? draftPin : null;
 
@@ -98,11 +112,14 @@ export function DesignChat({
         versionId: target?.versionId ?? null,
         pinX: pin?.x ?? null,
         pinY: pin?.y ?? null,
+        // Only a message that opens a proposal says what it is for.
+        ...(openProposal ? {} : { intent }),
       }),
     onSuccess: async () => {
       onDraftChange("");
       onClearPin();
       setSent(true);
+      setIntent(DEFAULT_DESIGN_PROPOSAL_INTENT);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: designScreenKeys.all }),
         queryClient.invalidateQueries({ queryKey: creativeKeys.all }),
@@ -214,6 +231,43 @@ export function DesignChat({
       )}
 
       <form className="flex flex-col gap-2 border-t border-border pt-3" onSubmit={submit}>
+        {/* Fork (design fix): a new proposal is a fix (default) or a design change; an open one shows which it is. */}
+        {openProposal ? (
+          openIntentKey ? (
+            <p className="text-xs text-muted-foreground" data-testid="design-chat-open-intent">
+              {t("designs.intent.open", { intent: t(openIntentKey) })}
+            </p>
+          ) : null
+        ) : canWrite ? (
+          <div className="flex flex-col gap-2">
+            <p id="design-chat-intent-label" className="text-sm font-medium text-foreground">
+              {t("designs.intent.label")}
+            </p>
+            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="design-chat-intent-label">
+              {DESIGN_PROPOSAL_INTENTS.map((entry) => {
+                const pressed = intent === entry;
+                return (
+                  <button
+                    key={entry}
+                    type="button"
+                    aria-pressed={pressed}
+                    aria-describedby="design-chat-intent-help"
+                    onClick={() => setIntent(entry)}
+                    className={cn(
+                      "inline-flex min-h-11 items-center rounded-full border px-3 text-sm font-medium transition-colors md:min-h-9",
+                      pressed ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-accent",
+                    )}
+                  >
+                    {t(`designs.intent.${entry}`)}
+                  </button>
+                );
+              })}
+            </div>
+            <p id="design-chat-intent-help" className="text-xs text-muted-foreground">
+              {t(`designs.intent.${intent}Help`)}
+            </p>
+          </div>
+        ) : null}
         <Label htmlFor="design-chat-body">{t("designs.chat.label")}</Label>
         <Textarea
           id="design-chat-body"
@@ -234,7 +288,9 @@ export function DesignChat({
             : openProposal
               ? t("designs.chat.helper")
               : designerName
-                ? t("designs.chat.noProposalHint", { name: designerName })
+                ? t(intent === "fix" ? "designs.chat.noProposalHintFix" : "designs.chat.noProposalHintChange", {
+                  name: designerName,
+                })
                 : t("designs.chat.noDesigner")}
         </p>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

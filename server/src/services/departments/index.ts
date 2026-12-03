@@ -21,12 +21,23 @@ export {
   recordDecisionOutcomeOnAnswer,
 } from "./decision-outcome.js";
 export { performanceService, summarizeMetrics, toPerformanceMetric } from "./performance.js";
+export { designScreenService, proposalTaskDescription, proposalTitleSuffix } from "./design-screens.js";
+// Fork (design fix): the screen's history (revision list and its delete guards) and the fix rules.
+export { assertAttachmentNotInDesignHistory, assertIssueNotInDesignHistory, screenRevisions } from "./design-history.js";
 export {
-  assertAttachmentNotInDesignHistory,
-  assertIssueNotInDesignHistory,
-  designScreenService,
-  proposalTaskDescription,
-} from "./design-screens.js";
+  DESIGN_FIX_OPEN_CODE,
+  DESIGN_REJECT_REASON_LABEL,
+  DESIGN_REJECT_REASON_REQUIRED_CODE,
+  applyApprovedFix,
+  assertAgentMayCloseDesignPiece,
+  assertDesignCardRejectReason,
+  assertDesignFixTaskClosable,
+  designCardPayload,
+  designVersionCards,
+  onDesignFixRejected,
+  rejectedFixComment,
+} from "./design-fix.js";
+export { briefForCreate, briefForUpdate, replacedBaselineOf } from "./design-brief.js";
 // Fork (design revisions): product roles, one-call revisions, the shared piece comment path and approval.
 export { designRolesService, type DesignRolesService } from "./design-roles.js";
 export { createRoutedDecisionCard, postVersionWithCard, versionCardMedia, type DecisionCardActor } from "./decision-cards.js";

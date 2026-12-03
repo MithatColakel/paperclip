@@ -4,6 +4,8 @@ import { assertAttachmentNotInDesignHistory, assertIssueNotInDesignHistory, deci
 import { afterIssueUpdateReleaseWork, blockedNeedsWaitErrorFor, issueWaitService, releaseWorkIssueUpdateFields, takeIssueWaitReason } from "../services/departments/issue-waits.js";
 // Fork (finance): an open finance card's host task is neither deleted nor closed by a non-owner (decision A, 2026-11-29).
 import { assertFinanceCardTaskClosable, assertFinanceCardTaskDeletable } from "../services/business-finance/card-task-guard.js";
+// Fork (design fix): a design card is rejected with a reason; an agent does not close an open design fix.
+import { assertDesignCardRejectReason, assertDesignFixTaskClosable } from "../services/departments/design-fix.js";
 import { parseObject } from "../adapters/utils.js";
 import { prepareRestrictedWorkspaceRetry } from "../services/restricted-workspace-retry.js";
 import { issueSummariesQuerySchema, type IssueSummary } from "@paperclipai/shared";
@@ -13847,6 +13849,7 @@ export function issueRoutes(
       if (!issueMutationAccess) return;
       // Fork (finance): only owners close or cancel an open finance card's task (403 business_finance_card_owner_required).
       await assertFinanceCardTaskClosable(db, req, existing, req.body.status);
+      await assertDesignFixTaskClosable(db, req.actor, existing, req.body.status); // Fork (design fix): 403 design_fix_open
       if (req.body.comment && !(await assertBoardCommentNotPaused(req, res, existing))) return;
       const issueMutationAuthorizationReason =
         req.actor.type === "agent"
@@ -17736,6 +17739,7 @@ export function issueRoutes(
           "Connection intents must be resolved through the connection intent endpoints",
         );
       }
+      await assertDesignCardRejectReason(db, issue, current.id, req.body); // Fork (design fix): 422 design_reject_reason_required
 
       const actor = getActorInfo(req);
       if (
@@ -19096,6 +19100,7 @@ export function issueRoutes(
         };
         // Fork (finance): a review approval that closes an open finance card's task is an owner's (403).
         await assertFinanceCardTaskClosable(db, req, currentIssue, updatePatch.status);
+        await assertDesignFixTaskClosable(db, req.actor, currentIssue, updatePatch.status); // Fork (design fix)
 
         const sourceTrust = await sourceTrustForActorWrite(currentIssue, actor);
         const commentOptions = {

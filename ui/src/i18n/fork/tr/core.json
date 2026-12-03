@@ -134,7 +134,12 @@
         "hire_agent": "Yeni ajan işe alma isteği",
         "approve_ceo_strategy": "Strateji onayı isteniyor",
         "budget_override_required": "Bütçe sınırı aşıldı"
-      }
+      },
+      "designFixHint": "Düzeltme: reddedersen kapanmaz. Nedenin tasarımcıya gider, yeni sürüm hazırlar. Onaylarsan ekranın güncel tasarımı olur.",
+      "designChangeHint": "Tasarım değişikliği: reddedersen kapanabilir. Nedenin tasarımcıya gider.",
+      "designReasonLabel": "Neden? Kısaca yaz; tasarımcı yeni sürümü buna göre hazırlar.",
+      "designFixRejectedNote": "Düzeltme açık kaldı; tasarımcı nedenini okuyup yeni sürüm hazırlayacak.",
+      "designReject": "Reddet"
     },
     "media": {
       "label": "Görseller ve videolar",

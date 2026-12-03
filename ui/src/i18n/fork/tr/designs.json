@@ -30,6 +30,21 @@
       "label": "Ekranlar",
       "noPicture": "Görsel yok"
     },
+    "list": {
+      "title": "Ekranlar",
+      "search": "Ekran ara",
+      "searchPlaceholder": "Ekran ya da alan ara",
+      "noMatch": "Eşleşen ekran yok.",
+      "clear": "Filtreyi temizle",
+      "results": "{{total}} ekrandan {{shown}} tanesi gösteriliyor",
+      "selectedHidden": "Açık ekran bu filtrede yok: {{name}}",
+      "areaOption": "{{area}} ({{count}})",
+      "view": {
+        "label": "Görünüm",
+        "compact": "Liste",
+        "grid": "Görseller"
+      }
+    },
     "status": {
       "live": "Uygulamada",
       "changing": "Değişiyor",
@@ -37,12 +52,13 @@
     },
     "emptyTitle": "Henüz ekran yok",
     "empty": "Ekranları ürünün tasarımcısı ekler.",
-    "pickScreen": "Soldan bir ekran seç.",
+    "pickScreen": "Listeden bir ekran seç.",
     "screen": {
       "loadError": "Ekran açılamadı.",
       "hidden": "Sana kapalı öneri: {{count}}",
       "proposal": "Açık iş: {{task}}",
-      "noLive": "Bu ekranın uygulamadaki görseli henüz yok."
+      "noLive": "Bu ekranın uygulamadaki görseli henüz yok.",
+      "proposalWithIntent": "Açık iş ({{intent}}): {{task}}"
     },
     "revisions": {
       "title": "Revizyonlar",
@@ -62,6 +78,19 @@
         "changes_requested": "Düzeltme istendi",
         "answered": "Cevaplandı",
         "cancelled": "Karar kapandı"
+      },
+      "current": "Güncel",
+      "replaced": "Önceki · {{label}}",
+      "replacedBaseline": "Önceki · Uygulamadaki",
+      "reason": "Neden: {{note}}",
+      "reasonBy": "{{name}}: {{note}}",
+      "state": {
+        "open": "Açık",
+        "approved": "Onaylandı",
+        "inApp": "Uygulamada",
+        "cancelled": "İptal edildi",
+        "stopped": "Durduruldu",
+        "finished": "Bitti"
       }
     },
     "compare": {
@@ -104,7 +133,9 @@
         "answered": "Cevaplandı",
         "expired": "Süresi doldu",
         "cancelled": "Kapandı"
-      }
+      },
+      "noProposalHintFix": "Yazdığınızda {{name}} için bir düzeltme işi açılır.",
+      "noProposalHintChange": "Yazdığınızda {{name}} için bir tasarım değişikliği işi açılır."
     },
     "runState": {
       "label": "Tasarımcının durumu",
@@ -164,7 +195,17 @@
       "design_build_forbidden": "Yapım görevini şirket sahibi, yönetici ya da tasarımın karar vereni açar.",
       "issue_write_denied": "Bu ekranın açık işine yazma iznin yok.",
       "task_list_access_denied": "Bu ürünün tasarım işlerini görme iznin yok.",
-      "not_found": "Bulunamadı; sayfayı yenile."
+      "not_found": "Bulunamadı; sayfayı yenile.",
+      "design_fix_open": "Bu düzeltme açık; yalnız bir kişi kapatabilir.",
+      "design_reject_reason_required": "Reddetmek için kısa bir neden yaz; tasarımcı yeni sürümü buna göre hazırlar."
+    },
+    "intent": {
+      "label": "Bu mesaj ne için?",
+      "fix": "Düzeltme",
+      "change": "Tasarım değişikliği",
+      "fixHelp": "Ekran bozuk ya da tasarımına uymuyor: mevcut tasarım güncellenir. Reddedilirse kapanmaz, tasarımcı yeni sürüm yapar.",
+      "changeHelp": "Yeni bir tasarım isteniyor. Reddedilirse kapanabilir.",
+      "open": "Açık iş: {{intent}}"
     }
   }
 }

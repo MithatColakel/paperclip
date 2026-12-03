@@ -27,9 +27,15 @@
  * `registerDesignApprovalHeartbeat`, because the answer routes in
  * routes/issues.ts call this hook without one.
  *
- * `changes_requested` and `rejected` need nothing here: the card's
- * `wake_assignee` continuation wakes the designer. Creative pieces never
- * move by themselves. Errors are logged and never fail the decider's answer.
+ * `changes_requested` and `rejected` need nothing here for a design change:
+ * the card's `wake_assignee` continuation wakes the designer. Creative pieces
+ * never move by themselves. Errors are logged and never fail the decider's
+ * answer.
+ *
+ * Fork (design fix, owner 2026-12-03; design-fix.ts): a rejected fix stays
+ * open (`revision`) with the decider's reason on its task, and an approved
+ * fix becomes the screen's current picture before the build task opens, so a
+ * build task failure cannot skip it.
  */
 import { and, desc, eq, isNotNull, or } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
@@ -55,6 +61,7 @@ import { issueService } from "../issues.js";
 import { isApprovedDesignStage, versionVerdict } from "./creative-extras.js";
 import type { DecisionOutcomeActor } from "./decision-outcome.js";
 import { designRolesService } from "./design-roles.js";
+import { applyApprovedFix, onDesignFixRejected } from "./design-fix.js";
 import { roadmapLinkSummary } from "./creative.js";
 import { roadmapService } from "./roadmap.js";
 
@@ -438,6 +445,11 @@ export async function onDecisionRecorded(
   input: { interactionId: string; outcome: string; actor: DecisionOutcomeActor },
   deps: { heartbeat?: IssueAssignmentWakeupDeps } = {},
 ): Promise<void> {
+  if (input.outcome === "rejected" || input.outcome === "changes_requested") {
+    // Fork (design fix): a rejected fix stays open for its next revision; it logs its own errors.
+    await onDesignFixRejected(db, input, { heartbeat: designApprovalHeartbeat(db, deps.heartbeat) });
+    return;
+  }
   if (input.outcome !== "approved") return;
   try {
     const version = await db
@@ -484,6 +496,9 @@ export async function onDecisionRecorded(
         });
       }
     }
+
+    // Fork (design fix): an approved fix becomes the screen's current picture first; it logs its own errors.
+    await applyApprovedFix(db, { piece, versionId: version.id, actor: input.actor });
 
     const outcome = await openBuildTask(db, {
       pieceId: piece.id,

@@ -170,12 +170,21 @@ are not deleted (409 `attachment_in_design_history` on `DELETE /attachments/:id`
 the approval opens one for the builder with the designer's review and the coordinator's approval
 stage, and wakes the builder through the app's heartbeat (with the plugin workers). An open
 proposal the writer may not read answers 403 `issue_write_denied` before anything is stored; one
-whose task was closed is cancelled and a new one opens.
+whose task was closed is cancelled and a new one opens. Design fix (2026-12-03): the message that
+opens a proposal sets `intent` (`fix`, the default, or `change`; stored as the server-owned
+`brief.intent`, which a brief update keeps); people reject every design card with a reason (422
+`design_reject_reason_required`); a rejected fix stays open with the reason on its task, and no
+agent cancels an open fix with a revision or closes its task (403 `design_fix_open` on
+`PATCH /creative-items/:id`, `POST /creative-items/:id/versions` with `stage`, `PATCH /issues/:id`);
+an approved fix becomes the screen's current picture and the replaced one stays in its history and
+under the delete guard.
 
 Evidence: `source-only` — [design screens](../../server/src/services/departments/design-screens.ts),
 [design approval](../../server/src/services/departments/design-approval.ts),
-[decision cards](../../server/src/services/departments/decision-cards.ts) and the
-[design revisions suite](../../server/src/__tests__/departments-design-revisions.test.ts).
+[design fix](../../server/src/services/departments/design-fix.ts),
+[decision cards](../../server/src/services/departments/decision-cards.ts), the
+[design revisions suite](../../server/src/__tests__/departments-design-revisions.test.ts) and the
+[design fix suite](../../server/src/__tests__/departments-design-fix.test.ts).
 
 Verification: `not-run` — as the PM agent, write in a screen's chat and assert the designer's
 proposal task and wake; as the designer with its run, post a revision with `decisionCard` and assert

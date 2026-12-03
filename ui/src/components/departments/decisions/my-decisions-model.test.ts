@@ -119,6 +119,8 @@ describe("Kararlarım model", () => {
     expect(isQuickDecision(item("board", { subjectKind: "approval", kind: "request_board_approval", issue: null }), question)).toBe(true);
     // A reason, steps or items, an approval page, a governed card or no right to answer: the full card.
     expect(isQuickDecision(item("reason", { payload: { rejectRequiresReason: true } }), question)).toBe(false);
+    // Fork (design fix): no one-press "no" on a design proposal's card.
+    expect(isQuickDecision(item("design", { designCard: true }), question)).toBe(false);
     expect(isQuickDecision(item("questions", { kind: "ask_user_questions" }), question)).toBe(false);
     expect(isQuickDecision(item("hire", { subjectKind: "approval", kind: "hire_agent", issue: null }), question)).toBe(false);
     expect(isQuickDecision(item("tool", { payload: { toolAction: { app: "x" } } }), question)).toBe(false);

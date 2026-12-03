@@ -15,6 +15,15 @@
  * open (a question the designer answered, a task a person closed) is over:
  * the next message cancels the piece, withdraws its waiting cards and opens a
  * new proposal, so the chat never lands on a closed task that wakes nobody.
+ * (Fork, design fix: an agent cannot close an open fix that has a version, so
+ * for a fix this follows a person's close, or a close that bypassed the
+ * routes.)
+ *
+ * Fork (design fix, owner 2026-12-03): the message that opens a proposal
+ * says whether it is a fix (default) or a design change (`body.intent`,
+ * stored as `brief.intent`); the task's title and text say which. A message
+ * that joins an open proposal does not change it. The revision list and the
+ * history guards live in design-history.ts.
  *
  * The proposal task is made with `issueService.create`, not through
  * `POST /companies/:companyId/issues`, and syncs its task references. On
@@ -30,7 +39,6 @@ import { and, asc, desc, eq, inArray, isNull, notInArray, type SQL } from "drizz
 import type { Db } from "@paperclipai/db";
 import {
   agents,
-  assets,
   authUsers,
   creativeComments,
   creativeItems,
@@ -42,14 +50,16 @@ import {
   roadmapItems,
 } from "@paperclipai/db";
 import {
+  DEFAULT_DESIGN_PROPOSAL_INTENT,
   DESIGN_OPEN_PROPOSAL_STAGES,
   ROADMAP_TERMINAL_STATUSES,
+  designProposalIntentOf,
   type CreateDesignScreen,
   type CreateDesignScreenComment,
   type CreativeComment,
   type CreativeItemSummary,
   type DecisionCenterPerson,
-  type DesignRevision,
+  type DesignProposalIntent,
   type DesignScreen,
   type DesignScreenActivityEntry,
   type DesignScreenComment,
@@ -60,7 +70,7 @@ import {
   type UpdateDesignScreen,
 } from "@paperclipai/shared";
 import { isUniqueViolation } from "../../db-errors.js";
-import { conflict, forbidden, unprocessable } from "../../errors.js";
+import { forbidden, unprocessable } from "../../errors.js";
 import { logger } from "../../middleware/logger.js";
 import { queueIssueAssignmentWakeup } from "../issue-assignment-wakeup.js";
 import { issueReferenceService } from "../issue-references.js";
@@ -84,6 +94,7 @@ import {
 } from "./creative-extras.js";
 import { withdrawPendingVersionCards } from "./decision-cards.js";
 import { departmentService } from "./departments.js";
+import { historyUserIds, screenRevisions } from "./design-history.js";
 import { designRolesService } from "./design-roles.js";
 import {
   addPieceComment,
@@ -109,25 +120,42 @@ function toIso(value: Date | string | null | undefined): string | null {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
-function attachmentUrl(attachmentId: string) {
-  return `/api/attachments/${attachmentId}/content`;
+/** The end of a proposal task's title: what the proposal is for (fork, design fix). */
+export function proposalTitleSuffix(intent: DesignProposalIntent): string {
+  return intent === "fix" ? "düzeltme" : "tasarım değişikliği";
 }
 
-/** The proposal task's description (fixed Turkish, no secrets). */
+/** The proposal task's description (fixed Turkish, no secrets); a fix also says how it is done. */
 export function proposalTaskDescription(input: {
   productName: string;
   screen: { id: string; name: string; projectId: string };
   message: string;
+  /** Fork (design fix): default `fix`. */
+  intent?: DesignProposalIntent;
 }): string {
+  const fix = (input.intent ?? DEFAULT_DESIGN_PROPOSAL_INTENT) === "fix";
   return [
-    `${input.productName} · ${input.screen.name} için tasarım değişikliği istendi.`,
+    `${input.productName} · ${input.screen.name} için ${fix ? "düzeltme" : "tasarım değişikliği"} istendi.`,
     "",
     `İstek: ${input.message}`,
     `Ekran: /designs/${input.screen.projectId}?screen=${input.screen.id}`,
     "",
+    ...(fix
+      ? [
+        "Düzeltme: ekranı amaçlanan tasarımına geri getir. Ekranın şu anki görselinden başla, yalnız mesajın " +
+          "bozuk dediği yeri düzelt, gerisini koru (brief.intent: fix).",
+      ]
+      : []),
     "Teslim: yeni görseli bu göreve ek olarak yükle; parçayı GET /api/issues/<bu görev>/creative-item ile bul; " +
       "revizyonu POST /api/creative-items/<id>/versions ile not ve karar kartıyla gönder. Yalnız soruysa sohbette " +
       "cevapla. Ayrıntı: paperclip becerisi, references/design-work.md.",
+    ...(fix
+      ? [
+        "Reddedilirse: kart gerekçesiyle geri gelir (görevde yorum olarak); bir sonraki revizyonu bu gerekçeye göre " +
+          "hazırla. Parçayı iptal etme, görevi kapatma; sunucu izin vermez. Düzeltmeyi yalnız bir kişi (sahip, yönetici " +
+          "ya da karar veren) iptal eder.",
+      ]
+      : []),
     "Onaylanınca: yapım görevi kendiliğinden açılır; bu görev hâlâ açıksa yapım görevini bağlayan tek satırlık " +
       "bir yorumla done yap.",
   ].join("\n");
@@ -340,6 +368,8 @@ export function designScreenService(db: Db) {
     project: { id: string; companyId: string; name: string };
     message: string;
     sourceItemId: string | null;
+    /** Fork (design fix): what a proposal this message opens is for; ignored when it joins one. */
+    intent: DesignProposalIntent;
     author: ScreenCommentAuthor;
     assertCanAssign: (assigneeAgentId: string) => Promise<void>;
   }): Promise<{
@@ -400,8 +430,8 @@ export function designScreenService(db: Db) {
           project.companyId,
           {
             id: issueId,
-            title: `${project.name} · ${screen.name}: tasarım değişikliği`,
-            description: proposalTaskDescription({ productName: project.name, screen, message: input.message }),
+            title: `${project.name} · ${screen.name}: ${proposalTitleSuffix(input.intent)}`,
+            description: proposalTaskDescription({ productName: project.name, screen, message: input.message, intent: input.intent }),
             status: "todo",
             priority: "medium",
             projectId: project.id,
@@ -416,7 +446,7 @@ export function designScreenService(db: Db) {
           },
           tx,
         );
-        const brief = { goal: `${screen.name}: ${input.message.slice(0, PROPOSAL_GOAL_QUOTE_MAX)}` };
+        const brief = { goal: `${screen.name}: ${input.message.slice(0, PROPOSAL_GOAL_QUOTE_MAX)}`, intent: input.intent };
         const [piece] = await tx
           .insert(creativeItems)
           .values({
@@ -506,7 +536,7 @@ export function designScreenService(db: Db) {
       const states = await designScreenStates(db, [row], { readCondition: viewer.readCondition });
       const state = states.get(row.id)!;
       const proposalIds = state.proposals.map((proposal) => proposal.id);
-      const [productRoles, header, commentRows, proposalRows, baselineType] = await Promise.all([
+      const [productRoles, header, commentRows, proposalRows] = await Promise.all([
         roles.get(project),
         projectName(project.id),
         proposalIds.length
@@ -519,14 +549,6 @@ export function designScreenService(db: Db) {
         proposalIds.length
           ? db.select().from(creativeItems).where(inArray(creativeItems.id, proposalIds))
           : Promise.resolve([]),
-        row.currentAttachmentId
-          ? db
-            .select({ contentType: assets.contentType })
-            .from(issueAttachments)
-            .innerJoin(assets, eq(assets.id, issueAttachments.assetId))
-            .where(eq(issueAttachments.id, row.currentAttachmentId))
-            .then((rows) => rows[0]?.contentType ?? null)
-          : Promise.resolve(null),
       ]);
       const names = await authorNames(
         row.companyId,
@@ -538,59 +560,14 @@ export function designScreenService(db: Db) {
         ),
         Array.from(
           new Set([
-            ...state.versions.map((version) => version.createdByUserId),
+            // Fork (design fix): also who answered each version's card.
+            ...historyUserIds(state),
             ...commentRows.map((comment) => comment.authorUserId),
           ].filter((id): id is string => Boolean(id))),
         ),
       );
-      const proposalsById = new Map(state.proposals.map((proposal) => [proposal.id, proposal]));
-      const revisions: DesignRevision[] = state.versions.flatMap((version) => {
-        const proposal = proposalsById.get(version.creativeItemId);
-        if (!proposal) return [];
-        return [{
-          key: version.id,
-          kind: "version" as const,
-          proposal: {
-            id: proposal.id,
-            issueId: proposal.issueId,
-            identifier: proposal.identifier,
-            title: proposal.title,
-            stage: proposal.stage,
-            ordinal: proposal.ordinal,
-          },
-          versionId: version.id,
-          versionNumber: version.versionNumber,
-          label: revisionLabel(proposal.ordinal, version.versionNumber),
-          attachment: version.attachmentId
-            ? { id: version.attachmentId, contentType: version.contentType, url: attachmentUrl(version.attachmentId) }
-            : null,
-          note: version.note,
-          createdBy: version.createdByAgentId
-            ? { kind: "agent" as const, id: version.createdByAgentId, name: names.agents.get(version.createdByAgentId) ?? null }
-            : version.createdByUserId
-              ? { kind: "user" as const, id: version.createdByUserId, name: names.users.get(version.createdByUserId) ?? null }
-              : null,
-          verdict: version.verdict,
-          isLive: state.liveVersionId === version.id,
-          createdAt: toIso(version.createdAt),
-        }];
-      });
-      if (row.currentAttachmentId) {
-        revisions.push({
-          key: "baseline",
-          kind: "baseline",
-          proposal: null,
-          versionId: null,
-          versionNumber: null,
-          label: row.currentVersionLabel ?? "Uygulamadaki",
-          attachment: { id: row.currentAttachmentId, contentType: baselineType, url: attachmentUrl(row.currentAttachmentId) },
-          note: null,
-          createdBy: null,
-          verdict: "none",
-          isLive: state.liveVersionId === null && state.live?.source === "baseline",
-          createdAt: toIso(row.createdAt),
-        });
-      }
+      // Fork (design fix): versions with their decider's note, replaced pictures and the current one (design-history.ts).
+      const revisions = await screenRevisions(db, { row, state, names });
       const comments: DesignScreenComment[] = commentRows.map((comment) => ({
         ...toComment(comment, names),
         proposalId: comment.creativeItemId,
@@ -647,9 +624,12 @@ export function designScreenService(db: Db) {
         project,
         message: body.body,
         sourceItemId: body.sourceItemId ?? null,
+        intent: body.intent ?? DEFAULT_DESIGN_PROPOSAL_INTENT,
         author,
         assertCanAssign: input.assertCanAssign,
       });
+      // Fork (design fix): the proposal's own intent (a message that joins one does not change it).
+      const intent = designProposalIntentOf(piece.brief);
       if (closedPiece) {
         // The proposal whose task was closed is cancelled; its waiting cards go with it.
         await input.audit(project.companyId, "creative_item.updated", "issue", closedPiece.piece.issueId, {
@@ -693,6 +673,7 @@ export function designScreenService(db: Db) {
           assigneeAgentId: task.assigneeAgentId,
           source: "design_screen",
           screenId: screen.id,
+          intent,
         });
         await input.audit(project.companyId, "creative_item.created", "issue", task.id, {
           creativeItemId: piece.id,
@@ -701,6 +682,7 @@ export function designScreenService(db: Db) {
           sourceItemId: piece.sourceItemId,
           designScreenId: screen.id,
           source: "design_screen",
+          intent,
         });
         if (piece.sourceItemId) {
           await input.audit(project.companyId, "issue.roadmap_item_set", "issue", task.id, {
@@ -714,6 +696,7 @@ export function designScreenService(db: Db) {
           screenId: screen.id,
           creativeItemId: piece.id,
           issueId: task.id,
+          intent,
         });
       }
       const storeVersion = aboutVersion && aboutVersion.creativeItemId === piece.id;
@@ -828,97 +811,4 @@ export function designScreenService(db: Db) {
       return screenOf(updated!, states.get(updated!.id));
     },
   };
-}
-
-/**
- * Fork (design revisions, plan §7.14): every revision stays listed, so a
- * picture a version of a piece or a screen's baseline shows is not deleted:
- * the attachment delete route (routes/issues.ts) answers 409
- * `attachment_in_design_history`. Inert when the rows it reads do not look
- * real (upstream route tests use generic db doubles) or cannot be read.
- */
-export async function assertAttachmentNotInDesignHistory(
-  db: Db,
-  attachment: { id: string; companyId: string },
-): Promise<void> {
-  let inHistory = false;
-  try {
-    const [versionRows, screenRows] = await Promise.all([
-      db
-        .select({ attachmentId: creativeVersions.attachmentId, companyId: creativeVersions.companyId })
-        .from(creativeVersions)
-        .where(and(eq(creativeVersions.attachmentId, attachment.id), eq(creativeVersions.companyId, attachment.companyId)))
-        .limit(1),
-      db
-        .select({ attachmentId: designScreens.currentAttachmentId, companyId: designScreens.companyId })
-        .from(designScreens)
-        .where(and(eq(designScreens.currentAttachmentId, attachment.id), eq(designScreens.companyId, attachment.companyId)))
-        .limit(1),
-    ]);
-    inHistory = [...versionRows, ...screenRows].some(
-      (row) => row?.attachmentId === attachment.id && row.companyId === attachment.companyId,
-    );
-  } catch (err) {
-    logger.warn({ err, attachmentId: attachment.id }, "failed to check an attachment against the design history");
-    return;
-  }
-  if (inHistory) {
-    throw conflict("Bu görsel bir tasarımın revizyon geçmişinde; silinemez.", {
-      code: "attachment_in_design_history",
-      params: { attachmentId: attachment.id },
-    });
-  }
-}
-
-/**
- * Fork (design revisions, plan §7.14): the task delete route (routes/issues.ts)
- * hard-deletes a task with its pieces, their revisions and its files. A task
- * that holds part of a design's history (a piece with revisions, a revision's
- * picture or a screen's baseline) answers 409 `attachment_in_design_history`
- * instead: close it (done or cancelled) rather than delete it. Inert when the
- * rows it reads do not look real (upstream route tests use generic db
- * doubles) or cannot be read.
- */
-export async function assertIssueNotInDesignHistory(
-  db: Db,
-  issue: { id: string; companyId: string },
-): Promise<void> {
-  let inHistory = false;
-  try {
-    const [pieceRows, pictureRows, baselineRows] = await Promise.all([
-      // A piece of this task with revisions: deleting the task deletes them.
-      db
-        .select({ issueId: creativeItems.issueId, companyId: creativeItems.companyId })
-        .from(creativeItems)
-        .innerJoin(creativeVersions, eq(creativeVersions.creativeItemId, creativeItems.id))
-        .where(and(eq(creativeItems.issueId, issue.id), eq(creativeItems.companyId, issue.companyId)))
-        .limit(1),
-      // A revision's picture is a file of this task.
-      db
-        .select({ issueId: issueAttachments.issueId, companyId: issueAttachments.companyId })
-        .from(issueAttachments)
-        .innerJoin(creativeVersions, eq(creativeVersions.attachmentId, issueAttachments.id))
-        .where(and(eq(issueAttachments.issueId, issue.id), eq(issueAttachments.companyId, issue.companyId)))
-        .limit(1),
-      // A screen's baseline is a file of this task.
-      db
-        .select({ issueId: issueAttachments.issueId, companyId: issueAttachments.companyId })
-        .from(issueAttachments)
-        .innerJoin(designScreens, eq(designScreens.currentAttachmentId, issueAttachments.id))
-        .where(and(eq(issueAttachments.issueId, issue.id), eq(issueAttachments.companyId, issue.companyId)))
-        .limit(1),
-    ]);
-    inHistory = [...pieceRows, ...pictureRows, ...baselineRows].some(
-      (row) => row?.issueId === issue.id && row.companyId === issue.companyId,
-    );
-  } catch (err) {
-    logger.warn({ err, issueId: issue.id }, "failed to check a task against the design history");
-    return;
-  }
-  if (inHistory) {
-    throw conflict("Bu görev bir tasarımın revizyon geçmişini tutuyor; silinemez. Görevi kapatın.", {
-      code: "attachment_in_design_history",
-      params: { issueId: issue.id },
-    });
-  }
 }

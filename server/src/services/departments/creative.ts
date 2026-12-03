@@ -59,6 +59,7 @@ import {
   versionVerdict,
 } from "./creative-extras.js";
 import { departmentService } from "./departments.js";
+import { briefForCreate, briefForUpdate } from "./design-brief.js";
 import { performanceService } from "./performance.js";
 import type { ReleaseActivityActor } from "./release-labels.js";
 import { mirroredLabelNames, pendingQuestionsByIssue, roadmapDisplayLabel, roadmapService } from "./roadmap.js";
@@ -701,7 +702,8 @@ export function creativeService(db: Db) {
           card,
           acceptLabel: readText(payload, "acceptLabel"),
           rejectLabel: readText(payload, "rejectLabel"),
-          rejectRequiresReason: payload.rejectRequiresReason === true,
+          // Fork (design fix): every design card needs a reason to be rejected, also one made before the flag.
+          rejectRequiresReason: payload.rejectRequiresReason === true || row.kind === "design",
           urgency: (route?.urgency as DecisionUrgency | undefined) ?? "normal",
           deadlineAt: toIso(route?.deadlineAt),
           escalated: (route?.escalationLevel ?? 0) > 0,
@@ -802,7 +804,8 @@ export function creativeService(db: Db) {
             designScreenId: input.designScreenId ?? null,
             sourceItemId: input.sourceItemId ?? null,
             requestedByDepartmentId: input.requestedByDepartmentId ?? null,
-            brief: (input.brief ?? {}) as Record<string, unknown>,
+            // Fork (design fix): `intent` and `replacedBaseline` are server-owned (design-brief.ts).
+            brief: briefForCreate(input.brief),
             stage,
             format: input.format ?? null,
             channel: input.channel ?? null,
@@ -852,7 +855,6 @@ export function creativeService(db: Db) {
       if (input.projectId !== undefined) patch.projectId = input.projectId;
       if (input.sourceItemId !== undefined) patch.sourceItemId = input.sourceItemId;
       if (input.requestedByDepartmentId !== undefined) patch.requestedByDepartmentId = input.requestedByDepartmentId;
-      if (input.brief !== undefined) patch.brief = input.brief as Record<string, unknown>;
       if (input.format !== undefined) patch.format = input.format;
       if (input.channel !== undefined) patch.channel = input.channel;
       if (input.dueDate !== undefined) patch.dueDate = input.dueDate;
@@ -860,6 +862,11 @@ export function creativeService(db: Db) {
       if (input.publishedAt !== undefined) patch.publishedAt = input.publishedAt ? new Date(input.publishedAt) : null;
       if (input.designScreenId !== undefined) patch.designScreenId = input.designScreenId;
       return db.transaction(async (tx) => {
+        if (input.brief !== undefined) {
+          // Fork (design fix): the row's `intent` and `replacedBaseline` stay (design-brief.ts), read under its lock.
+          const [locked] = await tx.select({ brief: creativeItems.brief }).from(creativeItems).where(eq(creativeItems.id, row.id)).for("update");
+          patch.brief = briefForUpdate(locked?.brief ?? row.brief, input.brief);
+        }
         const [updated] = await tx.update(creativeItems).set(patch).where(eq(creativeItems.id, row.id)).returning();
         if (sourceChanged) {
           const task = { id: row.issueId, companyId: row.companyId };

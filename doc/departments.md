@@ -729,7 +729,8 @@ never through the PM; the designer posts a new revision; every revision is kept 
 listed; a decider's approval sends the design straight to the product's builder, the
 designer checks the build and the coordinator approves it before release. Source:
 `server/src/services/departments/design-screens.ts`, `design-roles.ts`,
-`piece-comments.ts`, `decision-cards.ts`, `design-approval.ts` and the screen state in
+`piece-comments.ts`, `decision-cards.ts`, `design-approval.ts`, `design-fix.ts`,
+`design-brief.ts`, `design-history.ts` and the screen state in
 `creative-extras.ts`; the page is `ui/src/pages/departments/ProductDesigns.tsx`
 (`/designs/:projectId`); the agent guide is
 `skills/paperclip/references/design-work.md`.
@@ -744,8 +745,9 @@ any other agent gets 403 `design_screen_write_denied`.
 
 **The chat** (`POST /design-screens/:id/comments`, people and agents such as the PM in
 a chat; low-trust agents 403). Serialized per screen, the message goes to the screen's
-open proposal (brief to revision) or opens one: a task "<product> · <screen>: tasarım
-değişikliği" for the designer (the caller needs `tasks:assign`; the caller is its
+open proposal (brief to revision) or opens one: a task "<product> · <screen>: düzeltme"
+(a fix, the default) or "<product> · <screen>: tasarım değişikliği" (body `intent:
+"change"`) for the designer (the caller needs `tasks:assign`; the caller is its
 creator with its run, so a PM chat turn hands it off and hears back), and a design
 piece in stage `revision` linked to the screen (`design_screen_id`). The message is
 stored on the piece and copied to its task ("Tasarım sohbeti …"; "Kreatif sohbeti …"
@@ -756,8 +758,54 @@ same path; there an agent's comment is stored only. An open proposal whose task 
 closed (done or cancelled) while its piece stayed open is over: the next message
 cancels the piece (`creative_item.updated`, source `design_screen`), withdraws its
 waiting cards and opens a new proposal. An open proposal the writer may not read
-answers 403 `issue_write_denied` before anything is stored. `sourceItemId` is checked
-only when a proposal opens.
+answers 403 `issue_write_denied` before anything is stored. `sourceItemId` and
+`intent` count only when a proposal opens.
+
+**Fix or design change** (owner, 2026-12-03; plan
+`doc/plans/2026-12-03-tasarim-duzeltme-kurali.md`). The opening message says what the
+proposal is for: `fix` (default: bring the screen back to its intended design) or
+`change` (a new design). It is stored as `brief.intent` (no schema change), named in
+the task title and text and in the activity details of `issue.created`,
+`creative_item.created` and `design_screen.proposal_opened`, and shown on the screen's
+open proposal and on each revision's proposal. `brief.intent` and
+`brief.replacedBaseline` are server-owned: `PATCH /creative-items/:id` keeps the row's
+values whatever the body says (read under the row lock), and a new piece cannot bring
+a `replacedBaseline` (an unknown `intent` is dropped). A proposal from before intents
+has none and keeps the earlier rules, as a change, except the reason rule below.
+
+- **A reason for every rejection.** A design version card says `Onayla` / `Düzelt` for
+  a fix and `Onayla` / `Reddet` for a change, with `rejectRequiresReason` and a reason
+  label. Cards made before the flag are held to it too: the reject route
+  (`POST /issues/:id/interactions/:interactionId/reject`, a one-line `// Fork (design
+  fix)` call) answers 422 `design_reject_reason_required` for a blank reason when the
+  card decides a version of a design piece, and the Decision Center (also Kararlarım
+  and the decision page) marks such cards `designCard` with `designIntent` and sets
+  `payload.rejectRequiresReason`. Every other card keeps its plain "no".
+- **A rejected fix stays open.** On `rejected` or `changes_requested` for a fix that is
+  not closed, the piece stays in (or goes back to) `revision` (`creative_item.updated`,
+  source `design_fix_rejected`) and the reason is posted on the proposal task as the
+  decider's comment (`issue.comment_added`, source `design_fix_rejected`). The card's
+  `wake_assignee` continuation already woke the designer with the reason, so no second
+  wake is queued (only a card with another policy gets the comment wake). A rejected
+  change is left as before.
+- **No agent closes an open fix.** An agent may not move an open fix (brief to
+  revision) that has a version into a closed stage (`PATCH /creative-items/:id`,
+  `POST /creative-items/:id/versions` with `stage`), nor set its task `done` or
+  `cancelled` (`PATCH /issues/:id` and a review comment that closes it, one-line
+  `// Fork (design fix)` calls next to the finance guard): 403 `design_fix_open`.
+  People (owners, admins, deciders) still may; a fix with no version yet (the message
+  was a question) may be closed by its agent; and a task whose newest card was just
+  approved may be closed (the approval's continuation can run before the hook moves
+  the piece on). Native-runtime status decisions and `closeProposalTask` bypass the
+  routes; the closed-task rule above then cancels such a fix on the next message.
+- **An approved fix becomes the screen's current picture.** Before the build task
+  opens (so a build task failure cannot skip it), in one transaction with the screen
+  row locked: the screen's `current_attachment_id`, `current_version_label`
+  (`Öneri n · vN`) and `last_proposal_item_id` become the approved version's, and the
+  picture it replaced is kept on the piece as `brief.replacedBaseline` (`attachmentId`,
+  `versionLabel`, `replacedAt`) unless it is itself a version of the screen. Logged as
+  `design_screen.updated` (entity the product; source `design_fix_approved`, previous
+  and new picture and label). An approved change leaves the screen's picture alone.
 
 The proposal task is made with `issueService.create` and syncs its task references,
 but skips the rest of `POST /companies/:companyId/issues` on purpose: the project's
@@ -777,10 +825,11 @@ cards that still wait are withdrawn. A design picture in a company with rooms ne
 card (422 `design_version_needs_decision`); an approved design takes no new revision
 (409 `design_already_approved`); a closed piece no new version (409
 `creative_item_closed`). Going back to an older revision is a new version with its
-`attachmentId`. A picture in a revision or a screen's baseline cannot be deleted
-(409 `attachment_in_design_history` on `DELETE /attachments/:id`), and neither can a
-task that holds part of that history: a piece with revisions, a revision's picture or
-a screen's baseline (409 `attachment_in_design_history` on upstream's hard
+`attachmentId`. A picture in a revision, a screen's baseline or a picture an approved
+fix replaced cannot be deleted (409 `attachment_in_design_history` on
+`DELETE /attachments/:id`), and neither can a task that holds part of that history: a
+piece with revisions, a revision's picture, a screen's baseline or a replaced picture
+(409 `attachment_in_design_history` on upstream's hard
 `DELETE /issues/:id`, a `// Fork:` hook). Close such tasks instead of deleting them.
 Closing a piece (`stopped`, `finished`, `cancelled`) withdraws its version cards that
 still wait.
@@ -790,7 +839,12 @@ read from every proposal linked to it whose task the reader may read: the live p
 is the approved version of the newest proposal that is live, measured or whose build
 task is done, else the baseline; the status is `retired` when stored so, `changing`
 while a proposal is open or approved but not built, else `live`. The detail lists every
-revision newest first (`Öneri n · vN`) with the baseline last, the chat of all
+revision newest first (`Öneri n · vN`, with its verdict, the decider's reason
+`decisionNote` and `decidedByName`), then the pictures approved fixes replaced (kind
+`replaced`, key `replaced:<proposal id>`, newest first), then the baseline only when
+the screen's stored current picture is none of the listed versions' pictures; when it
+is one, that version has `isCurrent: true` instead (the baseline entry, when listed,
+is the current one). The chat of all
 proposals, their decisions and build tasks (`activity`, kept after a proposal is
 approved or closed; read per proposal from those log actions only, so many messages
 never push them out), the proposals with their build task (`buildIssueHidden` when
@@ -807,7 +861,8 @@ builder is woken), then sets the proposal task done when nothing runs on it.
 `build_issue_id`, set under a row lock, keeps it to one task. Without a builder it
 logs `design.build_task_skipped`; owners, admins and the design's deciders then open
 it with `POST /creative-items/:id/build-task`. Errors never fail the decider's answer.
-`changes_requested` and `rejected` only wake the designer through the card. A piece
+`changes_requested` and `rejected` only wake the designer through the card (a fix also
+stays open, see above). A piece
 that closed while its card still waited is not brought back: the answer logs
 `design.build_task_skipped` with reason `piece_closed`. The approval's own
 `wake_assignee` continuation usually has the designer running by the time the hook

@@ -32,6 +32,9 @@ import { ConfirmationDetails } from "./decisions/ConfirmationDetails";
 import { DecisionInteractionAnswer, type InteractionAnswerOutcome } from "./decisions/DecisionInteractionAnswer";
 import { DecisionMedia } from "./decisions/DecisionMedia";
 import { RoomChip } from "./RoomChip";
+// Fork (design fix): a design card names its intent, says what a "no" does and always asks for a reason.
+import { DesignRejectHint } from "./designs/DesignRejectHint";
+import { designIntentKey } from "./designs/design-model";
 // Fork (Kararlarım): the answer itself is sent by `sendDecisionAnswer`, shared with the cross-company list.
 import { sendDecisionAnswer, type DecisionAction } from "./decisions/decision-answer";
 // Fork (finance): a finance card's money block (doc/business-finance.md §10.7).
@@ -241,10 +244,12 @@ export function DecisionCenterCard({
   const detailHref = decisionDetailPath(item);
   // The agent's own words as written; the fork's own stored pair ("Onayla" / "Düzelt") in the viewer's language.
   const payloadLabel = (key: "acceptLabel" | "rejectLabel") =>
-    item.subjectKind === "interaction" ? payloadButtonWord(item.payload, key, t) : null;
+    item.subjectKind === "interaction" ? payloadButtonWord(item.payload, key, t, item.designCard === true) : null;
   const approveLabel = payloadLabel("acceptLabel") ?? t("common.approve");
   const rejectLabel = payloadLabel("rejectLabel") ?? t("common.reject");
   const needsReason = rejectNeedsNote(item);
+  const designIntentLabelKey = item.designCard ? designIntentKey(item.designIntent) : null;
+  const designHintId = `${meaningId}-design`;
   // E2: the agent's own button words ("Submitted" / "Not yet") get one line that says what each one means.
   const usualWords = { accept: t("common.approve"), reject: t("common.reject") };
   const buttonMeaning = buttonMeaningOf(item, usualWords);
@@ -356,6 +361,11 @@ export function DecisionCenterCard({
         ) : (
           <span className="rounded-full bg-muted px-2 py-0.5 font-medium">{t("decisionCenter.unrouted")}</span>
         )}
+        {designIntentLabelKey ? (
+          <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-foreground" data-testid="decision-design-intent">
+            {t(designIntentLabelKey)}
+          </span>
+        ) : null}
         {item.urgency === "urgent" ? (
           <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-semibold text-destructive">
             {t("common.urgent")}
@@ -429,7 +439,13 @@ export function DecisionCenterCard({
           <ToneChip tone={ENDING_TONES[answered]} className="status-chip-strong max-w-full break-words font-semibold">
             {endingLabel(answered)}
           </ToneChip>
-          {t(answered === "cancelled" ? "decisionCenter.cancelledNote" : "decisionCenter.answeredNote")}
+          {t(
+            answered === "cancelled"
+              ? "decisionCenter.cancelledNote"
+              : item.designIntent === "fix" && (answered === "rejected" || answered === "changes_requested")
+                ? "decisionCenter.card.designFixRejectedNote"
+                : "decisionCenter.answeredNote",
+          )}
         </p>
       ) : mode === "buttons" ? (
         <div className="flex flex-col gap-3">
@@ -474,7 +490,7 @@ export function DecisionCenterCard({
               size="lg"
               variant="outline"
               className="h-11 sm:h-10"
-              aria-describedby={buttonMeaning ? meaningId : undefined}
+              aria-describedby={item.designCard ? designHintId : buttonMeaning ? meaningId : undefined}
               aria-expanded={needsReason ? noteMode === "reject" : undefined}
               disabled={busy}
               onClick={() =>
@@ -498,11 +514,14 @@ export function DecisionCenterCard({
             </Button>
           </div>
           {buttonMeaning ? <ButtonMeaningLine id={meaningId} meaning={buttonMeaning} /> : null}
+          {item.designCard ? <DesignRejectHint id={designHintId} intent={item.designIntent} /> : null}
           {noteMode ? (
             <div className="flex max-w-xl flex-col gap-2">
               <label className="text-xs text-muted-foreground" htmlFor={`decision-note-${item.subjectId}`}>
                 {noteMode === "reject"
-                  ? t("decisionCenter.rejectNoteLabel", { label: rejectLabel })
+                  ? item.designCard
+                    ? t("decisionCenter.card.designReasonLabel")
+                    : t("decisionCenter.rejectNoteLabel", { label: rejectLabel })
                   : t("decisionCenter.notePlaceholder")}
               </label>
               <Textarea

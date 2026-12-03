@@ -99,6 +99,9 @@
  * agent doing its task (403 `creative_stage_deciders_only`); that agent moves
  * it into `final`, `live` or `measuring` from any other stage only after a
  * person approved its newest version (403 `creative_stage_needs_approval`).
+ * Fork (design fix): no agent moves an open design fix (`brief.intent: fix`)
+ * that has a version into a closed stage (403 `design_fix_open`); a person
+ * cancels it.
  */
 import { Router, type Request } from "express";
 import { eq } from "drizzle-orm";
@@ -180,6 +183,8 @@ import { releaseActorFromRequest } from "../services/departments/release-labels.
 import { isApprovedDesignStage } from "../services/departments/creative-extras.js";
 import { postVersionWithCard, withdrawPendingVersionCards, type DecisionCardActor } from "../services/departments/decision-cards.js";
 import { openBuildTask, registerDesignApprovalHeartbeat } from "../services/departments/design-approval.js";
+// Fork (design fix): an open fix is closed by a person, not by an agent.
+import { assertAgentMayCloseDesignPiece } from "../services/departments/design-fix.js";
 import { designRolesService } from "../services/departments/design-roles.js";
 import { addPieceComment, type PieceCommentAuthor } from "../services/departments/piece-comments.js";
 // Fork (flow-waits): work that waits in a room's flow (plan §7.12).
@@ -411,12 +416,14 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
    */
   async function assertMayMoveToStage(
     req: Request,
-    piece: { companyId: string; kind: string; id?: string; stage?: string },
+    piece: { companyId: string; kind: string; id?: string; stage?: string; brief?: unknown },
     task: CreativeTaskRef,
     stage: string | null | undefined,
     options: { addsVersion?: boolean } = {},
   ) {
     if (!stage || !DECIDED_CREATIVE_STAGES.has(stage)) return;
+    // Fork (design fix): no agent closes an open fix that has a version (403 design_fix_open).
+    await assertAgentMayCloseDesignPiece(db, req.actor.type, piece, stage, options);
     if (req.actor.type === "agent") {
       if (req.actor.agentId && req.actor.agentId === task.assigneeAgentId) {
         // A piece already in an approved stage was approved (or moved there by its deciders);

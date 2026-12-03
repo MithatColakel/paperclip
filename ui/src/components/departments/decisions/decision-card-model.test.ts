@@ -128,6 +128,9 @@ describe("how a card is answered", () => {
   it("offers A, R and D only on cards with the card's own buttons", () => {
     expect(keyboardActionsOf(item())).toEqual({ approve: true, reject: true, change: true, rejectNeedsNote: false });
     expect(keyboardActionsOf(item({ payload: { rejectRequiresReason: true } })).rejectNeedsNote).toBe(true);
+    // Fork (design fix): a design proposal's card asks for a reason even without the payload flag.
+    expect(keyboardActionsOf(item({ designCard: true })).rejectNeedsNote).toBe(true);
+    expect(keyboardActionsOf(item({ designCard: false })).rejectNeedsNote).toBe(false);
     expect(keyboardActionsOf(item({ kind: "ask_user_questions" }))).toEqual(NO_KEYBOARD_ACTIONS);
     expect(keyboardActionsOf(item({ viewerCanAnswer: false }))).toEqual(NO_KEYBOARD_ACTIONS);
     expect(keyboardActionsOf(item({ subjectKind: "approval", kind: "hire_agent", issue: null }))).toEqual(NO_KEYBOARD_ACTIONS);

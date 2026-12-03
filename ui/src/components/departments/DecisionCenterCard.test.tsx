@@ -337,6 +337,68 @@ describe("DecisionCenterCard", () => {
     expect(container.querySelector("[data-testid='decision-button-meaning']")).toBeNull();
   });
 
+  it("a design fix card names its intent, says a no keeps the fix open and always asks for a reason (design fix)", async () => {
+    // A card made before the rule: no reason flag in its payload; the design flag alone asks for one.
+    await renderCard(
+      item({ category: "design", designCard: true, designIntent: "fix", payload: { acceptLabel: "Onayla", rejectLabel: "Düzelt" } }),
+    );
+    expect(container.querySelector("[data-testid='decision-design-intent']")?.textContent).toBe("Düzeltme");
+    const hint = container.querySelector("[data-testid='design-reject-hint']");
+    expect(hint?.textContent).toContain("reddedersen kapanmaz");
+    expect(button("Düzelt").getAttribute("aria-describedby")).toBe(hint?.id);
+    await click(button("Düzelt"));
+    expect(departmentsApi.rejectDecision).not.toHaveBeenCalled();
+    expect(container.querySelector("label[for='decision-note-interaction-1']")?.textContent).toBe(
+      "Neden? Kısaca yaz; tasarımcı yeni sürümü buna göre hazırlar.",
+    );
+    const send = [...container.querySelectorAll("button")].filter((entry) => entry.textContent?.trim() === "Düzelt");
+    expect(send[1]!.disabled).toBe(true);
+    await typeInto(container.querySelector<HTMLTextAreaElement>("#decision-note-interaction-1")!, "Kapat düğmesi taşmış.");
+    await click(send[1]!);
+    await waitFor(() =>
+      expect(departmentsApi.rejectDecision).toHaveBeenCalledWith("issue-1", "interaction-1", {
+        reason: "Kapat düğmesi taşmış.",
+        changesRequested: false,
+      }),
+    );
+    await waitFor(() => expect(answeredStatus()).toContain("Düzeltme açık kaldı"));
+  });
+
+  it("a design change card says a no may close it, and reads its stored 'Reddet' in the viewer's language (design fix)", async () => {
+    await renderCard(
+      item({ category: "design", designCard: true, designIntent: "change", payload: { acceptLabel: "Onayla", rejectLabel: "Reddet" } }),
+    );
+    expect(container.querySelector("[data-testid='decision-design-intent']")?.textContent).toBe("Tasarım değişikliği");
+    expect(container.querySelector("[data-testid='design-reject-hint']")?.textContent).toContain("kapanabilir");
+    // The fork's own words need no "what the words mean" line.
+    expect(container.querySelector("[data-testid='decision-button-meaning']")).toBeNull();
+    await click(button("Reddet"));
+    expect(departmentsApi.rejectDecision).not.toHaveBeenCalled();
+    expect(container.querySelector("#decision-note-interaction-1")).not.toBeNull();
+    await i18n.changeLanguage("en");
+    try {
+      await renderCard(
+        item({ category: "design", designCard: true, designIntent: "change", payload: { acceptLabel: "Onayla", rejectLabel: "Reddet" } }),
+      );
+      expect(hasButton("Approve")).toBe(true);
+      expect(hasButton("Reject")).toBe(true);
+      expect(container.querySelector("[data-testid='decision-design-intent']")?.textContent).toBe("Design change");
+    } finally {
+      await i18n.changeLanguage("tr");
+    }
+  });
+
+  it("an agent's own 'Reddet' on a card that is no design card stays the agent's word (design fix)", async () => {
+    await renderCard(item({ payload: { acceptLabel: "Onayla", rejectLabel: "Reddet" } }));
+    expect(container.querySelector("[data-testid='design-reject-hint']")).toBeNull();
+    expect(container.querySelector("[data-testid='decision-design-intent']")).toBeNull();
+    await click(button("Reddet"));
+    // No reason asked: a plain no.
+    await waitFor(() =>
+      expect(departmentsApi.rejectDecision).toHaveBeenCalledWith("issue-1", "interaction-1", { reason: null, changesRequested: false }),
+    );
+  });
+
   it("answers an approval: reject is rejected, 'Değiştir…' asks for a revision", async () => {
     await renderCard(item({ subjectKind: "approval", subjectId: "approval-1", kind: "request_board_approval", issue: null }));
     await click(button("Değiştir…"));

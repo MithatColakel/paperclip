@@ -543,6 +543,34 @@ describe("CreativeItemPage", () => {
     expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Reddedildi", tone: "success" }));
   });
 
+  it("asks a reason for a design fix's no even on a card made before the rule, and says the fix stays open (design fix)", async () => {
+    const base = itemWithCard({ acceptLabel: "Onayla", rejectLabel: "Düzelt", rejectRequiresReason: false });
+    creativeApi.get.mockResolvedValue({
+      ...base,
+      kind: "design",
+      stage: "revision",
+      brief: { ...base.brief, intent: "fix" },
+    });
+    await renderPage();
+    await waitFor(() => expect(button("Düzelt").disabled).toBe(false));
+    expect(container.textContent).toContain("Tasarım · Düzeltme");
+    expect(container.querySelector("[data-testid='design-reject-hint']")?.textContent).toContain("reddedersen kapanmaz");
+
+    await click(button("Düzelt"));
+    expect(departmentsApi.rejectDecision).not.toHaveBeenCalled();
+    const note = noteBox();
+    expect(note.label).toBe("Neden? Kısaca yaz; tasarımcı yeni sürümü buna göre hazırlar.");
+    expect(note.send.disabled).toBe(true);
+    await typeInto(note.textarea, "Kapat düğmesi taşmış.");
+    await click(note.send);
+    await waitFor(() =>
+      expect(departmentsApi.rejectDecision).toHaveBeenCalledWith("issue-1", "interaction-2", {
+        reason: "Kapat düğmesi taşmış.",
+        changesRequested: false,
+      }),
+    );
+  });
+
   it("sends a card with options to the task instead of answering it as a yes or no", async () => {
     creativeApi.get.mockResolvedValue(itemWithCard({ kind: "ask_user_questions" }));
     await renderPage();

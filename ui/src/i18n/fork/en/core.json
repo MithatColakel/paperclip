@@ -134,7 +134,12 @@
         "hire_agent": "Request to hire a new agent",
         "approve_ceo_strategy": "Strategy approval requested",
         "budget_override_required": "Budget limit reached"
-      }
+      },
+      "designFixHint": "Fix: rejecting does not close it. Your reason goes to the designer, who makes a new version. Approving makes it the screen's current design.",
+      "designChangeHint": "Design change: rejecting may close it. Your reason goes to the designer.",
+      "designReasonLabel": "Why? Keep it short; the designer makes the next version from it.",
+      "designFixRejectedNote": "The fix stays open; the designer reads your reason and makes a new version.",
+      "designReject": "Reject"
     },
     "media": {
       "label": "Pictures and videos",

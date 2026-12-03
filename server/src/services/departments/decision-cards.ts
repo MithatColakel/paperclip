@@ -16,13 +16,14 @@ import { and, eq, ne } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { creativeItems, creativeVersions, issueThreadInteractions } from "@paperclipai/db";
 import type { CreateCreativeVersion, DecisionCard, DecisionCategory } from "@paperclipai/shared";
-import { DECISION_CARD_LIMITS } from "@paperclipai/shared";
+import { DECISION_CARD_LIMITS, designProposalIntentOf } from "@paperclipai/shared";
 import { unprocessable } from "../../errors.js";
 import { logger } from "../../middleware/logger.js";
 import { logActivity } from "../activity-log.js";
 import { issueThreadInteractionService } from "../issue-thread-interactions.js";
 import { creativeService, type CreativeTaskRef } from "./creative.js";
 import { decisionRoutingService, type PreparedDecisionRoute } from "./decision-routing.js";
+import { designCardPayload } from "./design-fix.js";
 
 type CreativeRow = typeof creativeItems.$inferSelect;
 type VersionRow = typeof creativeVersions.$inferSelect;
@@ -47,7 +48,15 @@ export interface RoutedDecisionCardInput {
   actor: DecisionCardActor;
   kind: "request_confirmation";
   title: string;
-  payload: { version: 1; prompt: string; acceptLabel: string; rejectLabel: string };
+  payload: {
+    version: 1;
+    prompt: string;
+    acceptLabel: string;
+    rejectLabel: string;
+    // Fork (design fix): a design version card is rejected with a reason.
+    rejectRequiresReason?: boolean;
+    rejectReasonLabel?: string;
+  };
   continuationPolicy: "wake_assignee";
   idempotencyKey: string;
   route: PreparedDecisionRoute;
@@ -163,7 +172,10 @@ export async function postVersionWithCard(
   const { piece, task, body, actor } = input;
   const creative = creativeService(db);
   const card: DecisionCard = { ...body.decisionCard, media: versionCardMedia(body.attachmentId, body.decisionCard.media) };
-  const payload = { version: 1 as const, prompt: card.question, acceptLabel: "Onayla", rejectLabel: "Düzelt" };
+  // Fork (design fix): a design card says "Düzelt" for a fix, "Reddet" otherwise, and needs a reason to be rejected.
+  const payload = piece.kind === "design"
+    ? designCardPayload(card.question, designProposalIntentOf(piece.brief))
+    : { version: 1 as const, prompt: card.question, acceptLabel: "Onayla", rejectLabel: "Düzelt" };
   const route = await decisionRoutingService(db).prepare({
     companyId: piece.companyId,
     subjectKind: "interaction",

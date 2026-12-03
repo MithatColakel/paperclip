@@ -90,7 +90,7 @@ export function MyDecisionRow({
   const rank = urgencyRank(item, now);
   const waited = waitedFor(item.createdAt, now);
   const payloadLabel = (key: "acceptLabel" | "rejectLabel") =>
-    item.subjectKind === "interaction" ? payloadButtonWord(item.payload, key, t) : null;
+    item.subjectKind === "interaction" ? payloadButtonWord(item.payload, key, t, item.designCard === true) : null;
   const approveLabel = payloadLabel("acceptLabel") ?? t("common.approve");
   const rejectLabel = payloadLabel("rejectLabel") ?? t("common.reject");
   const usualWords = { accept: t("common.approve"), reject: t("common.reject") };

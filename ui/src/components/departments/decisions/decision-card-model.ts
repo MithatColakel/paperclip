@@ -242,12 +242,24 @@ function sameWord(left: string, right: string): boolean {
  */
 const FORK_BUTTON_WORDS = { acceptLabel: "Onayla", rejectLabel: "Düzelt" } as const;
 const FORK_BUTTON_WORD_KEYS = { acceptLabel: "common.approve", rejectLabel: "decisionCenter.card.revise" } as const;
+/**
+ * Fork (design fix): a design change's card (and one of a proposal made before
+ * intents) stores "Onayla" / "Reddet": its "no" may close the change, so it is
+ * not called "Düzelt". The pair is the fork's own only on a design card.
+ */
+const FORK_DESIGN_CHANGE_WORDS = { acceptLabel: "Onayla", rejectLabel: "Reddet" } as const;
+const FORK_DESIGN_CHANGE_WORD_KEYS = { acceptLabel: "common.approve", rejectLabel: "decisionCenter.card.designReject" } as const;
 
 type ButtonWordPayload = { acceptLabel?: unknown; rejectLabel?: unknown } | null | undefined;
 
-/** True when a card's buttons carry the fork's own stored pair of words. */
-export function hasForkButtonWords(payload: ButtonWordPayload): boolean {
-  return payload?.acceptLabel === FORK_BUTTON_WORDS.acceptLabel && payload?.rejectLabel === FORK_BUTTON_WORDS.rejectLabel;
+/** True when a card's buttons carry the fork's own stored pair of words (`designCard`: a design proposal's card). */
+export function hasForkButtonWords(payload: ButtonWordPayload, designCard = false): boolean {
+  if (payload?.acceptLabel === FORK_BUTTON_WORDS.acceptLabel && payload?.rejectLabel === FORK_BUTTON_WORDS.rejectLabel) return true;
+  return (
+    designCard &&
+    payload?.acceptLabel === FORK_DESIGN_CHANGE_WORDS.acceptLabel &&
+    payload?.rejectLabel === FORK_DESIGN_CHANGE_WORDS.rejectLabel
+  );
 }
 
 /**
@@ -258,8 +270,10 @@ export function payloadButtonWord(
   payload: ButtonWordPayload,
   key: "acceptLabel" | "rejectLabel",
   t: (key: string) => string,
+  designCard = false,
 ): string | null {
   if (hasForkButtonWords(payload)) return t(FORK_BUTTON_WORD_KEYS[key]);
+  if (hasForkButtonWords(payload, designCard)) return t(FORK_DESIGN_CHANGE_WORD_KEYS[key]);
   return text(payload?.[key]);
 }
 
@@ -276,7 +290,7 @@ export function payloadButtonWord(
 export function buttonMeaningOf(item: DecisionCenterItem, defaults: { accept: string; reject: string }): ButtonMeaning | null {
   if (item.subjectKind !== "interaction" || answerModeOf(item) !== "buttons") return null;
   // The fork's own stored words are shown in the viewer's language and need no explaining.
-  if (hasForkButtonWords(item.payload)) return null;
+  if (hasForkButtonWords(item.payload, item.designCard === true)) return null;
   const acceptLabel = text(item.payload.acceptLabel);
   const rejectLabel = text(item.payload.rejectLabel);
   const ownAccept = acceptLabel !== null && !sameWord(acceptLabel, defaults.accept);
@@ -322,9 +336,12 @@ export interface DecisionKeyboardActions {
 
 export const NO_KEYBOARD_ACTIONS: DecisionKeyboardActions = { approve: false, reject: false, change: false, rejectNeedsNote: false };
 
-/** Upstream refuses a "no" without a reason on such a card (422), so "Reddet" asks for one first. */
-export function rejectNeedsNote(item: Pick<DecisionCenterItem, "subjectKind" | "payload">): boolean {
-  return item.subjectKind === "interaction" && item.payload.rejectRequiresReason === true;
+/**
+ * Upstream refuses a "no" without a reason on such a card (422), so "Reddet" asks for one first.
+ * Fork (design fix): a design proposal's card always needs a reason, also one made before the rule.
+ */
+export function rejectNeedsNote(item: Pick<DecisionCenterItem, "subjectKind" | "payload" | "designCard">): boolean {
+  return item.subjectKind === "interaction" && (item.payload.rejectRequiresReason === true || item.designCard === true);
 }
 
 /** A, R and D act only on cards answered with the card's own buttons. */

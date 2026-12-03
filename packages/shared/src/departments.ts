@@ -608,6 +608,15 @@ export interface DecisionCenterItem {
   media?: DecisionCenterMedia[];
   /** A hire approval's agent name; the rest of the hire payload stays out. */
   hireAgentName?: string | null;
+  /**
+   * Fork (design fix): set when the card decides a version of a design
+   * proposal: `fix` or `change`, or null for a proposal made before intents.
+   * Such a card always needs a reason to be rejected
+   * (`payload.rejectRequiresReason` is set for it too).
+   */
+  designIntent?: DesignProposalIntent | null;
+  /** Fork (design fix): the card decides a version of a design proposal. */
+  designCard?: boolean;
 }
 
 /**
@@ -980,6 +989,17 @@ export interface CreativeBrief {
   audience?: string | null;
   message?: string | null;
   successMetric?: string | null;
+  /**
+   * Fork (design fix, 2026-12-03): what a screen's proposal is for (a fix of
+   * the existing design or a design change). Server-owned: set when the
+   * screen chat opens the proposal; an update of the brief keeps it.
+   */
+  intent?: DesignProposalIntent;
+  /**
+   * Fork (design fix): the screen picture an approved fix replaced, kept so
+   * it stays in the screen's history. Server-owned, like `intent`.
+   */
+  replacedBaseline?: DesignReplacedBaseline;
   [key: string]: unknown;
 }
 
@@ -1180,8 +1200,11 @@ export interface DesignScreen {
   live: { attachmentId: string; url: string; versionLabel: string | null; source: "baseline" | "proposal" } | null;
   /** The newest revision of any proposal of the screen the reader may read. */
   latestRevision: { attachmentId: string; url: string; label: string } | null;
-  /** The open proposal (brief to revision), when the reader may read its task. */
-  openProposal: { id: string; issueId: string; title: string; stage: CreativeStage } | null;
+  /**
+   * The open proposal (brief to revision), when the reader may read its task.
+   * Fork (design fix): `intent` is optional so older fixtures still type; null for a proposal made before intents.
+   */
+  openProposal: { id: string; issueId: string; title: string; stage: CreativeStage; intent?: DesignProposalIntent | null } | null;
   sourceUrl: string | null;
   notes: string | null;
   sortOrder: number;
@@ -1215,6 +1238,38 @@ export const DESIGN_OPEN_PROPOSAL_STAGES: readonly CreativeStage[] = ["brief", "
 /** Stages of an approved design: no new revision may be posted on it. */
 export const DESIGN_APPROVED_STAGES: readonly CreativeStage[] = ["final", "live", "measuring"];
 
+/**
+ * Fork (design fix, owner 2026-12-03): what a screen's proposal is for.
+ * `fix` brings the screen back to its intended design (something is broken);
+ * `change` is a new design. A message that opens a proposal chooses it
+ * (default `fix`); a message that joins an open proposal does not change it.
+ * A rejected fix stays open for the next revision; a rejected change may
+ * close. Every design card needs a reason to be rejected.
+ */
+export const DESIGN_PROPOSAL_INTENTS = ["fix", "change"] as const;
+export type DesignProposalIntent = (typeof DESIGN_PROPOSAL_INTENTS)[number];
+/** The intent a screen chat message opens a proposal with when it names none. */
+export const DEFAULT_DESIGN_PROPOSAL_INTENT: DesignProposalIntent = "fix";
+
+/**
+ * A proposal's intent read from its brief. Null for a proposal opened before
+ * intents existed (or a piece that is no screen proposal): the server keeps
+ * the old rules for those, as for a `change`.
+ */
+export function designProposalIntentOf(brief: unknown): DesignProposalIntent | null {
+  if (!brief || typeof brief !== "object") return null;
+  const value = (brief as Record<string, unknown>).intent;
+  return value === "fix" || value === "change" ? value : null;
+}
+
+/** Fork (design fix): the screen picture an approved fix replaced (`CreativeBrief.replacedBaseline`). */
+export interface DesignReplacedBaseline {
+  attachmentId: string;
+  /** The replaced picture's stored label, as it was. */
+  versionLabel: string | null;
+  replacedAt: string;
+}
+
 /** Stable codes of the design revision routes (the UI shows each in the viewer's language). */
 export const DESIGN_ERROR_CODES = [
   "design_roles_missing",
@@ -1233,6 +1288,9 @@ export const DESIGN_ERROR_CODES = [
   "invalid_design_version",
   "invalid_design_proposal",
   "design_build_forbidden",
+  // Fork (design fix, 2026-12-03): an agent may not close an open fix; a design card needs a reason to be rejected.
+  "design_fix_open",
+  "design_reject_reason_required",
 ] as const;
 export type DesignErrorCode = (typeof DESIGN_ERROR_CODES)[number];
 
@@ -1260,9 +1318,18 @@ export interface ProjectDesignRoles {
 
 /** One picture in a screen's history: a version of one of its proposals, or the baseline. */
 export interface DesignRevision {
-  /** Stable list key: the version id, or `baseline`. */
+  /**
+   * Stable list key: the version id, `baseline` for the stored current
+   * picture, or `replaced:<proposal id>` for a picture an approved fix replaced.
+   */
   key: string;
-  kind: "version" | "baseline";
+  /**
+   * `version`: a version of one of the screen's proposals; `baseline`: the
+   * screen's stored current picture when it is no listed version (the picture
+   * registered from the app); `replaced` (fork, design fix): an earlier current
+   * picture that an approved fix replaced, kept in the history.
+   */
+  kind: "version" | "baseline" | "replaced";
   /** The proposal the version belongs to; `ordinal` counts the screen's proposals from 1, oldest first. */
   proposal: {
     id: string;
@@ -1271,6 +1338,8 @@ export interface DesignRevision {
     title: string;
     stage: CreativeStage;
     ordinal: number;
+    /** Fork (design fix): `fix` or `change`; null for a proposal made before intents. Optional for older fixtures. */
+    intent?: DesignProposalIntent | null;
   } | null;
   versionId: string | null;
   versionNumber: number | null;
@@ -1282,6 +1351,15 @@ export interface DesignRevision {
   verdict: CreativeVersionVerdict;
   /** The picture in the product now. */
   isLive: boolean;
+  /**
+   * Fork (design fix): the screen's current design: the stored current
+   * picture, which an approved fix overwrites. Optional for older fixtures.
+   */
+  isCurrent?: boolean;
+  /** Fork (design fix): the reason the decider gave with the card's answer, when there is one. */
+  decisionNote?: string | null;
+  /** Fork (design fix): who answered the version's card, when a person did. */
+  decidedByName?: string | null;
   createdAt: string | null;
 }
 
@@ -1368,6 +1446,11 @@ export const createDesignScreenCommentSchema = z.object({
   pinY: z.number().min(0).max(1).nullable().optional(),
   /** The release or campaign a new proposal belongs to. */
   sourceItemId: z.string().uuid().nullable().optional(),
+  /**
+   * Fork (design fix): what a proposal this message opens is for; default
+   * `fix`. Ignored when the message joins an open proposal.
+   */
+  intent: z.enum(DESIGN_PROPOSAL_INTENTS).optional(),
 });
 export type CreateDesignScreenComment = z.infer<typeof createDesignScreenCommentSchema>;
 

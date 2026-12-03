@@ -30,6 +30,21 @@
       "label": "Screens",
       "noPicture": "No picture"
     },
+    "list": {
+      "title": "Screens",
+      "search": "Search screens",
+      "searchPlaceholder": "Search a screen or an area",
+      "noMatch": "No screen matches.",
+      "clear": "Clear the filter",
+      "results": "Showing {{shown}} of {{total}} screens",
+      "selectedHidden": "The open screen is not in this filter: {{name}}",
+      "areaOption": "{{area}} ({{count}})",
+      "view": {
+        "label": "View",
+        "compact": "List",
+        "grid": "Pictures"
+      }
+    },
     "status": {
       "live": "In the app",
       "changing": "Changing",
@@ -37,12 +52,13 @@
     },
     "emptyTitle": "No screens yet",
     "empty": "The product's designer adds the screens.",
-    "pickScreen": "Pick a screen on the left.",
+    "pickScreen": "Pick a screen from the list.",
     "screen": {
       "loadError": "The screen could not be loaded.",
       "hidden": "Proposals closed to you: {{count}}",
       "proposal": "Open task: {{task}}",
-      "noLive": "This screen has no picture in the app yet."
+      "noLive": "This screen has no picture in the app yet.",
+      "proposalWithIntent": "Open task ({{intent}}): {{task}}"
     },
     "revisions": {
       "title": "Revisions",
@@ -62,6 +78,19 @@
         "changes_requested": "Changes requested",
         "answered": "Answered",
         "cancelled": "Decision closed"
+      },
+      "current": "Current",
+      "replaced": "Earlier · {{label}}",
+      "replacedBaseline": "Earlier · In the app",
+      "reason": "Reason: {{note}}",
+      "reasonBy": "{{name}}: {{note}}",
+      "state": {
+        "open": "Open",
+        "approved": "Approved",
+        "inApp": "In the app",
+        "cancelled": "Cancelled",
+        "stopped": "Stopped",
+        "finished": "Finished"
       }
     },
     "compare": {
@@ -104,7 +133,9 @@
         "answered": "Answered",
         "expired": "Expired",
         "cancelled": "Closed"
-      }
+      },
+      "noProposalHintFix": "When you write, a fix task opens for {{name}}.",
+      "noProposalHintChange": "When you write, a design change task opens for {{name}}."
     },
     "runState": {
       "label": "The designer's state",
@@ -164,7 +195,17 @@
       "design_build_forbidden": "A company owner, an admin or the design's decider opens the build task.",
       "issue_write_denied": "You may not write on this screen's open task.",
       "task_list_access_denied": "You may not see this product's design work.",
-      "not_found": "Not found; reload the page."
+      "not_found": "Not found; reload the page.",
+      "design_fix_open": "This fix is open; only a person can close it.",
+      "design_reject_reason_required": "Write a short reason to reject; the designer makes the next version from it."
+    },
+    "intent": {
+      "label": "What is this message for?",
+      "fix": "Fix",
+      "change": "Design change",
+      "fixHelp": "The screen is broken or off its design: the current design is updated. A rejected fix stays open and the designer makes a new version.",
+      "changeHelp": "A new design is asked for. A rejected change may close.",
+      "open": "Open task: {{intent}}"
     }
   }
 }

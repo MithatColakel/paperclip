@@ -45,6 +45,7 @@ import {
 } from "../issue-thread-interaction-resolution.js";
 import { isIssueReviewVerdictInteraction, resolveIssueReviewRequester } from "../issue-review-policy.js";
 import { departmentService } from "./departments.js";
+import { DESIGN_REJECT_REASON_LABEL, designVersionCards } from "./design-fix.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 /** Fork (Tour B): an id no row has, so an empty id filter reads nothing (an empty `IN ()` is not valid SQL). */
@@ -76,6 +77,16 @@ function toIso(value: Date | string | null | undefined): string | null {
 
 function readRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/** Fork (design fix): a design version card's payload always asks for a reason to reject. */
+function designCardPayloadOf(payload: Record<string, unknown>, designCard: boolean): Record<string, unknown> {
+  if (!designCard) return payload;
+  return {
+    ...payload,
+    rejectRequiresReason: true,
+    rejectReasonLabel: typeof payload.rejectReasonLabel === "string" ? payload.rejectReasonLabel : DESIGN_REJECT_REASON_LABEL,
+  };
 }
 
 function asCategory(value: string | null | undefined): DecisionCategory | null {
@@ -452,6 +463,13 @@ export function decisionRoutingService(db: Db) {
       const agentMap = new Map(agentRows.map((row) => [row.id, row]));
       const deciderIds = Array.from(new Set(routeRows.flatMap((row) => row.deciderUserIds ?? [])));
       const names = await userNames(deciderIds);
+      // Fork (design fix): a design version's card says fix or change and always needs a reason to be
+      // rejected, also one made before its payload said so (the reject route refuses a blank reason).
+      const designCards = await designVersionCards(
+        db,
+        companyId,
+        interactionRows.filter((row) => row.kind === "request_confirmation").map((row) => row.id),
+      );
 
       // Fork (Tour B): an issue review may exclude the person who asked for it
       // from answering its verdict (the issues route's review restriction); only
@@ -590,7 +608,8 @@ export function decisionRoutingService(db: Db) {
             summary: row.summary ?? null,
             createdByAgent: agent ? { id: agent.id, name: agent.name } : null,
             createdAt: toIso(row.createdAt)!,
-            payload: readRecord(row.payload),
+            payload: designCardPayloadOf(readRecord(row.payload), designCards.has(row.id)),
+            ...(designCards.has(row.id) ? { designCard: true, designIntent: designCards.get(row.id)!.intent } : {}),
           },
           {
             unroutedMine: row.addresseeUserId === viewerUserId || (!row.addresseeUserId && viewerIsOwner),
