@@ -18,17 +18,24 @@ work: [release tasks and waits](../skills/paperclip/references/release-work.md).
 
 ## What the fork adds
 
-- **Rooms.** A room has people (each a `decider` or a `member`), agents, products
-  (projects), the decision categories it decides, standing rules its agents follow,
-  and a lead agent. A preset (`app_company`: management, technology, marketing,
-  creative studio) sets a company up in one step. Pages: **Building** (`/building`)
-  and one page per room (`/rooms/:roomKey`). The owner sets the rooms up and changes
-  them in **Settings → Rooms and decisions** (`/company/settings/rooms`); see
-  [Setting up and changing rooms](#setting-up-and-changing-rooms).
+- **Rooms.** A room has people (each a `decider`, shown as **Sorumlu**, or a `member`,
+  shown as **Ekip**), agents, products (projects), the decision categories it decides,
+  standing rules its agents follow, and a lead agent ("Oda yöneticisi"). A preset
+  (`app_company`: management, technology, marketing, creative studio) sets a company up
+  in one step. Pages: **Building** (`/building`) and one page per room (`/rooms/:roomKey`).
+  Owners and admins set the rooms up and change them in **Settings → Rooms**
+  (`/company/settings/rooms`); a room's Sorumlu changes that room (owner decision
+  2026-12-03); see [Setting up and changing rooms](#setting-up-and-changing-rooms) and
+  [The agent tree](#the-agent-tree).
 - **Decision routing.** Every question (issue thread interaction) and board approval
   that asks people is routed to the people who decide its category: technical,
   design, creative, marketing, pricing, budget, legal and privacy, access and
-  security, strategy. A question an agent asks people must carry a category and a
+  security, strategy. One rule (owner decision 2026-12-03): the Sorumlu people of the
+  room that holds the category decide; a question without a category, a category no
+  room holds, or a room without a Sorumlu who can answer goes to the company owners.
+  The room an agent names (`decisionDepartmentKey`, still accepted and ignored), the
+  asking agent's room and the task's product room no longer pick the room (in
+  VPNProjects 72 of 72 routed questions had found their room by category). A question an agent asks people must carry a category and a
   short card (question, what, why, if yes, if no; a picture or video for design and
   creative). Unanswered decisions go to the company owners after 48 hours (urgent:
   4 hours); a server timer checks every 15 minutes.
@@ -279,10 +286,16 @@ people; a route newly documented for agents is added there too
 
 ## Setting up and changing rooms
 
-**Settings → Rooms and decisions** (`/company/settings/rooms`, Turkish "Odalar ve kararlar";
-`ui/src/pages/departments/RoomSettings.tsx`) is where the owner builds the structure of plan §3–§4
-without API calls. Company owners and admins (and instance admins, the local board) change it;
-every other member of the company sees it read-only, with a sentence saying so.
+**Settings → Rooms** (`/company/settings/rooms`, Turkish "Odalar", "Odalar ve kararlar" before
+2026-12-03; `ui/src/pages/departments/RoomSettings.tsx`) is where the owner builds the structure of
+plan §3–§4 without API calls. Company owners and admins (and instance admins, the local board)
+change it. A room's Sorumlu (an active decider who is not a viewer) changes that room
+(`manageableRoomIds` in `GET …/departments/settings`): its name, description and colour, its lead
+agent (an agent of this room or of no room), its agents and products that are in no other room,
+who its agents report to, and its rules. Opening, ordering and archiving rooms, a room's people,
+its decision types and moving an agent or a product from another room stay with owners and admins
+(403 `room_manage_forbidden`, `room_agent_in_other_room`, `room_project_in_other_room`). Every
+other member of the company sees the page read-only, with a sentence saying so.
 
 - **No rooms yet:** a preview of the `app_company` preset from
   `GET /companies/:companyId/departments/setup-preview` (rooms, the decision types of each, who
@@ -323,9 +336,8 @@ Rules the server keeps (and the page explains before saving):
    or lead this one (409 `agent_leads_other_room`, `details.params` names the room).
 3. Each decision type belongs to one active room. `PUT /departments/:id/categories` sets a
    room's types: a type of another room moves here (the activity entry lists `moved` with the
-   room it left); a type taken off has no room, so its questions go to the asking agent's room,
-   else the product's room, else the owners. An archived room takes no types (409
-   `department_archived`).
+   room it left); a type taken off has no room, so its questions go to the owners. An archived
+   room takes no types (409 `department_archived`).
 4. People must be active members of the company (422 `member_not_active`), agents and products
    of the company (422 `agent_not_in_company`, `project_not_in_company`). A person whose company
    role is `viewer` answers nothing, so it may be a member but not a decider (422
@@ -341,12 +353,48 @@ Rules the server keeps (and the page explains before saving):
    reopened room gets no types back, and no lead that now leads or works in another room (`leadCleared`).
 6. The answer and escalation times (24/48 hours, urgent 2/4) are the same for every room and are
    not stored per room; the page shows them read-only.
+7. The agent tree lives in the rooms: see [The agent tree](#the-agent-tree).
 
 Activity: `department.created`, `department.updated`, `department.members_set`,
 `department.agents_set`, `department.projects_set` (with the previous lists, and the rooms agents
 and products left), `department.categories_set`, `department.reordered`, `department.archived`,
-`department.preset_applied`. A request that changes nothing (the same people, agents, products,
-types or order, or a `PATCH` whose fields equal the stored ones) writes no entry.
+`department.preset_applied`, `department.agent_manager_set`. Changes that move agents in the tree
+by themselves carry `managerChanges` (`[{ agentId, from, to }]`) in the entry of the change that
+caused them. A request that changes nothing (the same people, agents, products, types or order,
+or a `PATCH` whose fields equal the stored ones) writes no entry.
+
+## The agent tree
+
+Owner decision 2026-12-03: who an agent reports to (`agents.reportsTo`) is managed in the rooms,
+not apart from them. The rule, kept by the server (`managerRuleProblem` in
+`server/src/services/departments/departments.ts`):
+
+- An agent of a room reports to an agent of the same room. Only while the room has no lead agent
+  may it report to nobody.
+- A room's lead agent reports to another active room's lead agent, or to nobody (in VPNProjects
+  the Project Manager leads Yönetim and reports to nobody; the other leads report to it).
+- An agent in no room, and every agent of a company without rooms, is not limited.
+
+Where it changes: the room page's Ajanlar tab shows the tree and, for owners, admins and the
+room's Sorumlu, a "Kime bağlı" choice per agent
+(`PUT /api/departments/:id/agents/:agentId/manager` `{ reportsTo }`; 422
+`room_agent_manager_outside_room`, `room_agent_manager_required`, `room_lead_manager_not_lead`;
+404 `agent_not_in_room`; activity `department.agent_manager_set`). The agent page shows the
+manager with a link to the room. `PATCH /api/agents/:id` judges a new `reportsTo` by the same rule
+(the same 422 codes), and only when it changes, so a form that sends the current manager again
+still saves. The agent service then checks the company and reporting loops.
+
+What happens by itself (applied through the agent service, logged as `managerChanges`):
+
+- `PUT …/agents`: an added agent whose manager is outside the room reports to the room's lead
+  agent; agents left with a manager in another room (because their manager left this room, or came
+  here from their room) report to their own room's lead agent.
+- A new lead agent (`PATCH …` `leadAgentId`, or a new room with a lead): it takes the previous
+  lead's manager when that fits the rule, else keeps its own when it fits, else reports to nobody;
+  the previous lead, when it stays in the room, reports to the new one; lead agents of other rooms
+  that reported to the previous lead report to the new one; agents of the room the new lead left
+  that reported to it report to that room's lead agent.
+- Existing trees are not rewritten: only the agents a change touches move.
 
 ## Room counts and waiting work
 
@@ -441,12 +489,13 @@ another company.
 | Action | Owner or admin | Room decider | Other member | Agent |
 | --- | --- | --- | --- | --- |
 | Read rooms, roadmap, release notes, creative work, agent work | yes | yes | yes | yes¹ |
-| Set up rooms, their people, agents and products, category routing, order, archive (and read what blocks an archive) | yes | no | no | no |
+| Set up rooms, their people, category routing, order, archive (and read what blocks an archive); move an agent or a product between rooms | yes | no | no | no |
+| Change one room: name, description, colour, lead agent, agents and products of no other room, who its agents report to (Fork 2026-12-03) | yes | own room | no | no |
 | Read Settings → Rooms and decisions (who decides what, preset preview) | yes (with company roles) | yes (read-only) | yes (read-only) | no |
 | Be a room's decider | yes | — | yes, except viewers | no |
 | Write, switch off or on a room's standing rules | yes | own room | no | no (reads active rules) |
 | See the Decision Center | yes | yes | yes | no |
-| Answer a routed decision | owners² | own decisions | no | no |
+| Answer a routed decision (one rule: the category's room, else the owners) | owners² | own decisions | no | no |
 | Cancel, skip or (as a person) withdraw a routed question | owners² | own decisions | no (only withdraw one they asked) | cancel and skip: no (board-only routes); withdraw: the agent that asked or the assignee |
 | Create and change releases and campaigns, tick checklist steps | yes | yes | yes | yes¹ |
 | Put a task into a release, set what a blocked task waits for | with task write access | same | same | same |
@@ -1137,8 +1186,24 @@ the legacy shell) keep Paperclip's behaviour.
   Sunucu, in the viewer's language, a "Kur" chip on "Odalar ve kararlar" without rooms;
   addresses and the hidden-settings rules are upstream's. Sunucu ("yöneticiler") shows to
   the company's owners and admins and to instance admins; "Bütün cihazlar ve hesaplar"
-  stays for instance admins, as upstream. Whether "yöneticiler" should mean instance
-  admins only is an open owner question (Paperclip showed these rows to every board member).
+  stays for instance admins, as upstream. The phone tab bar (`CompanySettingsNav`) follows
+  the same rule for its Erişim, Eklentiler, Adaptörler and Deneysel tabs.
+- **Read-only Sunucu pages (owner decision 2026-12-03).** "Yöneticiler de görsün, sadece
+  okusun": company owners and admins open Erişim, Eklentiler (and a plugin's own page),
+  Adaptörler and Deneysel read-only, with a note that only the server admin (an instance
+  admin or the local board) changes them (`ServerSettingsReadOnlyNote`,
+  `useServerSettingsAccess` in `ui/src/components/departments/server-settings/`); install,
+  enable, disable, uninstall, config, adapter and experimental controls and the Access
+  page's promote and company-access save are hidden or disabled, and the server still
+  refuses them. The owner's one hard rule, "hiç kimse kendi dahil olmadığı projeyi
+  görememeli", holds on these pages: for anyone but an instance admin
+  `GET /api/admin/users` lists only people who share an active company with the viewer
+  (their membership count covers only those companies),
+  `GET /api/admin/users/:userId/company-access` shows only the viewer's companies (404 for
+  anyone who shares none), and a plugin's logs, job runs and webhook deliveries
+  (`GET /api/plugins/:pluginId/logs`, `.../jobs/:jobId/runs`, `.../dashboard`) carry only
+  rows of the viewer's companies, never instance-level rows without a company. Members
+  (Üyeler) is unchanged: it stays with the people who hold "manage members".
 - **Phone menu (A5).** `ForkMobileBottomNav` (English name "Mobile navigation", Turkish
   "Telefon menüsü"): Ana sayfa (Bina), Kararlar (badge), "+" "Yeni görev" (opens the new
   task at once while it is the only thing "+" adds; with a second entry such as "Sorun

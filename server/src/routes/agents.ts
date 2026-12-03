@@ -121,6 +121,8 @@ import {
   workspaceOperationService,
 } from "../services/index.js";
 import { badRequest, conflict, forbidden, HttpError, notFound, unprocessable } from "../errors.js";
+// Fork (2026-12-03): the agent tree rule of rooms (doc/departments.md, "The agent tree").
+import { departmentService } from "../services/departments/departments.js";
 import { ONBOARDING_FIRST_TASK_SKILL_KEY, PAPERCLIP_CORE_SKILL_KEYS } from "../services/company-skills.js";
 import { createRunSecretRedactionRegistry } from "../services/run-secret-redaction.js";
 import { assertAuthenticated, assertBoard, assertCompanyAccess, assertInstanceAdmin, buildActorSecretContext, getAccessibleResource, getActorInfo, hasCompanyAccess } from "./authz.js";
@@ -5449,6 +5451,17 @@ export function agentRoutes(
     if (hasOwn(req.body as object, "permissions")) {
       res.status(422).json({ error: "Use /api/agents/:id/permissions for permission changes" });
       return;
+    }
+
+    // Fork (owner decision 2026-12-03): an agent of a room reports to someone in its room, and a room's manager
+    // agent to another room's manager agent or to nobody. Only a change is judged, so a form that sends the
+    // agent's current manager again still saves.
+    if (hasOwn(req.body as object, "reportsTo")) {
+      const nextManager = ((req.body as { reportsTo?: string | null }).reportsTo ?? null) as string | null;
+      if (nextManager !== (existing.reportsTo ?? null)) {
+        const problem = await departmentService(db).managerRuleProblem(existing.companyId, existing.id, nextManager);
+        if (problem) throw unprocessable(problem.message, { code: problem.code, params: problem.params });
+      }
     }
 
     const runtimeSettings = req.body.runtimeSettings;

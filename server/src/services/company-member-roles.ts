@@ -39,6 +39,10 @@ export function grantsForHumanRole(
         { permissionKey: "tools:manage_runtime", scope: null },
         { permissionKey: "tools:use", scope: null },
         { permissionKey: "tools:admin", scope: null },
+        // Fork (2026-12-03): Sahip can do everything Üye (operator) can.
+        { permissionKey: "tools:manage_profiles", scope: null },
+        { permissionKey: "tools:view_audit", scope: null },
+        { permissionKey: "audit:view_agent_actions", scope: null },
         { permissionKey: "commentary:view", scope: null },
       ];
     case "admin":
@@ -54,6 +58,11 @@ export function grantsForHumanRole(
         { permissionKey: "tools:manage_runtime", scope: null },
         { permissionKey: "tools:use", scope: null },
         { permissionKey: "tools:admin", scope: null },
+        // Fork (2026-12-03): Yönetici can do everything Üye (operator) can. Existing admins get these
+        // at the next server start (backfillPrincipalAccessCompatibility adds missing role defaults).
+        { permissionKey: "tools:manage_profiles", scope: null },
+        { permissionKey: "tools:view_audit", scope: null },
+        { permissionKey: "audit:view_agent_actions", scope: null },
         { permissionKey: "commentary:view", scope: null },
       ];
     case "operator":

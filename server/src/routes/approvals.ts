@@ -351,7 +351,8 @@ export function approvalRoutes(
     const {
       issueIds: _issueIds,
       decisionCategory,
-      decisionDepartmentKey,
+      // Still accepted, no longer picks the room (Fork 2026-12-03: the type's room decides).
+      decisionDepartmentKey: _decisionDepartmentKey,
       decisionCard,
       decisionUrgency,
       ...approvalInput
@@ -379,10 +380,7 @@ export function approvalRoutes(
       kind: approvalInput.type,
       payload: approvalInput.payload,
       issueId: uniqueIssueIds[0] ?? null,
-      issueProjectId: null,
-      creatorAgentId: requestedByAgentId ?? actor.agentId ?? null,
       category: decisionCategory ?? (approvalInput.type === "hire_agent" ? "access_security" : null),
-      departmentKey: decisionDepartmentKey ?? null,
       card: decisionCard,
       urgency: decisionUrgency ?? null,
       enforceCard: actor.actorType === "agent" && approvalInput.type === "request_board_approval",

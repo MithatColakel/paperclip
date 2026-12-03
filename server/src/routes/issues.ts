@@ -17200,9 +17200,10 @@ export function issueRoutes(
       // non-atomic with the insert and only duplicate the service gate.
       // Fork: route the question to the people who decide its type, and check
       // the short decision card on questions agents ask (departments).
+      // `decisionDepartmentKey` is still accepted but no longer picks the room (one rule: the type's room).
       const {
         decisionCategory,
-        decisionDepartmentKey,
+        decisionDepartmentKey: _decisionDepartmentKey,
         decisionCard,
         decisionUrgency,
         ...interactionBody
@@ -17220,10 +17221,7 @@ export function issueRoutes(
           kind: interactionBody.kind,
           payload: interactionBody.payload,
           issueId: issue.id,
-          issueProjectId: issue.projectId ?? null,
-          creatorAgentId: actor.agentId ?? null,
           category: decisionCategory ?? null,
-          departmentKey: decisionDepartmentKey ?? null,
           card: decisionCard,
           urgency: decisionUrgency ?? null,
           enforceCard: req.actor.type === "agent" && interactionBody.kind !== "suggest_tasks",

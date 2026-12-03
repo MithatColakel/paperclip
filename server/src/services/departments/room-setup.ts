@@ -282,7 +282,10 @@ export function roomSetupService(db: Db) {
      * `canManage`: the caller may change rooms; only then are the company roles
      * (`memberRoles`) sent, as upstream shows them only to people who manage members.
      */
-    async settings(companyId: string, options: { canManage: boolean }): Promise<DepartmentSettingsResponse> {
+    async settings(
+      companyId: string,
+      options: { canManage: boolean; manageableRoomIds?: string[] },
+    ): Promise<DepartmentSettingsResponse> {
       const [rooms, archived, routes, owners, roles] = await Promise.all([
         activeRooms(companyId),
         db
@@ -305,6 +308,7 @@ export function roomSetupService(db: Db) {
         companyId,
         enabled: rooms.length > 0,
         canManage: options.canManage,
+        manageableRoomIds: options.manageableRoomIds ?? (options.canManage ? rooms.map((room) => room.id) : []),
         owners,
         routing: decisionRoutingFromRooms({ departments: roomsWithPeople(rooms, people), categoryRoutes: routes }, owners),
         timing: DECISION_TIMING,

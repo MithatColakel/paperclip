@@ -2709,6 +2709,59 @@ export function accessRoutes(
     if (!allowed) throw forbidden("Instance admin required");
   }
 
+  /**
+   * Fork (read-only Sunucu pages, owner decision 2026-12-03): how far a board
+   * user may read the instance user directory (`GET /admin/users`,
+   * `GET /admin/users/:userId/company-access`). Instance admins and the local
+   * board read everything, as before. A person who is an active owner or admin
+   * of at least one company reads a copy limited to the people who share an
+   * active company with them, and to those companies only: nobody sees a
+   * company they are not a member of. Everyone else keeps the 403, and every
+   * write on these routes stays with instance admins.
+   */
+  async function resolveInstanceUserDirectoryScope(
+    req: Request,
+  ): Promise<{ kind: "instance" } | { kind: "shared"; companyIds: string[] }> {
+    if (req.actor.type !== "board") throw unauthorized();
+    if (isLocalImplicit(req)) return { kind: "instance" };
+    if (await access.isInstanceAdmin(req.actor.userId)) return { kind: "instance" };
+    const viewerUserId = req.actor.userId;
+    if (!viewerUserId) throw forbidden("Instance admin required");
+    // The actor's own company scope (an MCP grant may narrow it) bounds what it reads.
+    const actorCompanyIds = new Set(req.actor.companyIds ?? []);
+    const memberships = await db
+      .select({ companyId: companyMemberships.companyId, membershipRole: companyMemberships.membershipRole })
+      .from(companyMemberships)
+      .where(
+        and(
+          eq(companyMemberships.principalType, "user"),
+          eq(companyMemberships.principalId, viewerUserId),
+          eq(companyMemberships.status, "active"),
+        ),
+      );
+    const visible = memberships.filter((row) => actorCompanyIds.has(row.companyId));
+    if (!visible.some((row) => row.membershipRole === "owner" || row.membershipRole === "admin")) {
+      throw forbidden("Instance admin required");
+    }
+    return { kind: "shared", companyIds: [...new Set(visible.map((row) => row.companyId))] };
+  }
+
+  /** Fork: the people with an active membership in any of `companyIds`. */
+  async function activeUserIdsInCompanies(companyIds: string[]): Promise<string[]> {
+    if (companyIds.length === 0) return [];
+    const rows = await db
+      .selectDistinct({ principalId: companyMemberships.principalId })
+      .from(companyMemberships)
+      .where(
+        and(
+          eq(companyMemberships.principalType, "user"),
+          eq(companyMemberships.status, "active"),
+          inArray(companyMemberships.companyId, companyIds),
+        ),
+      );
+    return rows.map((row) => row.principalId);
+  }
+
   router.get("/board-claim/:token", async (req, res) => {
     const token = (req.params.token as string).trim();
     const code =
@@ -4638,19 +4691,27 @@ export function accessRoutes(
   );
 
   router.get("/admin/users", async (req, res) => {
-    await assertInstanceAdmin(req);
+    const scope = await resolveInstanceUserDirectoryScope(req);
     assertAccessAdminVisible();
     const query = searchAdminUsersQuerySchema.parse(req.query);
     const needle = query.query.trim().toLowerCase();
-    const users = await db
-      .select({
-        id: authUsers.id,
-        email: authUsers.email,
-        name: authUsers.name,
-        image: authUsers.image,
-      })
-      .from(authUsers)
-      .orderBy(desc(authUsers.updatedAt));
+    // Fork (read-only Sunucu pages): a company owner or admin reads only the people of their own companies.
+    const sharedUserIds = scope.kind === "shared" ? await activeUserIdsInCompanies(scope.companyIds) : null;
+    const userColumns = {
+      id: authUsers.id,
+      email: authUsers.email,
+      name: authUsers.name,
+      image: authUsers.image,
+    };
+    const users = sharedUserIds === null
+      ? await db.select(userColumns).from(authUsers).orderBy(desc(authUsers.updatedAt))
+      : sharedUserIds.length === 0
+        ? []
+        : await db
+          .select(userColumns)
+          .from(authUsers)
+          .where(inArray(authUsers.id, sharedUserIds))
+          .orderBy(desc(authUsers.updatedAt));
     const filteredUsers = needle
       ? users.filter((user) =>
           [user.name, user.email]
@@ -4670,6 +4731,8 @@ export function accessRoutes(
               eq(companyMemberships.principalType, "user"),
               eq(companyMemberships.status, "active"),
               inArray(companyMemberships.principalId, userIds),
+              // Fork: counted only over the viewer's own companies.
+              scope.kind === "shared" ? inArray(companyMemberships.companyId, scope.companyIds) : undefined,
             ),
           )
       : [];
@@ -4711,10 +4774,25 @@ export function accessRoutes(
   );
 
   router.get("/admin/users/:userId/company-access", async (req, res) => {
-    await assertInstanceAdmin(req);
+    const scope = await resolveInstanceUserDirectoryScope(req);
     assertAccessAdminVisible();
     const userId = req.params.userId as string;
-    res.json(await loadUserCompanyAccessResponse(db, access, userId));
+    const response = await loadUserCompanyAccessResponse(db, access, userId);
+    if (scope.kind === "instance") {
+      res.json(response);
+      return;
+    }
+    // Fork (read-only Sunucu pages): only a person who shares an active company with the
+    // viewer, and only those companies; anyone else reads as missing (no existence oracle).
+    const visible = new Set(scope.companyIds);
+    const sharesActiveCompany = response.companyAccess.some(
+      (membership) => membership.status === "active" && visible.has(membership.companyId),
+    );
+    if (!response.user || !sharesActiveCompany) throw notFound("User not found");
+    res.json({
+      ...response,
+      companyAccess: response.companyAccess.filter((membership) => visible.has(membership.companyId)),
+    });
   });
 
   router.put(

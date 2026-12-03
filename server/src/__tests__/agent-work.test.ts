@@ -349,8 +349,6 @@ describeEmbeddedPostgres("agent work overview", () => {
       kind: "request_confirmation",
       payload: { prompt: question },
       issueId: issueIds.waiting,
-      issueProjectId: null,
-      creatorAgentId: agentIds.backend,
       category: "technical",
       card: {
         question,

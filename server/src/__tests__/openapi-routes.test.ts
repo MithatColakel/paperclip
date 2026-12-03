@@ -1148,7 +1148,15 @@ describe("openapi routes", () => {
       limit: { type: "integer" },
       accounts: { type: "array" },
     });
-    expect(forkCodesOf(save.responses["422"])).toEqual(["ai_account_incompatible", "ai_connection_company_pool_retired", "ai_connection_router_unsupported"]);
+    // Fork (2026-12-03): plus the rooms' agent tree rule for a new `reportsTo`.
+    expect(forkCodesOf(save.responses["422"])).toEqual([
+      "ai_account_incompatible",
+      "ai_connection_company_pool_retired",
+      "ai_connection_router_unsupported",
+      "room_agent_manager_outside_room",
+      "room_agent_manager_required",
+      "room_lead_manager_not_lead",
+    ]);
     expect(forkCodesOf(spec.paths["/api/approvals/{id}/approve"].post.responses["409"])).toContain("device_account_limit");
     expect(forkCodesOf(spec.paths["/api/agents/{id}/config-revisions/{revisionId}/rollback"].post.responses["422"])).toEqual(["ai_account_incompatible"]);
     for (const path of ["/api/companies/{companyId}/agents", "/api/companies/{companyId}/agent-hires"] as const) {

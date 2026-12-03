@@ -63,7 +63,8 @@ describe("room setup helpers", () => {
     expect(rows.map((row) => row.category)).toEqual([...DECISION_CATEGORIES]);
     expect(rows.find((row) => row.category === "technical")).toMatchObject({ decidedBy: "room", deciders: [{ userId: "owner" }] });
     expect(rows.find((row) => row.category === "marketing")).toMatchObject({ decidedBy: "owners", deciders: owners });
-    expect(rows.find((row) => row.category === "pricing")).toMatchObject({ decidedBy: "unrouted", department: null, deciders: [] });
+    // Fork (2026-12-03, one rule): a type no room holds goes to the owners.
+    expect(rows.find((row) => row.category === "pricing")).toMatchObject({ decidedBy: "unrouted", department: null, deciders: owners });
   });
 
   it("leaves deciders who left the company or cannot decide out, so the owners decide", () => {
@@ -446,13 +447,15 @@ describeEmbeddedPostgres("Settings › Odalar: room setup routes (routes + postg
       deciders: [{ userId: users.kero }],
     });
 
-    // A type taken off a room has no room: the asking agent's room decides, else the owners.
+    // A type taken off a room has no room: the owners decide (Fork 2026-12-03: one rule, the type's room).
     const off = await request(app(owner)).put(`/api/departments/${rooms.kreatif}/categories`).send({ categories: ["design", "creative"] });
     expect(off.status).toBe(200);
     expect((off.body as DepartmentsResponse).categoryRoutes.pricing).toBeUndefined();
     expect((await settingsAs()).routing.find((row) => row.category === "pricing")).toMatchObject({ decidedBy: "unrouted", department: null });
-    const unrouted = await departmentService(db).resolveRoutingTarget(companyId, { category: "pricing", creatorAgentId: ids.techLead });
-    expect(unrouted.department?.key).toBe("teknoloji");
+    const unrouted = await departmentService(db).resolveRoutingTarget(companyId, { category: "pricing" });
+    expect(unrouted.department).toBeNull();
+    expect(unrouted.source).toBe("owners");
+    expect(unrouted.deciderUserIds).toEqual([users.mithat]);
 
     const same = await request(app(owner)).put(`/api/departments/${rooms.kreatif}/categories`).send({ categories: ["creative", "design"] });
     expect(same.status).toBe(200);

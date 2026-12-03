@@ -32,6 +32,7 @@ import type {
   DepartmentSummary,
   DepartmentsResponse,
   DepartmentsTotals,
+  RoomManagerRuleCode,
   SetDecisionCategoryRoutes,
   SetDepartmentMembers,
   UpdateDepartment,
@@ -101,8 +102,8 @@ export function toDepartment(row: DepartmentRow): Department {
 export interface RoutingTarget {
   department: DepartmentRow | null;
   deciderUserIds: string[];
-  /** How the department was found, for the activity log. */
-  source: "department_key" | "category" | "creator_agent" | "issue_project" | "owners";
+  /** How the deciders were found, for the activity log: the type's room, or the company owners. */
+  source: "category" | "owners";
 }
 
 /** What a set of a room's agents or products changed, for the activity log. */
@@ -324,6 +325,107 @@ export function departmentService(db: Db) {
   }
 
   /**
+   * Fork (owner decision 2026-12-03): the active room of each agent in one, with that room's manager agent
+   * (`leadAgentId`). Agents in no room or in an archived room are not listed.
+   */
+  async function agentRooms(companyId: string): Promise<Map<string, { departmentId: string; leadAgentId: string | null }>> {
+    const rows = await db
+      .select({ agentId: departmentAgents.agentId, departmentId: departments.id, leadAgentId: departments.leadAgentId })
+      .from(departmentAgents)
+      .innerJoin(departments, eq(departments.id, departmentAgents.departmentId))
+      .where(and(eq(departmentAgents.companyId, companyId), isNull(departments.archivedAt)));
+    return new Map(rows.map((row) => [row.agentId, { departmentId: row.departmentId, leadAgentId: row.leadAgentId }]));
+  }
+
+  /** The manager agent of each active room, keyed by that agent (an agent leads at most one room). */
+  async function leadRooms(companyId: string): Promise<Map<string, string>> {
+    const rows = await db
+      .select({ id: departments.id, leadAgentId: departments.leadAgentId })
+      .from(departments)
+      .where(and(eq(departments.companyId, companyId), isNull(departments.archivedAt)));
+    return new Map(
+      rows.filter((row): row is { id: string; leadAgentId: string } => Boolean(row.leadAgentId)).map((row) => [row.leadAgentId, row.id]),
+    );
+  }
+
+  /**
+   * Fork (owner decision 2026-12-03, one place for the agent tree): who an agent may report to. An agent of a
+   * room reports to an agent of the same room (to nobody only while the room has no manager agent); the room's
+   * manager agent reports to the manager agent of another active room, or to nobody. An agent in no room is not
+   * limited (nor is every agent of a company without rooms). Null when `reportsTo` is allowed.
+   */
+  async function managerRuleProblem(
+    companyId: string,
+    agentId: string,
+    reportsTo: string | null,
+  ): Promise<{ code: RoomManagerRuleCode; message: string; params: Record<string, unknown> } | null> {
+    const rooms = await agentRooms(companyId);
+    const own = rooms.get(agentId);
+    if (!own) return null;
+    if (own.leadAgentId === agentId) {
+      if (reportsTo === null) return null;
+      const managerLeads = (await leadRooms(companyId)).get(reportsTo);
+      if (managerLeads && managerLeads !== own.departmentId) return null;
+      return {
+        code: "room_lead_manager_not_lead",
+        message: "Bir odanın yöneticisi ajan, başka bir odanın yöneticisi ajana bağlanır ya da kimseye bağlı olmaz.",
+        params: { agentId, reportsTo, departmentId: own.departmentId },
+      };
+    }
+    if (reportsTo === null) {
+      if (!own.leadAgentId) return null;
+      return {
+        code: "room_agent_manager_required",
+        message: "Odadaki bir ajan kendi odasındaki birine bağlıdır; en azından odanın yöneticisi ajana bağla.",
+        params: { agentId, departmentId: own.departmentId, leadAgentId: own.leadAgentId },
+      };
+    }
+    if (rooms.get(reportsTo)?.departmentId === own.departmentId) return null;
+    return {
+      code: "room_agent_manager_outside_room",
+      message: "Odadaki bir ajan yalnız kendi odasındaki birine bağlanabilir; başka odadaki birine bağlamak için önce ajanı o odaya taşı.",
+      params: { agentId, reportsTo, departmentId: own.departmentId },
+    };
+  }
+
+  /**
+   * Fork (owner decision 2026-12-03): the manager changes that put `candidateIds` back inside the rule after a
+   * room change. Only agents that are not their room's manager agent are moved, each to its room's manager agent;
+   * nothing is written here (the route applies them through the agent service, which keeps its own checks).
+   */
+  async function managerRepairs(
+    companyId: string,
+    candidateIds: readonly string[],
+  ): Promise<Array<{ agentId: string; from: string | null; to: string }>> {
+    if (candidateIds.length === 0) return [];
+    const rooms = await agentRooms(companyId);
+    const rows = await db
+      .select({ id: agents.id, reportsTo: agents.reportsTo, status: agents.status })
+      .from(agents)
+      .where(and(eq(agents.companyId, companyId), inArray(agents.id, Array.from(new Set(candidateIds)))));
+    const repairs: Array<{ agentId: string; from: string | null; to: string }> = [];
+    for (const row of rows) {
+      if (row.status === "terminated" || row.status === "pending_approval") continue;
+      const own = rooms.get(row.id);
+      if (!own?.leadAgentId || own.leadAgentId === row.id) continue;
+      const managerRoom = row.reportsTo ? rooms.get(row.reportsTo)?.departmentId : undefined;
+      if (managerRoom === own.departmentId) continue;
+      repairs.push({ agentId: row.id, from: row.reportsTo ?? null, to: own.leadAgentId });
+    }
+    return repairs;
+  }
+
+  /** The agents of the company that report to one of `managerIds`. */
+  async function reportsOf(companyId: string, managerIds: readonly string[]): Promise<string[]> {
+    if (managerIds.length === 0) return [];
+    const rows = await db
+      .select({ id: agents.id })
+      .from(agents)
+      .where(and(eq(agents.companyId, companyId), inArray(agents.reportsTo, Array.from(new Set(managerIds)))));
+    return rows.map((row) => row.id);
+  }
+
+  /**
    * `doneByRoom` is `doneLast24hByDepartment` when the caller has it already
    * (the list reads it once for the rooms and the company totals).
    */
@@ -356,6 +458,7 @@ export function departmentService(db: Db) {
           name: agents.name,
           title: agents.title,
           status: agents.status,
+          reportsTo: agents.reportsTo,
         })
         .from(departmentAgents)
         .innerJoin(agents, eq(agents.id, departmentAgents.agentId))
@@ -427,7 +530,13 @@ export function departmentService(db: Db) {
     return rows.map((row) => {
       const deptAgents: DepartmentAgentSummary[] = agentRows
         .filter((agent) => agent.departmentId === row.id)
-        .map((agent) => ({ id: agent.id, name: agent.name, title: agent.title ?? null, status: agent.status }));
+        .map((agent) => ({
+          id: agent.id,
+          name: agent.name,
+          title: agent.title ?? null,
+          status: agent.status,
+          reportsTo: agent.reportsTo ?? null,
+        }));
       const lead = row.leadAgentId ? leads.get(row.leadAgentId) : undefined;
       const stats = issueStats.get(row.id) ?? { open: 0, doneToday: 0 };
       return {
@@ -1030,6 +1139,105 @@ export function departmentService(db: Db) {
 
     departmentOfAgent,
     departmentOfProject,
+    // Fork (2026-12-03): the agent tree rule and who may change which room.
+    agentRooms,
+    managerRuleProblem,
+    managerRepairs,
+    reportsOf,
+
+    /**
+     * Fork (owner decision 2026-12-03): the active rooms the viewer may change: every room for owners and
+     * admins (`isAdmin`), else the rooms where the viewer is a Sorumlu who can decide (an active decider who is
+     * not a viewer).
+     */
+    async manageableRoomIds(companyId: string, viewer: { isAdmin: boolean; userId: string | null }): Promise<string[]> {
+      const rooms = await activeDepartments(companyId);
+      if (viewer.isAdmin) return rooms.map((room) => room.id);
+      if (!viewer.userId) return [];
+      const ids: string[] = [];
+      for (const room of rooms) {
+        if ((await deciderUserIds(room.id)).includes(viewer.userId)) ids.push(room.id);
+      }
+      return ids;
+    },
+
+    /**
+     * Fork (owner decision 2026-12-03): the manager changes a room's new manager agent brings, computed after the
+     * room was saved (nothing is written here; apply them in this order). The new manager agent takes the previous
+     * one's manager when that fits the rule, else keeps its own when it fits, else reports to nobody; the previous
+     * one, when it stays in the room, reports to the new one; managers of other rooms that reported to the previous
+     * one report to the new one; agents of the room the new one left that reported to it go to that room's manager.
+     */
+    async leadChangeRepairs(input: {
+      companyId: string;
+      departmentId: string;
+      previousLeadId: string | null;
+      newLeadId: string;
+      leftDepartmentId: string | null;
+    }): Promise<Array<{ agentId: string; from: string | null; to: string | null }>> {
+      const { companyId, departmentId, previousLeadId, newLeadId, leftDepartmentId } = input;
+      const ids = previousLeadId && previousLeadId !== newLeadId ? [newLeadId, previousLeadId] : [newLeadId];
+      const rows = await db
+        .select({ id: agents.id, reportsTo: agents.reportsTo })
+        .from(agents)
+        .where(and(eq(agents.companyId, companyId), inArray(agents.id, ids)));
+      const managerOf = new Map(rows.map((row) => [row.id, row.reportsTo ?? null]));
+      const changes: Array<{ agentId: string; from: string | null; to: string | null }> = [];
+      const ownManager = managerOf.get(newLeadId) ?? null;
+      const choices = previousLeadId && previousLeadId !== newLeadId ? [managerOf.get(previousLeadId) ?? null, ownManager] : [ownManager];
+      let target: string | null = null;
+      for (const choice of choices) {
+        if (choice === newLeadId) continue;
+        if (!(await managerRuleProblem(companyId, newLeadId, choice))) {
+          target = choice;
+          break;
+        }
+      }
+      if (target !== ownManager) changes.push({ agentId: newLeadId, from: ownManager, to: target });
+      if (previousLeadId && previousLeadId !== newLeadId) {
+        const rooms = await agentRooms(companyId);
+        const previousManager = managerOf.get(previousLeadId) ?? null;
+        if (rooms.get(previousLeadId)?.departmentId === departmentId && previousManager !== newLeadId) {
+          changes.push({ agentId: previousLeadId, from: previousManager, to: newLeadId });
+        }
+        const leads = await leadRooms(companyId);
+        const reports = await db
+          .select({ id: agents.id })
+          .from(agents)
+          .where(and(eq(agents.companyId, companyId), eq(agents.reportsTo, previousLeadId)));
+        for (const report of reports) {
+          const ledRoom = leads.get(report.id);
+          if (report.id !== newLeadId && ledRoom && ledRoom !== departmentId) {
+            changes.push({ agentId: report.id, from: previousLeadId, to: newLeadId });
+          }
+        }
+      }
+      if (leftDepartmentId) {
+        const rooms = await agentRooms(companyId);
+        const leftBehind = (await reportsOf(companyId, [newLeadId])).filter(
+          (id) => rooms.get(id)?.departmentId === leftDepartmentId,
+        );
+        changes.push(...(await managerRepairs(companyId, leftBehind)));
+      }
+      return changes;
+    },
+
+    /** The active room of each of `projectIds` that is in one (a product sits in at most one room). */
+    async projectRooms(companyId: string, projectIds: readonly string[]): Promise<Map<string, string>> {
+      if (projectIds.length === 0) return new Map();
+      const rows = await db
+        .select({ projectId: departmentProjects.projectId, departmentId: departments.id })
+        .from(departmentProjects)
+        .innerJoin(departments, eq(departments.id, departmentProjects.departmentId))
+        .where(
+          and(
+            eq(departmentProjects.companyId, companyId),
+            inArray(departmentProjects.projectId, Array.from(new Set(projectIds))),
+            isNull(departments.archivedAt),
+          ),
+        );
+      return new Map(rows.map((row) => [row.projectId, row.departmentId]));
+    },
 
     /** Fork (room setup): the agent leads an active room of the company other than `departmentId`. */
     async leadsOtherActiveRoom(companyId: string, departmentId: string, agentId: string): Promise<boolean> {
@@ -1126,39 +1334,20 @@ export function departmentService(db: Db) {
     },
 
     /**
-     * Who decides a question: an explicit department key wins, then the
-     * department that owns the category, then the asking agent's department,
-     * then the task's project department. With no department, or one with no
-     * deciders, the company owners decide. Deciders who left the company or
-     * are viewers do not count (Fork, room setup: they cannot answer).
+     * Who decides a question (Fork, owner decision 2026-12-03: one rule): the
+     * Sorumlu people (deciders) of the room that holds the question's type. A
+     * question without a type, a type no active room holds, or a room without
+     * a Sorumlu who can answer goes to the company owners. Deciders who left
+     * the company or are viewers do not count (they cannot answer). The room an
+     * agent names, the asking agent's room and the task's product room no
+     * longer pick the room (never used in VPNProjects: 72 of 72 by type).
      */
     async resolveRoutingTarget(
       companyId: string,
-      input: {
-        departmentKey?: string | null;
-        category?: DecisionCategory | null;
-        creatorAgentId?: string | null;
-        issueProjectId?: string | null;
-      },
+      input: { category?: DecisionCategory | null },
     ): Promise<RoutingTarget> {
       let department: DepartmentRow | null = null;
-      let source: RoutingTarget["source"] = "owners";
-      if (input.departmentKey) {
-        department = await db
-          .select()
-          .from(departments)
-          .where(
-            and(
-              eq(departments.companyId, companyId),
-              eq(departments.key, input.departmentKey),
-              isNull(departments.archivedAt),
-            ),
-          )
-          .then((rows) => rows[0] ?? null);
-        if (!department) throw unprocessable(`No active department with key "${input.departmentKey}"`);
-        source = "department_key";
-      }
-      if (!department && input.category) {
+      if (input.category) {
         department = await db
           .select({ department: departments })
           .from(departmentDecisionCategories)
@@ -1171,17 +1360,9 @@ export function departmentService(db: Db) {
             ),
           )
           .then((rows) => rows[0]?.department ?? null);
-        if (department) source = "category";
-      }
-      if (!department && input.creatorAgentId) {
-        department = await departmentOfAgent(input.creatorAgentId);
-        if (department) source = "creator_agent";
-      }
-      if (!department && input.issueProjectId) {
-        department = await departmentOfProject(input.issueProjectId);
-        if (department) source = "issue_project";
       }
       let deciders = department ? await deciderUserIds(department.id) : [];
+      const source: RoutingTarget["source"] = department && deciders.length > 0 ? "category" : "owners";
       if (deciders.length === 0) deciders = await activeOwnerUserIds(companyId);
       return { department, deciderUserIds: Array.from(new Set(deciders)), source };
     },

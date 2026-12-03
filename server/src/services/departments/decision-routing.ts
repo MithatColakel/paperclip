@@ -224,10 +224,7 @@ export function decisionRoutingService(db: Db) {
       kind: string;
       payload: unknown;
       issueId: string | null;
-      issueProjectId: string | null;
-      creatorAgentId: string | null;
       category?: DecisionCategory | null;
-      departmentKey?: string | null;
       card?: unknown;
       urgency?: DecisionUrgency | null;
       enforceCard: boolean;
@@ -263,12 +260,8 @@ export function decisionRoutingService(db: Db) {
           });
         }
       }
-      const target = await depts.resolveRoutingTarget(input.companyId, {
-        departmentKey: input.departmentKey ?? null,
-        category: input.category ?? null,
-        creatorAgentId: input.creatorAgentId,
-        issueProjectId: input.issueProjectId,
-      });
+      // Fork (2026-12-03): one rule, the type's room (see resolveRoutingTarget).
+      const target = await depts.resolveRoutingTarget(input.companyId, { category: input.category ?? null });
       const urgency: DecisionUrgency = input.urgency ?? "normal";
       return {
         category: input.category ?? null,

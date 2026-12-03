@@ -1045,7 +1045,7 @@ Fields next to the usual body:
   - `media` (optional, at most 6): `{ "attachmentId": "<attachment of this task>", "caption": "…" }`. **Required** for `design` and `creative` cards: upload the image or video to the task first (`POST /api/companies/{companyId}/issues/{issueId}/attachments`).
   - `technicalDetails` (optional, up to 20,000 characters): the folded part for details, logs and links.
 - `decisionUrgency` (optional): `normal` (default; answer by 24 hours, sent on to the company owners after 48 hours) or `urgent` (2 hours, sent on after 4 hours). Use `urgent` only when waiting costs money or users now.
-- `decisionDepartmentKey` (optional): a room key, such as `teknoloji`, when the question belongs to a room other than the one its category names.
+- `decisionDepartmentKey`: no longer used. The category alone decides: the card goes to the Sorumlu people of the room that holds the category, and a card whose category no room holds goes to the company owners. Pick the category that matches the question.
 
 One card asks one question. `ask_user_questions` holds one question, `request_item_verdicts` at most 5 items and `request_checkbox_confirmation` at most 5 options. Open one card per question; never bundle a day's questions into one card.
 

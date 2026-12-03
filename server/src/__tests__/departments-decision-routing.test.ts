@@ -175,9 +175,11 @@ describeEmbeddedPostgres("departments, decision routing, roadmap and creative it
     expect(new Set(marketing.deciderUserIds)).toEqual(new Set([users.berfu, users.kero]));
     const technical = await depts.resolveRoutingTarget(companyId, { category: "technical" });
     expect(technical.deciderUserIds).toEqual([users.mithat]);
-    const fromAgent = await depts.resolveRoutingTarget(companyId, { creatorAgentId: marketingLeadId });
-    expect(fromAgent.department?.key).toBe("pazarlama");
-    expect(fromAgent.source).toBe("creator_agent");
+    // Fork (2026-12-03, one rule): a question without a type goes to the owners, whoever asks it.
+    const untyped = await depts.resolveRoutingTarget(companyId, {});
+    expect(untyped.department).toBeNull();
+    expect(untyped.source).toBe("owners");
+    expect(untyped.deciderUserIds).toEqual([users.mithat]);
   });
 
   it("refuses an agent's long, unrouted card with every fix listed", async () => {

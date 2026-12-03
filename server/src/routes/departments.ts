@@ -134,6 +134,7 @@ import {
   createRoadmapItemSchema,
   recordPerformanceMetricsSchema,
   setDecisionCategoryRoutesSchema,
+  setDepartmentAgentManagerSchema,
   setDepartmentAgentsSchema,
   setDepartmentMembersSchema,
   setDepartmentProjectsSchema,
@@ -163,7 +164,7 @@ import { logger } from "../middleware/logger.js";
 import { validate } from "../middleware/validate.js";
 import { accessService } from "../services/access.js";
 import { authorizationDeniedDetails, issueReadSqlCondition } from "../services/authorization.js";
-import { heartbeatService, issueService, logActivity } from "../services/index.js";
+import { agentService, heartbeatService, issueService, logActivity } from "../services/index.js";
 import type { PluginWorkerManager } from "../services/plugin-worker-manager.js";
 import {
   creativeService,
@@ -589,6 +590,59 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
     return { includeArchivedRules: true, readCondition: await issueReadSqlCondition(db, req.actor) };
   }
 
+  /**
+   * Fork (owner decision 2026-12-03): who may change one room. Company owners and admins (and instance admins,
+   * the local board) change every room; a room's Sorumlu (an active decider who is not a viewer) changes that
+   * active room. Returns which of the two the caller is.
+   */
+  async function assertCanManageRoom(req: Request, department: { id: string; companyId: string; archivedAt: Date | null }) {
+    assertCompanyAccess(req, department.companyId);
+    if (isCompanyAdmin(req, department.companyId)) return "admin" as const;
+    if (req.actor.type !== "board") throw forbidden("Board access required");
+    const userId = viewerUserId(req);
+    if (!department.archivedAt && userId && (await depts.deciderUserIds(department.id)).includes(userId)) {
+      return "sorumlu" as const;
+    }
+    throw forbidden("Bu odayı yalnız odanın sorumlusu, şirketin sahibi ya da yöneticisi değiştirebilir.", {
+      code: "room_manage_forbidden",
+    });
+  }
+
+  /** A Sorumlu adds only agents and products that are in no other room; moving one between rooms is for admins. */
+  function assertNothingFromOtherRoom(departmentId: string, rooms: Map<string, string>, ids: readonly string[], what: "agent" | "project") {
+    const elsewhere = ids.filter((id) => {
+      const room = rooms.get(id);
+      return Boolean(room && room !== departmentId);
+    });
+    if (elsewhere.length === 0) return;
+    throw forbidden(
+      what === "agent"
+        ? "Başka bir odadaki ajanı yalnız şirketin sahibi ya da yöneticisi bu odaya taşıyabilir."
+        : "Başka bir odadaki ürünü yalnız şirketin sahibi ya da yöneticisi bu odaya taşıyabilir.",
+      { code: what === "agent" ? "room_agent_in_other_room" : "room_project_in_other_room", params: { ids: elsewhere } },
+    );
+  }
+
+  const agentsSvc = agentService(db);
+
+  /**
+   * Fork (2026-12-03): applies manager changes through the agent service (its company and cycle checks run), in
+   * order; a change the service refuses is skipped and logged, so the room change itself still stands.
+   */
+  async function applyManagerChanges(changes: ReadonlyArray<{ agentId: string; from: string | null; to: string | null }>) {
+    const applied: Array<{ agentId: string; from: string | null; to: string | null }> = [];
+    for (const change of changes) {
+      if (change.from === change.to) continue;
+      try {
+        await agentsSvc.update(change.agentId, { reportsTo: change.to });
+        applied.push(change);
+      } catch (error) {
+        logger.warn({ err: error, agentId: change.agentId, reportsTo: change.to }, "room manager change skipped");
+      }
+    }
+    return applied;
+  }
+
   // ---------------------------------------------------------------------------
   // Departments
   // ---------------------------------------------------------------------------
@@ -616,6 +670,18 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
     // Fork (room setup): the lead also works in the new room; say which room it left.
     const leadRoomBefore = req.body.leadAgentId ? await depts.departmentOfAgent(req.body.leadAgentId) : null;
     const row = await depts.create(companyId, req.body);
+    // Fork (2026-12-03): the manager agent of a room reports to another room's manager agent or to nobody.
+    const managerChanges = row.leadAgentId
+      ? await applyManagerChanges(
+        await depts.leadChangeRepairs({
+          companyId,
+          departmentId: row.id,
+          previousLeadId: null,
+          newLeadId: row.leadAgentId,
+          leftDepartmentId: leadRoomBefore?.id ?? null,
+        }),
+      )
+      : [];
     await audit(req, companyId, "department.created", "department", row.id, {
       key: row.key,
       name: row.name,
@@ -623,6 +689,7 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
       sortOrder: row.sortOrder,
       leadAgentId: row.leadAgentId ?? null,
       ...(leadRoomBefore ? { leadMovedFromDepartmentId: leadRoomBefore.id } : {}),
+      ...(managerChanges.length > 0 ? { managerChanges } : {}),
     });
     res.status(201).json(toDepartment(row));
   });
@@ -644,7 +711,9 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
   router.get("/companies/:companyId/departments/settings", async (req, res) => {
     const companyId = companyParam(req);
     assertBoard(req);
-    res.json(await roomSetup.settings(companyId, { canManage: isCompanyAdmin(req, companyId) }));
+    const canManage = isCompanyAdmin(req, companyId);
+    const manageableRoomIds = await depts.manageableRoomIds(companyId, { isAdmin: canManage, userId: viewerUserId(req) });
+    res.json(await roomSetup.settings(companyId, { canManage, manageableRoomIds }));
   });
 
   router.put("/companies/:companyId/departments/order", validate(reorderDepartmentsSchema), async (req, res) => {
@@ -725,7 +794,15 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
 
   router.patch("/departments/:id", validate(updateDepartmentSchema), async (req, res) => {
     const existing = await accessibleRow(req, depts.getById(idParam(req, "Department not found")), "Department not found");
-    assertCompanyAdmin(req, existing.companyId);
+    // Fork (2026-12-03): the room's key, place and archive stay with owners and admins; its Sorumlu may change its
+    // name, description, colour and manager agent (an agent of this room or of no room).
+    const body = req.body as UpdateDepartment;
+    if (body.key !== undefined || body.sortOrder !== undefined || body.archived !== undefined) {
+      assertCompanyAdmin(req, existing.companyId);
+    } else if ((await assertCanManageRoom(req, existing)) === "sorumlu" && body.leadAgentId) {
+      const room = (await depts.agentRooms(existing.companyId)).get(body.leadAgentId)?.departmentId;
+      assertNothingFromOtherRoom(existing.id, new Map(room ? [[body.leadAgentId, room]] : []), [body.leadAgentId], "agent");
+    }
     // Fork (room setup): archiving here takes the checks of POST /departments/:id/archive (which can force it).
     if (req.body.archived === true && !existing.archivedAt) {
       const blockers = await roomSetup.archiveBlockers(existing, { readCondition: await issueReadSqlCondition(db, req.actor) });
@@ -750,11 +827,24 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
     const row = await depts.update(existing.id, input);
     // Fork (room setup): a request that changes no field (or only places the lead it already had) logs nothing.
     const leadMoved = Boolean(leadRoomBefore && leadRoomBefore.id !== row.id);
+    // Fork (2026-12-03): a new manager agent brings its manager changes (see leadChangeRepairs).
+    const managerChanges = newLead && !row.archivedAt
+      ? await applyManagerChanges(
+        await depts.leadChangeRepairs({
+          companyId: existing.companyId,
+          departmentId: row.id,
+          previousLeadId: existing.leadAgentId,
+          newLeadId: newLead,
+          leftDepartmentId: leadMoved ? leadRoomBefore!.id : null,
+        }),
+      )
+      : [];
     if (leadCleared || leadMoved || departmentPatchChanges(existing, input)) {
       await audit(req, existing.companyId, "department.updated", "department", row.id, {
         ...req.body,
         ...(leadMoved ? { leadMovedFromDepartmentId: leadRoomBefore!.id } : {}),
         ...(leadCleared ? { leadCleared: true, previousLeadAgentId: existing.leadAgentId } : {}),
+        ...(managerChanges.length > 0 ? { managerChanges } : {}),
       });
     }
     res.json(toDepartment(row));
@@ -806,8 +896,30 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
   // that leads another room is refused (409 `agent_leads_other_room`).
   router.put("/departments/:id/agents", validate(setDepartmentAgentsSchema), async (req, res) => {
     const existing = await accessibleRow(req, depts.getById(idParam(req, "Department not found")), "Department not found");
-    assertCompanyAdmin(req, existing.companyId);
+    // Fork (2026-12-03): the room's Sorumlu adds agents of no room and takes agents out; owners and admins also
+    // move agents between rooms.
+    if ((await assertCanManageRoom(req, existing)) === "sorumlu") {
+      const rooms = await depts.agentRooms(existing.companyId);
+      assertNothingFromOtherRoom(
+        existing.id,
+        new Map([...rooms].map(([agentId, room]) => [agentId, room.departmentId])),
+        req.body.agentIds,
+        "agent",
+      );
+    }
     const change = await depts.setAgents(existing, req.body.agentIds);
+    // Fork (2026-12-03): an added agent whose manager is outside the room reports to the room's manager agent, and
+    // agents left with a manager in another room (this one's removed agents, or agents that came from another
+    // room) report to their own room's manager agent.
+    const movedIds = change.movedFrom.map((moved) => moved.id);
+    const managerChanges = change.added.length > 0 || change.removed.length > 0
+      ? await applyManagerChanges(
+        await depts.managerRepairs(existing.companyId, [
+          ...change.added,
+          ...(await depts.reportsOf(existing.companyId, [...change.removed, ...movedIds])),
+        ]),
+      )
+      : [];
     // The same agents again (the lead already placed by PATCH, say) log nothing.
     if (change.added.length > 0 || change.removed.length > 0) {
       await audit(req, existing.companyId, "department.agents_set", "department", existing.id, {
@@ -817,6 +929,7 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
         removed: change.removed,
         movedFrom: change.movedFrom,
         ...(change.leadKept ? { leadKept: true } : {}),
+        ...(managerChanges.length > 0 ? { managerChanges } : {}),
       });
     }
     res.json(await depts.summary(existing.id, await boardListOptions(req)));
@@ -824,7 +937,15 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
 
   router.put("/departments/:id/projects", validate(setDepartmentProjectsSchema), async (req, res) => {
     const existing = await accessibleRow(req, depts.getById(idParam(req, "Department not found")), "Department not found");
-    assertCompanyAdmin(req, existing.companyId);
+    // Fork (2026-12-03): the room's Sorumlu adds products of no room and takes products out.
+    if ((await assertCanManageRoom(req, existing)) === "sorumlu") {
+      assertNothingFromOtherRoom(
+        existing.id,
+        await depts.projectRooms(existing.companyId, req.body.projectIds),
+        req.body.projectIds,
+        "project",
+      );
+    }
     const change = await depts.setProjects(existing, req.body.projectIds);
     if (change.added.length > 0 || change.removed.length > 0) {
       await audit(req, existing.companyId, "department.projects_set", "department", existing.id, {
@@ -837,6 +958,35 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
     }
     res.json(await depts.summary(existing.id, await boardListOptions(req)));
   });
+
+  // Fork (owner decision 2026-12-03, one place for the agent tree): who one of the room's agents reports to.
+  // 422 when the rule refuses it (`ROOM_MANAGER_RULE_CODES`); the agent service then checks the company and cycles.
+  router.put(
+    "/departments/:id/agents/:agentId/manager",
+    validate(setDepartmentAgentManagerSchema),
+    async (req, res) => {
+      const existing = await accessibleRow(req, depts.getById(idParam(req, "Department not found")), "Department not found");
+      await assertCanManageRoom(req, existing);
+      const agentId = req.params.agentId;
+      if (!isUuid(agentId) || (await depts.agentRooms(existing.companyId)).get(agentId)?.departmentId !== existing.id) {
+        throw notFound("Agent not found in this room", { code: "agent_not_in_room" });
+      }
+      const reportsTo = req.body.reportsTo as string | null;
+      const problem = await depts.managerRuleProblem(existing.companyId, agentId, reportsTo);
+      if (problem) throw unprocessable(problem.message, { code: problem.code, params: problem.params });
+      const [current] = await db.select({ reportsTo: agents.reportsTo }).from(agents).where(eq(agents.id, agentId));
+      const previous = current?.reportsTo ?? null;
+      if (previous !== reportsTo) {
+        await agentsSvc.update(agentId, { reportsTo });
+        await audit(req, existing.companyId, "department.agent_manager_set", "department", existing.id, {
+          agentId,
+          reportsTo,
+          previousReportsTo: previous,
+        });
+      }
+      res.json(await depts.summary(existing.id, await boardListOptions(req)));
+    },
+  );
 
   router.put(
     "/companies/:companyId/decision-category-routes",

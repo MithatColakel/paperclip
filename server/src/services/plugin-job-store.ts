@@ -30,7 +30,7 @@
  * @see PLUGIN_SPEC.md §21.3 — `plugin_jobs` / `plugin_job_runs` tables
  */
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { plugins, pluginJobs, pluginJobRuns } from "@paperclipai/db";
 import type {
@@ -422,15 +422,23 @@ export function pluginJobStore(db: Db) {
      *
      * @param jobId - UUID of the job
      * @param limit - Maximum number of rows to return (default: 50)
+     * @param options.companyIds - Fork (read-only Sunucu pages): when set, only
+     *   runs of these companies; runs without a company are left out.
      */
     async listRunsByJob(
       jobId: string,
       limit = 50,
+      options: { companyIds?: readonly string[] } = {},
     ): Promise<(typeof pluginJobRuns.$inferSelect)[]> {
+      const conditions = [eq(pluginJobRuns.jobId, jobId)];
+      if (options.companyIds) {
+        if (options.companyIds.length === 0) return [];
+        conditions.push(inArray(pluginJobRuns.companyId, [...options.companyIds]));
+      }
       return db
         .select()
         .from(pluginJobRuns)
-        .where(eq(pluginJobRuns.jobId, jobId))
+        .where(and(...conditions))
         .orderBy(desc(pluginJobRuns.createdAt))
         .limit(limit);
     },
@@ -441,15 +449,22 @@ export function pluginJobStore(db: Db) {
      * @param pluginId - UUID of the owning plugin
      * @param status - Optional status filter
      * @param limit - Maximum number of rows to return (default: 50)
+     * @param options.companyIds - Fork (read-only Sunucu pages): when set, only
+     *   runs of these companies; runs without a company are left out.
      */
     async listRunsByPlugin(
       pluginId: string,
       status?: PluginJobRunStatus,
       limit = 50,
+      options: { companyIds?: readonly string[] } = {},
     ): Promise<(typeof pluginJobRuns.$inferSelect)[]> {
       const conditions = [eq(pluginJobRuns.pluginId, pluginId)];
       if (status) {
         conditions.push(eq(pluginJobRuns.status, status));
+      }
+      if (options.companyIds) {
+        if (options.companyIds.length === 0) return [];
+        conditions.push(inArray(pluginJobRuns.companyId, [...options.companyIds]));
       }
       return db
         .select()

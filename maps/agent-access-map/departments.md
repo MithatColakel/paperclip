@@ -99,7 +99,7 @@ Review: `baseline`.
 
 API: `present` — representative operation IDs:
 
-- `POST /api/issues/{id}/interactions` with `decisionCategory`, `decisionCard`, `decisionUrgency` or `decisionDepartmentKey`.
+- `POST /api/issues/{id}/interactions` with `decisionCategory`, `decisionCard` or `decisionUrgency` (`decisionDepartmentKey` is accepted and ignored: the category's room decides, else the owners).
 - `POST /api/companies/{companyId}/approvals` (a `request_board_approval` with the same fields).
 
 Agent access: `available` — agent REST and native `call_api`; the fork fields are part of the

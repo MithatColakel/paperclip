@@ -28,7 +28,7 @@ import { authorizationService } from "../services/authorization.js";
 import { fileURLToPath } from "node:url";
 import { Router } from "express";
 import type { Request, Response } from "express";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import {
   agents,
@@ -753,6 +753,31 @@ export function pluginRoutes(
     return companyId;
   }
 
+  /**
+   * Fork (read-only Sunucu pages, owner decision 2026-12-03): the companies
+   * whose plugin rows (logs, job runs and webhook deliveries) a board user may
+   * read. Null for instance admins and the local board, who read every row as
+   * before. Everyone else reads only rows of the companies they are an active
+   * member of; rows without a company are left out, because an instance-level
+   * message can name any company. Nobody sees a company they do not belong to.
+   */
+  function pluginRowCompanyScope(req: Request): string[] | null {
+    if (req.actor.type === "board" && (req.actor.source === "local_implicit" || req.actor.isInstanceAdmin)) {
+      return null;
+    }
+    return [...new Set(req.actor.companyIds ?? [])];
+  }
+
+  /**
+   * Fork (company isolation, owner decision 2026-12-03): a plugin's last error is free text from its worker and
+   * can name any company, so only instance admins (and the local board) read it; everyone else reads that there
+   * is one.
+   */
+  function pluginErrorFor(req: Request, lastError: string | null | undefined): string | null | undefined {
+    if (!lastError || pluginRowCompanyScope(req) === null) return lastError;
+    return "Bu eklentinin bir hatası var; ayrıntısını yalnız sunucu yöneticisi görür.";
+  }
+
   function requirePluginConfigCompanyId(req: Request, companyId: unknown): string {
     if (typeof companyId !== "string" || companyId.trim().length === 0) {
       throw badRequest('"companyId" is required and must be a non-empty string');
@@ -883,7 +908,7 @@ export function pluginRoutes(
     const plugins = status
       ? await registry.listByStatus(status)
       : await registry.listInstalled();
-    res.json(plugins);
+    res.json(plugins.map((plugin) => ({ ...plugin, lastError: pluginErrorFor(req, plugin.lastError) })));
   });
 
   /**
@@ -2007,7 +2032,7 @@ export function pluginRoutes(
       ? worker.supportedMethods.includes("validateConfig")
       : false;
 
-    res.json({ ...plugin, supportsConfigTest });
+    res.json({ ...plugin, lastError: pluginErrorFor(req, plugin.lastError), supportsConfigTest });
   });
 
   /**
@@ -2181,7 +2206,7 @@ export function pluginRoutes(
       checks.push({
         name: "error_state",
         passed: false,
-        message: plugin.lastError ?? undefined,
+        message: pluginErrorFor(req, plugin.lastError) ?? undefined,
       });
     }
 
@@ -2190,7 +2215,7 @@ export function pluginRoutes(
       status: plugin.status,
       healthy: isHealthy && hasValidManifest && hasNoError,
       checks,
-      lastError: plugin.lastError ?? undefined,
+      lastError: pluginErrorFor(req, plugin.lastError) ?? undefined,
     };
 
     res.json(result);
@@ -2222,7 +2247,16 @@ export function pluginRoutes(
     const level = req.query.level as string | undefined;
     const since = req.query.since as string | undefined;
 
+    const scopeCompanyIds = pluginRowCompanyScope(req);
+    if (scopeCompanyIds !== null && scopeCompanyIds.length === 0) {
+      res.json([]);
+      return;
+    }
+
     const conditions = [eq(pluginLogs.pluginId, plugin.id)];
+    if (scopeCompanyIds !== null) {
+      conditions.push(inArray(pluginLogs.companyId, scopeCompanyIds));
+    }
     if (level) {
       conditions.push(eq(pluginLogs.level, level));
     }
@@ -2651,7 +2685,12 @@ export function pluginRoutes(
     }
 
     try {
-      const runs = await jobDeps.jobStore.listRunsByJob(jobId, limit);
+      const scopeCompanyIds = pluginRowCompanyScope(req);
+      const runs = await jobDeps.jobStore.listRunsByJob(
+        jobId,
+        limit,
+        scopeCompanyIds === null ? {} : { companyIds: scopeCompanyIds },
+      );
       res.json(runs);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -3066,6 +3105,9 @@ export function pluginRoutes(
       }
     }
 
+    // Fork (read-only Sunucu pages): job runs and webhook deliveries of the viewer's companies only.
+    const dashboardCompanyIds = pluginRowCompanyScope(req);
+
     // --- Recent job runs (last 10, newest first) ---
     let recentJobRuns: Array<{
       id: string;
@@ -3082,7 +3124,12 @@ export function pluginRoutes(
 
     if (jobDeps) {
       try {
-        const runs = await jobDeps.jobStore.listRunsByPlugin(plugin.id, undefined, 10);
+        const runs = await jobDeps.jobStore.listRunsByPlugin(
+          plugin.id,
+          undefined,
+          10,
+          dashboardCompanyIds === null ? {} : { companyIds: dashboardCompanyIds },
+        );
         // Also fetch job definitions so we can include jobKey
         const jobs = await jobDeps.jobStore.listJobs(plugin.id);
         const jobKeyMap = new Map(jobs.map((j) => [j.id, j.jobKey]));
@@ -3119,21 +3166,26 @@ export function pluginRoutes(
     }> = [];
 
     try {
-      const deliveries = await db
-        .select({
-          id: pluginWebhookDeliveries.id,
-          webhookKey: pluginWebhookDeliveries.webhookKey,
-          status: pluginWebhookDeliveries.status,
-          durationMs: pluginWebhookDeliveries.durationMs,
-          error: pluginWebhookDeliveries.error,
-          startedAt: pluginWebhookDeliveries.startedAt,
-          finishedAt: pluginWebhookDeliveries.finishedAt,
-          createdAt: pluginWebhookDeliveries.createdAt,
-        })
-        .from(pluginWebhookDeliveries)
-        .where(eq(pluginWebhookDeliveries.pluginId, plugin.id))
-        .orderBy(desc(pluginWebhookDeliveries.createdAt))
-        .limit(10);
+      const deliveries = dashboardCompanyIds !== null && dashboardCompanyIds.length === 0
+        ? []
+        : await db
+          .select({
+            id: pluginWebhookDeliveries.id,
+            webhookKey: pluginWebhookDeliveries.webhookKey,
+            status: pluginWebhookDeliveries.status,
+            durationMs: pluginWebhookDeliveries.durationMs,
+            error: pluginWebhookDeliveries.error,
+            startedAt: pluginWebhookDeliveries.startedAt,
+            finishedAt: pluginWebhookDeliveries.finishedAt,
+            createdAt: pluginWebhookDeliveries.createdAt,
+          })
+          .from(pluginWebhookDeliveries)
+          .where(and(
+            eq(pluginWebhookDeliveries.pluginId, plugin.id),
+            dashboardCompanyIds === null ? undefined : inArray(pluginWebhookDeliveries.companyId, dashboardCompanyIds),
+          ))
+          .orderBy(desc(pluginWebhookDeliveries.createdAt))
+          .limit(10);
 
       recentWebhookDeliveries = deliveries.map((d) => ({
         id: d.id,
@@ -3177,7 +3229,7 @@ export function pluginRoutes(
       checks.push({
         name: "error_state",
         passed: false,
-        message: plugin.lastError ?? undefined,
+        message: pluginErrorFor(req, plugin.lastError) ?? undefined,
       });
     }
 
@@ -3186,7 +3238,7 @@ export function pluginRoutes(
       status: plugin.status,
       healthy: isHealthy && hasValidManifest && hasNoError,
       checks,
-      lastError: plugin.lastError ?? undefined,
+      lastError: pluginErrorFor(req, plugin.lastError) ?? undefined,
     };
 
     res.json({

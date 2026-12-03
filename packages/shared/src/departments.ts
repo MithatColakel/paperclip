@@ -351,6 +351,11 @@ export interface DepartmentAgentSummary {
   name: string;
   title: string | null;
   status: string;
+  /**
+   * Fork (2026-12-03): who the agent reports to (`agents.reportsTo`), so a room can show its agent tree. Set
+   * on a room's agent list; null for an agent that reports to nobody.
+   */
+  reportsTo?: string | null;
 }
 
 export interface DepartmentProjectSummary {
@@ -1516,6 +1521,22 @@ export type SetDepartmentAgents = z.infer<typeof setDepartmentAgentsSchema>;
 export const setDepartmentProjectsSchema = z.object({ projectIds: z.array(z.string().uuid()).max(200) });
 export type SetDepartmentProjects = z.infer<typeof setDepartmentProjectsSchema>;
 
+/**
+ * Fork (owner decision 2026-12-03): who one of the room's agents reports to, changed on the room
+ * (`PUT /departments/:id/agents/:agentId/manager`). An agent of a room reports to an agent of the same room;
+ * the room's manager agent (`leadAgentId`) reports to another active room's manager agent or to nobody (null).
+ */
+export const setDepartmentAgentManagerSchema = z.object({ reportsTo: z.string().uuid().nullable() });
+export type SetDepartmentAgentManager = z.infer<typeof setDepartmentAgentManagerSchema>;
+
+/** Why a manager is refused for an agent of a room (422 with `code`), see `setDepartmentAgentManagerSchema`. */
+export const ROOM_MANAGER_RULE_CODES = [
+  "room_agent_manager_outside_room",
+  "room_agent_manager_required",
+  "room_lead_manager_not_lead",
+] as const;
+export type RoomManagerRuleCode = (typeof ROOM_MANAGER_RULE_CODES)[number];
+
 export const setDecisionCategoryRoutesSchema = z.object({
   routes: z
     .array(z.object({ category: z.enum(DECISION_CATEGORIES), departmentId: z.string().uuid() }))
@@ -1867,7 +1888,10 @@ export function companyRoleCanDecide(membershipRole: string | null | undefined):
 export interface DecisionRoutingRow {
   category: DecisionCategory;
   department: DecisionRoutingRoom | null;
-  /** The people who decide: the room's deciders, or the owners when the room has none; empty when unrouted. */
+  /**
+   * The people who decide: the room's deciders, or the owners when the room has none. Fork (2026-12-03, one
+   * rule): a type no room holds (`unrouted`) is decided by the owners too.
+   */
   deciders: DecisionCenterPerson[];
   decidedBy: DecisionRoutingDecidedBy;
   /** Deciders the room names who do not count (they left the company, or are viewers); absent when none. */
@@ -1880,10 +1904,11 @@ export interface DecisionRoutingRoomInput extends DecisionRoutingRoom {
 }
 
 /**
- * "Kim neye karar verir": one row per decision type, by the same rule the
- * server routes a question with a category (departments.resolveRoutingTarget):
- * deciders who left the company or cannot decide are skipped, and a room with
- * no decider left sends its decisions to the owners.
+ * "Kim neye karar verir": one row per decision type, by the one rule the
+ * server routes a question with (departments.resolveRoutingTarget): the
+ * Sorumlu people of the room that holds the type decide; deciders who left
+ * the company or cannot decide are skipped; a room with no decider left, and
+ * a type no room holds, send their decisions to the owners.
  */
 export function describeDecisionRouting(input: {
   categoryRooms: Partial<Record<DecisionCategory, DecisionRoutingRoomInput | null>>;
@@ -1891,7 +1916,9 @@ export function describeDecisionRouting(input: {
 }): DecisionRoutingRow[] {
   return DECISION_CATEGORIES.map((category) => {
     const room = input.categoryRooms[category] ?? null;
-    if (!room) return { category, department: null, deciders: [], decidedBy: "unrouted" as const };
+    if (!room) {
+      return { category, department: null, deciders: input.owners.map((owner) => ({ ...owner })), decidedBy: "unrouted" as const };
+    }
     const department = { id: room.id, key: room.key, name: room.name, color: room.color ?? null };
     const seen = new Set<string>();
     const deciders: DecisionCenterPerson[] = [];
@@ -2008,6 +2035,14 @@ export interface DepartmentSettingsResponse {
   enabled: boolean;
   /** The viewer may change rooms: a company owner or admin, an instance admin or the local board. */
   canManage: boolean;
+  /**
+   * Fork (owner decision 2026-12-03): the active rooms the viewer may change. Owners and admins: every room. A
+   * room's Sorumlu (an active decider who is not a viewer): that room, for its name, description and colour, its
+   * manager agent, its agents and products that are in no other room, who its agents report to, and its rules.
+   * Opening, archiving and ordering rooms, its people, its decision types and taking an agent or a product from
+   * another room stay with owners and admins (`canManage`).
+   */
+  manageableRoomIds: string[];
   /** Active company owners: they decide for a room without deciders and get every decision left unanswered. */
   owners: DecisionCenterPerson[];
   /** Who decides each decision type now. */

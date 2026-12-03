@@ -106,6 +106,7 @@ import {
   releaseWorkIssueUpdateFields,
   rotateAgentIntegrationSchema,
   setDecisionCategoryRoutesSchema,
+  setDepartmentAgentManagerSchema,
   setDepartmentAgentsSchema,
   setDepartmentMembersSchema,
   setDepartmentProjectsSchema,
@@ -1750,6 +1751,7 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "PUT /api/departments/{id}/members",
   "PUT /api/departments/{id}/agents",
   "PUT /api/departments/{id}/projects",
+  "PUT /api/departments/{id}/agents/{agentId}/manager",
   "PUT /api/departments/{id}/categories",
   "GET /api/departments/{id}/archive-blockers",
   "POST /api/departments/{id}/archive",
@@ -4305,6 +4307,16 @@ registry.registerPath({
     404: r.notFound,
     // Fork: the account pool's placement rules and retired AI connection bindings.
     ...agentSaveAiAccountPoolResponses,
+    // Fork (2026-12-03): a new `reportsTo` for an agent of a room follows the rooms' agent tree rule.
+    422: upstreamCodedError(
+      "Unprocessable. `ai_account_incompatible`: a device of the new placement is unknown, or does not accept the agent's Claude account. `ai_connection_company_pool_retired` and `ai_connection_router_unsupported`: a retired AI connection binding. Fork (2026-12-03): a new `reportsTo` for an agent of a room is refused with `room_agent_manager_outside_room`, `room_agent_manager_required` or `room_lead_manager_not_lead` (the rooms' agent tree rule; the room page changes it). Other refusals carry their own codes.",
+      ["ai_account_incompatible", aiAccountIncompatibleDetailsSchema],
+      ["ai_connection_company_pool_retired"],
+      ["ai_connection_router_unsupported"],
+      ["room_agent_manager_outside_room", z.object({ code: z.literal("room_agent_manager_outside_room"), params: z.record(z.string(), z.unknown()) })],
+      ["room_agent_manager_required", z.object({ code: z.literal("room_agent_manager_required"), params: z.record(z.string(), z.unknown()) })],
+      ["room_lead_manager_not_lead", z.object({ code: z.literal("room_lead_manager_not_lead"), params: z.record(z.string(), z.unknown()) })],
+    ),
   },
 });
 
@@ -7850,6 +7862,10 @@ registry.registerPath({
   path: "/api/admin/users",
   tags: ["admin"],
   summary: "List all users (admin)",
+  description:
+    "Instance admins and the local board list every user. Fork: a board user who is an active owner or admin of " +
+    "at least one company gets a read-only copy limited to the people who share an active company with them; " +
+    "`activeCompanyMembershipCount` then counts only those companies. Everyone else gets 403.",
   responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden },
 });
 
@@ -9964,6 +9980,9 @@ registry.registerPath({
   path: "/api/plugins/{pluginId}/logs",
   tags: ["plugins"],
   summary: "Get plugin logs",
+  description:
+    "Instance admins and the local board read every row. Fork: other board users read only rows of the companies " +
+    "they are an active member of; rows without a company are left out.",
   request: { params: z.object({ pluginId: z.string() }) },
   responses: { 200: r.ok(), 401: r.unauthorized },
 });
@@ -10037,6 +10056,9 @@ registry.registerPath({
   path: "/api/plugins/{pluginId}/jobs/{jobId}/runs",
   tags: ["plugins"],
   summary: "List runs for a plugin job",
+  description:
+    "Instance admins and the local board read every row. Fork: other board users read only rows of the companies " +
+    "they are an active member of; rows without a company are left out.",
   request: { params: z.object({ pluginId: z.string(), jobId: z.string() }) },
   responses: { 200: r.ok(), 401: r.unauthorized },
 });
@@ -10066,6 +10088,9 @@ registry.registerPath({
   path: "/api/plugins/{pluginId}/dashboard",
   tags: ["plugins"],
   summary: "Get plugin dashboard data",
+  description:
+    "Instance admins and the local board read every row. Fork: other board users read only rows of the companies " +
+    "they are an active member of; rows without a company are left out.",
   request: { params: z.object({ pluginId: z.string() }) },
   responses: { 200: r.ok(), 401: r.unauthorized },
 });
@@ -10615,8 +10640,12 @@ registry.registerPath({
   path: "/api/admin/users/{userId}/company-access",
   tags: ["admin"],
   summary: "Get company access for a user (admin)",
+  description:
+    "Instance admins and the local board read every membership. Fork: an active company owner or admin reads, " +
+    "read-only, a user who shares an active company with them, and only the memberships of their own companies; " +
+    "any other user reads as 404. Everyone else gets 403.",
   request: { params: z.object({ userId: z.string() }) },
-  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden },
+  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
 });
 
 registry.registerPath({
@@ -14097,6 +14126,24 @@ const releaseWaitRefusal = paramsCodedError(
 const roomNotFound = forkNotFound("a malformed or unknown id, or a room of another company.");
 const roomAdminForbidden = (what: string) =>
   because(r.forbidden, `${what} is for company owners and admins (and instance admins); members and agents get 403`);
+// Fork (owner decision 2026-12-03): a room's Sorumlu (an active decider who is not a viewer) manages that room too.
+const roomManagerForbidden = (what: string, extra = "") =>
+  codedError(
+    `Forbidden. ${what} is for company owners and admins (and instance admins) and the room's Sorumlu; others and ` +
+      `agents get 403 \`room_manage_forbidden\`.${extra}`,
+    ["room_manage_forbidden"],
+    ["room_agent_in_other_room", z.object({ code: z.literal("room_agent_in_other_room"), params: z.record(z.string(), z.unknown()) })],
+    ["room_project_in_other_room", z.object({ code: z.literal("room_project_in_other_room"), params: z.record(z.string(), z.unknown()) })],
+  );
+const roomManagerRuleCodes = codedError(
+  "Unprocessable. The agent tree rule of rooms: `room_agent_manager_outside_room` (an agent of a room reports to " +
+    "someone in its room), `room_agent_manager_required` (only while the room has no manager agent may it report " +
+    "to nobody), `room_lead_manager_not_lead` (a room's manager agent reports to another room's manager agent or to " +
+    "nobody); `details.params` names the agent and the room. A reporting loop is refused too.",
+  ["room_agent_manager_outside_room", z.object({ code: z.literal("room_agent_manager_outside_room"), params: z.record(z.string(), z.unknown()) })],
+  ["room_agent_manager_required", z.object({ code: z.literal("room_agent_manager_required"), params: z.record(z.string(), z.unknown()) })],
+  ["room_lead_manager_not_lead", z.object({ code: z.literal("room_lead_manager_not_lead"), params: z.record(z.string(), z.unknown()) })],
+);
 const standingRuleForbidden = because(
   r.forbidden,
   "only the room's deciders and company owners and admins (board users) change its standing rules; agents get 403",
@@ -14348,17 +14395,21 @@ registerForkRoute({
   tags: ["departments"],
   summary: "Change a room",
   description:
-    "Company owners and admins: name, key, description, colour, lead agent, order or `archived`. A new lead agent also " +
-    "works in the room (it leaves any other room). `archived: true` archives only an empty room (409 " +
+    "Company owners and admins: name, key, description, colour, lead agent, order or `archived`. Fork (2026-12-03): " +
+    "the room's Sorumlu changes its name, description, colour and lead agent (an agent of this room or of no room, " +
+    "else 403 `room_agent_in_other_room`); key, order and `archived` stay with owners and admins. A new lead agent " +
+    "also works in the room (it leaves any other room) and brings its manager changes: it takes the previous lead's " +
+    "manager when that fits the agent tree rule, the previous lead reports to it, and lead agents of other rooms that " +
+    "reported to the previous lead report to it. `archived: true` archives only an empty room (409 " +
     "`department_not_empty`; `POST /api/departments/{id}/archive` can force it); `archived: false` opens it again, " +
-    "without a lead that now leads or works in another room. Activity: `department.updated` (with `leadMovedFromDepartmentId` or " +
-    "`leadCleared` when that happened), not written when no field changes.",
+    "without a lead that now leads or works in another room. Activity: `department.updated` (with `leadMovedFromDepartmentId`, " +
+    "`leadCleared` or `managerChanges` when that happened), not written when no field changes.",
   body: updateDepartmentSchema,
   responses: {
     200: sharedBody("Department"),
     400: r.badRequest,
     401: r.unauthorized,
-    403: roomAdminForbidden("Changing a room"),
+    403: roomManagerForbidden("Changing a room"),
     404: roomNotFound,
     409: codedError(
       "Conflict. `department_key_taken`: another room has this key. `agent_leads_other_room`: the new lead leads " +
@@ -14476,14 +14527,18 @@ for (const [part, body, summary, replaces, refusal] of [
     "Set a room's agents",
     "the room's agents; an agent sits in one room, so these leave their previous room. The room's lead agent always " +
       "stays among them (added when left out; the activity entry then has `leadKept`), and an agent that leads " +
-      "another active room is refused with 409 `agent_leads_other_room`",
+      "another active room is refused with 409 `agent_leads_other_room`. Fork (2026-12-03): an added agent whose " +
+      "manager is outside the room reports to the room's lead agent, and agents left with a manager in another room " +
+      "report to their own room's lead agent (the activity entry then has `managerChanges`); the room's Sorumlu adds " +
+      "only agents of no room",
     "an agent of another company (`agent_not_in_company`)",
   ],
   [
     "projects",
     setDepartmentProjectsSchema,
     "Set a room's products",
-    "the room's products (projects); a product belongs to one room, so these leave their previous room",
+    "the room's products (projects); a product belongs to one room, so these leave their previous room; the room's " +
+      "Sorumlu adds only products of no room",
     "a project of another company (`project_not_in_company`)",
   ],
 ] as const) {
@@ -14493,7 +14548,8 @@ for (const [part, body, summary, replaces, refusal] of [
     tags: ["departments"],
     summary,
     description:
-      `Company owners and admins. Replaces ${replaces}. The answer is the room as the room list shows it to a board ` +
+      `${part === "members" ? "Company owners and admins" : "Company owners and admins, and the room's Sorumlu"}. ` +
+      `Replaces ${replaces}. The answer is the room as the room list shows it to a board ` +
       `user. Activity: \`department.${part}_set\` (with the previous list; agents and products also with \`added\`, ` +
       `\`removed\` and \`movedFrom\`, the rooms they left), written only when something changed.`,
     body,
@@ -14501,7 +14557,7 @@ for (const [part, body, summary, replaces, refusal] of [
       200: sharedBody("DepartmentSummary"),
       400: r.badRequest,
       401: r.unauthorized,
-      403: roomAdminForbidden("Changing a room"),
+      403: part === "members" ? roomAdminForbidden("Changing a room's people") : roomManagerForbidden("Changing a room"),
       404: roomNotFound,
       ...(part === "agents" ? { 409: agentLeadsOtherRoom("") } : {}),
       422:
@@ -14518,14 +14574,42 @@ for (const [part, body, summary, replaces, refusal] of [
 
 registerForkRoute({
   method: "put",
+  path: "/api/departments/{id}/agents/{agentId}/manager",
+  tags: ["departments"],
+  summary: "Set who one of a room's agents reports to",
+  description:
+    "Fork (owner decision 2026-12-03, one place for the agent tree): company owners and admins, and the room's " +
+    "Sorumlu. `reportsTo` is an agent of the same room for an ordinary agent (nobody only while the room has no lead " +
+    "agent), and another active room's lead agent or nobody for the room's lead agent. The agent service then checks " +
+    "the company and reporting loops. The answer is the room as the room list shows it to a board user. Activity: " +
+    "`department.agent_manager_set` (with `agentId`, `reportsTo`, `previousReportsTo`), written only when it changed.",
+  body: setDepartmentAgentManagerSchema,
+  responses: {
+    200: sharedBody("DepartmentSummary"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: roomManagerForbidden("Changing a room's agent tree"),
+    404: codedError(
+      "Not found. `not_found`: a malformed or unknown id, or a room of another company. `agent_not_in_room`: the agent " +
+        "is not one of this room's agents.",
+      ["not_found"],
+      ["agent_not_in_room"],
+    ),
+    422: roomManagerRuleCodes,
+  },
+});
+
+registerForkRoute({
+  method: "put",
   path: "/api/companies/{companyId}/decision-category-routes",
   tags: ["departments"],
   summary: "Set which room decides each decision category",
   description:
-    "Company owners and admins. Replaces the company's category routing; each category goes to one active room. A " +
-    "question goes to the room its `decisionDepartmentKey` names, else to the room of its category, else to the " +
-    "asking agent's room, else to the room of the task's product; with no room, or a room without deciders, the " +
-    "company owners decide. The answer is the room list. Activity: `department.category_routes_set`.",
+    "Company owners and admins. Replaces the company's category routing; each category goes to one active room. " +
+    "Fork (owner decision 2026-12-03, one rule): a question goes to the Sorumlu people (deciders) of the room that " +
+    "holds its category; a question without a category, a category no room holds, or a room without a Sorumlu who " +
+    "can answer goes to the company owners (`decisionDepartmentKey` is still accepted and ignored). The answer is " +
+    "the room list. Activity: `department.category_routes_set`.",
   body: setDecisionCategoryRoutesSchema,
   responses: {
     200: sharedBody("DepartmentsResponse"),
@@ -15419,7 +15503,7 @@ registerForkRoute({
     "the stored version. Fork (design revisions): with `decisionCard` (and `attachmentId`) the version's routed " +
     "`request_confirmation` card is made in the same call, with the picture first in its media, routed by " +
     "`decisionCategory` (else the product's decision type for a design, else `creative`) and the optional " +
-    "`decisionDepartmentKey` / `decisionUrgency`, exactly as `POST /api/issues/{id}/interactions` routes a board " +
+    "`decisionUrgency` (`decisionDepartmentKey` is accepted and ignored), exactly as `POST /api/issues/{id}/interactions` routes a board " +
     "question; agents need their run id (401). If the card cannot be made the version is removed again. The piece's " +
     "older version cards that still wait are withdrawn. A design piece in a company with rooms that sends a picture " +
     "needs a card. Activity: `creative_item.version_added`, plus `issue.thread_interaction_created` and " +
