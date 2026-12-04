@@ -465,6 +465,16 @@ describe("Finans › Getiri", () => {
     expect(budget?.getAttribute("href")).toBe("/TES/finance/budget");
   });
 
+  // Owner 2026-12-04 ("kurulum maliyetine göre"): an ad campaign's installs of the month and the CPI under its spend.
+  it("shows an ad campaign's month installs and the cost of one install (CPI) under its spend", async () => {
+    await renderPage();
+    await waitFor(() => expect(row("camp-gulf-a")).not.toBeNull());
+    expect(words(row("camp-gulf-a")?.querySelector("[data-finance-spend]"))).toBe("1.620 $ 1.200 kurulum kurulum başına 1,35 $ (CPI)");
+    expect(words(row("camp-gulf-a")?.querySelector("[data-finance-cpi]"))).toBe("kurulum başına 1,35 $ (CPI)");
+    // A row the server sent no installs for keeps the plain amount.
+    expect(row("camp-abd")?.querySelector("[data-finance-installs]")).toBeNull();
+  });
+
   // Review 2 #11: a Paperclip campaign's amount is its cost to date (§6.4), never "Kasım harcaması".
   it("labels a Paperclip campaign's amount as the campaign's total cost, in the table and the detail", async () => {
     await renderPage("/TES/finance/returns?campaign=roadmap-bf");

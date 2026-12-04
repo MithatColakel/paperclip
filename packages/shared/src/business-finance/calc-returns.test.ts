@@ -2,11 +2,47 @@ import { describe, expect, it } from "vitest";
 import {
   BUSINESS_DEFAULT_VERDICT_RULE, BUSINESS_EMPTY_VALUE, BUSINESS_FINANCE_SETTINGS_DEFAULTS, businessVerdictRule,
   campaignMoney, countVerdicts, formatMoneyCents, formatPercent, formatRatio, funnelFor, multiplyCentsByRate,
-  paybackDay, returnCurve, returnRatioAt, totalPicture, verdictFor, type BusinessCohortInput, type BusinessSpendInput,
+  paybackDay, returnCurve, returnRatioAt, totalPicture, verdictFor, verdictSampleOf, verdictSampleShort, type BusinessCohortInput,
+  type BusinessSpendInput,
 } from "../business-finance.js";
 import { AS_OF, GAINED, MONTH, NBSP, PRODUCT_A, PRODUCT_B, SAMPLE_ROWS, TR, usd } from "./test-fixtures.js";
 
+/** A curve point's sample fields (owner 2026-12-04): install days counted; cohort rows without counts give null. */
+const counts = (dayCount: number) => ({ dayCount, installs: null, paidSubscribers: null });
+
 describe("return calculations", () => {
+  it("counts each age's install days, installs and paying subscribers, and keeps a thin value from a verdict (2026-12-04)", () => {
+    const days = ["2026-09-01", "2026-09-02", "2026-09-03"];
+    const spend: BusinessSpendInput[] = days.map((day) => ({ day, usdCents: usd(100) }));
+    const cohorts: BusinessCohortInput[] = days.flatMap((installDay, index) => [
+      { installDay, ageDays: 7, netCents: usd(10), grossCents: usd(20), installs: 100, paidSubscribers: 3 },
+      { installDay, ageDays: 60, netCents: usd(40), grossCents: usd(80), installs: 100, paidSubscribers: index === 0 ? null : 8 },
+    ]);
+    const { curve } = returnCurve({ cohorts, spend, asOfDay: AS_OF, basis: "net", ages: [7, 60] });
+    expect(curve[0]).toMatchObject({ ageDays: 7, dayCount: 3, installs: 300, paidSubscribers: 9 });
+    // A row without a count adds nothing to it (1 Sep has no paying subscribers count at 60 days).
+    expect(curve[1]).toMatchObject({ ageDays: 60, ratio: "0.4000", dayCount: 3, installs: 300, paidSubscribers: 16 });
+    const sample = verdictSampleOf(curve[1])!;
+    expect(sample).toEqual({ installDays: 3, installs: 300, paidSubscribers: 16 });
+    expect(verdictSampleOf(undefined)).toBeNull();
+    // Plan K2: at least 7 install days, 300 installs and 20 paying subscribers; a count the rows lack is not judged,
+    // and rows without any count (another provider's, synthetic) are not judged at all.
+    expect(verdictSampleShort(sample)).toBe(true);
+    expect(verdictSampleShort({ installDays: 7, installs: 300, paidSubscribers: 20 })).toBe(false);
+    expect(verdictSampleShort({ installDays: 6, installs: 300, paidSubscribers: 20 })).toBe(true);
+    expect(verdictSampleShort({ installDays: 7, installs: 299, paidSubscribers: 20 })).toBe(true);
+    expect(verdictSampleShort({ installDays: 7, installs: 300, paidSubscribers: 19 })).toBe(true);
+    expect(verdictSampleShort({ installDays: 7, installs: null, paidSubscribers: 19 })).toBe(true);
+    expect(verdictSampleShort({ installDays: 7, installs: 300, paidSubscribers: null })).toBe(false);
+    expect(verdictSampleShort({ installDays: 1, installs: null, paidSubscribers: null })).toBe(false);
+    // A thin losing value gives no verdict: early, with what it stands on; enough data gives the verdict as before.
+    const base = { startDay: "2026-06-01", asOfDay: AS_OF, lifetimeSpendCents: usd(1000), rule: BUSINESS_DEFAULT_VERDICT_RULE };
+    expect(verdictFor({ ...base, ratio: "0.1400", sample })).toEqual({ verdict: "early", verdictFrom: null, ageDays: 180, sample });
+    expect(verdictFor({ ...base, ratio: "0.1400", sample: { installDays: 30, installs: 2000, paidSubscribers: 45 } }).verdict).toBe("losing");
+    expect(verdictFor({ ...base, ratio: "0.1400", sample: null }).verdict).toBe("losing");
+    expect(verdictFor({ ...base, ratio: "0.1400" }).verdict).toBe("losing");
+  });
+
   it("builds a curve from matured cohorts only and flags gaps", () => {
     const spend: BusinessSpendInput[] = [
       { day: "2026-09-01", usdCents: usd(100) },
@@ -24,12 +60,12 @@ describe("return calculations", () => {
     // Each age names the install days it counted (owner 2026-12-03: the chart shows its dates): 20 Oct has no 30-day
     // row (left out) and is too young for 45 and 60 days; 25 Nov is too young for any age; 1 Jul is outside the window.
     expect(curve).toEqual([
-      { ageDays: 7, ratio: "0.2667", basisSpendCents: usd(150), installFromDay: "2026-09-01", installThroughDay: "2026-10-20" },
-      { ageDays: 14, ratio: "0.4667", basisSpendCents: usd(150), installFromDay: "2026-09-01", installThroughDay: "2026-10-20" },
-      { ageDays: 21, ratio: "0.6667", basisSpendCents: usd(150), installFromDay: "2026-09-01", installThroughDay: "2026-10-20" },
-      { ageDays: 30, ratio: "0.9000", basisSpendCents: usd(100), installFromDay: "2026-09-01", installThroughDay: "2026-09-01" },
-      { ageDays: 45, ratio: "1.1000", basisSpendCents: usd(100), installFromDay: "2026-09-01", installThroughDay: "2026-09-01" },
-      { ageDays: 60, ratio: "1.3000", basisSpendCents: usd(100), installFromDay: "2026-09-01", installThroughDay: "2026-09-01" },
+      { ageDays: 7, ratio: "0.2667", basisSpendCents: usd(150), installFromDay: "2026-09-01", installThroughDay: "2026-10-20", ...counts(2) },
+      { ageDays: 14, ratio: "0.4667", basisSpendCents: usd(150), installFromDay: "2026-09-01", installThroughDay: "2026-10-20", ...counts(2) },
+      { ageDays: 21, ratio: "0.6667", basisSpendCents: usd(150), installFromDay: "2026-09-01", installThroughDay: "2026-10-20", ...counts(2) },
+      { ageDays: 30, ratio: "0.9000", basisSpendCents: usd(100), installFromDay: "2026-09-01", installThroughDay: "2026-09-01", ...counts(1) },
+      { ageDays: 45, ratio: "1.1000", basisSpendCents: usd(100), installFromDay: "2026-09-01", installThroughDay: "2026-09-01", ...counts(1) },
+      { ageDays: 60, ratio: "1.3000", basisSpendCents: usd(100), installFromDay: "2026-09-01", installThroughDay: "2026-09-01", ...counts(1) },
     ]);
     expect(returnCurve({ cohorts, spend, asOfDay: AS_OF, basis: "gross" }).curve[0].ratio).toBe("0.5333");
     expect(paybackDay(curve)).toEqual({ day: 38, exact: "37.50" });
@@ -40,6 +76,7 @@ describe("return calculations", () => {
       basisSpendCents: usd(0),
       installFromDay: null,
       installThroughDay: null,
+      ...counts(0),
     });
   });
 
@@ -59,8 +96,8 @@ describe("return calculations", () => {
     // June is older than the 120-day look-back: a window that starts in June counts it.
     const { curve } = returnCurve({ cohorts, spend, asOfDay: AS_OF, basis: "net", ages: [7, 60], window: { fromDay: "2026-06-01", throughDay: "2026-09-30" } });
     expect(curve).toEqual([
-      { ageDays: 7, ratio: "0.1667", basisSpendCents: usd(300), installFromDay: "2026-06-10", installThroughDay: "2026-09-01" },
-      { ageDays: 60, ratio: "1.3000", basisSpendCents: usd(300), installFromDay: "2026-06-10", installThroughDay: "2026-09-01" },
+      { ageDays: 7, ratio: "0.1667", basisSpendCents: usd(300), installFromDay: "2026-06-10", installThroughDay: "2026-09-01", ...counts(2) },
+      { ageDays: 60, ratio: "1.3000", basisSpendCents: usd(300), installFromDay: "2026-06-10", installThroughDay: "2026-09-01", ...counts(2) },
     ]);
     // A window that ends after the last complete day stops at that day.
     const late = returnCurve({ cohorts, spend, asOfDay: AS_OF, basis: "net", ages: [7], window: { fromDay: "2026-10-01", throughDay: "2026-12-31" } });

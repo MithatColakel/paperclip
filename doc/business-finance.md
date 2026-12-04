@@ -1484,6 +1484,15 @@ later than that does not reach a curve (§8.8.2).
   `ratio >= borderlineMin`, else `losing` ("Zararda"). Boundaries are inclusive (0,80 is Sınırda, 1,00 is Kârlı).
 - A campaign with an approved stop card also carries `decision: "stopped"` ("Durduruldu"); its verdict is still
   computed. Brand-search campaigns carry the "Dikkat" mark and are read together with the total ratio (§4.6).
+- Fork (finance, owner 2026-12-04, plan `doc/plans/2026-12-04-finans-roas-ltv-kampanya-analizi.md` K2): **a thin value
+  gives no verdict.** Each curve point says what it stands on (`dayCount`, and the Adapty `installs` and
+  `paidSubscribers` of its install days at that age, summed from the cohort rows). An ad campaign whose value at
+  `verdictDays` stands on fewer than `BUSINESS_VERDICT_SAMPLE_MINIMUMS` (7 install days, 300 installs, 20 paying
+  subscribers) stays `early` with `sample` (`verdictSampleShort`); Getiri's row carries it as `verdictSample` and says
+  "veri az" with the numbers. The sample is judged where the rows carry Adapty's counts (every Adapty row since phase 2
+  does; checked in production on 2026-12-04); a count the rows lack is not judged. So a stop card (only for `losing`)
+  never opens on a thin value. Why: on 2026-12-04 eight Securefield campaigns were "Zararda" on a 60-day value of
+  three install days. The minimums are constants until the settings carry them (plan phase 2).
 
 Sample: ABD genel arama 0,58 `losing`; Körfez (A) 1,71 `profitable`; Birleşik Krallık 1,48 `profitable`;
 Türkiye 0,92 `borderline`; Körfez (B) 9 days old `early` (verdict from 18 Jan 2027; the draft says 18 Dec);
@@ -3137,7 +3146,11 @@ As built in phase 2 (round 10, 2026-11-29; routers `business-finance-returns.ts`
   date in both `monthSpendCents` and `lifetimeSpendCents`, channel `paperclip`, `payback.exact` null; a campaign with no
   known start shows in `asOfDay`'s month); and `non_ad` rows for total-method areas with spend in the month, any status
   (§4.6). Order: open decision first, then ads by spend, then the rest by spend, then name (Turkish order) and id. An
-  early-by-age campaign keeps its cost per paid subscriber (month spend ÷ paid). `?projectId=` and `?areaId=` filter the
+  early-by-age campaign keeps its cost per paid subscriber (month spend ÷ paid). Fork (finance, owner
+  2026-12-04 "kurulum maliyetine göre"): an ad row also carries `monthInstalls` (Σ `ad_installs` of the month's complete
+  days, the ad channel's total installs; null while none was sent) and `costPerInstallCents` (month spend ÷ installs,
+  the CPI), shown under the spend ("1.200 kurulum · kurulum başına 1,35 $ (CPI)"), and `verdictSample` when it is early
+  only because its value is thin (§4.5). `?projectId=` and `?areaId=` filter the
   rows, and the summary covers the filtered rows: `adSpendCents` = the ad rows' month spend, `adCampaignCount` = ad rows
   with spend, `adReturn30` (§4.4), `lossSpendCents` = the month spend of losing rows of any kind, `verdictCounts` over
   every filtered row. `products` lists every product a row or the month's ledger or new-subscriber data names, with row
@@ -4689,6 +4702,11 @@ real figures stay in those documents) and Adapty's API reference. Facts:
   format: "json" }`. Answer: `data[]`, one series per campaign (`title` = the id) plus `type: "total"`; steps
   `Install`, `Paywall displayed`, `Trial`, `Paid`, `2 Period` … (`values[].title`, `values[].value`). Recent install days
   are still open (trials convert later).
+- Funnel shapes seen in production on 2026-12-04 (read-only diagnosis, Securefield): in a campaign series a step nobody
+  of that series reached is titled generically, `-1 period`, `0 period` or `1 period` (value 0), in the place of
+  `Paywall displayed`, `Trial` or `Paid`; every series still has the total series' steps in order. On the newest
+  install day no series (the total included) has a `Paid` step. Some series are titled with a campaign name instead of
+  its id (for example `UAE_AI_BASED`); they are not linked to a campaign (§6.6.6).
 - Errors: 400 and 401 bodies `{ errors, error_code, status_code }`.
 
 #### 8.8.2 Requests per pull window
@@ -4917,6 +4935,15 @@ export const ADAPTY_FIELD_MAPPING_DEFAULTS = {
   refused.
 - Any unrecognized shape fails the window with `response_shape`; nothing of that window is written and the source
   shows Hata with that code.
+- Funnel (fork, 2026-12-04): a step is found by its title, else, where a campaign series titles it generically
+  (`/^-?\d+\s*period$/`), by its place among the total series' titles; a step the whole answer lacks (no `Trial` or
+  `Paid` in the total series) counts 0. `Install` is required; a step out of place, a series shorter than the total, an
+  unknown title, a generic title without a total series or two total series stay `response_shape`.
+- A phase-2 returns read (cohorts, funnel, screens) that answers in an unknown shape fails only that read (fork,
+  2026-12-04): the claim makes the day's other returns reads, then fails with `response_shape` (the source shows Hata)
+  and retries the failed reads last. Any other failure (provider down, key refused, rate limit) still ends the claim's
+  reads at once. Before this, one funnel shape stopped every Securefield claim at its first funnel read, so the cohort
+  backfill and the long-term reads never ran.
 - Amounts are USD from Adapty, converted with `usdToUnits` (decimal strings, never floats beyond parsing); money may be
   negative (refund-heavy days). Counts must be whole and non-negative.
 

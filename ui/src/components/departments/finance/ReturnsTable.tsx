@@ -256,6 +256,19 @@ export function ReturnsTable({
                           <span>{fmt.money(row.monthSpendCents)}</span>
                           <span className="text-xs font-normal text-muted-foreground">{t("financeReturns.table.campaignCost")}</span>
                         </span>
+                      ) : row.kind === "ad_campaign" && row.monthInstalls != null ? (
+                        // Fork (finance, owner 2026-12-04 "kurulum maliyetine göre"): the month's installs and the CPI.
+                        <span className="flex flex-col items-end gap-0.5">
+                          <span>{fmt.money(row.monthSpendCents)}</span>
+                          <span className="text-xs font-normal text-muted-foreground" data-finance-installs="">
+                            {t("financeReturns.table.installs", { count: row.monthInstalls, installs: fmt.count(row.monthInstalls) })}
+                          </span>
+                          {row.costPerInstallCents != null ? (
+                            <span className="text-xs font-normal text-muted-foreground" data-finance-cpi="">
+                              {t("financeReturns.table.perInstall", { amount: fmt.money(row.costPerInstallCents, 2) })}
+                            </span>
+                          ) : null}
+                        </span>
                       ) : (
                         fmt.money(row.monthSpendCents)
                       )}

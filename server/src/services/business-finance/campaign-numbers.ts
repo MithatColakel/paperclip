@@ -42,6 +42,7 @@ import {
   scaleCents,
   sumCents,
   verdictFor,
+  verdictSampleOf,
   type BusinessCents,
   type BusinessCohortInput,
   type BusinessDay,
@@ -93,6 +94,13 @@ export interface BusinessCampaignNumbers {
   paidSubscribers: number | null;
   /** Month spend ÷ paid subscribers; null without a paid subscriber. */
   costPerSubscriberCents: BusinessCents | null;
+  /**
+   * Fork (finance, owner 2026-12-04 "kurulum maliyetine göre"): the ad channel's installs of the month's complete days
+   * (Σ `ad_installs`, the device's rows); null while no row exists, so "no data" never reads as 0.
+   */
+  monthInstalls: number | null;
+  /** Month spend ÷ month installs (CPI); null without an install. */
+  costPerInstallCents: BusinessCents | null;
 }
 
 export interface BusinessCampaignNumbersResult {
@@ -297,6 +305,8 @@ export async function loadBusinessCampaignNumbers(
       ageDays: businessCohortReturns.ageDays,
       netCents: businessCohortReturns.netCents,
       grossCents: businessCohortReturns.grossCents,
+      installs: businessCohortReturns.installs,
+      paidSubscribers: businessCohortReturns.paidSubscribers,
     })
     .from(businessCohortReturns)
     .where(
@@ -312,7 +322,14 @@ export async function loadBusinessCampaignNumbers(
   const cohortsByCampaign = new Map<string, BusinessCohortInput[]>();
   for (const row of cohortRows) {
     const list = cohortsByCampaign.get(row.campaignId as string) ?? [];
-    list.push({ installDay: row.installDay, ageDays: row.ageDays, netCents: row.netCents, grossCents: row.grossCents });
+    list.push({
+      installDay: row.installDay,
+      ageDays: row.ageDays,
+      netCents: row.netCents,
+      grossCents: row.grossCents,
+      installs: row.installs,
+      paidSubscribers: row.paidSubscribers,
+    });
     cohortsByCampaign.set(row.campaignId as string, list);
   }
 
@@ -335,6 +352,26 @@ export async function loadBusinessCampaignNumbers(
       )
       .groupBy(businessMeasures.businessCampaignId);
   const paid = new Map(paidRows.map((row) => [row.campaignId as string, countOf(row.total)]));
+  // Fork (finance, owner 2026-12-04): the ad channel's installs of the month, for the CPI.
+  const installRows = view.throughDay === null
+    ? []
+    : await executor
+      .select({
+        campaignId: businessMeasures.businessCampaignId,
+        total: sql<string>`sum(${businessMeasures.value})::text`,
+      })
+      .from(businessMeasures)
+      .where(
+        and(
+          eq(businessMeasures.companyId, companyId),
+          eq(businessMeasures.metric, "ad_installs"),
+          inArray(businessMeasures.businessCampaignId, known),
+          gte(businessMeasures.day, view.firstDay),
+          lte(businessMeasures.day, view.throughDay),
+        ),
+      )
+      .groupBy(businessMeasures.businessCampaignId);
+  const installsOf = new Map(installRows.map((row) => [row.campaignId as string, countOf(row.total)]));
 
   const ruleSettings = verdictSettings(settings);
   for (const row of campaignRows) {
@@ -350,6 +387,9 @@ export async function loadBusinessCampaignNumbers(
       ? normalizeCents("0")
       : sumCents(daily.filter((entry) => entry.day >= view.firstDay && entry.day <= (view.throughDay as string)).map((entry) => entry.usdCents));
     const paidSubscribers = paid.has(row.id) ? paid.get(row.id)! : null;
+    const monthInstalls = installsOf.has(row.id) ? installsOf.get(row.id)! : null;
+    // Fork (finance, owner 2026-12-04, plan K2): the value the verdict reads gives no verdict while it is thin.
+    const verdictSample = verdictSampleOf(curve.find((point) => point.ageDays === rule.verdictDays));
     result.campaigns.set(row.id, {
       campaignId: row.id,
       name: row.name,
@@ -366,7 +406,7 @@ export async function loadBusinessCampaignNumbers(
       maturedSpend60Cents: curve.find((point) => point.ageDays === 60)?.basisSpendCents ?? normalizeCents("0"),
       payback: paybackDay(curve),
       rule,
-      verdict: verdictFor({ ratio: verdictRatio, startDay, asOfDay: asOf, lifetimeSpendCents, rule }),
+      verdict: verdictFor({ ratio: verdictRatio, startDay, asOfDay: asOf, lifetimeSpendCents, rule, sample: verdictSample }),
       startDay,
       lifetimeSpendCents,
       month,
@@ -376,6 +416,11 @@ export async function loadBusinessCampaignNumbers(
       costPerSubscriberCents:
         paidSubscribers !== null && paidSubscribers > 0 && compareCents(monthSpendCents, 0) > 0
           ? scaleCents(monthSpendCents, 1n, BigInt(paidSubscribers))
+          : null,
+      monthInstalls,
+      costPerInstallCents:
+        monthInstalls !== null && monthInstalls > 0 && compareCents(monthSpendCents, 0) > 0
+          ? scaleCents(monthSpendCents, 1n, BigInt(monthInstalls))
           : null,
     });
   }

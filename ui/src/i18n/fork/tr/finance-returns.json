@@ -38,7 +38,9 @@
       "measuringShort": "ölçüm bekleniyor",
       "measuringLong": "Kampanya yeterince eski ve yeterince harcadı, ama ölçüm günündeki değeri henüz gelmedi; gelince hüküm verilir.",
       "noSpendShort": "harcama yok",
-      "noSpendLong": "Kampanyanın henüz harcaması yok; harcama başlayınca ölçülür."
+      "noSpendLong": "Kampanyanın henüz harcaması yok; harcama başlayınca ölçülür.",
+      "sampleShort": "veri az",
+      "sampleLong": "{{age}}. gün değeri yalnız {{days}} kurulum gününe, {{installs}} kuruluma ve {{paid}} ödeyene dayanıyor; hüküm için en az {{minDays}} gün, {{minInstalls}} kurulum ve {{minPaid}} ödeyen gerekiyor."
     },
     "budget": {
       "area": {
@@ -163,7 +165,10 @@
       "emptyTitle": "Bu ay ölçülecek kampanya yok",
       "emptyText": "Reklam harcaması ya da kampanya geliri geldikçe satırlar burada görünür.",
       "footnote": "Çubuk dolunca harcama geri dönmüş demektir ({{line}}). “Her 1 $” rakamları o yaşa gelmiş harcamalardan hesaplanır: 60 gün sütunu en az 60 gün önce yapılan harcamaya bakar.",
-      "areaTargetsFailed": "Alanların kendi hedefleri okunamadı; çubukların rengi şirketin hedefine ({{ratio}}) göre. Hükümler alanın hedefiyle verildi."
+      "areaTargetsFailed": "Alanların kendi hedefleri okunamadı; çubukların rengi şirketin hedefine ({{ratio}}) göre. Hükümler alanın hedefiyle verildi.",
+      "installs_one": "{{installs}} kurulum",
+      "installs_other": "{{installs}} kurulum",
+      "perInstall": "kurulum başına {{amount}} (CPI)"
     },
     "payback": {
       "day_one": "{{count}} günde geri dönüyor",

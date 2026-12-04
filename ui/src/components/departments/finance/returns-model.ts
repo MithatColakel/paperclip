@@ -67,6 +67,11 @@ export type VerdictWait =
   | { kind: "spend"; spendLeftCents: string }
   /** Old enough and spent enough, but the value at the measurement age has not arrived (a pull gap). */
   | { kind: "measuring" }
+  /**
+   * Fork (finance, owner 2026-12-04, plan K2): the value at the measurement age (`age`) stands on too few install days,
+   * installs or paying subscribers for a verdict ("veri az"); what it stands on (null: the rows carry no count).
+   */
+  | { kind: "sample"; age: number; installDays: number; installs: number | null; paidSubscribers: number | null }
   /** No day with spend yet. */
   | { kind: "noSpend" };
 
@@ -77,11 +82,13 @@ export type VerdictWait =
  * that has a verdict.
  */
 export function verdictWait(
-  row: Pick<ReturnsRow, "verdict" | "verdictFrom" | "lifetimeSpendCents" | "ageDays">,
-  rule: Pick<ReturnsRule, "earlySpendMinCents">,
+  row: Pick<ReturnsRow, "verdict" | "verdictFrom" | "lifetimeSpendCents" | "ageDays" | "verdictSample">,
+  rule: Pick<ReturnsRule, "earlySpendMinCents"> & Partial<Pick<ReturnsRule, "verdictDays">>,
   asOfDay: BusinessDay,
 ): VerdictWait | null {
   if (row.verdict !== "early") return null;
+  // Fork (finance, owner 2026-12-04): early only because the value is thin ("veri az"): say what it stands on.
+  if (row.verdictSample) return { kind: "sample", age: rule.verdictDays ?? 60, ...row.verdictSample };
   const spendLeftCents =
     compareCents(row.lifetimeSpendCents, rule.earlySpendMinCents) < 0 ? subtractCents(rule.earlySpendMinCents, row.lifetimeSpendCents) : null;
   if (row.verdictFrom !== null && row.verdictFrom > asOfDay) {

@@ -107,6 +107,20 @@ describe("when an early campaign gets its verdict (owner's rule: first verdict a
     expect(verdictWait({ ...old, verdictFrom: RETURNS_AS_OF, lifetimeSpendCents: "50000.0000000" }, rule, RETURNS_AS_OF)).toEqual({ kind: "measuring" });
   });
 
+  it("says 'veri az' with what the value stands on when it is too thin for a verdict (owner 2026-12-04, plan K2)", () => {
+    const thin = {
+      verdict: "early" as const,
+      verdictFrom: null,
+      ageDays: 90,
+      lifetimeSpendCents: "798788.7000000",
+      verdictSample: { installDays: 3, installs: 180, paidSubscribers: 4 },
+    };
+    expect(verdictWait(thin, { ...rule, verdictDays: 60 }, RETURNS_AS_OF)).toEqual({ kind: "sample", age: 60, installDays: 3, installs: 180, paidSubscribers: 4 });
+    // A rule without the measurement age names the default 60 days; a row without a sample keeps the other reasons.
+    expect(verdictWait(thin, { earlySpendMinCents: rule.earlySpendMinCents }, RETURNS_AS_OF)).toMatchObject({ kind: "sample", age: 60 });
+    expect(verdictWait({ ...thin, verdictSample: null }, rule, RETURNS_AS_OF)).toEqual({ kind: "measuring" });
+  });
+
   it("has nothing to wait for once there is a verdict", () => {
     for (const verdict of ["profitable", "borderline", "losing"] as const) {
       expect(verdictWait({ verdict, verdictFrom: null, ageDays: 90, lifetimeSpendCents: "100000.0000000" }, rule, RETURNS_AS_OF)).toBeNull();

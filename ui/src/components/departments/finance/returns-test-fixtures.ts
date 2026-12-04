@@ -111,6 +111,9 @@ export function sampleReturnsRows(): ReturnsRow[] {
       monthSpendCents: usd(1620),
       paidSubscribers: 142,
       costPerSubscriberCents: "1141.0000000",
+      // Owner 2026-12-04: the month's installs (Apple's total) and the CPI, 1.620 $ ÷ 1.200 = 1,35 $.
+      monthInstalls: 1200,
+      costPerInstallCents: "135.0000000",
       ratios: { d7: "0.3800", d30: "1.2200", d60: "1.7100" },
       payback: { day: 23, exact: "22.38" },
       verdict: "profitable",

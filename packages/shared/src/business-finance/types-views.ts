@@ -12,6 +12,7 @@ import type {
 } from "./calc-pnl.js";
 import type {
   BusinessCampaignMoneyCalc, BusinessFunnelStep, BusinessPayback, BusinessReturnCurvePoint, BusinessTotalPicture,
+  BusinessVerdictSample,
 } from "./calc-returns.js";
 import type { BusinessLongTermMultiplierSource, BusinessLongTermNoForecastReason, BusinessLongTermReadState } from "./calc-long-term.js";
 import type { BusinessSubscriberMovement } from "./calc-subscribers.js";
@@ -504,6 +505,12 @@ export interface BusinessReturnsView {
     monthSpendCents: BusinessCents;
     paidSubscribers: number | null;
     costPerSubscriberCents: BusinessCents | null;
+    /**
+     * Fork (finance, owner 2026-12-04 "kurulum maliyetine göre"): an ad campaign's installs of the month (the ad channel's
+     * count; null while none was sent) and the cost of one (CPI). Absent on other rows.
+     */
+    monthInstalls?: number | null;
+    costPerInstallCents?: BusinessCents | null;
     revenueCents?: BusinessCents;
     ratios: { d7: BusinessRatio | null; d30: BusinessRatio | null; d60: BusinessRatio | null };
     flatRatio?: BusinessRatio;
@@ -511,6 +518,11 @@ export interface BusinessReturnsView {
     payback: BusinessPayback;
     verdict: BusinessVerdict;
     verdictFrom: BusinessDay | null;
+    /**
+     * Fork (finance, owner 2026-12-04, §4.5 sample): set when an ad campaign is "Erken" only because its value at the
+     * verdict age stands on too few install days, installs or paying subscribers ("veri az"); what it stands on.
+     */
+    verdictSample?: BusinessVerdictSample | null;
     brandSearch: boolean;
     /**
      * The open stop card, else the newest answered one. Fork (finance, phase-2 review decision C): `reopenAfter` is the

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
-import type { BusinessBudgetsAreaView, BusinessMonth, BusinessVerdict } from "@paperclipai/shared";
+import { BUSINESS_VERDICT_SAMPLE_MINIMUMS, type BusinessBudgetsAreaView, type BusinessMonth, type BusinessVerdict } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { businessFinanceApi } from "../../../api/business-finance";
 import { useBusinessFinanceAccess } from "../../../hooks/useBusinessFinanceAccess";
@@ -98,6 +98,20 @@ export function verdictWaitText(wait: VerdictWait, fmt: FinanceFormat, t: Transl
   }
   if (wait.kind === "spend") return t(form === "short" ? "financeReturns.wait.spendShort" : "financeReturns.wait.spendLong", { amount: fmt.money(wait.spendLeftCents) });
   if (wait.kind === "measuring") return t(form === "short" ? "financeReturns.wait.measuringShort" : "financeReturns.wait.measuringLong");
+  if (wait.kind === "sample") {
+    if (form === "short") return t("financeReturns.wait.sampleShort");
+    const minimums = BUSINESS_VERDICT_SAMPLE_MINIMUMS;
+    const countOrDash = (value: number | null) => (value === null ? "—" : fmt.count(value));
+    return t("financeReturns.wait.sampleLong", {
+      age: wait.age,
+      days: fmt.count(wait.installDays),
+      installs: countOrDash(wait.installs),
+      paid: countOrDash(wait.paidSubscribers),
+      minDays: fmt.count(minimums.installDays),
+      minInstalls: fmt.count(minimums.installs),
+      minPaid: fmt.count(minimums.paidSubscribers),
+    });
+  }
   return t(form === "short" ? "financeReturns.wait.noSpendShort" : "financeReturns.wait.noSpendLong");
 }
 

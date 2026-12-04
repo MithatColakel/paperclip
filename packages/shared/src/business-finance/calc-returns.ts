@@ -7,7 +7,8 @@ import { MONEY_SCALE, centsToUnits, unitsToCents, type MoneyInput } from "../mon
 import type { BusinessPnlRow } from "./calc-pnl.js";
 import type { BusinessSubscriberGain } from "./calc-subscribers.js";
 import {
-  BUSINESS_FUNNEL_STEPS, BUSINESS_LEDGER_CATEGORY_KEYS, BUSINESS_RETURN_AGES, BUSINESS_RETURN_LOOKBACK_DAYS, businessCategoryMeta,
+  BUSINESS_FUNNEL_STEPS, BUSINESS_LEDGER_CATEGORY_KEYS, BUSINESS_RETURN_AGES, BUSINESS_RETURN_LOOKBACK_DAYS, BUSINESS_VERDICT_SAMPLE_MINIMUMS,
+  businessCategoryMeta,
   type BusinessCents, type BusinessDay, type BusinessFunnelStepKey, type BusinessLedgerCategory, type BusinessMonth,
   type BusinessPercent, type BusinessRatio, type BusinessVerdict,
 } from "./constants.js";
@@ -26,6 +27,12 @@ export interface BusinessCohortInput {
   ageDays: number;
   netCents: MoneyInput;
   grossCents: MoneyInput;
+  /**
+   * Fork (finance, 2026-12-04): Adapty's installs of the cohort's install day (the same on each of its ages) and its paying
+   * subscribers at this age; absent on rows written before Adapty sent them. The curve sums them per age (§4.5's sample).
+   */
+  installs?: number | null;
+  paidSubscribers?: number | null;
 }
 export interface BusinessSpendInput {
   campaignId?: string | null;
@@ -44,6 +51,14 @@ export interface BusinessReturnCurvePoint {
    */
   installFromDay?: BusinessDay | null;
   installThroughDay?: BusinessDay | null;
+  /**
+   * Fork (finance, owner 2026-12-04, §4.5 sample): how many install days the age counts, and the Adapty installs and
+   * paying subscribers of those days at this age (null when none of their cohort rows carries the count). Optional:
+   * curves built before the fields existed (and test fixtures) leave them out.
+   */
+  dayCount?: number;
+  installs?: number | null;
+  paidSubscribers?: number | null;
 }
 /**
  * §4.4: r(N) = Σ rev(d, N) ÷ Σ spend(d) over install days with spend inside the lookback window that reached age N
@@ -76,8 +91,15 @@ export function returnCurve(input: {
     spendByKey.set(key, entry);
   }
   const revenue = new Map<string, bigint>();
+  // Fork (finance, 2026-12-04): the cohort rows' Adapty installs and paying subscribers per install day and age (§4.5 sample).
+  const counts = new Map<string, { installs: number | null; paid: number | null }>();
+  const addCount = (total: number | null, value: number | null | undefined) =>
+    value === null || value === undefined || !Number.isFinite(value) ? total : (total ?? 0) + value;
   for (const cohort of input.cohorts) {
-    addTo(revenue, `${keyOf(cohort.campaignId, cohort.installDay)}|${cohort.ageDays}`, centsToUnits(input.basis === "gross" ? cohort.grossCents : cohort.netCents));
+    const key = `${keyOf(cohort.campaignId, cohort.installDay)}|${cohort.ageDays}`;
+    addTo(revenue, key, centsToUnits(input.basis === "gross" ? cohort.grossCents : cohort.netCents));
+    const count = counts.get(key) ?? { installs: null, paid: null };
+    counts.set(key, { installs: addCount(count.installs, cohort.installs), paid: addCount(count.paid, cohort.paidSubscribers) });
   }
   let incomplete = false;
   const curve = ages.map((ageDays): BusinessReturnCurvePoint => {
@@ -85,6 +107,9 @@ export function returnCurve(input: {
     let spendSum = 0n;
     let fromDay: BusinessDay | null = null;
     let throughDay: BusinessDay | null = null;
+    let dayCount = 0;
+    let installs: number | null = null;
+    let paidSubscribers: number | null = null;
     for (const [key, entry] of spendByKey) {
       if (entry.units <= 0n || entry.day < windowStart || entry.day > windowEnd || dayDiff(input.asOfDay, entry.day) < ageDays) continue;
       const value = revenue.get(`${key}|${ageDays}`);
@@ -94,6 +119,10 @@ export function returnCurve(input: {
       }
       revenueSum += value;
       spendSum += entry.units;
+      dayCount += 1;
+      const count = counts.get(`${key}|${ageDays}`);
+      installs = addCount(installs, count?.installs);
+      paidSubscribers = addCount(paidSubscribers, count?.paid);
       if (fromDay === null || entry.day < fromDay) fromDay = entry.day;
       if (throughDay === null || entry.day > throughDay) throughDay = entry.day;
     }
@@ -103,9 +132,43 @@ export function returnCurve(input: {
       basisSpendCents: unitsToCents(spendSum),
       installFromDay: fromDay,
       installThroughDay: throughDay,
+      dayCount,
+      installs,
+      paidSubscribers,
     };
   });
   return { curve, incomplete };
+}
+
+/** Fork (finance, owner 2026-12-04): what a value at the verdict age stands on (§4.5 sample). */
+export interface BusinessVerdictSample {
+  /** Install days the value counts. */
+  installDays: number;
+  /** Adapty installs of those days; null when their cohort rows carry no count. */
+  installs: number | null;
+  /** Paying subscribers of those days at the verdict age; null when their cohort rows carry no count. */
+  paidSubscribers: number | null;
+}
+export type BusinessVerdictSampleMinimums = { installDays: number; installs: number; paidSubscribers: number };
+/** The sample of a curve point (its install days, installs and paying subscribers); null for a point without one. */
+export function verdictSampleOf(point: Pick<BusinessReturnCurvePoint, "dayCount" | "installs" | "paidSubscribers"> | undefined): BusinessVerdictSample | null {
+  if (!point || point.dayCount === undefined) return null;
+  return { installDays: point.dayCount, installs: point.installs ?? null, paidSubscribers: point.paidSubscribers ?? null };
+}
+/**
+ * Fork (finance, owner 2026-12-04, plan K2): whether a value is too thin for a verdict: fewer install days, installs or
+ * paying subscribers than the minimums. The sample is judged where its cohort rows carry Adapty's counts (every Adapty
+ * row since phase 2 does; checked in production 2026-12-04); rows without any count (another provider's, or synthetic)
+ * are not judged, and a single count the rows lack is not judged either.
+ */
+export function verdictSampleShort(
+  sample: BusinessVerdictSample,
+  minimums: BusinessVerdictSampleMinimums = BUSINESS_VERDICT_SAMPLE_MINIMUMS,
+): boolean {
+  if (sample.installs === null && sample.paidSubscribers === null) return false;
+  return sample.installDays < minimums.installDays
+    || (sample.installs !== null && sample.installs < minimums.installs)
+    || (sample.paidSubscribers !== null && sample.paidSubscribers < minimums.paidSubscribers);
 }
 /** The curve's ratio at one age (for example `adReturn30`), or null. */
 export function returnRatioAt(curve: ReadonlyArray<{ ageDays: number; ratio: string | null }>, ageDays: number): BusinessRatio | null {
@@ -145,6 +208,11 @@ export interface BusinessVerdictResult {
   verdictFrom: BusinessDay | null;
   /** asOfDay − startDay + 1. */
   ageDays: number;
+  /**
+   * Fork (finance, owner 2026-12-04): set when the verdict is "early" only because the value at the verdict age stands on
+   * too few install days, installs or paying subscribers ("veri az", §4.5 sample); what the value stands on.
+   */
+  sample?: BusinessVerdictSample;
 }
 /**
  * §4.5: early while younger than `earlyAgeDays`, while lifetime spend is below `earlySpendMinCents`, or while the
@@ -157,6 +225,12 @@ export function verdictFor(input: {
   asOfDay: BusinessDay;
   lifetimeSpendCents: MoneyInput;
   rule: BusinessVerdictRule;
+  /**
+   * Fork (finance, owner 2026-12-04): what the ratio stands on; a thin value (`verdictSampleShort`) gives no verdict:
+   * "early" with `sample`. Callers without a cohort sample (areas, Paperclip campaigns) leave it out.
+   */
+  sample?: BusinessVerdictSample | null;
+  sampleMinimums?: BusinessVerdictSampleMinimums;
 }): BusinessVerdictResult {
   const { rule } = input;
   const ageDays = input.startDay === null ? 0 : Math.max(0, dayDiff(input.asOfDay, input.startDay) + 1);
@@ -171,6 +245,9 @@ export function verdictFor(input: {
       verdictFrom = ready > input.asOfDay ? ready : null;
     }
     return { verdict: "early", verdictFrom, ageDays };
+  }
+  if (input.sample && verdictSampleShort(input.sample, input.sampleMinimums)) {
+    return { verdict: "early", verdictFrom: null, ageDays, sample: input.sample };
   }
   const verdict: BusinessVerdict = compareDecimal(input.ratio, rule.profitableMin) >= 0 ? "profitable"
     : compareDecimal(input.ratio, rule.borderlineMin) >= 0 ? "borderline" : "losing";

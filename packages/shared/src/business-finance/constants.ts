@@ -355,6 +355,13 @@ export type BusinessLongTermAge = (typeof BUSINESS_LONG_TERM_AGES)[number];
 export const BUSINESS_COHORT_SCOPES = ["campaign", "organic", "all"] as const;
 export type BusinessCohortScope = (typeof BUSINESS_COHORT_SCOPES)[number];
 export const BUSINESS_RETURN_LOOKBACK_DAYS = 120;
+/**
+ * Fork (finance, owner 2026-12-04, plan K2 "az veri sınırı 300 kurulum, 20 ödeyen, 7 gün"): an ad campaign's value at the
+ * verdict age gives a verdict only when it stands on at least this many install days, Adapty-attributed installs and
+ * paying subscribers; below any of them the campaign stays "Erken" with the reason "veri az" (§4.5). Judged where the
+ * cohort rows carry Adapty's counts (`verdictSampleShort`).
+ */
+export const BUSINESS_VERDICT_SAMPLE_MINIMUMS = { installDays: 7, installs: 300, paidSubscribers: 20 } as const;
 /** tr: Kârlı, Sınırda, Zararda, Erken */
 export const BUSINESS_VERDICTS = ["profitable", "borderline", "losing", "early"] as const;
 export type BusinessVerdict = (typeof BUSINESS_VERDICTS)[number];

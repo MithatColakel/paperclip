@@ -496,8 +496,10 @@ describeEmbeddedPostgres("finance returns (routes + postgres)", () => {
     expect(rowOf(view, campaign.abd)).toEqual({
       id: campaign.abd, kind: "ad_campaign", name: "ABD genel arama", projectIds: [project.a], areaId: area.a, channel: "apple_ads",
       monthSpendCents: usd(1240), paidSubscribers: 37, costPerSubscriberCents: "3351.3513514",
+      // Owner 2026-12-04: the month's installs (Apple's total) and the CPI, 1.240 $ ÷ 300 = 4,13 $.
+      monthInstalls: 300, costPerInstallCents: "413.3333333",
       ratios: { d7: "0.1400", d30: "0.4200", d60: "0.5800" }, estimated: false, payback: { day: null, exact: null },
-      verdict: "losing", verdictFrom: null, brandSearch: false,
+      verdict: "losing", verdictFrom: null, verdictSample: null, brandSearch: false,
       decision: { linkId: link.abdOpen, interactionId: expect.any(String), state: "open", reopenAfter: null },
       ageDays: 180, lifetimeSpendCents: usd(5200),
     });
@@ -572,6 +574,7 @@ describeEmbeddedPostgres("finance returns (routes + postgres)", () => {
     // Each age counts the 15 Sep install day only: 21 Nov is too young for 7 days, 1 Jun is before the look-back.
     expect(abd.curve).toEqual(AGES.map((ageDays, index) => ({
       ageDays, ratio: `${MATURED.abd.curve[index]}00`, basisSpendCents: usd(1240), installFromDay: "2026-09-15", installThroughDay: "2026-09-15",
+      dayCount: 1, installs: null, paidSubscribers: null,
     })));
     expect(abd.funnel.map((step) => [step.step, step.count, step.weak, step.pending])).toEqual([
       ["tap", 590, true, false], ["download", 270, true, false], ["trial", 150, false, false], ["paid", 37, false, false],
@@ -592,7 +595,10 @@ describeEmbeddedPostgres("finance returns (routes + postgres)", () => {
     const korfezB = await detailAs(actors.owner, campaign.korfezB);
     expect(korfezB.funnel[1]).toMatchObject({ step: "download", count: 690 });
     expect(korfezB.funnel[3]).toEqual({ step: "paid", count: 21, ratePercent: null, costCents: null, weak: false, pending: true });
-    expect(korfezB.curve[0]).toEqual({ ageDays: 7, ratio: "0.1900", basisSpendCents: usd(500), installFromDay: "2026-11-19", installThroughDay: "2026-11-19" });
+    expect(korfezB.curve[0]).toEqual({
+      ageDays: 7, ratio: "0.1900", basisSpendCents: usd(500), installFromDay: "2026-11-19", installThroughDay: "2026-11-19",
+      dayCount: 1, installs: null, paidSubscribers: null,
+    });
   });
 
   it("gives the campaign panel its facts, the install days the curve counts, the window's days and a picked window", async () => {
@@ -870,6 +876,29 @@ describeEmbeddedPostgres("finance returns (routes + postgres)", () => {
       for (const [id, verdict] of Object.entries(verdicts)) expect(verdict, id).toBe(rowOf(view, id).verdict);
       // The "other entries" child carries none.
       for (const child of children.filter((entry) => entry.kind === "entries")) expect(child).not.toHaveProperty("verdict");
+    }
+  });
+
+  it("keeps a thin value from a verdict once the cohorts carry Adapty's counts: Erken, with what it stands on (2026-12-04)", async () => {
+    // Owner 2026-12-04, plan K2: ABD's 60-day value stands on one install day, 120 installs and 6 paying subscribers.
+    const abdCohorts = and(eq(businessCohortReturns.companyId, company.a), eq(businessCohortReturns.businessCampaignId, campaign.abd));
+    await db.update(businessCohortReturns).set({ installs: 120, paidSubscribers: 6 }).where(abdCohorts);
+    try {
+      const view = await returnsAs(actors.owner);
+      expect(rowOf(view, campaign.abd)).toMatchObject({
+        verdict: "early",
+        verdictFrom: null,
+        verdictSample: { installDays: 1, installs: 120, paidSubscribers: 6 },
+        ratios: { d60: "0.5800" },
+        monthInstalls: 300,
+        costPerInstallCents: "413.3333333",
+      });
+      // The only losing campaign is now early: no stop card can open on a thin value.
+      expect(view.summary.verdictCounts).toEqual({ profitable: 3, borderline: 1, losing: 0, early: 4 });
+      const detail = await detailAs(actors.owner, campaign.abd);
+      expect(detail.curve.find((point) => point.ageDays === 60)).toMatchObject({ dayCount: 1, installs: 120, paidSubscribers: 6 });
+    } finally {
+      await db.update(businessCohortReturns).set({ installs: null, paidSubscribers: null }).where(abdCohorts);
     }
   });
 });

@@ -38,7 +38,9 @@
       "measuringShort": "waiting for the measurement",
       "measuringLong": "The campaign is old enough and has spent enough, but its value at the measurement age has not arrived yet; the verdict comes once it does.",
       "noSpendShort": "no spend",
-      "noSpendLong": "The campaign has no spend yet; it is measured once spending starts."
+      "noSpendLong": "The campaign has no spend yet; it is measured once spending starts.",
+      "sampleShort": "too little data",
+      "sampleLong": "The day-{{age}} value stands on only {{days}} install days, {{installs}} installs and {{paid}} paying subscribers; a verdict needs at least {{minDays}} days, {{minInstalls}} installs and {{minPaid}} paying subscribers."
     },
     "budget": {
       "area": {
@@ -163,7 +165,10 @@
       "emptyTitle": "No campaign to measure this month",
       "emptyText": "Rows show here as ad spend or campaign revenue arrives.",
       "footnote": "A full bar means the spend came back ({{line}}). The “each $1” figures come from spend that has reached that age: the 60-day column looks at spend made at least 60 days ago.",
-      "areaTargetsFailed": "The areas' own targets could not be read; the bars are coloured against the company target ({{ratio}}). The verdicts used each area's target."
+      "areaTargetsFailed": "The areas' own targets could not be read; the bars are coloured against the company target ({{ratio}}). The verdicts used each area's target.",
+      "installs_one": "{{installs}} install",
+      "installs_other": "{{installs}} installs",
+      "perInstall": "{{amount}} per install (CPI)"
     },
     "payback": {
       "day_one": "pays back in {{count}} day",
