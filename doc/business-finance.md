@@ -952,6 +952,8 @@ export const BUSINESS_MEASURE_METRICS = {
   new_paid_by_install:       { unit: "count",     basis: "install_day" },
   screen_revenue_net:        { unit: "usd_cents", basis: "day" },        // attribution view only, never in the P&L
   screen_revenue_gross:      { unit: "usd_cents", basis: "day" },
+  trial_billing_exits_by_install: { unit: "count", basis: "install_day" },   // §8.8.8 (2026-12-04)
+  trial_grace_exits_by_install:   { unit: "count", basis: "install_day" },
 } as const;
 export const BUSINESS_MEASURE_UNITS = ["count", "usd_cents"] as const;
 export const BUSINESS_RETURN_AGES = [7, 14, 21, 30, 45, 60] as const;
@@ -4985,6 +4987,74 @@ net_revenue }` from the metrics' top-level `value`s, so the three figures mean w
 net are after refunds and can be negative on a refund-heavy day). At most 5 tests per minute per source (in-memory
 limiter). The drafts also show "Yeni ücretli abone" and "İade" in the test result; the binding decision is one small
 read, so those rows appear only after the first pull (§11.4).
+
+#### 8.8.8 Insight reads (plan 2026-12-04, Faz 1; migration 0396)
+
+The data the 1-year forecast of the plan `doc/plans/2026-12-04-finans-roas-ltv-kampanya-analizi.md` needs (§4.3–§4.12
+there): long cohort curves, Adapty's own forecast, retention by renewal period, billing events and the keyword funnel.
+Adapty keeps no history of most of these (today's forecast replaces yesterday's), so the pull starts keeping them
+before the model that reads them ships. Code: `providers/adapty-insights.ts` (bodies and parsing), `pull-insights.ts`
+(the day's reads), `insights-write.ts` (the writer); flag `BUSINESS_FINANCE_FEATURES.insights`.
+
+**Facts (measured in the account on 2026-12-04, Securefield, read-only; binding).**
+- The cohort endpoint by days (`period_type: "days"`, `renewal_days: [7, 14, 30, 60, 90, 180, 270, 365]`) with
+  `period_unit` `week` or `month` answers, per cohort, the cumulative `revenue_usd` / `proceeds_usd` / `net_revenue_usd`
+  at each age, and a `predict` object whatever the period type: `{ revenue, revenue_v2, proceeds, after_tax: { rev3 …
+  rev24, ltv3 … ltv24 }, status: { status_3 … status_24 } }`. Status 1 = forecast shown, 2 = horizon passed, 0 = none
+  (fewer than 30 payers, or the install period still open). `after_tax` is net revenue (after the store's commission
+  and tax), the basis of the returns. Monthly cohorts go back to the app's start; one request reads two years.
+- Filters: plan type `duration` takes Adapty's labels ("Weekly", "Monthly", "Annual", "6 months", …) and keeps installs
+  whole; `attribution_creative` is Apple's keyword id ("Creative (Keyword)"), present without any Adapty setting.
+- Retention (`/metrics/retention/`) answers one total series of steps "Trial" (with `use_trial`), "Paid", "2 Period" …;
+  split by cohort month or week (`segmentation: "month"`/`"week"`) it answers 500, so one request reads one cohort month.
+- `grace_period` and `billing_issue` are count charts (`data.common`), split by `attribution_campaign` (campaign ids, a
+  few older entries by campaign name), `country` (ISO code as `type`) or `duration`, plus "No Data" and the total.
+- The funnel's trial step lists exit reasons (`churn_reasons`: "Trial Expired", "Billing Issue Detected", "Entered Grace
+  Period", …), per campaign or keyword series.
+
+**The day's reads** (after every returns read, inside the claim's request budget and spacing):
+| Read | Request | When |
+| --- | --- | --- |
+| Curves + forecast | cohort by days: the whole app (monthly, 24 months; weekly, 26 weeks), each plan type `weekly`/`monthly`/`annual` and each ad country (≤ 12, the product's Apple campaigns' countries) monthly 24 months | daily |
+| Events | `grace_period`, `billing_issue` × campaign, country, plan type, last 7 days, daily | daily; older days back 120 once (31-day ranges) |
+| Keyword funnel | funnel split by `attribution_creative`, one install week (Monday–Sunday) | the current week and two before daily; 13 weeks once |
+| Keyword curves | cohort by days, weekly, 13 weeks, the ≤ 6 keywords with ≥ 100 installs over 4 weeks | daily |
+| Retention | one cohort month, `use_trial: false`, plan types `weekly` and `monthly`, last 12 months | once a week (Monday's week) |
+About 30 requests a day after the first pull (which reads ~75).
+
+**Storage** (company-scoped, source and product columns, never in the ledger, the P&L or a budget):
+- `business_cohort_curves`: segment (`all` / `duration` / `country` / `keyword` + value), unit (`week`/`month`), cohort
+  start, age, gross/proceeds/net cents, payers by the age, installs. Final ages only (Adapty closed the period and N
+  days passed after the cohort's last install day); upserted.
+- `business_cohort_predictions`: the same cohort key, horizon months, `measured_week` (the as-of day's Monday), the three
+  amounts, net LTV, payers, installs, realized net so far. Only status-1 horizons; one row per week of reading.
+- `business_retention_snapshots`: segment, cohort month, with/without trial, step (0 trial, 1 first payment, 2 …),
+  subscribers, `measured_week`. A step's growth from one week's row to the next is the late payers coming back from a
+  billing problem (§4.4 of the plan).
+- `business_subscription_event_days`: day, event, dimension, value (a campaign id or name, an ISO code, a plan type,
+  `none`, or `total` — the read's total, written every read day even when 0, the read's marker), count. A read replaces
+  its event, dimension and days.
+- `business_keyword_funnel_weeks`: install week, keyword (`total`, `none` or the id), installs, trials, paid, trial
+  billing and grace exits. A read replaces its week.
+- Measures `trial_billing_exits_by_install` and `trial_grace_exits_by_install` (campaign, install day) come from the
+  existing campaign funnel read (no extra request), only when Adapty lists the reasons; the funnel batch replaces them
+  with its other metrics (`BUSINESS_RETURNS_FUNNEL_REPLACES`), and no other batch touches them
+  (`BUSINESS_SCOPED_MEASURE_METRICS`).
+- A retention answer without a series, or without a first payment, still writes the first payment's 0 (the week's
+  marker), so a cohort month nobody paid in is read once a week, not daily.
+
+**Failures are the insight data's, never the source's.** An insight read that fails never changes the source's status,
+failure count or deadline, and insight reads always come after every returns read of the day, a failed one included:
+- an unknown answer shape skips that read only;
+- Adapty down or limiting (`provider_unavailable`, `rate_limited`) stops the claim's insight reads;
+- any other refusal (`bad_request`, `auth_rejected`) stops the reads of that kind (curves, retention, events or keyword
+  weeks) for the claim, so one kind that always fails never starves the others;
+- each read is written in its own savepoint: a row that does not belong to its read, or that a database check refuses,
+  rolls back that read only, and the source makes no insight read again that day (no claim loop; a restart forgets it).
+Reads a failure stopped wait for the next day's plan; a failed or stopped insight read never brings the deadline
+forward. Each claim that wrote insights logs `business_finance.insights_pulled { sourceId, asOfDay, reads, counts }`;
+each claim with insight failures logs `business_finance.insight_read_failed { sourceId, count, failures: [{ key, code }]
+}` (at most 20 failures; keys and codes only, H11).
 
 ### 8.9 The AppsFlyer provider (attribution, built 2026-11-30)
 

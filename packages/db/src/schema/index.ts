@@ -321,6 +321,14 @@ export {
 export { businessAttributionDays } from "./business_finance_attribution.js";
 // Fork (finance, 2026-12-03): Apple Ads keyword numbers per day and country (doc/business-finance.md §9.6).
 export { businessAdKeywordDays } from "./business_finance_keywords.js";
+// Fork (finance) plan 2026-12-04 Faz 1: the pull's insight reads (doc/business-finance.md §8.8.8; migration 0396).
+export {
+  businessCohortCurves,
+  businessCohortPredictions,
+  businessRetentionSnapshots,
+  businessSubscriptionEventDays,
+  businessKeywordFunnelWeeks,
+} from "./business_finance_insights.js";
 // Fork (agent knowledge, 2026-12-03): facts and advice saved for one agent (doc/agent-knowledge.md).
 export { agentKnowledgeEntries } from "./agent_knowledge.js";
 // Fork (Talepler, 2026-12-04): request board and request cards (doc/plans/2026-12-04-talepler.md).

@@ -31,6 +31,8 @@
  * - Long term (phase 3, `pull-long-term.ts`): for a provider with `appCohorts`, the day's plan ends with the cohort reads
  *   beyond 60 days (each campaign's and the app's install months at least 120 days old, at 60, 120, 180, 270 and 365
  *   days), written in one batch per install month.
+ * - Insights (plan 2026-12-04 Faz 1, `pull-insights.ts`): for a provider with `insight`, the day's insight reads come last;
+ *   their rows go to the insight writer (`insights-write.ts`), never into a batch.
  * Every query filters by the source's company (H5). No amount or name leaves this file in a log.
  */
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte } from "drizzle-orm";
@@ -44,11 +46,13 @@ import {
   isBusinessDay,
   localDay,
   type BusinessDay,
+  type BusinessInsightRows,
   type BusinessScreenFilter,
   type NormalizedBusinessBatch,
 } from "@paperclipai/shared";
 import type { BusinessIngestReplaces } from "./ingest-plan.js";
 import { businessLongTermFloor, loadBusinessLongTermItems } from "./pull-long-term.js";
+import { loadBusinessInsightItems } from "./pull-insights.js";
 import {
   BUSINESS_FUNNEL_ATTRIBUTION_DAYS,
   BUSINESS_SCREEN_REREAD_DAYS,
@@ -112,10 +116,13 @@ export async function loadBusinessReturnsRereads(
 
 /** A cohort batch replaces nothing: its rows are upserted, never zeroed (§6.6.4). */
 export const BUSINESS_RETURNS_COHORT_REPLACES: BusinessIngestReplaces = { ledger: false, measures: [] };
-/** A funnel batch replaces the funnel's metrics on its install days, and nothing else. */
+/**
+ * A funnel batch replaces the funnel's metrics on its install days, and nothing else. Fork (finance) plan 2026-12-04 Faz 1:
+ * the trial step's billing and grace exits are the funnel's too (written only when Adapty lists them, zeroed otherwise).
+ */
 export const BUSINESS_RETURNS_FUNNEL_REPLACES: BusinessIngestReplaces = {
   ledger: false,
-  measures: ["trials_started_by_install", "new_paid_by_install", "installs"],
+  measures: ["trials_started_by_install", "new_paid_by_install", "installs", "trial_billing_exits_by_install", "trial_grace_exits_by_install"],
 };
 
 /**
@@ -303,7 +310,7 @@ export async function loadBusinessReturnsItems(
     oldestDay?: BusinessDay | null;
     /** The finance time zone (a completed campaign's last day); the default zone when absent. */
     timeZone?: string;
-    reader: Pick<BusinessPullReturnsReader, "readableCampaignKey" | "screenRevenue" | "appCohorts">;
+    reader: Pick<BusinessPullReturnsReader, "readableCampaignKey" | "screenRevenue" | "appCohorts" | "insight">;
   },
 ): Promise<BusinessReturnsDayPlan> {
   const requests = await loadBusinessReturnsRereads(db, source);
@@ -312,8 +319,10 @@ export async function loadBusinessReturnsItems(
     : { rereads: [], backfill: [], mappedAtByKey: new Map<string, Date | null>() };
   // Fork (finance) phase 3: the long-term reads come last (`pull-long-term.ts`), only for a provider that has them.
   const longTerm = input.reader.appCohorts ? await loadLongTermReturnsItems(db, source, { ...input, requests }) : [];
+  // Fork (finance) plan 2026-12-04 Faz 1: the insight reads after them (`pull-insights.ts`), only for a provider that has them.
+  const insights = input.reader.insight ? await loadBusinessInsightItems(db, source, { asOfDay: input.asOfDay }) : [];
   return {
-    items: [...screens.rereads, ...(await loadCampaignReturnsItems(db, source, { ...input, requests })), ...screens.backfill, ...longTerm],
+    items: [...screens.rereads, ...(await loadCampaignReturnsItems(db, source, { ...input, requests })), ...screens.backfill, ...longTerm, ...insights],
     readSince: (item) => businessReturnsItemReadAfter(requests, item, screens.mappedAtByKey),
   };
 }
@@ -444,7 +453,14 @@ export function createBusinessReturnsProgress(): BusinessReturnsProgress {
       };
       const open = items.filter((item) => !done(item));
       const retry = (item: BusinessReturnsItem) => entry.failed.has(businessReturnsItemKey(item));
-      return [...open.filter((item) => !retry(item)), ...open.filter(retry)];
+      // Fork (finance) plan 2026-12-04 Faz 1: the insight reads stay behind every returns read, a failed one included.
+      const insight = (item: BusinessReturnsItem) => item.kind === "insight";
+      return [
+        ...open.filter((item) => !insight(item) && !retry(item)),
+        ...open.filter((item) => !insight(item) && retry(item)),
+        ...open.filter((item) => insight(item) && !retry(item)),
+        ...open.filter((item) => insight(item) && retry(item)),
+      ];
     },
     record(sourceId, asOfDay, outcome) {
       let entry = bySource.get(sourceId);
@@ -475,6 +491,8 @@ export interface BusinessReturnsRead {
   cohorts?: NormalizedBusinessBatch["cohorts"];
   /** A funnel read's install-day counts, or a screen read's revenue rows. */
   measures?: NormalizedBusinessBatch["measures"];
+  /** Fork (finance) plan 2026-12-04 Faz 1: an insight read's rows (the insight writer's, never a batch's). */
+  insights?: BusinessInsightRows;
 }
 
 export interface BusinessReturnsBatch {

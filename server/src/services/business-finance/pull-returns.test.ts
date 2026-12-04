@@ -36,7 +36,9 @@ const label = (item: BusinessReturnsItem) =>
     ? `cohort ${item.campaignKey} ${item.installFrom}..${item.installTo}${item.backfill ? " backfill" : ""}`
     : item.kind === "funnel"
       ? `funnel ${item.installDay}${item.backfill ? " backfill" : ""}`
-      : `screen ${item.screenKey} ${item.from}..${item.to}${item.backfill ? " backfill" : ""}`;
+      : item.kind === "insight"
+        ? `insight ${businessReturnsItemKey(item)}`
+        : `screen ${item.screenKey} ${item.from}..${item.to}${item.backfill ? " backfill" : ""}`;
 
 describe("returns reads of a day (businessReturnsPlan)", () => {
   it("re-reads each campaign's install days from day 61 to day 7, then the funnel's last 30 days, then the older days once", () => {
@@ -105,7 +107,7 @@ describe("returns reads of a day (businessReturnsPlan)", () => {
     for (const item of items) {
       if (item.kind === "cohort") expect(item.installFrom >= "2026-09-10").toBe(true);
       else if (item.kind === "funnel") expect(item.installDay >= "2026-09-10").toBe(true);
-      else expect(item.from >= "2026-09-10").toBe(true);
+      else if (item.kind === "screen") expect(item.from >= "2026-09-10").toBe(true);
     }
   });
 
@@ -151,6 +153,17 @@ describe("returns progress of a day", () => {
     progress.record("s1", AS_OF, { done: [keys[0]!], failed: [keys[1]!], at: at("2026-11-28T07:00:00Z") });
     // Written at the request's instant counts as read after it; the read that failed now goes last, whatever 04:00 wrote.
     expect(progress.pending("s1", AS_OF, items, since).map(businessReturnsItemKey)).toEqual([keys[2], keys[1]]);
+  });
+
+  it("keeps the insight reads behind every returns read, a failed returns read included (plan 2026-12-04 Faz 1)", () => {
+    const progress = createBusinessReturnsProgress();
+    const insight = (from: string): BusinessReturnsItem => ({
+      kind: "insight", insight: { read: "events", event: "grace_period", dimension: "campaign", from, to: from }, backfill: false,
+    });
+    const withInsights = [...items, insight("2026-11-26"), insight("2026-11-27")];
+    const all = withInsights.map(businessReturnsItemKey);
+    progress.record("s1", AS_OF, { done: [], failed: [all[0]!, all[4]!] });
+    expect(progress.pending("s1", AS_OF, withInsights).map(businessReturnsItemKey)).toEqual([all[1], all[2], all[3], all[0], all[5], all[4]]);
   });
 });
 
@@ -221,7 +234,10 @@ describe("returns batches", () => {
     ]);
     expect(batches[0]!.batch.cohorts).toHaveLength(2);
     expect(batches[0]!.batch).toMatchObject({ currency: "USD", providerTimeZone: null, ledger: [], measures: [], campaigns: [] });
-    expect(BUSINESS_RETURNS_FUNNEL_REPLACES).toEqual({ ledger: false, measures: ["trials_started_by_install", "new_paid_by_install", "installs"] });
+    expect(BUSINESS_RETURNS_FUNNEL_REPLACES).toEqual({
+      ledger: false,
+      measures: ["trials_started_by_install", "new_paid_by_install", "installs", "trial_billing_exits_by_install", "trial_grace_exits_by_install"],
+    });
   });
 
   it("splits cohort rows at the batch writer's row limit", () => {

@@ -248,7 +248,8 @@ export const BUSINESS_SOURCE_PROVIDES = {
   adapty: {
     ledger: ["customers_paid", "store_tax", "refunds", "store_commission"],
     measures: ["installs", "trials_started", "new_paid_subscribers", "active_paid_subscribers", "expired_subscribers",
-      "refund_count", "trials_started_by_install", "new_paid_by_install", "screen_revenue_net", "screen_revenue_gross"],
+      "refund_count", "trials_started_by_install", "new_paid_by_install", "screen_revenue_net", "screen_revenue_gross",
+      "trial_billing_exits_by_install", "trial_grace_exits_by_install"],
     campaigns: false, cohorts: true, storeReport: false,
   },
   apple_ads: { ledger: ["ad_spend"], measures: ["ad_impressions", "ad_taps", "ad_installs", "ad_tap_installs"], campaigns: true, cohorts: false, storeReport: false },
@@ -342,11 +343,16 @@ export const BUSINESS_MEASURE_METRICS = {
   new_paid_by_install:       { unit: "count",     basis: "install_day" },
   screen_revenue_net:        { unit: "usd_cents", basis: "day" },        // attribution view only, never in the P&L
   screen_revenue_gross:      { unit: "usd_cents", basis: "day" },
+  // Fork (finance) plan 2026-12-04 Faz 1: trials of an install day that ended with a billing issue, or in the store's
+  // grace period, without paying (yet): the funnel's trial-step exit reasons, per campaign (doc §8.8.8).
+  trial_billing_exits_by_install: { unit: "count", basis: "install_day" },
+  trial_grace_exits_by_install:   { unit: "count", basis: "install_day" },
 } as const satisfies Record<string, BusinessMeasureMetricMeta>;
 export type BusinessMeasureMetric = keyof typeof BUSINESS_MEASURE_METRICS;
 export const BUSINESS_MEASURE_METRIC_KEYS = [
   "ad_impressions", "ad_taps", "ad_installs", "ad_tap_installs", "installs", "trials_started", "new_paid_subscribers", "active_paid_subscribers",
   "expired_subscribers", "refund_count", "trials_started_by_install", "new_paid_by_install", "screen_revenue_net", "screen_revenue_gross",
+  "trial_billing_exits_by_install", "trial_grace_exits_by_install",
 ] as const satisfies readonly BusinessMeasureMetric[];
 export const BUSINESS_RETURN_AGES = [7, 14, 21, 30, 45, 60] as const;
 export type BusinessReturnAge = (typeof BUSINESS_RETURN_AGES)[number];
@@ -409,7 +415,11 @@ export const BUSINESS_INGEST_LIMITS = { windowMaxDays: 31, maxPastDays: 400, led
  * (Nakit, `GET /cash`, `PUT /cash/balance`; owners get the `cash` tab) and `longTerm` (60 günden sonrası,
  * `GET /returns/long-term`) are on with the phase-3 routes; tests that need a phase off pass an explicit features object.
  */
-export const BUSINESS_FINANCE_FEATURES = { returns: true, campaignMoney: true, monthClose: true, cash: true, longTerm: true } as const;
+/**
+ * Fork (finance) plan 2026-12-04 Faz 1: `insights` = the pull's insight reads after its returns reads (cohort curves,
+ * the provider's predictions, retention, billing events, the keyword funnel; doc §8.8.8).
+ */
+export const BUSINESS_FINANCE_FEATURES = { returns: true, campaignMoney: true, monthClose: true, cash: true, longTerm: true, insights: true } as const;
 export type BusinessFinanceFeatures = { [K in keyof typeof BUSINESS_FINANCE_FEATURES]: boolean };
 /** Finance tabs (`GET /access`). */
 export const BUSINESS_FINANCE_TABS = ["overview", "budget", "returns", "cash", "entries", "sources", "settings"] as const;

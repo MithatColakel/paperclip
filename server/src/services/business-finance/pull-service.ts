@@ -31,6 +31,7 @@ import {
   BUSINESS_INGEST_LIMITS,
   addDays,
   asOfDay,
+  businessInsightReadKey,
   localDay,
   type BusinessDay,
   type BusinessSourceService,
@@ -73,6 +74,14 @@ import {
 } from "./pull-returns.js";
 import { BUSINESS_LONG_TERM_COHORT_AGES, isBusinessLongTermItem } from "./pull-long-term.js";
 import { recordBusinessLongTermReadFailure } from "./long-term-reads.js";
+import {
+  BusinessInsightRowError,
+  emptyBusinessInsightWriteCounts,
+  recordBusinessInsightsPulled,
+  writeBusinessInsightRead,
+  type BusinessInsightReadResult,
+} from "./insights-write.js";
+import { safeErrorCodes } from "../../db-errors.js";
 import { resolveBusinessSourceKey, type BusinessSourceKeyResult } from "./source-credentials.js";
 
 type DbTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -118,9 +127,14 @@ export const BUSINESS_PULL_RETURNS_TIME_BUDGET_MS = 4 * 60_000;
  * Fork (finance) phase 2: the Adapty provider also reads returns (cohorts per campaign, the funnel per install day).
  * Fork (finance) phase 3: and the cohorts beyond 60 days while `BUSINESS_FINANCE_FEATURES.longTerm` is on (`pull-long-term.ts`).
  * Fork (finance) AppsFlyer (doc §8.9): attribution counts per app, UTC days, 6 report calls a claim, windows of 3+ days.
+ * Fork (finance) plan 2026-12-04 Faz 1: and the insight reads while `BUSINESS_FINANCE_FEATURES.insights` is on
+ * (`pull-insights.ts`, `insights-write.ts`).
  */
 const DEFAULT_PROVIDERS: Partial<Record<BusinessSourceService, BusinessPullProvider>> = {
-  adapty: { ...adaptyPullProvider, returns: adaptyReturnsReader({ longTerm: BUSINESS_FINANCE_FEATURES.longTerm }) },
+  adapty: {
+    ...adaptyPullProvider,
+    returns: adaptyReturnsReader({ longTerm: BUSINESS_FINANCE_FEATURES.longTerm, insights: BUSINESS_FINANCE_FEATURES.insights }),
+  },
   appsflyer: appsflyerPullProvider,
   // Fork (finance) AdMob and DigitalOcean (doc §8.10, §8.11): in-app ad income per Los Angeles day; server cost of the
   // chosen DigitalOcean projects per UTC month (whole-month windows, the previous month re-read every day).
@@ -194,8 +208,23 @@ interface ClaimReturns {
    * (the writer's, filled by the outcome write); never the claim's own failure.
    */
   longTermFailure: PullFailure | null;
+  /**
+   * Fork (finance) plan 2026-12-04 Faz 1: the claim's insight reads and their as-of day, for the insight writer; and the
+   * failures of insight reads (the provider's, or the writer's refusal filled by the outcome write). Never the claim's own
+   * failure: the source's status, failure count and deadline do not see them.
+   */
+  insights: BusinessInsightReadResult[];
+  insightDay: BusinessDay | null;
+  insightFailures: Array<{ key: string; code: string }>;
+  /** Whether returns reads other than insight reads are left for the day (`left` once an insight write failed). */
+  leftBesidesInsights: boolean;
+  /** Filled by the outcome write: an insight read the writer refused (the source makes no insight read again that day). */
+  insightWriteFailed: boolean;
 }
-const noReturns = (): ClaimReturns => ({ batches: [], left: false, reads: null, refusedKeys: [], longTermFailure: null });
+const noReturns = (): ClaimReturns => ({
+  batches: [], left: false, reads: null, refusedKeys: [], longTermFailure: null, insights: [], insightDay: null, insightFailures: [],
+  leftBesidesInsights: false, insightWriteFailed: false,
+});
 
 /** The earlier of two days; null only when both are null. */
 function earlierDay(a: BusinessDay | null, b: BusinessDay | null): BusinessDay | null {
@@ -219,6 +248,9 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
   const returnsProgress = createBusinessReturnsProgress();
   // Phase-3 integration, decision 2: the day a source's long-term read failed; it makes no other one that day.
   const longTermFailedDays = new Map<string, BusinessDay>();
+  // Fork (finance) plan 2026-12-04 Faz 1: the day an insight write of a source was refused (no insight read that day; a
+  // restart forgets it).
+  const insightFailedDays = new Map<string, BusinessDay>();
 
   const eligibleSources = () =>
     db
@@ -414,6 +446,46 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
           else returnsRefusal ??= refusal;
         }
       }
+      // Fork (finance) plan 2026-12-04 Faz 1: each insight read in its own savepoint. Whatever stops a read's write (a row
+      // that does not fit its read, a check the database enforces, a bug) rolls back only that read; it never fails the
+      // claim, whose windows and returns stay written. The source makes no further insight read that day (no claim loop:
+      // the deadline follows the other reads only), and the refused read goes back to the day's list.
+      if (returns.insights.length > 0 && returns.insightDay !== null) {
+        const counts = emptyBusinessInsightWriteCounts();
+        let written = 0;
+        for (const result of returns.insights) {
+          const key = `insight:${businessInsightReadKey(result.read)}`;
+          try {
+            const own = await tx.transaction(async (savepoint) => writeBusinessInsightRead(savepoint as unknown as Db, {
+              source: locked, result, asOfDay: returns.insightDay!, now,
+            }));
+            for (const kind of Object.keys(counts) as Array<keyof typeof counts>) counts[kind] += own[kind];
+            written += 1;
+          } catch (error) {
+            const pgCode = safeErrorCodes(error).pgCode;
+            returns.refusedKeys.push(key);
+            returns.insightFailures.push({
+              key,
+              code: error instanceof BusinessInsightRowError ? "row_mismatch" : pgCode ? `pg_${pgCode}` : "write_failed",
+            });
+            returns.insightWriteFailed = true;
+            logger.warn({ sourceId: locked.id, code: pgCode ?? (error instanceof Error ? error.name : "unknown") }, "Finance insight write failed; the source's pull is unaffected");
+          }
+        }
+        if (written > 0) await recordBusinessInsightsPulled(tx, publications, { source: locked, asOfDay: returns.insightDay, reads: written, counts });
+        if (returns.insightWriteFailed) returns.left = returns.leftBesidesInsights;
+      }
+      if (returns.insightFailures.length > 0) {
+        await logActivity(tx, {
+          companyId: locked.companyId,
+          actorType: "system",
+          actorId: "business-finance-pull",
+          action: "business_finance.insight_read_failed",
+          entityType: "business_data_source",
+          entityId: locked.id,
+          details: { sourceId: locked.id, count: returns.insightFailures.length, failures: returns.insightFailures.slice(0, 20) },
+        }, publications);
+      }
       if (returns.longTermFailure) {
         await recordBusinessLongTermReadFailure(tx, publications, {
           companyId: locked.companyId,
@@ -536,6 +608,14 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
     // Phase-3 integration, decision 2: a long-term read that failed (the claim goes on without the day's other ones).
     let longTermFailure: PullFailure | null = null;
     let longTermFailedKey: string | null = null;
+    // Fork (finance) plan 2026-12-04 Faz 1: insight reads that failed, and which ones the claim stops making: every one
+    // after the provider was down or limiting; the reads of one kind (curves, retention, events, keyword weeks) after any
+    // other failure but an unknown answer shape (that read only). What a failure stops waits for the next day's plan.
+    const insightFailures: Array<{ key: string; code: string }> = [];
+    let insightsStopped = false;
+    const stoppedInsightReads = new Set<string>();
+    const insightBlocked = (item: BusinessReturnsItem) =>
+      item.kind === "insight" && (insightsStopped || stoppedInsightReads.has(item.insight.read));
     let attemptAt = clock();
     const claimSignal = AbortSignal.any([signal, AbortSignal.timeout(claimTimeoutMs)]);
     const provider = providers[source.service as BusinessSourceService];
@@ -629,11 +709,14 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
           returnsPlanned = returnsProgress.pending(source.id, returnsDay, day.items, day.readSince);
           // Decision 2 of the phase-3 integration: after a failed long-term read the source makes no other one that day.
           if (longTermFailedDays.get(source.id) === returnsDay) returnsPlanned = returnsPlanned.filter((item) => !isBusinessLongTermItem(item));
+          // Plan 2026-12-04 Faz 1: after a refused insight write the source makes no insight read that day.
+          if (insightFailedDays.get(source.id) === returnsDay) returnsPlanned = returnsPlanned.filter((item) => item.kind !== "insight");
           let current: BusinessReturnsItem | null = null;
           try {
             for (const item of returnsPlanned) {
               const longTerm = isBusinessLongTermItem(item);
               if (longTerm && longTermFailure !== null) continue;
+              if (insightBlocked(item)) continue;
               if (budget < reader.requestsPerRead || clock().getTime() - attemptAt.getTime() >= returnsTimeBudgetMs) break;
               budget -= reader.requestsPerRead;
               current = item;
@@ -653,10 +736,23 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
                     ...call, fieldMapping: source.fieldMapping, filter: item.filter, externalId: item.screenKey, from: item.from, to: item.to,
                   });
                   returnsMade.push({ item, measures });
+                } else if (item.kind === "insight") {
+                  // Plan 2026-12-04 Faz 1: planned only when the reader has an insight read.
+                  returnsMade.push({ item, insights: await reader.insight!({ ...call, read: item.insight, asOfDay: returnsDay }) });
                 } else {
                   returnsMade.push({ item, measures: await reader.installDayFunnel({ ...call, installDay: item.installDay }) });
                 }
               } catch (error) {
+                // Fork (finance) plan 2026-12-04 Faz 1: an insight read's failure is the insight data's, never the source's.
+                if (item.kind === "insight") {
+                  const classified = await classify(error);
+                  if (classified === "released") return { kind: "released" };
+                  insightFailures.push({ key: businessReturnsItemKey(item), code: classified.code });
+                  if (classified.code === "provider_unavailable" || classified.code === "rate_limited") insightsStopped = true;
+                  else if (classified.code !== "response_shape") stoppedInsightReads.add(item.insight.read);
+                  current = null;
+                  continue;
+                }
                 // Fork (finance, 2026-12-04): an answer of an unknown shape fails only its own read. The claim goes on with
                 // the day's other reads (older install days, the long term), then fails with that code, so the source still
                 // shows the problem, and the read is retried last. On 2026-12-04 one funnel shape had stopped every claim at
@@ -690,15 +786,24 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
     }
 
     const madeKeys = new Set(returnsMade.map((read) => businessReturnsItemKey(read.item)));
+    const failedInsightKeys = new Set(insightFailures.map((entry) => entry.key));
     const returns: ClaimReturns = returnsPlanned.length === 0 ? noReturns() : {
       batches: businessReturnsBatches(source.id, attemptAt, returnsMade),
       // Only a claim that made progress continues at once: a budget spent on windows waits for the next claim. After a
       // failed long-term read the day's other long-term reads are not left for a pass (decision 2 of the integration).
       left: returnsMade.length > 0 && returnsPlanned.some((item) =>
-        !madeKeys.has(businessReturnsItemKey(item)) && !(longTermFailure !== null && isBusinessLongTermItem(item))),
+        !madeKeys.has(businessReturnsItemKey(item)) && !(longTermFailure !== null && isBusinessLongTermItem(item))
+        // Plan 2026-12-04 Faz 1: an insight read that failed, or that a failure stopped, never brings the deadline forward.
+        && !(item.kind === "insight" && (insightBlocked(item) || failedInsightKeys.has(businessReturnsItemKey(item))))),
       reads: returnsMade.length,
       refusedKeys: [],
       longTermFailure,
+      insights: returnsMade.flatMap((read) => (read.item.kind === "insight" && read.insights ? [{ read: read.item.insight, rows: read.insights }] : [])),
+      insightDay: returnsDay,
+      insightFailures,
+      leftBesidesInsights: returnsMade.length > 0 && returnsPlanned.some((item) =>
+        item.kind !== "insight" && !madeKeys.has(businessReturnsItemKey(item)) && !(longTermFailure !== null && isBusinessLongTermItem(item))),
+      insightWriteFailed: false,
     };
     let returnsWritten = false;
     let outcome: BusinessPullOutcome;
@@ -726,6 +831,7 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
         failed: [
           ...returns.refusedKeys,
           ...returnsShapeFailedKeys,
+          ...insightFailures.map((entry) => entry.key),
           ...(returnsFailedKey === null ? [] : [returnsFailedKey]),
           ...(longTermFailedKey === null ? [] : [longTermFailedKey]),
         ],
@@ -733,6 +839,7 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
         at: attemptAt.getTime(),
       });
     }
+    if (returns.insightWriteFailed && returnsDay !== null) insightFailedDays.set(source.id, returnsDay);
     if (returns.longTermFailure && returnsDay !== null) {
       // Decision 2 of the phase-3 integration: no other long-term read of this source today (a restart forgets it).
       longTermFailedDays.set(source.id, returnsDay);

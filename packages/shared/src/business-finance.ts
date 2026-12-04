@@ -26,6 +26,8 @@ export * from "./business-finance/settings.js";
 export * from "./business-finance/format.js";
 export * from "./business-finance/areas.js";
 export * from "./business-finance/adapty.js";
+// Fork (finance) plan 2026-12-04 Faz 1 (doc §8.8.8): the insight rows (cohort curves, predictions, retention, events, keywords).
+export * from "./business-finance/insights.js";
 // Fork (finance) AppsFlyer (2026-11-30, doc §8.9): the app id, the report day boundary and the attribution channels.
 export * from "./business-finance/appsflyer.js";
 // Fork (finance) AdMob and DigitalOcean (2026-12-01, doc §8.10, §8.11): the AdMob app id and OAuth scope, the

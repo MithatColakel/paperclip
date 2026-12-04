@@ -212,6 +212,8 @@ export const BATCH_ROW_LIMITS: BatchRowLimits = { ledger: BUSINESS_INGEST_LIMITS
  */
 export const BUSINESS_SCOPED_MEASURE_METRICS = [
   "installs", "trials_started_by_install", "new_paid_by_install", "screen_revenue_net", "screen_revenue_gross",
+  // Fork (finance) plan 2026-12-04 Faz 1: the funnel's trial-step billing and grace exits (the funnel batch replaces them).
+  "trial_billing_exits_by_install", "trial_grace_exits_by_install",
 ] as const satisfies readonly BusinessMeasureMetric[];
 const SCOPED_MEASURE_METRICS: ReadonlySet<string> = new Set(BUSINESS_SCOPED_MEASURE_METRICS);
 

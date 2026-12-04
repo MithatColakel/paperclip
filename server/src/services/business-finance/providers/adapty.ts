@@ -101,8 +101,8 @@ const MAX_COHORT_SEGMENTS = 500;
 const MAX_COHORT_VALUES = 1_000;
 const MAX_FUNNEL_STEPS = 50;
 /** The batch writer's campaign id pattern (doc §6.6.5). */
-const EXTERNAL_ID = /^[A-Za-z0-9._:-]{1,64}$/;
-const COUNTRY_CODE = /^[A-Za-z]{2}$/;
+export const EXTERNAL_ID = /^[A-Za-z0-9._:-]{1,64}$/;
+export const COUNTRY_CODE = /^[A-Za-z]{2}$/;
 
 // ---------------------------------------------------------------------------
 // §8.8.3 Mapping and §8.8.2 request bodies
@@ -198,33 +198,33 @@ export function adaptyFunnelBody(request: { installFrom: BusinessDay; installTo:
 // §8.8.4 Parsing: the shapes Phase 0 recorded; anything else is `response_shape`
 // ---------------------------------------------------------------------------
 
-const decimalTextSchema = z
+export const decimalTextSchema = z
   .union([z.number().finite(), z.string().trim().regex(/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/)])
   .transform((value) => String(value));
-const labelSchema = z.union([z.string(), z.number().finite()]).nullable().optional();
+export const labelSchema = z.union([z.string(), z.number().finite()]).nullable().optional();
 const analyticsResponseSchema = z.object({ data: z.record(z.string(), z.unknown()) }).passthrough();
 const metricSchema = z.object({ value: decimalTextSchema.nullable().optional(), data: z.array(z.unknown()).max(MAX_SERIES) }).passthrough();
 const seriesSchema = z.object({ type: labelSchema, title: labelSchema, values: z.array(z.unknown()).max(MAX_POINTS) }).passthrough();
 const pointSchema = z.object({ x: z.string(), y: decimalTextSchema.nullable().optional(), value: decimalTextSchema.nullable().optional() }).passthrough();
 
-interface ChartSeries {
+export interface ChartSeries {
   type: string | null;
   title: string | null;
   total: boolean;
   /** Day → decimal text; a null point ("no value") is left out. */
   points: Map<BusinessDay, string>;
 }
-interface ChartMetric {
+export interface ChartMetric {
   value: string | null;
   series: ChartSeries[];
 }
 
-function labelText(value: string | number | null | undefined): string | null {
+export function labelText(value: string | number | null | undefined): string | null {
   if (value === null || value === undefined) return null;
   const text = String(value).trim();
   return text === "" ? null : text;
 }
-function normalizeLabel(label: string): string {
+export function normalizeLabel(label: string): string {
   return label.trim().toLowerCase();
 }
 
@@ -235,7 +235,7 @@ const STAMP = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d
  * the start of that day in the finance time zone, so an answer grouped in another zone (the header ignored) never
  * lands on the wrong days.
  */
-function stampDay(raw: string, timeZone: string): BusinessDay {
+export function stampDay(raw: string, timeZone: string): BusinessDay {
   const match = STAMP.exec(raw.trim());
   if (!match) throw shapeError();
   const day = `${match[1]}-${match[2]}-${match[3]}`;
@@ -269,7 +269,7 @@ function seriesPoints(raw: readonly unknown[], window: DayWindow, timeZone: stri
 }
 
 /** One metric object of an analytics answer (`data.<key>`) with its series. */
-function chartMetric(response: unknown, key: string, window: DayWindow, timeZone: string): ChartMetric {
+export function chartMetric(response: unknown, key: string, window: DayWindow, timeZone: string): ChartMetric {
   const parsed = analyticsResponseSchema.safeParse(response);
   if (!parsed.success) throw shapeError();
   const metric = metricSchema.safeParse(parsed.data.data[key]);
@@ -329,7 +329,7 @@ function countryKeyOf(series: ChartSeries): string {
 }
 
 /** USD decimal text → money units (10⁻⁷ cent). Money may be negative (a refund-heavy day). */
-function moneyUnits(text: string): bigint {
+export function moneyUnits(text: string): bigint {
   try {
     return usdToUnits(text);
   } catch {
@@ -337,7 +337,7 @@ function moneyUnits(text: string): bigint {
   }
 }
 /** A count must be whole and non-negative. */
-function countOf(text: string): bigint {
+export function countOf(text: string): bigint {
   const match = /^(\d{1,15})(?:\.0+)?$/.exec(text);
   if (!match) throw shapeError();
   return BigInt(match[1]!);
@@ -690,7 +690,7 @@ export type AdaptyCohortRow = NormalizedBusinessBatch["cohorts"][number];
 const ZERO_COHORT_CENTS = unitsToCents(0n);
 
 /** A cohort amount: cumulative and normally ≥ 0; a cent of rounding below 0 reads as 0. */
-function cohortCents(text: string): string {
+export function cohortCents(text: string): string {
   const units = moneyUnits(text);
   if (units < -CENT) throw shapeError();
   return unitsToCents(units < 0n ? 0n : units);
@@ -790,6 +790,7 @@ export async function pullAdaptyCampaignCohorts(
 }
 
 const funnelStepSchema = z.object({ title: labelSchema, value: z.number().int().nonnegative().nullable().optional() }).passthrough();
+const churnReasonSchema = z.object({ title: labelSchema, value: z.number().int().nonnegative().nullable().optional() }).passthrough();
 const funnelSeriesSchema = z.object({ title: labelSchema, type: labelSchema, values: z.array(funnelStepSchema).max(MAX_FUNNEL_STEPS) }).passthrough();
 const funnelResponseSchema = z.object({ data: z.array(funnelSeriesSchema).max(MAX_SERIES) }).passthrough();
 
@@ -797,6 +798,12 @@ export interface AdaptyFunnelCounts {
   installs: number;
   trials: number;
   paid: number;
+  /**
+   * Fork (finance) plan 2026-12-04 Faz 1: trials that ended with "Billing Issue Detected" or "Entered Grace Period"
+   * (the trial step's `churn_reasons`); present only when the answer lists exit reasons for the step.
+   */
+  trialBillingExits?: number;
+  trialGraceExits?: number;
 }
 export interface AdaptyFunnelRow extends AdaptyFunnelCounts {
   /** The series title: the Apple Ads campaign id (`business_campaigns.attribution_key`). */
@@ -822,19 +829,47 @@ function funnelCounts(steps: ReadonlyArray<z.infer<typeof funnelStepSchema>>, ca
     const title = labelText(step.title);
     return title === null ? null : normalizeLabel(title);
   });
-  const valueAt = (index: number) => steps[index]?.value ?? 0;
-  const step = (name: string, optional: boolean): number => {
+  const indexOf = (name: string, optional: boolean): number | null => {
     const own = titles.indexOf(name);
-    if (own >= 0) return valueAt(own);
+    if (own >= 0) return own;
     if (canon !== null) {
       const at = canon.indexOf(name);
-      if (at < 0 && optional) return 0;
+      if (at < 0 && optional) return null;
       const title = at >= 0 && canon.length === titles.length ? titles[at] : null;
-      if (title != null && ADAPTY_FUNNEL_GENERIC_STEP.test(title)) return valueAt(at);
+      if (title != null && ADAPTY_FUNNEL_GENERIC_STEP.test(title)) return at;
     }
     throw shapeError();
   };
-  return { installs: step("install", false), trials: step("trial", true), paid: step("paid", true) };
+  const valueAt = (index: number | null) => (index === null ? 0 : steps[index]?.value ?? 0);
+  const trial = indexOf("trial", true);
+  const counts = { installs: valueAt(indexOf("install", false)), trials: valueAt(trial), paid: valueAt(indexOf("paid", true)) };
+  const exits = trial === null ? null : trialExits(steps[trial]);
+  return exits === null ? counts : { ...counts, ...exits };
+}
+
+/**
+ * Fork (finance) plan 2026-12-04 Faz 1: the trial step's billing exits from its `churn_reasons` (`{ title, value }` items,
+ * seen 2026-12-04: "Trial Expired", "Billing Issue Detected", "Entered Grace Period", …). Auxiliary: an absent or unreadable
+ * list reads as no exit reasons (null), never as a broken answer.
+ */
+function trialExits(step: z.infer<typeof funnelStepSchema> | undefined): { trialBillingExits: number; trialGraceExits: number } | null {
+  const reasons = (step as { churn_reasons?: unknown } | undefined)?.churn_reasons;
+  if (!Array.isArray(reasons)) return null;
+  const exits = { trialBillingExits: 0, trialGraceExits: 0 };
+  let listed = false;
+  for (const reason of reasons) {
+    const item = churnReasonSchema.safeParse(reason);
+    if (!item.success) continue;
+    const title = labelText(item.data.title);
+    const value = item.data.value ?? 0;
+    if (title === null) continue;
+    if (normalizeLabel(title) === "billing issue detected") exits.trialBillingExits += value;
+    else if (normalizeLabel(title) === "entered grace period") exits.trialGraceExits += value;
+    else continue;
+    listed = true;
+  }
+  // A list without either reason (an empty one included) says nothing about billing exits.
+  return listed ? exits : null;
 }
 
 /**

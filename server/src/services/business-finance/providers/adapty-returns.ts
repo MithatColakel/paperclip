@@ -35,6 +35,7 @@ import {
   type AdaptyRequestSpacer,
   type AdaptyScreenRevenueDay,
 } from "./adapty.js";
+import { pullAdaptyInsight } from "./adapty-insights.js";
 
 /** The batch writer's campaign id pattern (doc §6.6.5), which the cohort read also requires. */
 const CAMPAIGN_KEY = /^[A-Za-z0-9._:-]{1,64}$/;
@@ -65,6 +66,14 @@ export function adaptyFunnelMeasures(
   for (const campaign of funnel.campaigns) {
     rows.push({ day: installDay, metric: "trials_started_by_install", value: String(campaign.trials), campaignExternalId: campaign.campaignKey });
     rows.push({ day: installDay, metric: "new_paid_by_install", value: String(campaign.paid), campaignExternalId: campaign.campaignKey });
+    // Fork (finance) plan 2026-12-04 Faz 1: the trials that ended with a billing issue or in the grace period (only when
+    // Adapty listed exit reasons; a zero is not written, the funnel batch replaces these metrics on its days).
+    if (campaign.trialBillingExits) {
+      rows.push({ day: installDay, metric: "trial_billing_exits_by_install", value: String(campaign.trialBillingExits), campaignExternalId: campaign.campaignKey });
+    }
+    if (campaign.trialGraceExits) {
+      rows.push({ day: installDay, metric: "trial_grace_exits_by_install", value: String(campaign.trialGraceExits), campaignExternalId: campaign.campaignKey });
+    }
   }
   if (funnel.total) rows.push({ day: installDay, metric: "installs", value: String(funnel.total.installs) });
   return rows;
@@ -86,7 +95,7 @@ export function adaptyScreenMeasures(screenKey: string, days: readonly AdaptyScr
  * adds the long-term reads (`appCohorts`, and the campaigns' long ages planned by `pull-long-term.ts`); the pull
  * service's default reader passes `BUSINESS_FINANCE_FEATURES.longTerm`, and without the option there are none.
  */
-export function adaptyReturnsReader(options: { spacer?: AdaptyRequestSpacer; longTerm?: boolean } = {}): BusinessPullReturnsReader {
+export function adaptyReturnsReader(options: { spacer?: AdaptyRequestSpacer; longTerm?: boolean; insights?: boolean } = {}): BusinessPullReturnsReader {
   const spacer = options.spacer ? { spacer: options.spacer } : {};
   const cohortsOf = async (input: CohortRead) => {
     const { cohorts } = await pullAdaptyCampaignCohorts({
@@ -112,6 +121,22 @@ export function adaptyReturnsReader(options: { spacer?: AdaptyRequestSpacer; lon
     campaignCohorts: (input) => cohortsOf(input),
     // Phase 3: the same cohort request without the campaign filter (scope `all` rows).
     ...(options.longTerm ? { appCohorts: (input: Omit<CohortRead, "campaignKey">) => cohortsOf({ ...input, campaignKey: null }) } : {}),
+    // Fork (finance) plan 2026-12-04 Faz 1 (`adapty-insights.ts`): cohort curves and forecasts, retention, billing events
+    // and the keyword funnel, one request each; the pull's default reader passes `BUSINESS_FINANCE_FEATURES.insights`.
+    ...(options.insights
+      ? {
+        insight: (input: Parameters<NonNullable<BusinessPullReturnsReader["insight"]>>[0]) => pullAdaptyInsight({
+          apiKey: input.apiKey,
+          timeZone: input.timeZone,
+          signal: input.signal,
+          fetcher: input.fetcher,
+          claimState: input.claimState,
+          ...spacer,
+          read: input.read,
+          asOfDay: input.asOfDay,
+        }),
+      }
+      : {}),
     async installDayFunnel(input) {
       const funnel = await pullAdaptyCampaignFunnel({
         apiKey: input.apiKey,

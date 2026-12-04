@@ -533,7 +533,7 @@ export const businessMeasures = pgTable(
     companyCampaignDayIdx: index("business_measures_company_campaign_day_idx").on(table.companyId, table.businessCampaignId, table.day),
     metricCheck: check(
       "business_measures_metric_check",
-      sql`${table.metric} in ('ad_impressions','ad_taps','ad_installs','ad_tap_installs','installs','trials_started','new_paid_subscribers','active_paid_subscribers','expired_subscribers','refund_count','trials_started_by_install','new_paid_by_install','screen_revenue_net','screen_revenue_gross')`,
+      sql`${table.metric} in ('ad_impressions','ad_taps','ad_installs','ad_tap_installs','installs','trials_started','new_paid_subscribers','active_paid_subscribers','expired_subscribers','refund_count','trials_started_by_install','new_paid_by_install','screen_revenue_net','screen_revenue_gross','trial_billing_exits_by_install','trial_grace_exits_by_install')`,
     ),
     unitCheck: check("business_measures_unit_check", sql`${table.unit} in ('count','usd_cents')`),
     valueCheck: check("business_measures_value_check", sql`${table.value} >= 0`),

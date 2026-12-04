@@ -1,6 +1,6 @@
 {
-  "id": "a7d29edd-679c-4dc3-b738-9786f449b57e",
-  "prevId": "13293ed5-e49e-4255-9b6e-7621717573e4",
+  "id": "5ee72454-c244-4118-b04b-a0c99945b2f0",
+  "prevId": "1b7668e4-988e-4628-82ee-4fb2101e8ad0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3073,6 +3073,300 @@
       },
       "isRLSEnabled": false
     },
+    "public.agent_knowledge_entries": {
+      "name": "agent_knowledge_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_kind": {
+          "name": "subject_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_label": {
+          "name": "subject_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pinned": {
+          "name": "pinned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "source_issue_id": {
+          "name": "source_issue_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_comment_id": {
+          "name": "source_comment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_agent_id": {
+          "name": "created_by_agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_run_id": {
+          "name": "created_by_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by_user_id": {
+          "name": "updated_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_by_user_id": {
+          "name": "archived_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_by_agent_id": {
+          "name": "archived_by_agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "agent_knowledge_entries_agent_idx": {
+          "name": "agent_knowledge_entries_agent_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "archived_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_knowledge_entries_subject_idx": {
+          "name": "agent_knowledge_entries_subject_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "agent_knowledge_entries_company_id_companies_id_fk": {
+          "name": "agent_knowledge_entries_company_id_companies_id_fk",
+          "tableFrom": "agent_knowledge_entries",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "agent_knowledge_entries_agent_id_agents_id_fk": {
+          "name": "agent_knowledge_entries_agent_id_agents_id_fk",
+          "tableFrom": "agent_knowledge_entries",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "agent_knowledge_entries_source_issue_id_issues_id_fk": {
+          "name": "agent_knowledge_entries_source_issue_id_issues_id_fk",
+          "tableFrom": "agent_knowledge_entries",
+          "tableTo": "issues",
+          "columnsFrom": [
+            "source_issue_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "agent_knowledge_entries_source_comment_id_issue_comments_id_fk": {
+          "name": "agent_knowledge_entries_source_comment_id_issue_comments_id_fk",
+          "tableFrom": "agent_knowledge_entries",
+          "tableTo": "issue_comments",
+          "columnsFrom": [
+            "source_comment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "agent_knowledge_entries_created_by_agent_id_agents_id_fk": {
+          "name": "agent_knowledge_entries_created_by_agent_id_agents_id_fk",
+          "tableFrom": "agent_knowledge_entries",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "created_by_agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "agent_knowledge_entries_archived_by_agent_id_agents_id_fk": {
+          "name": "agent_knowledge_entries_archived_by_agent_id_agents_id_fk",
+          "tableFrom": "agent_knowledge_entries",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "archived_by_agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "agent_knowledge_entries_source_check": {
+          "name": "agent_knowledge_entries_source_check",
+          "value": "\"agent_knowledge_entries\".\"source\" in ('board','agent')"
+        },
+        "agent_knowledge_entries_body_check": {
+          "name": "agent_knowledge_entries_body_check",
+          "value": "char_length(\"agent_knowledge_entries\".\"body\") between 1 and 1000"
+        },
+        "agent_knowledge_entries_subject_check": {
+          "name": "agent_knowledge_entries_subject_check",
+          "value": "(\"agent_knowledge_entries\".\"subject_kind\" is null and \"agent_knowledge_entries\".\"subject_id\" is null and \"agent_knowledge_entries\".\"subject_label\" is null) or (\"agent_knowledge_entries\".\"subject_kind\" = 'business_campaign' and \"agent_knowledge_entries\".\"subject_id\" is not null)"
+        },
+        "agent_knowledge_entries_subject_label_check": {
+          "name": "agent_knowledge_entries_subject_label_check",
+          "value": "\"agent_knowledge_entries\".\"subject_label\" is null or char_length(\"agent_knowledge_entries\".\"subject_label\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.agent_memberships": {
       "name": "agent_memberships",
       "schema": "",
@@ -4702,6 +4996,13 @@
           "notNull": true,
           "default": "'manual'"
         },
+        "auto_order": {
+          "name": "auto_order",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "migration_note": {
           "name": "migration_note",
           "type": "text",
@@ -4831,6 +5132,138 @@
         "ai_account_agent_bindings_account_check": {
           "name": "ai_account_agent_bindings_account_check",
           "value": "\"ai_account_agent_bindings\".\"mode\" = 'pool_account' or \"ai_account_agent_bindings\".\"account_id\" is null"
+        },
+        "ai_account_agent_bindings_auto_order_check": {
+          "name": "ai_account_agent_bindings_auto_order_check",
+          "value": "not \"ai_account_agent_bindings\".\"auto_order\" or \"ai_account_agent_bindings\".\"mode\" = 'pool_account'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ai_account_company_order": {
+      "name": "ai_account_company_order",
+      "schema": "",
+      "columns": {
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by_user_id": {
+          "name": "updated_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_account_company_order_position_uq": {
+          "name": "ai_account_company_order_position_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_account_company_order_account_idx": {
+          "name": "ai_account_company_order_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_account_company_order_company_id_companies_id_fk": {
+          "name": "ai_account_company_order_company_id_companies_id_fk",
+          "tableFrom": "ai_account_company_order",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_account_company_order_account_id_ai_accounts_id_fk": {
+          "name": "ai_account_company_order_account_id_ai_accounts_id_fk",
+          "tableFrom": "ai_account_company_order",
+          "tableTo": "ai_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ai_account_company_order_pk": {
+          "name": "ai_account_company_order_pk",
+          "columns": [
+            "company_id",
+            "account_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_account_company_order_position_check": {
+          "name": "ai_account_company_order_position_check",
+          "value": "\"ai_account_company_order\".\"position\" between 0 and 99"
         }
       },
       "isRLSEnabled": false
@@ -5351,6 +5784,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "usage_cap_percent": {
+          "name": "usage_cap_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "owner_user_id": {
           "name": "owner_user_id",
           "type": "text",
@@ -5505,7 +5944,11 @@
         },
         "ai_accounts_limit_reason_check": {
           "name": "ai_accounts_limit_reason_check",
-          "value": "\"ai_accounts\".\"limit_reason\" is null or \"ai_accounts\".\"limit_reason\" in ('provider_quota','credit_balance','manual')"
+          "value": "\"ai_accounts\".\"limit_reason\" is null or \"ai_accounts\".\"limit_reason\" in ('provider_quota','credit_balance','manual','usage_cap')"
+        },
+        "ai_accounts_usage_cap_check": {
+          "name": "ai_accounts_usage_cap_check",
+          "value": "\"ai_accounts\".\"usage_cap_percent\" is null or \"ai_accounts\".\"usage_cap_percent\" between 1 and 100"
         },
         "ai_accounts_limit_source_check": {
           "name": "ai_accounts_limit_source_check",
@@ -9508,6 +9951,1532 @@
       },
       "isRLSEnabled": false
     },
+    "public.business_cohort_curves": {
+      "name": "business_cohort_curves",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "segment_kind": {
+          "name": "segment_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "segment_value": {
+          "name": "segment_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "cohort_unit": {
+          "name": "cohort_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cohort_start": {
+          "name": "cohort_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "age_days": {
+          "name": "age_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gross_cents": {
+          "name": "gross_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proceeds_cents": {
+          "name": "proceeds_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "net_cents": {
+          "name": "net_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paid_subscribers": {
+          "name": "paid_subscribers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "installs": {
+          "name": "installs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "measured_at": {
+          "name": "measured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "business_cohort_curves_cohort_uq": {
+          "name": "business_cohort_curves_cohort_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_unit",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "age_days",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "business_cohort_curves_company_segment_idx": {
+          "name": "business_cohort_curves_company_segment_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_unit",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "business_cohort_curves_company_id_companies_id_fk": {
+          "name": "business_cohort_curves_company_id_companies_id_fk",
+          "tableFrom": "business_cohort_curves",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_cohort_curves_source_id_business_data_sources_id_fk": {
+          "name": "business_cohort_curves_source_id_business_data_sources_id_fk",
+          "tableFrom": "business_cohort_curves",
+          "tableTo": "business_data_sources",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "business_cohort_curves_project_id_projects_id_fk": {
+          "name": "business_cohort_curves_project_id_projects_id_fk",
+          "tableFrom": "business_cohort_curves",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "business_cohort_curves_segment_check": {
+          "name": "business_cohort_curves_segment_check",
+          "value": "(\"business_cohort_curves\".\"segment_kind\" = 'all' and \"business_cohort_curves\".\"segment_value\" = '')\n    or (\"business_cohort_curves\".\"segment_kind\" = 'duration' and \"business_cohort_curves\".\"segment_value\" in ('weekly','monthly','two_months','three_months','six_months','annual','lifetime'))\n    or (\"business_cohort_curves\".\"segment_kind\" = 'country' and \"business_cohort_curves\".\"segment_value\" ~ '^[A-Z]{2}$')\n    or (\"business_cohort_curves\".\"segment_kind\" = 'keyword' and \"business_cohort_curves\".\"segment_value\" ~ '^[A-Za-z0-9._:-]{1,64}$')"
+        },
+        "business_cohort_curves_unit_check": {
+          "name": "business_cohort_curves_unit_check",
+          "value": "\"business_cohort_curves\".\"cohort_unit\" in ('week','month')"
+        },
+        "business_cohort_curves_age_check": {
+          "name": "business_cohort_curves_age_check",
+          "value": "\"business_cohort_curves\".\"age_days\" in (7,14,30,60,90,180,270,365)"
+        },
+        "business_cohort_curves_money_check": {
+          "name": "business_cohort_curves_money_check",
+          "value": "\"business_cohort_curves\".\"gross_cents\" >= 0 and \"business_cohort_curves\".\"proceeds_cents\" >= 0 and \"business_cohort_curves\".\"net_cents\" >= 0"
+        },
+        "business_cohort_curves_counts_check": {
+          "name": "business_cohort_curves_counts_check",
+          "value": "(\"business_cohort_curves\".\"paid_subscribers\" is null or \"business_cohort_curves\".\"paid_subscribers\" >= 0) and (\"business_cohort_curves\".\"installs\" is null or \"business_cohort_curves\".\"installs\" >= 0)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.business_cohort_predictions": {
+      "name": "business_cohort_predictions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "segment_kind": {
+          "name": "segment_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "segment_value": {
+          "name": "segment_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "cohort_unit": {
+          "name": "cohort_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cohort_start": {
+          "name": "cohort_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "horizon_months": {
+          "name": "horizon_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "measured_week": {
+          "name": "measured_week",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gross_cents": {
+          "name": "gross_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proceeds_cents": {
+          "name": "proceeds_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "net_cents": {
+          "name": "net_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ltv_net_cents": {
+          "name": "ltv_net_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_subscribers": {
+          "name": "paid_subscribers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "installs": {
+          "name": "installs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "realized_net_cents": {
+          "name": "realized_net_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "measured_at": {
+          "name": "measured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "business_cohort_predictions_forecast_uq": {
+          "name": "business_cohort_predictions_forecast_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_unit",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "horizon_months",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "measured_week",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "business_cohort_predictions_company_segment_idx": {
+          "name": "business_cohort_predictions_company_segment_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_unit",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "business_cohort_predictions_company_id_companies_id_fk": {
+          "name": "business_cohort_predictions_company_id_companies_id_fk",
+          "tableFrom": "business_cohort_predictions",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_cohort_predictions_source_id_business_data_sources_id_fk": {
+          "name": "business_cohort_predictions_source_id_business_data_sources_id_fk",
+          "tableFrom": "business_cohort_predictions",
+          "tableTo": "business_data_sources",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "business_cohort_predictions_project_id_projects_id_fk": {
+          "name": "business_cohort_predictions_project_id_projects_id_fk",
+          "tableFrom": "business_cohort_predictions",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "business_cohort_predictions_segment_check": {
+          "name": "business_cohort_predictions_segment_check",
+          "value": "(\"business_cohort_predictions\".\"segment_kind\" = 'all' and \"business_cohort_predictions\".\"segment_value\" = '')\n    or (\"business_cohort_predictions\".\"segment_kind\" = 'duration' and \"business_cohort_predictions\".\"segment_value\" in ('weekly','monthly','two_months','three_months','six_months','annual','lifetime'))\n    or (\"business_cohort_predictions\".\"segment_kind\" = 'country' and \"business_cohort_predictions\".\"segment_value\" ~ '^[A-Z]{2}$')\n    or (\"business_cohort_predictions\".\"segment_kind\" = 'keyword' and \"business_cohort_predictions\".\"segment_value\" ~ '^[A-Za-z0-9._:-]{1,64}$')"
+        },
+        "business_cohort_predictions_unit_check": {
+          "name": "business_cohort_predictions_unit_check",
+          "value": "\"business_cohort_predictions\".\"cohort_unit\" in ('week','month')"
+        },
+        "business_cohort_predictions_horizon_check": {
+          "name": "business_cohort_predictions_horizon_check",
+          "value": "\"business_cohort_predictions\".\"horizon_months\" in (3,6,9,12,18,24)"
+        },
+        "business_cohort_predictions_money_check": {
+          "name": "business_cohort_predictions_money_check",
+          "value": "\"business_cohort_predictions\".\"gross_cents\" >= 0 and \"business_cohort_predictions\".\"proceeds_cents\" >= 0 and \"business_cohort_predictions\".\"net_cents\" >= 0\n        and (\"business_cohort_predictions\".\"ltv_net_cents\" is null or \"business_cohort_predictions\".\"ltv_net_cents\" >= 0)\n        and (\"business_cohort_predictions\".\"realized_net_cents\" is null or \"business_cohort_predictions\".\"realized_net_cents\" >= 0)"
+        },
+        "business_cohort_predictions_counts_check": {
+          "name": "business_cohort_predictions_counts_check",
+          "value": "(\"business_cohort_predictions\".\"paid_subscribers\" is null or \"business_cohort_predictions\".\"paid_subscribers\" >= 0) and (\"business_cohort_predictions\".\"installs\" is null or \"business_cohort_predictions\".\"installs\" >= 0)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.business_keyword_funnel_weeks": {
+      "name": "business_keyword_funnel_weeks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "week_start": {
+          "name": "week_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keyword": {
+          "name": "keyword",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "installs": {
+          "name": "installs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trials": {
+          "name": "trials",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paid": {
+          "name": "paid",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trial_billing_exits": {
+          "name": "trial_billing_exits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trial_grace_exits": {
+          "name": "trial_grace_exits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "measured_at": {
+          "name": "measured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "business_keyword_funnel_weeks_week_uq": {
+          "name": "business_keyword_funnel_weeks_week_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "week_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "keyword",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "business_keyword_funnel_weeks_company_keyword_idx": {
+          "name": "business_keyword_funnel_weeks_company_keyword_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "keyword",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "week_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "business_keyword_funnel_weeks_company_id_companies_id_fk": {
+          "name": "business_keyword_funnel_weeks_company_id_companies_id_fk",
+          "tableFrom": "business_keyword_funnel_weeks",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_keyword_funnel_weeks_source_id_business_data_sources_id_fk": {
+          "name": "business_keyword_funnel_weeks_source_id_business_data_sources_id_fk",
+          "tableFrom": "business_keyword_funnel_weeks",
+          "tableTo": "business_data_sources",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "business_keyword_funnel_weeks_project_id_projects_id_fk": {
+          "name": "business_keyword_funnel_weeks_project_id_projects_id_fk",
+          "tableFrom": "business_keyword_funnel_weeks",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "business_keyword_funnel_weeks_keyword_check": {
+          "name": "business_keyword_funnel_weeks_keyword_check",
+          "value": "\"business_keyword_funnel_weeks\".\"keyword\" in ('total','none') or \"business_keyword_funnel_weeks\".\"keyword\" ~ '^[A-Za-z0-9._:-]{1,64}$'"
+        },
+        "business_keyword_funnel_weeks_counts_check": {
+          "name": "business_keyword_funnel_weeks_counts_check",
+          "value": "\"business_keyword_funnel_weeks\".\"installs\" >= 0 and \"business_keyword_funnel_weeks\".\"trials\" >= 0 and \"business_keyword_funnel_weeks\".\"paid\" >= 0 and \"business_keyword_funnel_weeks\".\"trial_billing_exits\" >= 0 and \"business_keyword_funnel_weeks\".\"trial_grace_exits\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.business_retention_snapshots": {
+      "name": "business_retention_snapshots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "segment_kind": {
+          "name": "segment_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "segment_value": {
+          "name": "segment_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "cohort_month": {
+          "name": "cohort_month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "with_trial": {
+          "name": "with_trial",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step": {
+          "name": "step",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subscribers": {
+          "name": "subscribers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "measured_week": {
+          "name": "measured_week",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "measured_at": {
+          "name": "measured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "business_retention_snapshots_step_uq": {
+          "name": "business_retention_snapshots_step_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "with_trial",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "step",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "measured_week",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "business_retention_snapshots_company_segment_idx": {
+          "name": "business_retention_snapshots_company_segment_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cohort_month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "business_retention_snapshots_company_id_companies_id_fk": {
+          "name": "business_retention_snapshots_company_id_companies_id_fk",
+          "tableFrom": "business_retention_snapshots",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_retention_snapshots_source_id_business_data_sources_id_fk": {
+          "name": "business_retention_snapshots_source_id_business_data_sources_id_fk",
+          "tableFrom": "business_retention_snapshots",
+          "tableTo": "business_data_sources",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "business_retention_snapshots_project_id_projects_id_fk": {
+          "name": "business_retention_snapshots_project_id_projects_id_fk",
+          "tableFrom": "business_retention_snapshots",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "business_retention_snapshots_segment_check": {
+          "name": "business_retention_snapshots_segment_check",
+          "value": "(\"business_retention_snapshots\".\"segment_kind\" = 'all' and \"business_retention_snapshots\".\"segment_value\" = '')\n    or (\"business_retention_snapshots\".\"segment_kind\" = 'duration' and \"business_retention_snapshots\".\"segment_value\" in ('weekly','monthly','two_months','three_months','six_months','annual','lifetime'))\n    or (\"business_retention_snapshots\".\"segment_kind\" = 'country' and \"business_retention_snapshots\".\"segment_value\" ~ '^[A-Z]{2}$')\n    or (\"business_retention_snapshots\".\"segment_kind\" = 'keyword' and \"business_retention_snapshots\".\"segment_value\" ~ '^[A-Za-z0-9._:-]{1,64}$')"
+        },
+        "business_retention_snapshots_step_check": {
+          "name": "business_retention_snapshots_step_check",
+          "value": "\"business_retention_snapshots\".\"step\" between 0 and 26 and (\"business_retention_snapshots\".\"step\" > 0 or \"business_retention_snapshots\".\"with_trial\")"
+        },
+        "business_retention_snapshots_count_check": {
+          "name": "business_retention_snapshots_count_check",
+          "value": "\"business_retention_snapshots\".\"subscribers\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.business_subscription_event_days": {
+      "name": "business_subscription_event_days",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event": {
+          "name": "event",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dimension": {
+          "name": "dimension",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "measured_at": {
+          "name": "measured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "business_subscription_event_days_day_uq": {
+          "name": "business_subscription_event_days_day_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dimension",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "business_subscription_event_days_company_day_idx": {
+          "name": "business_subscription_event_days_company_day_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dimension",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "business_subscription_event_days_company_id_companies_id_fk": {
+          "name": "business_subscription_event_days_company_id_companies_id_fk",
+          "tableFrom": "business_subscription_event_days",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_subscription_event_days_source_id_business_data_sources_id_fk": {
+          "name": "business_subscription_event_days_source_id_business_data_sources_id_fk",
+          "tableFrom": "business_subscription_event_days",
+          "tableTo": "business_data_sources",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "business_subscription_event_days_project_id_projects_id_fk": {
+          "name": "business_subscription_event_days_project_id_projects_id_fk",
+          "tableFrom": "business_subscription_event_days",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "business_subscription_event_days_event_check": {
+          "name": "business_subscription_event_days_event_check",
+          "value": "\"business_subscription_event_days\".\"event\" in ('grace_period','billing_issue')"
+        },
+        "business_subscription_event_days_dimension_check": {
+          "name": "business_subscription_event_days_dimension_check",
+          "value": "\"business_subscription_event_days\".\"dimension\" in ('campaign','country','duration')"
+        },
+        "business_subscription_event_days_value_check": {
+          "name": "business_subscription_event_days_value_check",
+          "value": "char_length(\"business_subscription_event_days\".\"value\") between 1 and 100"
+        },
+        "business_subscription_event_days_count_check": {
+          "name": "business_subscription_event_days_count_check",
+          "value": "\"business_subscription_event_days\".\"count\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.business_ad_keyword_days": {
+      "name": "business_ad_keyword_days",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "business_campaign_id": {
+          "name": "business_campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ad_group_external_id": {
+          "name": "ad_group_external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ad_group_name": {
+          "name": "ad_group_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "keyword_external_id": {
+          "name": "keyword_external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keyword": {
+          "name": "keyword",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_type": {
+          "name": "match_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "spend_cents": {
+          "name": "spend_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "impressions": {
+          "name": "impressions",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "taps": {
+          "name": "taps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "installs": {
+          "name": "installs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tap_installs": {
+          "name": "tap_installs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batch_key": {
+          "name": "batch_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "business_ad_keyword_days_company_dedupe_uq": {
+          "name": "business_ad_keyword_days_company_dedupe_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dedupe_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "business_ad_keyword_days_company_campaign_day_idx": {
+          "name": "business_ad_keyword_days_company_campaign_day_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "business_campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "business_ad_keyword_days_company_source_day_idx": {
+          "name": "business_ad_keyword_days_company_source_day_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "business_ad_keyword_days_company_id_companies_id_fk": {
+          "name": "business_ad_keyword_days_company_id_companies_id_fk",
+          "tableFrom": "business_ad_keyword_days",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_ad_keyword_days_source_id_business_data_sources_id_fk": {
+          "name": "business_ad_keyword_days_source_id_business_data_sources_id_fk",
+          "tableFrom": "business_ad_keyword_days",
+          "tableTo": "business_data_sources",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "business_ad_keyword_days_business_campaign_id_business_campaigns_id_fk": {
+          "name": "business_ad_keyword_days_business_campaign_id_business_campaigns_id_fk",
+          "tableFrom": "business_ad_keyword_days",
+          "tableTo": "business_campaigns",
+          "columnsFrom": [
+            "business_campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "business_ad_keyword_days_country_check": {
+          "name": "business_ad_keyword_days_country_check",
+          "value": "\"business_ad_keyword_days\".\"country\" is null or \"business_ad_keyword_days\".\"country\" ~ '^[A-Z]{2}$'"
+        },
+        "business_ad_keyword_days_counts_check": {
+          "name": "business_ad_keyword_days_counts_check",
+          "value": "\"business_ad_keyword_days\".\"taps\" >= 0 and \"business_ad_keyword_days\".\"installs\" >= 0 and (\"business_ad_keyword_days\".\"impressions\" is null or \"business_ad_keyword_days\".\"impressions\" >= 0) and (\"business_ad_keyword_days\".\"tap_installs\" is null or \"business_ad_keyword_days\".\"tap_installs\" >= 0)"
+        },
+        "business_ad_keyword_days_spend_check": {
+          "name": "business_ad_keyword_days_spend_check",
+          "value": "\"business_ad_keyword_days\".\"spend_cents\" >= 0"
+        },
+        "business_ad_keyword_days_currency_check": {
+          "name": "business_ad_keyword_days_currency_check",
+          "value": "\"business_ad_keyword_days\".\"currency\" ~ '^[A-Z]{3}$'"
+        },
+        "business_ad_keyword_days_names_check": {
+          "name": "business_ad_keyword_days_names_check",
+          "value": "char_length(\"business_ad_keyword_days\".\"ad_group_external_id\") between 1 and 100 and char_length(\"business_ad_keyword_days\".\"keyword_external_id\") between 1 and 100 and char_length(\"business_ad_keyword_days\".\"keyword\") between 1 and 200 and (\"business_ad_keyword_days\".\"ad_group_name\" is null or char_length(\"business_ad_keyword_days\".\"ad_group_name\") between 1 and 200) and (\"business_ad_keyword_days\".\"match_type\" is null or char_length(\"business_ad_keyword_days\".\"match_type\") between 1 and 20)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.business_areas": {
       "name": "business_areas",
       "schema": "",
@@ -12092,6 +14061,12 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "campaign_agent_id": {
+          "name": "campaign_agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "target_confirmed_at": {
           "name": "target_confirmed_at",
           "type": "timestamp with time zone",
@@ -12163,6 +14138,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_finance_settings_campaign_agent_id_agents_id_fk": {
+          "name": "business_finance_settings_campaign_agent_id_agents_id_fk",
+          "tableFrom": "business_finance_settings",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "campaign_agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -13214,7 +15202,7 @@
       "checkConstraints": {
         "business_measures_metric_check": {
           "name": "business_measures_metric_check",
-          "value": "\"business_measures\".\"metric\" in ('ad_impressions','ad_taps','ad_installs','ad_tap_installs','installs','trials_started','new_paid_subscribers','active_paid_subscribers','expired_subscribers','refund_count','trials_started_by_install','new_paid_by_install','screen_revenue_net','screen_revenue_gross')"
+          "value": "\"business_measures\".\"metric\" in ('ad_impressions','ad_taps','ad_installs','ad_tap_installs','installs','trials_started','new_paid_subscribers','active_paid_subscribers','expired_subscribers','refund_count','trials_started_by_install','new_paid_by_install','screen_revenue_net','screen_revenue_gross','trial_billing_exits_by_install','trial_grace_exits_by_install')"
         },
         "business_measures_unit_check": {
           "name": "business_measures_unit_check",
@@ -42431,6 +44419,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "media_id": {
+          "name": "media_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "author_user_id": {
           "name": "author_user_id",
           "type": "text",
@@ -42531,6 +44525,19 @@
           "tableTo": "creative_versions",
           "columnsFrom": [
             "version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "creative_comments_media_id_creative_version_media_id_fk": {
+          "name": "creative_comments_media_id_creative_version_media_id_fk",
+          "tableFrom": "creative_comments",
+          "tableTo": "creative_version_media",
+          "columnsFrom": [
+            "media_id"
           ],
           "columnsTo": [
             "id"
@@ -42872,6 +44879,181 @@
         "creative_items_design_screen_kind_chk": {
           "name": "creative_items_design_screen_kind_chk",
           "value": "\"creative_items\".\"design_screen_id\" is null or \"creative_items\".\"kind\" = 'design'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.creative_version_media": {
+      "name": "creative_version_media",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attachment_id": {
+          "name": "attachment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "device": {
+          "name": "device",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "caption": {
+          "name": "caption",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verdict": {
+          "name": "verdict",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verdict_by_user_id": {
+          "name": "verdict_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verdict_at": {
+          "name": "verdict_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verdict_carried": {
+          "name": "verdict_carried",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "creative_version_media_version_position_uq": {
+          "name": "creative_version_media_version_position_uq",
+          "columns": [
+            {
+              "expression": "version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "creative_version_media_version_attachment_uq": {
+          "name": "creative_version_media_version_attachment_uq",
+          "columns": [
+            {
+              "expression": "version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "attachment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "creative_version_media_company_id_companies_id_fk": {
+          "name": "creative_version_media_company_id_companies_id_fk",
+          "tableFrom": "creative_version_media",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "creative_version_media_version_id_creative_versions_id_fk": {
+          "name": "creative_version_media_version_id_creative_versions_id_fk",
+          "tableFrom": "creative_version_media",
+          "tableTo": "creative_versions",
+          "columnsFrom": [
+            "version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "creative_version_media_verdict_chk": {
+          "name": "creative_version_media_verdict_chk",
+          "value": "\"creative_version_media\".\"verdict\" is null or \"creative_version_media\".\"verdict\" in ('ok', 'fix')"
         }
       },
       "isRLSEnabled": false
@@ -48863,6 +51045,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "conversation_topic": {
+          "name": "conversation_topic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "project_id": {
           "name": "project_id",
           "type": "uuid",
@@ -49263,6 +51451,12 @@
               "expression": "conversation_user_id",
               "isExpression": false,
               "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coalesce(\"conversation_topic\", '')",
+              "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
@@ -50128,6 +52322,10 @@
         "issues_visibility_check": {
           "name": "issues_visibility_check",
           "value": "\"issues\".\"visibility\" in ('open', 'private')"
+        },
+        "issues_conversation_topic_check": {
+          "name": "issues_conversation_topic_check",
+          "value": "\"issues\".\"conversation_topic\" is null or (\n      \"issues\".\"conversation_agent_id\" is not null and char_length(\"issues\".\"conversation_topic\") between 1 and 200\n    )"
         },
         "issues_conversation_identity_check": {
           "name": "issues_conversation_identity_check",
@@ -57133,6 +59331,388 @@
         "remote_agent_profiles_qualified_revision_check": {
           "name": "remote_agent_profiles_qualified_revision_check",
           "value": "(\"remote_agent_profiles\".\"qualified_at\" IS NULL AND \"remote_agent_profiles\".\"qualified_revision\" IS NULL) OR (\"remote_agent_profiles\".\"qualified_at\" IS NOT NULL AND \"remote_agent_profiles\".\"qualification\" <> '{}'::jsonb AND \"remote_agent_profiles\".\"qualified_revision\" ~ '^sha256:[0-9a-f]{64}$')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.request_boards": {
+      "name": "request_boards",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intake_agent_id": {
+          "name": "intake_agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "planner_agent_id": {
+          "name": "planner_agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_close_days": {
+          "name": "auto_close_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by_user_id": {
+          "name": "updated_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "request_boards_company_unique_idx": {
+          "name": "request_boards_company_unique_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "request_boards_company_id_companies_id_fk": {
+          "name": "request_boards_company_id_companies_id_fk",
+          "tableFrom": "request_boards",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "request_boards_intake_agent_id_agents_id_fk": {
+          "name": "request_boards_intake_agent_id_agents_id_fk",
+          "tableFrom": "request_boards",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "intake_agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "request_boards_planner_agent_id_agents_id_fk": {
+          "name": "request_boards_planner_agent_id_agents_id_fk",
+          "tableFrom": "request_boards",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "planner_agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "request_boards_auto_close_days_check": {
+          "name": "request_boards_auto_close_days_check",
+          "value": "\"request_boards\".\"auto_close_days\" between 1 and 30"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.request_cards": {
+      "name": "request_cards",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issue_id": {
+          "name": "issue_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requester_user_id": {
+          "name": "requester_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'board'"
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "review_started_at": {
+          "name": "review_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stalled_at": {
+          "name": "stalled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reopened_at": {
+          "name": "reopened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nudged_at": {
+          "name": "nudged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_reason": {
+          "name": "closed_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_by_user_id": {
+          "name": "closed_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "request_cards_issue_unique_idx": {
+          "name": "request_cards_issue_unique_idx",
+          "columns": [
+            {
+              "expression": "issue_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "request_cards_company_idx": {
+          "name": "request_cards_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "request_cards_requester_idx": {
+          "name": "request_cards_requester_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requester_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "request_cards_source_ref_unique_idx": {
+          "name": "request_cards_source_ref_unique_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"request_cards\".\"source_ref\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "request_cards_company_id_companies_id_fk": {
+          "name": "request_cards_company_id_companies_id_fk",
+          "tableFrom": "request_cards",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "request_cards_project_id_projects_id_fk": {
+          "name": "request_cards_project_id_projects_id_fk",
+          "tableFrom": "request_cards",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "request_cards_issue_company_fk": {
+          "name": "request_cards_issue_company_fk",
+          "tableFrom": "request_cards",
+          "tableTo": "issues",
+          "columnsFrom": [
+            "company_id",
+            "issue_id"
+          ],
+          "columnsTo": [
+            "company_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "request_cards_source_check": {
+          "name": "request_cards_source_check",
+          "value": "\"request_cards\".\"source\" in ('board','trello_import')"
+        },
+        "request_cards_closed_reason_check": {
+          "name": "request_cards_closed_reason_check",
+          "value": "\"request_cards\".\"closed_reason\" is null or \"request_cards\".\"closed_reason\" in ('accepted','auto_closed','cancelled')"
         }
       },
       "isRLSEnabled": false

@@ -14,11 +14,14 @@ import {
   BUSINESS_RETURN_LOOKBACK_DAYS,
   addDays,
   businessAddMonths,
+  businessInsightReadKey,
   businessMonthFirstDay,
   businessMonthLastDay,
   businessMonthOfDay,
   dayDiff,
   type BusinessDay,
+  type BusinessInsightRead,
+  type BusinessInsightRows,
   type BusinessMonth,
   type BusinessScreenFilter,
   type BusinessSourceErrorCode,
@@ -656,6 +659,12 @@ export interface BusinessPullReturnsReader {
     from: BusinessDay;
     to: BusinessDay;
   }): Promise<NormalizedBusinessBatch["measures"]>;
+  /**
+   * Fork (finance) plan 2026-12-04 Faz 1 (`pull-insights.ts`, doc §8.8.8): one insight read (cohort curves and the
+   * provider's forecast, a cohort month's retention, a day range of billing events, a keyword week), its rows for the
+   * insight writer. Absent = the provider makes no insight reads.
+   */
+  insight?(input: BusinessPullReturnsCallInput & { read: BusinessInsightRead; asOfDay: BusinessDay }): Promise<BusinessInsightRows>;
 }
 
 /** A cohort value is final N full days after the install day (§8.8.1): younger install days have none yet. */
@@ -686,10 +695,13 @@ export type BusinessReturnsItem =
   // read with `campaignKey` null reads the app's every install (scope `all`, the product's multiplier, `appCohorts`).
   | { kind: "cohort"; campaignKey: string | null; installFrom: BusinessDay; installTo: BusinessDay; backfill: boolean; ages?: readonly number[] }
   | { kind: "funnel"; installDay: BusinessDay; backfill: boolean }
-  | { kind: "screen"; screenKey: string; filter: BusinessScreenFilter; from: BusinessDay; to: BusinessDay; backfill: boolean };
+  | { kind: "screen"; screenKey: string; filter: BusinessScreenFilter; from: BusinessDay; to: BusinessDay; backfill: boolean }
+  // Fork (finance) plan 2026-12-04 Faz 1 (`pull-insights.ts`): an insight read, after every returns read of the day.
+  | { kind: "insight"; insight: BusinessInsightRead; backfill: boolean };
 
 /** One read's identity within a day (the pull service's progress keys). */
 export function businessReturnsItemKey(item: BusinessReturnsItem): string {
+  if (item.kind === "insight") return `insight:${businessInsightReadKey(item.insight)}`;
   if (item.kind === "screen") return `screen:${item.screenKey}:${item.from}:${item.to}`;
   if (item.kind === "funnel") return `funnel:${item.installDay}`;
   // Fork (finance) phase 3: the app's long-term read, and a campaign's (`:long`), never share a phase-2 read's key.
@@ -714,6 +726,8 @@ export function businessReturnsItemReadAfter(
     return businessReturnsReadAfter(requests, item.installTo, { reachDays: Math.max(...ages) });
   }
   if (item.kind === "funnel") return businessReturnsReadAfter(requests, item.installDay);
+  // Fork (finance) plan 2026-12-04 Faz 1: an insight read made today stands (the owner's re-pull is about the ledger days).
+  if (item.kind === "insight") return null;
   return businessReturnsReadAfter(requests, item.to, { floor: screenMappedAt?.get(item.screenKey) ?? null });
 }
 

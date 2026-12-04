@@ -2759,6 +2759,13 @@
       "when": 1796392533867,
       "tag": "0395_worthless_stark_industries",
       "breakpoints": true
+    },
+    {
+      "idx": 396,
+      "version": "7",
+      "when": 1796400529563,
+      "tag": "0396_moaning_madelyne_pryor",
+      "breakpoints": true
     }
   ]
 }
