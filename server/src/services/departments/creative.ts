@@ -58,6 +58,7 @@ import {
   resolveDesignScreen,
   versionVerdict,
 } from "./creative-extras.js";
+import { assertCommentMedia, assertSetMedia, insertSetMedia, loadVersionMedia, setOverviews } from "./creative-sets.js";
 import { departmentService } from "./departments.js";
 import { briefForCreate, briefForUpdate } from "./design-brief.js";
 import { performanceService } from "./performance.js";
@@ -363,6 +364,7 @@ export function creativeService(db: Db) {
         db
           .selectDistinctOn([creativeVersions.creativeItemId], {
             itemId: creativeVersions.creativeItemId,
+            versionId: creativeVersions.id,
             versionNumber: creativeVersions.versionNumber,
             attachmentId: creativeVersions.attachmentId,
             contentType: assets.contentType,
@@ -390,6 +392,8 @@ export function creativeService(db: Db) {
       ]);
     // Fork (design revisions): the build task an approved design opened, when the reader may read it.
     const buildMap = await readableBuildIssues(db, companyId, rows, options.readCondition);
+    // Fork (creative sets): the newest version's set, when it is one.
+    const setByVersion = await setOverviews(db, latestRows.map((row) => row.versionId));
     const issueMap = new Map(issueRows.map((row) => [row.id, row]));
     const sourceMap = new Map(sourceRows.map((row) => [row.id, row]));
     const projectMap = new Map(projectRows.map((row) => [row.id, row]));
@@ -451,6 +455,7 @@ export function creativeService(db: Db) {
           latest?.attachmentId && isMedia(latest.contentType)
             ? { attachmentId: latest.attachmentId, contentType: latest.contentType, url: attachmentUrl(latest.attachmentId) }
             : null,
+        latestVersionSet: latest ? setByVersion.get(latest.versionId) ?? null : null,
         performanceVerdict: performanceByItem.get(row.id)?.verdict ?? null,
       }];
     });
@@ -681,6 +686,9 @@ export function creativeService(db: Db) {
         }),
       ]);
 
+      // Fork (creative sets): each set version's pictures.
+      const mediaByVersion = await loadVersionMedia(db, versionRows.map(({ version }) => version.id));
+
       const decisionOf = (entry: (typeof versionRows)[number]): CreativeVersionDecision | null => {
         const { version, interaction, route } = entry;
         if (!version.decisionInteractionId || !interaction?.kind) return null;
@@ -741,11 +749,13 @@ export function creativeService(db: Db) {
             decidedByName: resolvedByName ?? null,
             decisionNote: typeof result.reason === "string" ? result.reason : null,
             createdAt: toIso(version.createdAt)!,
+            media: mediaByVersion.get(version.id) ?? [],
           };
         }),
         comments: commentRows.map(({ comment, userName, agentName }): CreativeComment => ({
           id: comment.id,
           versionId: comment.versionId ?? null,
+          mediaId: comment.mediaId ?? null,
           author: comment.authorAgentId
             ? { kind: "agent", id: comment.authorAgentId, name: agentName ?? null }
             : { kind: "user", id: comment.authorUserId ?? "", name: userName ?? null },
@@ -893,7 +903,12 @@ export function creativeService(db: Db) {
       input: CreateCreativeVersion,
       actor: { userId: string | null; agentId: string | null },
     ): Promise<VersionRow> {
-      if (input.attachmentId) {
+      // Fork (creative sets): a set's first picture is the version's picture.
+      const media = input.media ?? null;
+      const attachmentId = media
+        ? await assertSetMedia(db, { issueId: row.issueId, attachmentId: input.attachmentId, media })
+        : input.attachmentId ?? null;
+      if (!media && input.attachmentId) {
         const attachment = await db
           .select({ id: issueAttachments.id })
           .from(issueAttachments)
@@ -915,7 +930,7 @@ export function creativeService(db: Db) {
             companyId: row.companyId,
             creativeItemId: row.id,
             versionNumber: latest + 1,
-            attachmentId: input.attachmentId ?? null,
+            attachmentId,
             stage,
             note: input.note ?? null,
             createdByAgentId: actor.agentId,
@@ -923,6 +938,15 @@ export function creativeService(db: Db) {
             decisionInteractionId: input.decisionInteractionId ?? null,
           })
           .returning();
+        if (media) {
+          await insertSetMedia(tx as unknown as Db, {
+            companyId: row.companyId,
+            creativeItemId: row.id,
+            versionId: version!.id,
+            versionNumber: version!.versionNumber,
+            media,
+          });
+        }
         if (input.stage && input.stage !== row.stage) {
           await tx.update(creativeItems).set({ stage: input.stage, updatedAt: new Date() }).where(eq(creativeItems.id, row.id));
         }
@@ -952,12 +976,17 @@ export function creativeService(db: Db) {
         const version = await getVersion(input.versionId);
         if (!version || version.creativeItemId !== row.id) throw unprocessable("versionId must be a version of this item");
       }
+      // Fork (creative sets): a comment on one picture of a set belongs to that picture's version.
+      const mediaVersion = input.mediaId
+        ? await assertCommentMedia(db, { creativeItemId: row.id, versionId: input.versionId, mediaId: input.mediaId })
+        : null;
       const [comment] = await db
         .insert(creativeComments)
         .values({
           companyId: row.companyId,
           creativeItemId: row.id,
-          versionId: input.versionId ?? null,
+          versionId: mediaVersion?.versionId ?? input.versionId ?? null,
+          mediaId: input.mediaId ?? null,
           authorUserId: actor.userId,
           authorAgentId: actor.agentId,
           body: input.body,

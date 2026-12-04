@@ -310,6 +310,41 @@
       "design": {
         "screenLink": "The screen's chat and revisions",
         "buildTitle": "Build"
+      },
+      "set": {
+        "label": "Picture set",
+        "summary_one": "Set · {{count}} picture",
+        "summary_other": "Set · {{count}} pictures",
+        "okCount_one": "{{count}} fine",
+        "okCount_other": "{{count}} fine",
+        "fixCount_one": "{{count}} to fix",
+        "fixCount_other": "{{count}} to fix",
+        "openCount_one": "{{count}} not looked at",
+        "openCount_other": "{{count}} not looked at",
+        "noLocale": "No language",
+        "thumb": "Picture {{name}} ({{state}}); show large",
+        "state": {
+          "ok": "fine",
+          "fix": "to fix",
+          "open": "not looked at"
+        },
+        "previous": "Previous picture",
+        "next": "Next picture",
+        "carried": "Approved in the previous version, unchanged.",
+        "markedBy": {
+          "ok": "{{name}}: fine",
+          "fix": "{{name}}: to fix"
+        },
+        "ok": "Fine",
+        "fix": "Fix…",
+        "clear": "Clear the mark",
+        "fixNoteLabel": "What should change?",
+        "fixNotePlaceholder": "For example: the phone is crooked, the headline moved to the right.",
+        "fixPinHint": "Click the problem spot on the picture to pin the note there (optional).",
+        "fixSave": "Mark to fix",
+        "markHint": "Your marks and notes go to the designer with your decision; only the pictures to fix are made again. Then answer the card.",
+        "markError": "The mark was not saved: {{message}}",
+        "picture": "picture {{name}}"
       }
     }
   }

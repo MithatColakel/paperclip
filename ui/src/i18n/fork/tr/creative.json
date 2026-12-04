@@ -310,6 +310,41 @@
       "design": {
         "screenLink": "Ekranın sohbeti ve revizyonları",
         "buildTitle": "Yapım"
+      },
+      "set": {
+        "label": "Görsel seti",
+        "summary_one": "Set · {{count}} görsel",
+        "summary_other": "Set · {{count}} görsel",
+        "okCount_one": "{{count}} tamam",
+        "okCount_other": "{{count}} tamam",
+        "fixCount_one": "{{count}} düzeltilecek",
+        "fixCount_other": "{{count}} düzeltilecek",
+        "openCount_one": "{{count}} bakılmadı",
+        "openCount_other": "{{count}} bakılmadı",
+        "noLocale": "Dil yok",
+        "thumb": "Görsel {{name}} ({{state}}); büyüt",
+        "state": {
+          "ok": "tamam",
+          "fix": "düzeltilecek",
+          "open": "bakılmadı"
+        },
+        "previous": "Önceki görsel",
+        "next": "Sonraki görsel",
+        "carried": "Önceki sürümde onaylandı, değişmedi.",
+        "markedBy": {
+          "ok": "{{name}}: tamam",
+          "fix": "{{name}}: düzeltilecek"
+        },
+        "ok": "Tamam",
+        "fix": "Düzelt…",
+        "clear": "İşareti kaldır",
+        "fixNoteLabel": "Ne düzelsin?",
+        "fixNotePlaceholder": "Örnek: Telefon yamuk duruyor, başlık sağa kaymış.",
+        "fixPinHint": "İstersen görselde sorunlu yere tıkla; not oraya iğnelenir.",
+        "fixSave": "Düzelt olarak işaretle",
+        "markHint": "İşaretler ve notlar kararınla birlikte tasarımcıya gider; yalnızca düzeltilecek görseller yeniden yapılır. Kararı sonra kartta ver.",
+        "markError": "İşaret kaydedilemedi: {{message}}",
+        "picture": "görsel {{name}}"
       }
     }
   }

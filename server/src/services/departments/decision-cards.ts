@@ -171,7 +171,12 @@ export async function postVersionWithCard(
 ): Promise<{ version: VersionRow; withdrawnInteractionIds: string[] }> {
   const { piece, task, body, actor } = input;
   const creative = creativeService(db);
-  const card: DecisionCard = { ...body.decisionCard, media: versionCardMedia(body.attachmentId, body.decisionCard.media) };
+  // Fork (creative sets): a set's card shows its first pictures unless the agent picked others.
+  const setMedia = body.media?.slice(1).map((entry) => ({ attachmentId: entry.attachmentId, caption: entry.caption ?? null }));
+  const card: DecisionCard = {
+    ...body.decisionCard,
+    media: versionCardMedia(body.attachmentId, body.decisionCard.media ?? setMedia),
+  };
   // Fork (design fix): a design card says "Düzelt" for a fix, "Reddet" otherwise, and needs a reason to be rejected.
   const payload = piece.kind === "design"
     ? designCardPayload(card.question, designProposalIntentOf(piece.brief))
@@ -192,7 +197,7 @@ export async function postVersionWithCard(
   }
   const version = await creative.addVersion(
     piece,
-    { attachmentId: body.attachmentId, stage: body.stage, note: body.note ?? null },
+    { attachmentId: body.attachmentId, media: body.media, stage: body.stage, note: body.note ?? null },
     { userId: actor.userId, agentId: actor.agentId },
   );
   let interactionId: string;

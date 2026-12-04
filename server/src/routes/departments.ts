@@ -126,6 +126,7 @@ import {
   setDepartmentCategoriesSchema,
   type DepartmentArchiveResult,
   createCreativeCommentSchema,
+  setCreativeMediaVerdictSchema,
   createCreativeItemSchema,
   createCreativeVersionSchema,
   createDepartmentSchema,
@@ -188,6 +189,12 @@ import { openBuildTask, registerDesignApprovalHeartbeat } from "../services/depa
 import { assertAgentMayCloseDesignPiece } from "../services/departments/design-fix.js";
 import { designRolesService } from "../services/departments/design-roles.js";
 import { addPieceComment, type PieceCommentAuthor } from "../services/departments/piece-comments.js";
+import {
+  getMediaRow,
+  isNewestVersion,
+  setMediaVerdict,
+  versionDecisionPending,
+} from "../services/departments/creative-sets.js";
 // Fork (flow-waits): work that waits in a room's flow (plan §7.12).
 import { flowWaitsService } from "../services/departments/flow-waits.js";
 // Fork (room setup): Settings › Odalar (plan §3, §4, §7.5, §9.2).
@@ -1387,6 +1394,8 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
       throw conflict("Bu iş kapandı; yeni sürüm eklenemez.", { code: "creative_item_closed", params: { stage: row.stage } });
     }
     const { decisionCard, decisionCategory, decisionDepartmentKey, decisionUrgency, ...versionBody } = req.body;
+    // Fork (creative sets): a set's first picture is the version's picture (the card shows it first).
+    if (versionBody.media?.length && !versionBody.attachmentId) versionBody.attachmentId = versionBody.media[0]!.attachmentId;
     const roomsOn = decisionCard || row.kind === "design" ? await depts.isEnabled(row.companyId) : false;
     if (decisionCard && !roomsOn) {
       throw unprocessable("Bu şirkette odalar kurulu değil; karar kartı yönlendirilemez.", { code: "decision_routing_off" });
@@ -1468,12 +1477,99 @@ export function departmentRoutes(db: Db, options: DepartmentRoutesOptions = {}) 
     const author = commentAuthor(req);
     // People's messages also land in the task thread, where the agent doing the work reads them, and wake that
     // agent the way a comment on the task itself does; an agent's note is stored only (piece-comments.ts).
+    // Fork (creative sets): a note on one picture of a set whose card still waits stays on the piece: the
+    // deciders mark the pictures first and their answer wakes the designer once, with the list.
+    const reviewNote = Boolean(req.body.mediaId) && (await mediaReviewOpen(req.body.mediaId));
     const { comment } = await addPieceComment(
       db,
       { heartbeat, audit: auditAs(req) },
-      { piece: row, task, comment: req.body, author, copyToTask: author.actorType === "user", source: "creative_item" },
+      {
+        piece: row,
+        task,
+        comment: req.body,
+        author,
+        copyToTask: author.actorType === "user" && !reviewNote,
+        source: "creative_item",
+      },
     );
     res.status(201).json(comment);
+  });
+
+  /** Fork (creative sets): whether the picture's version still waits for its decision. */
+  async function mediaReviewOpen(mediaId: string): Promise<boolean> {
+    const media = await getMediaRow(db, mediaId);
+    return media ? versionDecisionPending(db, media.versionId) : false;
+  }
+
+  /**
+   * Fork (creative sets, owner 2026-12-04): a decider's look at one picture of a set: `ok`, `fix` or
+   * cleared. People only: the piece's deciders, or a company owner or admin. Only the newest version's
+   * pictures are looked at, and not after the piece closed. A `note` is stored as a comment on the picture
+   * (with its pin); while the version's card waits it stays on the piece, the answer carries it.
+   */
+  router.put("/creative-version-media/:id/verdict", validate(setCreativeMediaVerdictSchema), async (req, res) => {
+    const media = await getMediaRow(db, idParam(req, "Picture not found"));
+    const version = media ? await creative.getVersion(media.versionId) : null;
+    const row = await accessibleRow(req, version ? creative.getRow(version.creativeItemId) : null, "Picture not found");
+    if (!media || !version) throw notFound("Picture not found", { code: "not_found" });
+    const task = await readableTask(req, row.issueId, "Picture not found");
+    if (req.actor.type !== "board") {
+      throw forbidden("Görsellere karar verenler bakar.", { code: "creative_media_people_only" });
+    }
+    const userId = viewerUserId(req);
+    if (!isCompanyAdmin(req, row.companyId)) {
+      const target = userId
+        ? await depts.resolveRoutingTarget(row.companyId, { category: await pieceDecisionCategory(row) })
+        : null;
+      if (!userId || !target?.deciderUserIds.includes(userId)) {
+        throw forbidden("Görsele karar veren, şirket sahibi ya da yönetici bakar.", { code: "creative_media_deciders_only" });
+      }
+    }
+    if ((CREATIVE_CLOSED_STAGES as readonly string[]).includes(row.stage)) {
+      throw conflict("Bu iş kapandı.", { code: "creative_item_closed", params: { stage: row.stage } });
+    }
+    if (!(await isNewestVersion(db, row.id, version.id))) {
+      throw conflict("Bu görsel eski bir sürümün; yeni sürüme bakın.", { code: "creative_media_old_version" });
+    }
+    const updated = await setMediaVerdict(db, media, req.body.verdict, userId);
+    let commentId: string | null = null;
+    if (req.body.note) {
+      const reviewOpen = await versionDecisionPending(db, version.id);
+      const { comment } = await addPieceComment(
+        db,
+        { heartbeat, audit: auditAs(req) },
+        {
+          piece: row,
+          task,
+          comment: {
+            body: req.body.note,
+            versionId: version.id,
+            mediaId: media.id,
+            pinX: req.body.pinX ?? null,
+            pinY: req.body.pinY ?? null,
+          },
+          author: commentAuthor(req),
+          copyToTask: !reviewOpen,
+          source: "creative_item",
+        },
+      );
+      commentId = comment.id;
+    }
+    await audit(req, row.companyId, "creative_item.media_verdict_set", "issue", row.issueId, {
+      creativeItemId: row.id,
+      versionId: version.id,
+      versionNumber: version.versionNumber,
+      mediaId: media.id,
+      position: media.position,
+      verdict: req.body.verdict,
+      commentId,
+    });
+    res.json({
+      id: updated.id,
+      verdict: updated.verdict,
+      verdictAt: updated.verdictAt?.toISOString() ?? null,
+      commentId,
+    });
   });
 
   // ---------------------------------------------------------------------------

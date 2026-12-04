@@ -38,6 +38,7 @@ type Creative = NonNullable<DecisionDetailOrigin["creative"]>;
 
 function version(number: number, values: Partial<CreativeVersion> = {}): CreativeVersion {
   return {
+    media: [],
     id: `ver-${number}`,
     creativeItemId: "piece-1",
     versionNumber: number,

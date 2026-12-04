@@ -82,6 +82,7 @@ describe("compare defaults", () => {
 
 describe("the screen's chat timeline", () => {
   const message = (id: string, createdAt: string): DesignScreenComment => ({
+    mediaId: null,
     id,
     proposalId: "p-1",
     versionId: null,

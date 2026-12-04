@@ -93,6 +93,7 @@ import {
   completePasswordResetSchema,
   createCompanyIntegrationDefinitionSchema,
   createCreativeCommentSchema,
+  setCreativeMediaVerdictSchema,
   createCreativeItemSchema,
   createCreativeVersionSchema,
   createDepartmentSchema,
@@ -15692,8 +15693,12 @@ registerForkRoute({
     "`decisionUrgency` (`decisionDepartmentKey` is accepted and ignored), exactly as `POST /api/issues/{id}/interactions` routes a board " +
     "question; agents need their run id (401). If the card cannot be made the version is removed again. The piece's " +
     "older version cards that still wait are withdrawn. A design piece in a company with rooms that sends a picture " +
-    "needs a card. Activity: `creative_item.version_added`, plus `issue.thread_interaction_created` and " +
-    "`decision.routed` for a card.",
+    "needs a card. Fork (creative sets): `media` (2–40) makes the version a set of pictures in that order, each an " +
+    "image attachment of the task with its `label`, `locale`, `device` and `caption`; the first is the version's " +
+    "picture (`attachmentId` may be left out; when sent it must be the first, 422 `creative_set_cover_mismatch`), a " +
+    "card without `media` shows the set's first six. A picture the deciders marked `ok` in the previous version that " +
+    "comes back with the same attachment keeps its `ok`. Activity: `creative_item.version_added`, plus " +
+    "`issue.thread_interaction_created` and `decision.routed` for a card.",
   body: createCreativeVersionSchema,
   responses: {
     201: sharedBody("creative version row", "Created"),
@@ -15743,7 +15748,10 @@ registerForkRoute({
     "(\"Tasarım sohbeti …\" for a design, \"Kreatif sohbeti …\" for a creative piece) and wakes the task's " +
     "assignee like `POST /api/issues/{id}/comments` (reason `issue_commented`, `requestedByActorType: user`, the " +
     "same payload and rule: no wake for a closed task or the agent's own comment); an agent's comment is stored " +
-    "only. Activity: `creative_item.commented`, plus `issue.comment_added` for the copy.",
+    "only. Fork (creative sets): `mediaId` puts the comment on one picture of a set (its version becomes " +
+    "`versionId`); while that version's card waits, a person's comment on a picture stays on the piece (no copy, no " +
+    "wake): the answer wakes the designer once. Activity: `creative_item.commented`, plus `issue.comment_added` for " +
+    "the copy.",
   body: createCreativeCommentSchema,
   responses: {
     201: sharedBody("creative comment row", "Created"),
@@ -15751,7 +15759,42 @@ registerForkRoute({
     401: r.unauthorized,
     403: codedError("Forbidden. `issue_write_denied`: the caller may not comment on the piece's task.", ["issue_write_denied"]),
     404: creativeNotFound,
-    422: because(r.unprocessable, "`versionId` is not a version of this piece"),
+    422: because(
+      r.unprocessable,
+      "`versionId` is not a version of this piece, or `mediaId` (code `creative_media_invalid`) is not a picture of it",
+    ),
+  },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/creative-version-media/{id}/verdict",
+  tags: ["creative"],
+  summary: "Mark one picture of a set ok or to fix",
+  description:
+    "Fork (creative sets, owner 2026-12-04). People only: the piece's deciders (its decision type's room), or a " +
+    "company owner or admin. `verdict` `ok`, `fix` or null (cleared), on the newest version's pictures of an open " +
+    "piece. A `note` is stored as a comment on the picture, with `pinX`/`pinY` when sent; while the version's card " +
+    "waits it stays on the piece, else it is copied to the task and wakes its assignee like a piece comment. " +
+    "Activity: `creative_item.media_verdict_set`.",
+  body: setCreativeMediaVerdictSchema,
+  responses: {
+    200: sharedBody("the picture's verdict { id, verdict, verdictAt, commentId }"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: codedError(
+      "Forbidden. `creative_media_people_only`: agents do not mark pictures. `creative_media_deciders_only`: the " +
+        "caller does not decide this piece and is not a company owner or admin.",
+      ["creative_media_people_only"],
+      ["creative_media_deciders_only"],
+    ),
+    404: forkNotFound("an unknown picture, one of another company, or one whose task the caller may not read."),
+    409: codedError(
+      "Conflict. `creative_media_old_version`: the picture is not of the newest version. `creative_item_closed`: the " +
+        "piece is stopped, finished or cancelled.",
+      ["creative_media_old_version"],
+      ["creative_item_closed"],
+    ),
   },
 });
 

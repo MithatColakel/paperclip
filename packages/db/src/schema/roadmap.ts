@@ -7,6 +7,7 @@ import {
   jsonb,
   date,
   doublePrecision,
+  boolean,
   index,
   uniqueIndex,
   unique,
@@ -178,6 +179,53 @@ export const creativeVersions = pgTable(
   }),
 );
 
+/**
+ * Fork (creative sets, owner 2026-12-04): the pictures of one version when it
+ * is a set (an App Store screenshot set: one picture per slot and language).
+ * The version's own `attachmentId` stays its cover (the first picture). Each
+ * picture carries the deciders' own look at it (`ok` or `fix`), so a change
+ * request names the pictures to redo; an `ok` picture that comes back
+ * unchanged in the next version keeps its `ok` (`verdictCarried`).
+ */
+export const creativeVersionMedia = pgTable(
+  "creative_version_media",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id").notNull().references(() => creativeVersions.id, { onDelete: "cascade" }),
+    /** An attachment of the piece's task. */
+    attachmentId: uuid("attachment_id").notNull(),
+    /** Order in the set, from 0. */
+    position: integer("position").notNull(),
+    /** Short name of the slot ("1", "Tek dokunuş"). */
+    label: text("label"),
+    /** Store language of the picture (`en-GB`, `he`, `ar-SA`). */
+    locale: text("locale"),
+    /** Device size the picture is for (`iphone-6.9`, `ipad-13`, `mac`). */
+    device: text("device"),
+    /** One line: what the picture shows and where its app screen comes from. */
+    caption: text("caption"),
+    /** The deciders' look at this picture: `ok`, `fix`, or null (not looked at). */
+    verdict: text("verdict"),
+    verdictByUserId: text("verdict_by_user_id"),
+    verdictAt: timestamp("verdict_at", { withTimezone: true }),
+    /** True when `ok` came from the previous version's same picture. */
+    verdictCarried: boolean("verdict_carried").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    versionPositionUq: uniqueIndex("creative_version_media_version_position_uq").on(table.versionId, table.position),
+    versionAttachmentUq: uniqueIndex("creative_version_media_version_attachment_uq").on(
+      table.versionId,
+      table.attachmentId,
+    ),
+    verdictCheck: check(
+      "creative_version_media_verdict_chk",
+      sql`${table.verdict} is null or ${table.verdict} in ('ok', 'fix')`,
+    ),
+  }),
+);
+
 /** Comments on a creative piece or one of its versions; anyone may comment, deciders decide. */
 export const creativeComments = pgTable(
   "creative_comments",
@@ -186,6 +234,8 @@ export const creativeComments = pgTable(
     companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
     creativeItemId: uuid("creative_item_id").notNull().references(() => creativeItems.id, { onDelete: "cascade" }),
     versionId: uuid("version_id").references(() => creativeVersions.id, { onDelete: "set null" }),
+    /** Fork (creative sets): the picture of a set the comment is about (its pin is on that picture). */
+    mediaId: uuid("media_id").references((): AnyPgColumn => creativeVersionMedia.id, { onDelete: "set null" }),
     authorUserId: text("author_user_id"),
     authorAgentId: uuid("author_agent_id").references(() => agents.id, { onDelete: "set null" }),
     body: text("body").notNull(),

@@ -62,6 +62,7 @@ import { isApprovedDesignStage, versionVerdict } from "./creative-extras.js";
 import type { DecisionOutcomeActor } from "./decision-outcome.js";
 import { designRolesService } from "./design-roles.js";
 import { applyApprovedFix, onDesignFixRejected } from "./design-fix.js";
+import { onSetVersionRejected } from "./creative-set-review.js";
 import { roadmapLinkSummary } from "./creative.js";
 import { roadmapService } from "./roadmap.js";
 
@@ -448,6 +449,8 @@ export async function onDecisionRecorded(
   if (input.outcome === "rejected" || input.outcome === "changes_requested") {
     // Fork (design fix): a rejected fix stays open for its next revision; it logs its own errors.
     await onDesignFixRejected(db, input, { heartbeat: designApprovalHeartbeat(db, deps.heartbeat) });
+    // Fork (creative sets): a set sent back tells the designer which pictures to redo; it logs its own errors.
+    await onSetVersionRejected(db, input);
     return;
   }
   if (input.outcome !== "approved") return;

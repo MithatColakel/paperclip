@@ -202,6 +202,7 @@ const REVISIONS: DesignRevision[] = [
 
 function summary(overrides: Partial<CreativeItemSummary> = {}): CreativeItemSummary {
   return {
+    latestVersionSet: null,
     id: "proposal-1",
     companyId: "company-1",
     issueId: "issue-1",
@@ -241,6 +242,7 @@ function openProposal(): CreativeItemDetail {
     ...summary(),
     versions: [
       {
+        media: [],
         id: "version-2",
         creativeItemId: "proposal-1",
         versionNumber: 2,
@@ -295,6 +297,7 @@ function detail(overrides: Partial<DesignScreenDetail> = {}): DesignScreenDetail
     revisions: REVISIONS,
     comments: [
       {
+        mediaId: null,
         id: "comment-1",
         proposalId: "proposal-1",
         versionId: null,
