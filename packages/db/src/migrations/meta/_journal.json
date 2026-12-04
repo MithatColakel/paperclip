@@ -2745,6 +2745,13 @@
       "when": 1796322487776,
       "tag": "0393_solid_fantastic_four",
       "breakpoints": true
+    },
+    {
+      "idx": 394,
+      "version": "7",
+      "when": 1796382436357,
+      "tag": "0394_thick_silver_surfer",
+      "breakpoints": true
     }
   ]
 }

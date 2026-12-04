@@ -110,6 +110,7 @@ Use this index to open a recipe or copy its feature and full capability IDs.
 | Feature ID | Recipe | Capability IDs |
 | --- | --- | --- |
 | `departments` | [Rooms and the Decision Center](departments.md) | `departments/rooms`, `departments/decision-routing`, `departments/decision-center`, `departments/my-decisions`, `departments/standing-rules` |
+| `requests` | [Talepler (the request board)](requests.md) | `requests/board`, `requests/request`, `requests/flow` |
 | `roadmap` | [Roadmap, releases, and release notes](roadmap.md) | `roadmap/items`, `roadmap/task-links`, `roadmap/blocked-waits`, `roadmap/checklist`, `roadmap/release-notes`, `roadmap/version-history` |
 | `creative` | [Creative pipeline and design proposals](creative.md) | `creative/pieces`, `creative/versions`, `creative/comments`, `creative/design-screens`, `creative/performance` |
 | `agent-work` | [Agent work](agent-work.md) | `agent-work/overview` |

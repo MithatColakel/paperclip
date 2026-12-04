@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   Building2,
   Clapperboard,
+  ClipboardList,
   DoorOpen,
   Map as MapIcon,
   Inbox,
@@ -48,6 +49,7 @@ import { queryKeys } from "../lib/queryKeys";
 import { attentionBadgeCount } from "../lib/attention";
 import { useInboxBadge } from "../hooks/useInboxBadge";
 import { useDecisionCenterBadge } from "../hooks/useDecisionCenter";
+import { useRequestCounts } from "../hooks/useRequestCounts";
 // Fork (UI tour B6): with rooms the old Decisions page is "Sistem uyarıları", for owners and admins.
 import { useDecisionsOnlyInCenter } from "../lib/fork-decisions";
 import { SystemAlertsNavItem } from "./departments/decisions/links/SystemAlerts";
@@ -79,6 +81,8 @@ export function Sidebar({ children }: { children?: ReactNode }) {
   const rail = collapsed && !peeking;
   const inboxBadge = useInboxBadge(selectedCompanyId);
   const decisionCenter = useDecisionCenterBadge(selectedCompanyId);
+  // Fork (Talepler, 2026-12-04): requests waiting for the signed-in person.
+  const requestCounts = useRequestCounts(selectedCompanyId);
   // Fork (UI tour B6): lib/fork-decisions.ts switch and the company's rooms.
   const forkSystemAlerts = useDecisionsOnlyInCenter(selectedCompanyId);
   // Fork (UI tour A2): role, rooms and decision counts for the fork's menu; reads nothing outside the fork shell.
@@ -238,6 +242,14 @@ export function Sidebar({ children }: { children?: ReactNode }) {
               alert={inboxBadge.failedRuns > 0}
             />
           ) : null}
+          {/* Fork (Talepler, 2026-12-04): the people's request board, with what waits for the viewer. */}
+          <SidebarNavItem
+            to="/requests"
+            label={forkT("nav.requests")}
+            icon={ClipboardList}
+            badge={requestCounts.waitingOnMe}
+            badgeLabel={forkT("requests.badge")}
+          />
           {/* Fork (owner, 2026-12-03): Creative and Routines are followed most often, so they sit right below Inbox. */}
           {decisionCenter.enabled ? (
             <SidebarNavItem to="/creative" label={forkT("nav.creative")} icon={Clapperboard} />

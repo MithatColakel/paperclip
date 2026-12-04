@@ -33,6 +33,8 @@ work: [release tasks and waits](../skills/paperclip/references/release-work.md).
   security, strategy. One rule (owner decision 2026-12-03): the Sorumlu people of the
   room that holds the category decide; a question without a category, a category no
   room holds, or a room without a Sorumlu who can answer goes to the company owners.
+  One exception (Talepler, 2026-12-04): a question on a request itself goes to the person
+  who entered it and needs no category or card ([requests](requests.md)).
   The room an agent names (`decisionDepartmentKey`, still accepted and ignored), the
   asking agent's room and the task's product room no longer pick the room (in
   VPNProjects 72 of 72 routed questions had found their room by category). A question an agent asks people must carry a category and a
@@ -528,9 +530,10 @@ flags. A queued or running run is a chat-lane run when both hold:
    (`agent_wakeup_requests.requested_by_actor_type = 'user'`);
 2. its task (`heartbeat_runs.issue_id`, else the UUID in `context_snapshot.issueId`),
    read in the run's own company, is the agent's own chat (`conversation_agent_id`
-   is the agent and `conversation_user_id` is set) or a design or creative piece the
+   is the agent and `conversation_user_id` is set), a design or creative piece the
    agent holds (a `creative_items` row with that `issue_id`, and the task's assignee
-   is the agent).
+   is the agent), or a request on the Talepler board that the agent holds
+   (`origin_kind = 'human_request'`; fork, 2026-12-04, see [requests](requests.md)).
 
 Everything else is normal: timer runs, assignments and comments by agents, system
 and automatic retries, finished-task deliveries to a chat (`chat_task_completed`)

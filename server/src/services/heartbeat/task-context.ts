@@ -17,6 +17,7 @@ import { caseExecutionMarkdown, getCaseExecutionContext } from "../case-context.
 import type { TrustPresetResolution } from "../trust-preset-resolver.js";
 import { liveVoiceExecutionGuidance } from "../voice/voice-execution-guidance.js";
 import { businessCampaignChatContextMarkdown } from "../business-finance/campaign-chat.js";
+import { requestRunContextMarkdown } from "../requests/request-context.js";
 import { buildPaperclipWakePayload, PAPERCLIP_WAKE_PAYLOAD_KEY, type createHeartbeatRunPreparation } from "./run-preparation.js";
 import { buildPaperclipTaskMarkdown } from "./task-markdown.js";
 
@@ -284,7 +285,16 @@ export async function prepareHeartbeatTaskContext(db: Db, input: HeartbeatTaskCo
         originId: issueContext.originId,
       })
     : "";
-  const assignmentPrefix = liveVoiceTaskPrefix + campaignChatPrefix + caseExecutionMarkdown(workflowCase);
+  // Fork (Talepler, 2026-12-04): a turn on a request reads the request flow for its role (intake agent or planner).
+  const requestPrefix = issueContext && !isConversation(issueContext)
+    ? await requestRunContextMarkdown(db, {
+        companyId: agent.companyId,
+        agentId: agent.id,
+        issueId: issueContext.id,
+        originKind: issueContext.originKind,
+      })
+    : "";
+  const assignmentPrefix = liveVoiceTaskPrefix + campaignChatPrefix + requestPrefix + caseExecutionMarkdown(workflowCase);
   let taskMarkdown = assignmentPrefix + buildPaperclipTaskMarkdown({ ...taskMarkdownInput, taskPlan }) + chatCompletionInstruction(context);
   let taskMarkdownAssignment = assignmentPrefix + buildPaperclipTaskMarkdown({
     ...taskMarkdownInput,

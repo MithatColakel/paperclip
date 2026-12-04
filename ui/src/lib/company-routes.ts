@@ -35,6 +35,8 @@ const BOARD_ROUTE_ROOTS = new Set([
   "decision-center",
   // Fork (Kararlarım): one person's decisions in every company, opened inside any company.
   "my-decisions",
+  // Fork (Talepler, 2026-12-04): the request board.
+  "requests",
   "building",
   "rooms",
   "roadmap",

@@ -123,6 +123,7 @@ describe("forkMenuPlan: four roles in a company with rooms", () => {
     const result = plan("owner");
     expect(result.rows).toEqual([
       "decisionCenter",
+      "requests",
       "building",
       "roadmap",
       "agentWork",
@@ -150,14 +151,14 @@ describe("forkMenuPlan: four roles in a company with rooms", () => {
 
   it("gives a decider the simple menu: decisions, Bina, inbox, roadmap, their rooms and chat", () => {
     const result = plan("decider");
-    expect(result.rows).toEqual(["decisionCenter", "building", "inbox", "roadmap", "chat"]);
+    expect(result.rows).toEqual(["decisionCenter", "requests", "building", "inbox", "roadmap", "chat"]);
     expect(result.rooms.kind === "list" ? result.rooms.rooms.map((room) => room.key) : null).toEqual(["teknoloji"]);
     expect(result.more).toBe(false);
   });
 
   it("gives a member the simple menu without chat", () => {
     const result = plan("member");
-    expect(result.rows).toEqual(["decisionCenter", "building", "inbox", "roadmap"]);
+    expect(result.rows).toEqual(["decisionCenter", "requests", "building", "inbox", "roadmap"]);
     expect(result.rooms.kind === "list" ? result.rooms.rooms.map((room) => room.key) : null).toEqual(["pazarlama"]);
     expect(result.more).toBe(false);
   });
@@ -184,7 +185,7 @@ describe("forkMenuPlan: four roles in a company without rooms", () => {
 
   it("keeps the decision rows for everyone", () => {
     for (const role of ["owner", "admin", "decider", "member"] as const) {
-      expect(plan(role, noRooms).rows.slice(0, 2)).toEqual(["decisionCenter", "building"]);
+      expect(plan(role, noRooms).rows.slice(0, 3)).toEqual(["decisionCenter", "requests", "building"]);
     }
   });
 });
@@ -200,7 +201,7 @@ describe("forkMenuPlan: choices and flags", () => {
 
   it("shows an owner who chose the simple menu their own rooms only", () => {
     const result = plan("owner", { mode: "simple" });
-    expect(result.rows).toEqual(["decisionCenter", "building", "inbox", "roadmap", "chat"]);
+    expect(result.rows).toEqual(["decisionCenter", "requests", "building", "inbox", "roadmap", "chat"]);
     expect(result.rooms.kind === "list" ? result.rooms.rooms.map((room) => room.key) : null).toEqual(["yonetim"]);
     expect(result.more).toBe(false);
   });
@@ -213,7 +214,7 @@ describe("forkMenuPlan: choices and flags", () => {
 
   it("shows only the shared rows while the role is unknown", () => {
     const result = plan(null);
-    expect(result.rows).toEqual(["decisionCenter", "building", "inbox"]);
+    expect(result.rows).toEqual(["decisionCenter", "requests", "building", "inbox"]);
     expect(result.rooms.kind).toBe("none");
     expect(result.more).toBe(false);
   });

@@ -72,6 +72,8 @@ export function roomsOfPerson<R extends RoomPeople>(rooms: readonly R[], userId:
 /** Rows of the menu's first group, in order. Fork (finance): "finance" follows "roadmap" (doc/business-finance.md §11.2). */
 export type ForkMenuRow =
   | "decisionCenter"
+  /** Fork (Talepler, 2026-12-04): the people's request board, in both menus right under Karar merkezi. */
+  | "requests"
   | "building"
   | "roadmap"
   | "finance"
@@ -124,6 +126,7 @@ export interface ForkMenuPlan<R> {
 
 /**
  * The menu for one person.
+ * - Both menus put Talepler (the request board) right under Karar merkezi (fork, 2026-12-04).
  * - Full (owners and admins by default): Karar merkezi, Bina, Yol haritası, Ajanların
  *   işleri, Gelen kutusu, Kreatif hattı and Rutinler (owner, 2026-12-03: followed most often),
  *   Sohbet, the plugins' rows (Mac Fleet), every room, and
@@ -142,7 +145,7 @@ export function forkMenuPlan<R extends RoomPeople>(input: ForkMenuInput<R>): For
   const { role } = input;
   const inbox: ForkMenuRow[] = input.showInbox ? ["inbox"] : [];
   if (role === null) {
-    return { rows: ["decisionCenter", "building", ...inbox], rooms: { kind: "none" }, more: false };
+    return { rows: ["decisionCenter", "requests", "building", ...inbox], rooms: { kind: "none" }, more: false };
   }
   const ownerOrAdmin = isOwnerOrAdminRole(role);
   const chat: ForkMenuRow[] = input.agentChatEnabled && (ownerOrAdmin || role === "decider") ? ["chat"] : [];
@@ -150,8 +153,8 @@ export function forkMenuPlan<R extends RoomPeople>(input: ForkMenuInput<R>): For
   // Fork (finance): the "Finans" row after "Yol haritası" (doc/business-finance.md §11.2).
   const finance: ForkMenuRow[] = input.showFinance ? ["finance"] : [];
   const rows: ForkMenuRow[] = full
-    ? ["decisionCenter", "building", "roadmap", ...finance, "agentWork", ...inbox, "creative", "routines", ...chat, "plugins"]
-    : ["decisionCenter", "building", ...inbox, "roadmap", ...finance, ...chat];
+    ? ["decisionCenter", "requests", "building", "roadmap", ...finance, "agentWork", ...inbox, "creative", "routines", ...chat, "plugins"]
+    : ["decisionCenter", "requests", "building", ...inbox, "roadmap", ...finance, ...chat];
   let rooms: ForkMenuRooms<R>;
   if (input.hasRooms === false) {
     rooms = ownerOrAdmin ? { kind: "setup" } : { kind: "notSetUp" };
