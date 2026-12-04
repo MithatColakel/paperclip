@@ -206,6 +206,15 @@
       "fixHelp": "The screen is broken or off its design: the current design is updated. A rejected fix stays open and the designer makes a new version.",
       "changeHelp": "A new design is asked for. A rejected change may close.",
       "open": "Open task: {{intent}}"
+    },
+    "storeSets": {
+      "title": "Store pictures",
+      "hint": "App Store and custom product page sets; made by the product's designer, decided picture by picture.",
+      "empty": "No picture set for this product yet.",
+      "loadError": "The picture sets could not be loaded.",
+      "counts_one": "{{count}} picture · {{ok}} fine · {{fix}} to fix",
+      "counts_other": "{{count}} pictures · {{ok}} fine · {{fix}} to fix",
+      "waiting": "Waiting for a decision"
     }
   }
 }

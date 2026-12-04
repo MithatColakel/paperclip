@@ -38,6 +38,7 @@ const V2: DesignRevision = {
 };
 
 const COMMENT: DesignScreenComment = {
+  mediaId: null,
   id: "comment-1",
   proposalId: "proposal-1",
   versionId: "version-2",

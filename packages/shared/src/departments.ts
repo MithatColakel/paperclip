@@ -1063,6 +1063,16 @@ export interface CreativeItemSummary extends CreativeItem {
   latestVersionDecisionInteractionId: string | null;
   /** The newest version's image or video, when it has one. */
   latestVersionPreview: { attachmentId: string; contentType: string; url: string } | null;
+  /**
+   * Fork (creative sets): the newest version's set, when it is one: how many pictures, how many the deciders
+   * marked `ok` or `fix`, and its first pictures for a thumbnail row.
+   */
+  latestVersionSet: {
+    count: number;
+    okCount: number;
+    fixCount: number;
+    first: Array<{ attachmentId: string; url: string; locale: string | null; label: string | null }>;
+  } | null;
   /** The newest numbers against their targets; null while nothing was measured. */
   performanceVerdict: PerformanceSummary["verdict"] | null;
 }
@@ -1119,11 +1129,49 @@ export interface CreativeVersion {
   decidedByName: string | null;
   decisionNote: string | null;
   createdAt: string;
+  /**
+   * Fork (creative sets, owner 2026-12-04): the pictures of a set version in their order (an App Store
+   * screenshot set: one per slot and language). Empty for a version with one picture (see `attachment`).
+   */
+  media: CreativeVersionMedia[];
+}
+
+/** Fork (creative sets): the deciders' own look at one picture of a set. */
+export const CREATIVE_MEDIA_VERDICTS = ["ok", "fix"] as const;
+export type CreativeMediaVerdict = (typeof CREATIVE_MEDIA_VERDICTS)[number];
+
+/** Fork (creative sets): the most pictures one set version holds. */
+export const CREATIVE_SET_MAX_MEDIA = 40;
+
+/** Fork (creative sets): one picture of a set version. */
+export interface CreativeVersionMedia {
+  id: string;
+  versionId: string;
+  position: number;
+  attachment: { id: string; contentType: string | null; url: string };
+  /** Short name of the slot ("1", "Tek dokunuş"). */
+  label: string | null;
+  /** Store language (`en-GB`, `he`, `ar-SA`). */
+  locale: string | null;
+  /** Device size (`iphone-6.9`, `ipad-13`, `mac`). */
+  device: string | null;
+  /** What the picture shows and where its app screen comes from. */
+  caption: string | null;
+  /** `ok`, `fix`, or null while no decider looked at it. */
+  verdict: CreativeMediaVerdict | null;
+  verdictByName: string | null;
+  verdictAt: string | null;
+  /** True when `ok` came from the same picture of the previous version. */
+  verdictCarried: boolean;
+  /** Comments on this picture. */
+  commentCount: number;
 }
 
 export interface CreativeComment {
   id: string;
   versionId: string | null;
+  /** Fork (creative sets): the picture of a set the comment is about; its pin is on that picture. */
+  mediaId: string | null;
   author: { kind: "user" | "agent"; id: string; name: string | null };
   body: string;
   mediaTimeSec: number | null;
@@ -1721,8 +1769,23 @@ export const updateCreativeItemSchema = createCreativeItemSchema
   .extend({ publishedAt: z.string().datetime().nullable().optional() });
 export type UpdateCreativeItem = z.infer<typeof updateCreativeItemSchema>;
 
+/** Fork (creative sets): one picture of a set version, in the order of the list. */
+export const creativeVersionMediaInputSchema = z.object({
+  attachmentId: z.string().uuid(),
+  label: z.string().trim().max(80).nullable().optional(),
+  locale: z.string().trim().max(20).nullable().optional(),
+  device: z.string().trim().max(40).nullable().optional(),
+  caption: z.string().trim().max(300).nullable().optional(),
+});
+export type CreativeVersionMediaInput = z.infer<typeof creativeVersionMediaInputSchema>;
+
 export const createCreativeVersionSchema = z.object({
   attachmentId: z.string().uuid().nullable().optional(),
+  /**
+   * Fork (creative sets, owner 2026-12-04): a set version's pictures (2 to 40, each an attachment of the task,
+   * no picture twice). The first one is the version's picture (`attachmentId`; when sent, it must be the first).
+   */
+  media: z.array(creativeVersionMediaInputSchema).min(2).max(CREATIVE_SET_MAX_MEDIA).optional(),
   stage: z.enum(CREATIVE_STAGES).optional(),
   note: z.string().trim().max(2000).nullable().optional(),
   /** The decision card (on the same task) that asks about this version. */
@@ -1748,11 +1811,25 @@ export type UpdateCreativeVersion = z.infer<typeof updateCreativeVersionSchema>;
 export const createCreativeCommentSchema = z.object({
   body: z.string().trim().min(1).max(4000),
   versionId: z.string().uuid().nullable().optional(),
+  /** Fork (creative sets): the picture of a set the comment is about (its version is then `versionId`). */
+  mediaId: z.string().uuid().nullable().optional(),
   mediaTimeSec: z.number().int().min(0).max(36_000).nullable().optional(),
   pinX: z.number().min(0).max(1).nullable().optional(),
   pinY: z.number().min(0).max(1).nullable().optional(),
 });
 export type CreateCreativeComment = z.infer<typeof createCreativeCommentSchema>;
+
+/**
+ * Fork (creative sets): a decider's look at one picture of a set (`PUT /creative-version-media/:id/verdict`).
+ * `null` clears it. A `note` is stored as a comment on that picture (with its pin when sent).
+ */
+export const setCreativeMediaVerdictSchema = z.object({
+  verdict: z.enum(CREATIVE_MEDIA_VERDICTS).nullable(),
+  note: z.string().trim().min(1).max(4000).optional(),
+  pinX: z.number().min(0).max(1).nullable().optional(),
+  pinY: z.number().min(0).max(1).nullable().optional(),
+});
+export type SetCreativeMediaVerdict = z.infer<typeof setCreativeMediaVerdictSchema>;
 
 export const recordPerformanceMetricsSchema = z.object({
   subjectKind: z.enum(PERFORMANCE_SUBJECT_KINDS),

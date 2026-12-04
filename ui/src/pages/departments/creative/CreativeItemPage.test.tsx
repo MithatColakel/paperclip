@@ -114,6 +114,7 @@ const DEPARTMENTS: DepartmentsResponse = {
 
 function version(overrides: Partial<CreativeVersion>): CreativeVersion {
   return {
+    media: [],
     id: "version-1",
     creativeItemId: "item-1",
     versionNumber: 1,
@@ -135,6 +136,7 @@ function version(overrides: Partial<CreativeVersion>): CreativeVersion {
 
 function comment(overrides: Partial<CreativeComment>): CreativeComment {
   return {
+    mediaId: null,
     id: "comment-1",
     versionId: "version-1",
     author: { kind: "user", id: "user-2", name: "Karar Veren B" },
@@ -149,6 +151,7 @@ function comment(overrides: Partial<CreativeComment>): CreativeComment {
 
 function videoItem(overrides: Partial<CreativeItemDetail> = {}): CreativeItemDetail {
   return {
+    latestVersionSet: null,
     id: ITEM_ID,
     companyId: "company-1",
     issueId: "issue-1",

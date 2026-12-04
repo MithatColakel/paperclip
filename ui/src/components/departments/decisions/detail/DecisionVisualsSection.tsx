@@ -1,13 +1,18 @@
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { CreativeVersion, DecisionDetailOrigin, DesignRevision } from "@paperclipai/shared";
+import { CREATIVE_CLOSED_STAGES, type CreativeVersion, type DecisionDetailOrigin, type DesignRevision } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { Skeleton } from "@/components/ui/skeleton";
+import { accessApi } from "../../../../api/access";
 import { creativeApi, creativeKeys } from "../../../../api/creative";
+import { queryKeys } from "../../../../lib/queryKeys";
 import { designScreenKeys, designScreensApi } from "../../../../api/designScreens";
 import { useForkTranslation } from "../../../../i18n";
 import { CreativeMediaViewer } from "../../creative/CreativeMediaViewer";
-import { sortVersions } from "../../creative/creative-model";
+// Fork (creative sets): a set is gone through picture by picture where it is decided.
+import { CreativeSetReview } from "../../creative/CreativeSetReview";
+import { latestVersion, sortVersions } from "../../creative/creative-model";
+import { canManageDesignRoles } from "../../designs/design-model";
 import { RevisionCompare, type CompareOption } from "../../designs/RevisionCompare";
 import { RevisionList } from "../../designs/RevisionList";
 import { picturedRevisions, revisionLabelParts } from "../../designs/design-model";
@@ -37,6 +42,7 @@ function revisionAsVersion(revision: DesignRevision): CreativeVersion {
     decidedByName: null,
     decisionNote: null,
     createdAt: revision.createdAt ?? "",
+    media: [],
   };
 }
 
@@ -137,10 +143,18 @@ function CreativeVersions({
 }) {
   const { t } = useForkTranslation();
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
+  const [draftPin, setDraftPin] = useState<{ x: number; y: number } | null>(null);
   const query = useQuery({
     queryKey: creativeKeys.detail(itemId),
     queryFn: () => creativeApi.get(itemId),
     retry: false,
+  });
+  const accessQuery = useQuery({
+    queryKey: queryKeys.access.currentBoardAccess,
+    queryFn: () => accessApi.getCurrentBoardAccess(),
+    retry: false,
+    staleTime: 30_000,
   });
   const versions = useMemo(() => sortVersions(query.data?.versions ?? []), [query.data]);
   // The server names the decided version; the piece's own versions say it too (their decision card).
@@ -168,6 +182,31 @@ function CreativeVersions({
     return <SectionError title={t("decisionDetail.visuals.loadError")} error={query.error} onRetry={() => void query.refetch()} />;
   }
   if (versions.length === 0) return <p className="text-sm text-muted-foreground">{t("decisionDetail.visuals.empty")}</p>;
+  // Fork (creative sets): the decided set, picture by picture, marked by its deciders before they answer.
+  const decidedSet = decided && decided.media.length > 0 ? decided : null;
+  if (decidedSet) {
+    const piece = query.data;
+    const userId = accessQuery.data?.userId ?? null;
+    const canMark =
+      decidedSet.id === latestVersion(versions)?.id &&
+      !(CREATIVE_CLOSED_STAGES as readonly string[]).includes(piece.stage) &&
+      (canManageDesignRoles(accessQuery.data, piece.companyId) ||
+        Boolean(userId && piece.deciders.some((person) => person.userId === userId)));
+    return (
+      <CreativeSetReview
+        version={decidedSet}
+        comments={piece.comments}
+        canMark={canMark}
+        selectedMediaId={selectedMediaId}
+        onSelectMedia={(mediaId) => {
+          setSelectedMediaId(mediaId);
+          setDraftPin(null);
+        }}
+        draftPin={draftPin}
+        onPickPoint={setDraftPin}
+      />
+    );
+  }
   if (options.length >= 2) {
     return (
       <RevisionCompare

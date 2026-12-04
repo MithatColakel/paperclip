@@ -19,6 +19,7 @@ Agent access: [companion](../agent-access-map/creative.md).
 - `comments`: `creative/comments` — comment on a version at a video second or a picture point; a person's comment also reaches the task thread and wakes the agent doing the task.
 - `design-screens`: `creative/design-screens` — keep each product screen's current picture and the last proposal that changed it, and compare a proposal with the screen it changes.
 - `design-revisions`: `creative/design-revisions` — write in a screen's chat as a fix (default) or a design change (the product's designer gets a proposal task and wakes at once, never through the PM), list every revision of every proposal with its verdict and the decider's reason, switch between them and compare two, reject a revision only with a reason (a rejected fix stays open for the next revision), and let a decider's approval open one build task for the product's builder with the designer's check and the coordinator's approval; an approved fix becomes the screen's current picture and the replaced one stays listed.
+- `picture-sets`: `creative/picture-sets` — a version that is a set of pictures (App Store and custom product page screenshots, one per slot and language) made by the product's designer: the set by language on the piece page and in the decision's detail, each picture marked "Tamam" or "Düzelt" with a pinned note by the deciders, a review comment to the designer when the set is sent back, a picture marked fine that comes back unchanged keeps its mark, and the product's sets on its designs page.
 - `performance`: `creative/performance` — record a campaign's or piece's numbers with targets and read whether they are on target.
 
 ## How to get to it (user POV)
@@ -34,6 +35,10 @@ Open a piece (`/creative/:itemId`) for its brief and context, versions with thei
 ### `product-designs`
 
 Open a product's designs (`/designs/:projectId`) from **Designs** on a room's product card or from the **Product designs** row of product links on **Creative pipeline** (shown when design pieces have a product). Pick a screen; switch revisions, **Compare** two, write in the chat (it shows whether the designer is working, queued or idle), answer the open revision's card, and follow the build task after approval. Owners and admins set the designer, builder, decision type and design site with **Roles**.
+
+### `picture-sets`
+
+Open a piece whose newest version is a set (`/creative/:itemId`), or the product's designs page (`/designs/:projectId`, **Store pictures**), or the set's decision in the decision center. Pick a picture in its language row; as a decider choose **Fine** or **Fix…** (a note, pinned by clicking the picture); then answer the card.
 
 ## Driving it with Playwright and the Paperclip API
 
@@ -57,6 +62,12 @@ Automated: [design revision routes](../../server/src/__tests__/departments-desig
 
 Manual: Set a product's roles, register a screen with a baseline render as the designer, write in its chat as a person and confirm the proposal task for the designer and the designer's run; post two revisions with cards, compare them, approve the newer one and confirm the build task for the builder in the proposal's release.
 
+### `picture-sets`
+
+Automated: [creative sets suite](../../server/src/__tests__/departments-creative-sets.test.ts) covers the set version and its card's pictures, the set refusals, the people-only marks, notes that stay on the piece while the card waits, the review comment on a rejection and the carried `ok`; [set review](../../ui/src/components/departments/creative/CreativeSetReview.test.tsx) covers the language rows, the counts, the marks and the pinned fix note.
+
+Manual: As the designer agent, post a version with `media` (two languages) and a card; as a decider mark one picture fine and one to fix with a pin, then send the card back and confirm the `Set v1 …` comment on the task; post v2 with the fine picture's same attachment and confirm it shows as approved in the previous version.
+
 ## Gotchas
 
 - A piece is its task: task privacy, task write access and comment access apply, and a private task's piece answers 404.
@@ -67,3 +78,5 @@ Manual: Set a product's roles, register a screen with a baseline render as the d
 - A proposal whose task was closed while its piece stayed open is cancelled by the next message, which opens a new proposal; closing a piece withdraws its waiting cards, and an answer to a closed design's card opens no build task.
 - After approval the designer, not the server, usually closes the proposal task (the approval wakes it); a chat that asked for the change hears back only then.
 - A fix with a revision is cancelled only by a person (an agent gets 403 `design_fix_open`); a fix whose message was only a question has no revision and may be closed by its designer.
+- A set's marks are people's: agents get 403 `creative_media_people_only`; only the newest version's pictures are marked (409 `creative_media_old_version`).
+- A person's note on a picture waits on the piece while the set's card waits; the answer wakes the designer once, with the review comment.

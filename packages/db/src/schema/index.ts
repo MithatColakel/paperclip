@@ -290,6 +290,8 @@ export {
   roadmapItemIssues,
   creativeItems,
   creativeVersions,
+  // Fork (creative sets): the pictures of a set version.
+  creativeVersionMedia,
   creativeComments,
   performanceMetrics,
   designScreens,

@@ -267,6 +267,7 @@ export function designScreenService(db: Db) {
     return {
       id: row.id,
       versionId: row.versionId ?? null,
+      mediaId: row.mediaId ?? null,
       author: row.authorAgentId
         ? { kind: "agent", id: row.authorAgentId, name: names.agents.get(row.authorAgentId) ?? null }
         : { kind: "user", id: row.authorUserId ?? "", name: names.users.get(row.authorUserId ?? "") ?? null },

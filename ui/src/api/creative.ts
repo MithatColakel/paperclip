@@ -6,8 +6,10 @@ import type {
   CreativeItemDetail,
   CreativeItemKind,
   CreativeItemsResponse,
+  CreativeMediaVerdict,
   CreativeStage,
   RoadmapResponse,
+  SetCreativeMediaVerdict,
   UpdateCreativeItem,
 } from "@paperclipai/shared";
 import { api } from "./client";
@@ -66,6 +68,12 @@ export const creativeApi = {
     api.patch<CreativeItem>(`/creative-items/${encodeURIComponent(itemId)}`, body),
   addComment: (itemId: string, body: CreateCreativeComment) =>
     api.post<CreativeComment>(`/creative-items/${encodeURIComponent(itemId)}/comments`, body),
+  /** Fork (creative sets): a decider's look at one picture of a set, with an optional note on it. */
+  setMediaVerdict: (mediaId: string, body: SetCreativeMediaVerdict) =>
+    api.put<{ id: string; verdict: CreativeMediaVerdict | null; verdictAt: string | null; commentId: string | null }>(
+      `/creative-version-media/${encodeURIComponent(mediaId)}/verdict`,
+      body,
+    ),
   roadmap: (companyId: string) =>
     api.get<RoadmapResponse>(`/companies/${encodeURIComponent(companyId)}/roadmap`),
 };

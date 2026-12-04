@@ -132,6 +132,7 @@ function daysAgo(days: number) {
 
 function creativeItem(overrides: Partial<CreativeItemSummary> = {}): CreativeItemSummary {
   return {
+    latestVersionSet: null,
     id: "item-1",
     companyId: "company-1",
     issueId: "issue-1",

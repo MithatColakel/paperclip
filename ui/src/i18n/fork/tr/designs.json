@@ -206,6 +206,15 @@
       "fixHelp": "Ekran bozuk ya da tasarımına uymuyor: mevcut tasarım güncellenir. Reddedilirse kapanmaz, tasarımcı yeni sürüm yapar.",
       "changeHelp": "Yeni bir tasarım isteniyor. Reddedilirse kapanabilir.",
       "open": "Açık iş: {{intent}}"
+    },
+    "storeSets": {
+      "title": "Mağaza görselleri",
+      "hint": "App Store ve özel ürün sayfası setleri; ürünün tasarımcısı hazırlar, görsel görsel karar verilir.",
+      "empty": "Bu ürün için henüz görsel seti yok.",
+      "loadError": "Görsel setleri yüklenemedi.",
+      "counts_one": "{{count}} görsel · {{ok}} tamam · {{fix}} düzeltilecek",
+      "counts_other": "{{count}} görsel · {{ok}} tamam · {{fix}} düzeltilecek",
+      "waiting": "Karar bekliyor"
     }
   }
 }

@@ -114,6 +114,34 @@ POST /api/companies/{companyId}/design-screens
 - post a version on an approved piece (409 `design_already_approved`);
 - create build tasks: the approval opens them.
 
+## Picture sets (store and custom product page screenshots)
+
+Owner rule (2026-12-04): App Store and custom product page screenshots of a product are made by **that product's designer**, never drawn by another agent, and they are decided **picture by picture**.
+
+1. **Real app screens.** Every phone, iPad or Mac screen inside a picture is a real screenshot of the app build the brief names (a simulator or device capture by the app's iOS agent on the app's own Mac). Never redraw the app's screen from the design canvas or as HTML. If you lack a screenshot, list it (screen, state, language, device, demo account) in your hand-off; it comes from the iOS agent.
+2. **The piece.** The work is a creative piece of the product: `POST /api/companies/{companyId}/creative-items` with `{ "issueId": "<your task>", "kind": "creative", "projectId": "<product>", "format": "app_store_screenshots", "channel": "app_store" }` (once per task; `GET /api/issues/{issueId}/creative-item` finds it).
+3. **The set version.** Upload every picture to the task, then post them as one version, in store order, language by language:
+
+   ```json
+   POST /api/creative-items/{id}/versions
+   {
+     "media": [
+       { "attachmentId": "…", "label": "1", "locale": "en-GB", "device": "iphone-6.9",
+         "caption": "Connect in one tap — Home, connected (SecureField 7.6 (5), iPhone 17 Pro Max simulator)" },
+       { "attachmentId": "…", "label": "2", "locale": "en-GB", "device": "iphone-6.9", "caption": "…" },
+       { "attachmentId": "…", "label": "1", "locale": "he", "device": "iphone-6.9", "caption": "…" }
+     ],
+     "note": "v1: 5 slots × English (U.K.) and Hebrew",
+     "decisionCard": { "question": "…", "what": "…", "why": "…", "ifYes": "…", "ifNo": "…" }
+   }
+   ```
+
+   `media` holds 2 to 40 pictures, each an image attachment of the task, no picture twice; the first is the version's picture. `caption` says what the picture shows and where its app screen comes from. The card shows the first six pictures unless you pick others in `decisionCard.media`.
+4. **Check before you post.** Look at every picture at full size and at search-result size: nothing crooked or shifted, the same margins and type sizes across the set, nothing cut off, right-to-left languages mirrored, no text over the app screen's own text, the exact store size. A miss is your fix before the card, not the deciders'.
+5. **When the card is answered.** The deciders mark each picture `ok` or `fix` and pin notes on it. A set sent back (`rejected` or `changes_requested`) brings a comment on your task: `Set v1 değişiklik istendi …` with the pictures to fix and their notes; the notes and their points are also on the piece (`GET /api/creative-items/{id}`: `versions[0].media[].verdict`, comments with `mediaId`, `pinX`, `pinY`). Make the next version with **only the pictures to fix and the noted ones redone**; put every `ok` picture back with the **same `attachmentId`**, so it stays `ok` (`verdictCarried`) and the deciders look only at what changed. On `approved`, hand the task back with the version and the picture list; nobody uploads to Apple from a run.
+
+Only people mark pictures (on the piece page or in the decision's detail); an agent never sets a picture's mark (403 `creative_media_people_only`).
+
 ## Builders
 
 An approved design reaches you as a task `<product> · <screen>: onaylanan tasarımı uygula`, in the release of the proposal. Its description names the approved revision, links its picture, quotes the people's chat and ends with who checks it. Build it, then move the task to `in_review` with a comment: it goes to the designer's design check, then to the coordinator's approval, and is done only after both. Only a build task with neither stage (its description then just says to set it `done`) is set `done` directly.
@@ -144,3 +172,9 @@ An approved design reaches you as a task `<product> · <screen>: onaylanan tasar
 | `design_reject_reason_required` | 422 | A design card was rejected without a reason (people's answer). | Write a short reason with the rejection. |
 | `design_build_not_ready` | 409 | The piece is not an approved design, or its build task exists. | Read `buildIssue` on the piece. |
 | `design_build_forbidden` | 403 | Only owners, admins and the design's deciders open a build task by hand. | — |
+| `creative_set_duplicate` | 422 | A set holds the same picture twice. | Send each picture once. |
+| `creative_set_attachment_invalid` | 422 | A picture of the set is not an attachment of this task (`details.attachmentIds`). | Upload it to the piece's task first. |
+| `creative_set_not_image` | 422 | A set holds pictures only. | Leave videos and files out of `media`. |
+| `creative_set_cover_mismatch` | 422 | `attachmentId` is not the set's first picture. | Leave `attachmentId` out, or send the first picture. |
+| `creative_media_invalid` | 422 | A comment's `mediaId` is not a picture of this piece's version. | Pick a picture from `versions[].media`. |
+| `creative_media_people_only` | 403 | Agents do not mark pictures. | Leave the marks to the deciders. |

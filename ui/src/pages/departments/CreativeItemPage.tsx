@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clapperboard, Columns2, GitCompareArrows, Inbox, LayoutGrid } from "lucide-react";
+import { CREATIVE_CLOSED_STAGES } from "@paperclipai/shared";
 import { Link, useNavigate, useParams } from "@/lib/router";
 import { accessApi } from "../../api/access";
 import { ApiError } from "../../api/client";
@@ -21,6 +22,8 @@ import { CreativeContextCard } from "../../components/departments/creative/Creat
 import { CreativeCurrentScreen } from "../../components/departments/creative/CreativeCurrentScreen";
 import { CreativeDecisionPanel } from "../../components/departments/creative/CreativeDecisionPanel";
 import { CreativeMediaViewer } from "../../components/departments/creative/CreativeMediaViewer";
+// Fork (creative sets): a version that is a set of pictures, marked picture by picture.
+import { CreativeSetReview } from "../../components/departments/creative/CreativeSetReview";
 import { CreativePerformanceCard } from "../../components/departments/creative/CreativePerformanceCard";
 import { CreativeStageStepper } from "../../components/departments/creative/CreativeStageStepper";
 import { CreativeVersionList } from "../../components/departments/creative/CreativeVersionList";
@@ -33,6 +36,7 @@ import {
   creativeSourceName,
   isUuid,
   latestVersion,
+  pickMedia,
   pickVersion,
   sortVersions,
   sourceKindKey,
@@ -55,6 +59,8 @@ export function CreativeItemPage() {
   const { setBreadcrumbs } = useBreadcrumbs();
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [draftPin, setDraftPin] = useState<{ x: number; y: number } | null>(null);
+  /** Fork (creative sets): the picture of a set shown large. */
+  const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   /** "Karşılaştır": a design proposal next to the screen as it is in the app now. */
   const [compare, setCompare] = useState(false);
   /** "İki revizyonu karşılaştır": any two versions of the piece side by side. */
@@ -122,7 +128,7 @@ export function CreativeItemPage() {
 
   useEffect(() => {
     setDraftPin(null);
-  }, [selectedVersion?.id]);
+  }, [selectedVersion?.id, selectedMediaId]);
 
   /** After switching to another version the video element is new; seek once it is there. */
   useEffect(() => {
@@ -181,7 +187,26 @@ export function CreativeItemPage() {
   const issueHref = `/issues/${item.issue.identifier ?? item.issue.id}`;
   const designScreens = item.designScreens ?? [];
   const canCompare = designScreens.length > 0;
-  const viewer = (
+  const viewerUser = accessQuery.data?.userId ?? null;
+  const setMedia = selectedVersion?.media ?? [];
+  const selectedMedia = setMedia.length > 0 ? pickMedia(setMedia, selectedMediaId) : null;
+  /** The deciders (or an owner or admin) mark the newest set of an open piece, picture by picture. */
+  const canMarkSet =
+    Boolean(selectedVersion && newest && selectedVersion.id === newest.id) &&
+    !(CREATIVE_CLOSED_STAGES as readonly string[]).includes(item.stage) &&
+    (canManageDesignRoles(accessQuery.data, item.companyId) ||
+      Boolean(viewerUser && item.deciders.some((person) => person.userId === viewerUser)));
+  const viewer = selectedVersion && setMedia.length > 0 ? (
+    <CreativeSetReview
+      version={selectedVersion}
+      comments={item.comments}
+      canMark={canMarkSet}
+      selectedMediaId={selectedMedia?.id ?? null}
+      onSelectMedia={setSelectedMediaId}
+      draftPin={draftPin}
+      onPickPoint={setDraftPin}
+    />
+  ) : (
     <CreativeMediaViewer
       version={selectedVersion}
       comments={item.comments}
@@ -348,6 +373,11 @@ export function CreativeItemPage() {
           <CreativeComments
             item={item}
             selectedVersion={selectedVersion}
+            selectedMedia={selectedMedia}
+            onSelectMedia={(versionId, mediaId) => {
+              setSelectedVersionId(versionId);
+              setSelectedMediaId(mediaId);
+            }}
             issueHref={issueHref}
             videoRef={videoRef}
             draftPin={draftPin}

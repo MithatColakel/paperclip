@@ -16,6 +16,7 @@ import {
   type CreativeItemSummary,
   type CreativeStage,
   type CreativeVersion,
+  type CreativeVersionMedia,
   type CreativeVersionDecision,
   type CreativeVersionVerdict,
   type DecisionCenterItem,
@@ -395,6 +396,65 @@ export function numberedImagePins(comments: readonly CreativeComment[], versionI
     pins.push({ comment, number: pins.length + 1, x: comment.pinX, y: comment.pinY });
   }
   return pins;
+}
+
+// ---------------------------------------------------------------------------
+// Fork (creative sets, owner 2026-12-04): a version that is a set of pictures
+// ---------------------------------------------------------------------------
+
+/** Pinned comments on one picture of a set, numbered as that picture shows them. */
+export function numberedMediaPins(comments: readonly CreativeComment[], mediaId: string): NumberedPin[] {
+  const pins: NumberedPin[] = [];
+  for (const comment of comments) {
+    if (comment.mediaId !== mediaId || comment.pinX === null || comment.pinY === null) continue;
+    pins.push({ comment, number: pins.length + 1, x: comment.pinX, y: comment.pinY });
+  }
+  return pins;
+}
+
+/** The set's pictures by store language, in the set's order (languages in the order they first appear). */
+export function setGroups(media: readonly CreativeVersionMedia[]): Array<{ locale: string | null; items: CreativeVersionMedia[] }> {
+  const groups: Array<{ locale: string | null; items: CreativeVersionMedia[] }> = [];
+  for (const entry of [...media].sort((a, b) => a.position - b.position)) {
+    const group = groups.find((candidate) => candidate.locale === entry.locale);
+    if (group) group.items.push(entry);
+    else groups.push({ locale: entry.locale, items: [entry] });
+  }
+  return groups;
+}
+
+/** A picture's short name: its slot label (else its place in the set) and its language: "2 · en-GB". */
+export function mediaName(media: Pick<CreativeVersionMedia, "label" | "position" | "locale">): string {
+  const slot = media.label ?? String(media.position + 1);
+  return media.locale ? `${slot} · ${media.locale}` : slot;
+}
+
+/** How many pictures of a set are fine, to fix, or not looked at yet. */
+export function setCounts(media: readonly CreativeVersionMedia[]): { ok: number; fix: number; open: number } {
+  let ok = 0;
+  let fix = 0;
+  for (const entry of media) {
+    if (entry.verdict === "ok") ok += 1;
+    else if (entry.verdict === "fix") fix += 1;
+  }
+  return { ok, fix, open: media.length - ok - fix };
+}
+
+/** The picture to show: the chosen one when it is in the set, else the first to fix, else the first not looked at, else the first. */
+export function pickMedia(media: readonly CreativeVersionMedia[], selectedId: string | null): CreativeVersionMedia | null {
+  const sorted = [...media].sort((a, b) => a.position - b.position);
+  return (
+    sorted.find((entry) => entry.id === selectedId)
+    ?? sorted.find((entry) => entry.verdict === "fix")
+    ?? sorted.find((entry) => entry.verdict === null)
+    ?? sorted[0]
+    ?? null
+  );
+}
+
+/** The version as the media viewer reads it, showing one picture of its set. */
+export function versionShowingMedia(version: CreativeVersion, media: CreativeVersionMedia): CreativeVersion {
+  return { ...version, attachment: media.attachment };
 }
 
 /** Moments of one version people commented on, earliest first, without repeats. */

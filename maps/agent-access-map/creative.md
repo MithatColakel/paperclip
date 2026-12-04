@@ -107,6 +107,40 @@ comment as the agent and assert no wake.
 
 Gaps: an agent's piece comment does not reach the task thread.
 
+## `picture-sets`
+
+Capability ID: `creative/picture-sets`.
+
+Review: `baseline`.
+
+API: `present` — representative operation IDs:
+
+- `POST /api/creative-items/{id}/versions` (with `media`).
+- `POST /api/creative-items/{id}/comments` (with `mediaId`).
+- `PUT /api/creative-version-media/{id}/verdict`.
+
+Agent access: `partial` — agents post set versions and comment on a picture through agent REST,
+native `call_api` and the callback bridge (the version and comment routes already on it); marking a
+picture is for people only and stays off the bridge.
+
+Policy: a set's pictures are image attachments of the piece's task, each once (422
+`creative_set_duplicate`, `creative_set_attachment_invalid`, `creative_set_not_image`,
+`creative_set_cover_mismatch`). A comment's `mediaId` is a picture of the piece (422
+`creative_media_invalid`). Marks: the piece's deciders (its decision type's room) or a company owner
+or admin (403 `creative_media_people_only`, `creative_media_deciders_only`), on the newest version
+of an open piece (409 `creative_media_old_version`, `creative_item_closed`).
+
+Evidence: `source-only` — [set helpers](../../server/src/services/departments/creative-sets.ts),
+[review comment](../../server/src/services/departments/creative-set-review.ts),
+[routes](../../server/src/routes/departments.ts) and the
+[creative sets suite](../../server/src/__tests__/departments-creative-sets.test.ts).
+
+Verification: `not-run` — as the designer agent post a set with a card; as that agent mark a
+picture (403); as a decider mark one picture `fix` with a note, send the card back and read the
+review comment on the task.
+
+Gaps: none recorded for the baseline operations.
+
 ## `design-screens`
 
 Capability ID: `creative/design-screens`.

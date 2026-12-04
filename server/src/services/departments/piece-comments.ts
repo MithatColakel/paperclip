@@ -21,6 +21,7 @@ import type { heartbeatService } from "../heartbeat.js";
 import { shouldWakeAssigneeForIssueComment } from "../issue-comment-wakeup.js";
 import { issueService } from "../issues.js";
 import { creativeService, type CreativeTaskRef } from "./creative.js";
+import { getMediaRow, mediaCopyLabel } from "./creative-sets.js";
 
 type CreativeRow = typeof creativeItems.$inferSelect;
 
@@ -55,12 +56,15 @@ export function pieceCommentCopy(input: {
   kind: string;
   body: string;
   versionLabel?: string | null;
+  /** Fork (creative sets): the picture of a set the comment is about ("görsel 3 · he"). */
+  mediaLabel?: string | null;
   mediaTimeSec?: number | null;
   pinX?: number | null;
   pinY?: number | null;
 }): string {
   const where = [
     input.versionLabel || null,
+    input.mediaLabel || null,
     input.mediaTimeSec !== undefined && input.mediaTimeSec !== null ? `${input.mediaTimeSec}. saniye` : null,
     input.pinX !== undefined && input.pinX !== null && input.pinY !== undefined && input.pinY !== null
       ? `görselde %${Math.round(input.pinX * 100)} / %${Math.round(input.pinY * 100)}`
@@ -154,10 +158,12 @@ export async function addPieceComment(
   if (input.copyToTask) {
     const storedVersion = comment.versionId ? await creative.getVersion(comment.versionId) : null;
     const versionLabel = input.versionLabel ?? (storedVersion ? `v${storedVersion.versionNumber}` : null);
+    const media = comment.mediaId ? await getMediaRow(db, comment.mediaId) : null;
     const copy = pieceCommentCopy({
       kind: piece.kind,
       body: input.comment.body,
       versionLabel,
+      mediaLabel: media ? mediaCopyLabel(media) : null,
       mediaTimeSec: input.comment.mediaTimeSec ?? null,
       pinX: input.comment.pinX ?? null,
       pinY: input.comment.pinY ?? null,
@@ -188,6 +194,7 @@ export async function addPieceComment(
     creativeItemId: piece.id,
     commentId: comment.id,
     versionId: comment.versionId,
+    mediaId: comment.mediaId ?? null,
     taskCommentId,
     ...(input.screenId ? { screenId: input.screenId } : {}),
   });

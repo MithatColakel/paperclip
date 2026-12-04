@@ -35,6 +35,7 @@ import { DesignRolesDialog } from "../../components/departments/designs/DesignRo
 import { RevisionCompare, type CompareOption } from "../../components/departments/designs/RevisionCompare";
 import { RevisionList } from "../../components/departments/designs/RevisionList";
 // Fork (design fix, decision 1): the screen list scrolls in a panel of its own instead of stretching the page.
+import { ProductStoreSets } from "../../components/departments/designs/ProductStoreSets";
 import { ScreenListPanel } from "../../components/departments/designs/ScreenListPanel";
 import {
   SCREEN_STATUS_TONE,
@@ -76,6 +77,7 @@ function revealPickedScreen() {
 /** A revision as the media viewer shows it (it reads a piece's version). */
 function viewerVersion(revision: DesignRevision): CreativeVersion {
   return {
+    media: [],
     id: revision.versionId ?? revision.key,
     creativeItemId: revision.proposal?.id ?? "",
     versionNumber: revision.versionNumber ?? 0,
@@ -171,6 +173,8 @@ export function ProductDesigns() {
     <div className="flex flex-col gap-6 p-6 md:p-8">
       {!enabled ? <RoomlessBand companyId={companyId} /> : null}
       <ProductHeader data={data} canManage={canManage} onOpenRoles={() => setRolesOpen(true)} />
+      {/* Fork (creative sets): the product's store and custom product page picture sets. */}
+      <ProductStoreSets companyId={companyId} projectId={projectId} />
 
       {screens.length === 0 ? (
         <EmptyState icon={LayoutGrid} title={t("designs.emptyTitle")} message={t("designs.empty")} />

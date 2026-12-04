@@ -91,6 +91,7 @@ const technology = { id: "room-t", key: "teknoloji", name: "Teknoloji", color: n
 
 function comment(overrides: Partial<CreativeComment> = {}): CreativeComment {
   return {
+    mediaId: null,
     id: "comment-1",
     versionId: "version-1",
     author: { kind: "user", id: "user-1", name: "Berfu" },

@@ -91,6 +91,7 @@ export function makeDecision(overrides: Partial<DecisionCenterItem> = {}): Decis
 /** Fork (room info): one piece of the creative pipeline, a draft creative job unless overridden (its title: "Parça <id>"). */
 export function makeCreativeItem(overrides: Partial<CreativeItemSummary> & Pick<CreativeItemSummary, "id">): CreativeItemSummary {
   return {
+    latestVersionSet: null,
     companyId: "company-1",
     issueId: `issue-${overrides.id}`,
     kind: "creative",

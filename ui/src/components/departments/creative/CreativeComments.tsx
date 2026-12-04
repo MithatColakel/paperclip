@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type RefObject } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import type { CreativeComment, CreativeItemDetail, CreativeVersion } from "@paperclipai/shared";
+import type { CreativeComment, CreativeItemDetail, CreativeVersion, CreativeVersionMedia } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,9 @@ import {
   formatDateTime,
   formatMediaTime,
   mediaKindOf,
+  mediaName,
   numberedImagePins,
+  numberedMediaPins,
   parseMediaTime,
   pinPercent,
 } from "./creative-model";
@@ -23,6 +25,10 @@ import {
 interface CreativeCommentsProps {
   item: CreativeItemDetail;
   selectedVersion: CreativeVersion | null;
+  /** Fork (creative sets): the picture of a set shown large; a new comment is about it. */
+  selectedMedia?: CreativeVersionMedia | null;
+  /** Fork (creative sets): shows a comment's picture (its version and picture). */
+  onSelectMedia?: (versionId: string, mediaId: string) => void;
   issueHref: string;
   videoRef: RefObject<HTMLVideoElement | null>;
   draftPin: { x: number; y: number } | null;
@@ -42,6 +48,8 @@ function errorMessage(error: unknown) {
 export function CreativeComments({
   item,
   selectedVersion,
+  selectedMedia = null,
+  onSelectMedia,
   issueHref,
   videoRef,
   draftPin,
@@ -63,12 +71,29 @@ export function CreativeComments({
   const pinNumbers = useMemo(() => {
     const numbers = new Map<string, number>();
     for (const version of item.versions) {
+      // Fork (creative sets): a set's pins are numbered per picture, as each picture shows them.
+      if (version.media?.length) {
+        for (const media of version.media) {
+          for (const pin of numberedMediaPins(item.comments, media.id)) numbers.set(pin.comment.id, pin.number);
+        }
+        continue;
+      }
       for (const pin of numberedImagePins(item.comments, version.id)) numbers.set(pin.comment.id, pin.number);
     }
     return numbers;
   }, [item.comments, item.versions]);
+  /** Fork (creative sets): every picture of every set, to name a comment's picture. */
+  const mediaById = useMemo(() => {
+    const map = new Map<string, CreativeVersionMedia>();
+    for (const version of item.versions) for (const media of version.media ?? []) map.set(media.id, media);
+    return map;
+  }, [item.versions]);
 
-  const selectedKind = selectedVersion?.attachment ? mediaKindOf(selectedVersion.attachment.contentType) : null;
+  const selectedKind = selectedMedia
+    ? "image"
+    : selectedVersion?.attachment
+      ? mediaKindOf(selectedVersion.attachment.contentType)
+      : null;
   const parsedMoment = parseMediaTime(moment);
   const momentInvalid = selectedKind === "video" && !parsedMoment.ok;
 
@@ -82,6 +107,8 @@ export function CreativeComments({
       creativeApi.addComment(item.id, {
         body: body.trim(),
         versionId: selectedVersion?.id ?? null,
+        // Fork (creative sets): only a comment on one picture of a set names its picture.
+        ...(selectedMedia ? { mediaId: selectedMedia.id } : {}),
         mediaTimeSec: selectedKind === "video" && parsedMoment.ok ? parsedMoment.value : null,
         pinX: selectedKind === "image" && draftPin ? draftPin.x : null,
         pinY: selectedKind === "image" && draftPin ? draftPin.y : null,
@@ -113,6 +140,8 @@ export function CreativeComments({
     const parts: string[] = [];
     const versionNumber = comment.versionId ? versionNumbers.get(comment.versionId) : undefined;
     if (versionNumber !== undefined) parts.push(`v${versionNumber}`);
+    const media = comment.mediaId ? mediaById.get(comment.mediaId) : undefined;
+    if (media) parts.push(t("creative.item.set.picture", { name: mediaName(media) }));
     if (comment.mediaTimeSec !== null) parts.push(formatMediaTime(comment.mediaTimeSec));
     const pinNumber = pinNumbers.get(comment.id);
     if (pinNumber !== undefined) parts.push(t("creative.item.comments.pinNumber", { number: pinNumber }));
@@ -122,6 +151,7 @@ export function CreativeComments({
   const targetLabel = selectedVersion
     ? [
         `v${selectedVersion.versionNumber}`,
+        selectedMedia ? t("creative.item.set.picture", { name: mediaName(selectedMedia) }) : null,
         selectedKind === "video" && parsedMoment.ok && parsedMoment.value !== null
           ? formatMediaTime(parsedMoment.value)
           : null,
@@ -164,7 +194,19 @@ export function CreativeComments({
                     </span>
                     <span className="text-muted-foreground">{formatDateTime(comment.createdAt, i18n.language)}</span>
                     {label ? (
-                      seekable ? (
+                      comment.mediaId && comment.versionId && onSelectMedia && mediaById.has(comment.mediaId) ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectMedia(comment.versionId!, comment.mediaId!)}
+                          aria-label={t("creative.item.set.thumb", {
+                            name: mediaName(mediaById.get(comment.mediaId)!),
+                            state: label,
+                          })}
+                          className="inline-flex min-h-6 items-center rounded-full bg-muted px-2 font-medium text-foreground transition-colors hover:bg-accent"
+                        >
+                          {label}
+                        </button>
+                      ) : seekable ? (
                         <button
                           type="button"
                           onClick={() => onSeek(comment.versionId!, comment.mediaTimeSec!)}
