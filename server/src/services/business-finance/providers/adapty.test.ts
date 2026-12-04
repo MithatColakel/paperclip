@@ -604,4 +604,52 @@ describe("Adapty provider: phase 2 reads (cohorts per campaign, funnel by campai
     withoutPaid.data[1]!.values = withoutPaid.data[1]!.values.filter((step) => step.title !== "Paid");
     expect(() => parseAdaptyFunnelResponse(withoutPaid)).toThrow(BusinessPullError);
   });
+
+  it("reads the funnel shapes Adapty sent on 2026-12-04: generic titles for untouched steps, no Paid step on the newest day", () => {
+    const steps = (titles: string[], values: number[]) => titles.map((title, index) => ({ title, value: values[index] }));
+    const series = (title: string, type: string, titles: string[], values: number[]) => ({ title, type, values: steps(titles, values) });
+    const fourSteps = ["Install", "Paywall displayed", "Trial", "Paid"];
+    // An older install day: every series has the total's steps in order; a step nobody of the series reached is titled
+    // "-1 period", "0 period" or "1 period" (value 0). A series titled with a campaign name is not a campaign id.
+    const older = { data: [
+      series("Total", "total", fourSteps, [40, 30, 6, 2]),
+      series("1500000001", "single", fourSteps, [20, 15, 4, 2]),
+      series("1500000002", "single", ["Install", "Paywall displayed", "Trial", "1 period"], [12, 9, 2, 0]),
+      series("1500000003", "single", ["Install", "Paywall displayed", "0 period", "1 period"], [5, 4, 0, 0]),
+      series("1500000004", "single", ["Install", "-1 period", "0 period", "1 period"], [3, 0, 0, 0]),
+      series("SAUDI ARABIA AUTO", "single", ["Install", "Paywall displayed", "0 period", "1 period"], [1, 1, 0, 0]),
+    ] };
+    expect(parseAdaptyFunnelResponse(older)).toEqual({
+      campaigns: [
+        { campaignKey: "1500000001", installs: 20, trials: 4, paid: 2 },
+        { campaignKey: "1500000002", installs: 12, trials: 2, paid: 0 },
+        { campaignKey: "1500000003", installs: 5, trials: 0, paid: 0 },
+        { campaignKey: "1500000004", installs: 3, trials: 0, paid: 0 },
+      ],
+      total: { installs: 40, trials: 6, paid: 2 },
+    });
+    // The newest install day: nobody paid yet, so no series (the total included) has a Paid step.
+    const newest = { data: [
+      series("Total", "total", ["Install", "Paywall displayed", "Trial"], [30, 20, 3]),
+      series("1500000001", "single", ["Install", "Paywall displayed", "Trial"], [18, 12, 3]),
+      series("1500000002", "single", ["Install", "Paywall displayed", "0 period"], [9, 6, 0]),
+    ] };
+    expect(parseAdaptyFunnelResponse(newest)).toEqual({
+      campaigns: [
+        { campaignKey: "1500000001", installs: 18, trials: 3, paid: 0 },
+        { campaignKey: "1500000002", installs: 9, trials: 0, paid: 0 },
+      ],
+      total: { installs: 30, trials: 3, paid: 0 },
+    });
+    // Still refused: a step out of place, a series shorter than the total, an unknown title, a generic title without a
+    // total series to place it, and two total series.
+    const refused = (data: unknown[]) => () => parseAdaptyFunnelResponse({ data });
+    expect(refused([older.data[0], series("1500000002", "single", ["Install", "Paywall displayed", "1 period", "Trial"], [12, 9, 0, 2])]))
+      .toThrow(BusinessPullError);
+    expect(refused([older.data[0], series("1500000002", "single", ["Install", "Paywall displayed", "Trial"], [12, 9, 2])])).toThrow(BusinessPullError);
+    expect(refused([older.data[0], series("1500000002", "single", ["Install", "Paywall displayed", "Trial", "Purchased"], [12, 9, 2, 1])]))
+      .toThrow(BusinessPullError);
+    expect(refused([series("1500000002", "single", ["Install", "Paywall displayed", "Trial", "1 period"], [12, 9, 2, 0])])).toThrow(BusinessPullError);
+    expect(refused([older.data[0], older.data[0]])).toThrow(BusinessPullError);
+  });
 });

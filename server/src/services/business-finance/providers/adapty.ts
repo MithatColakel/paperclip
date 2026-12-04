@@ -803,18 +803,38 @@ export interface AdaptyFunnelRow extends AdaptyFunnelCounts {
   campaignKey: string;
 }
 
-function funnelCounts(steps: ReadonlyArray<z.infer<typeof funnelStepSchema>>): AdaptyFunnelCounts {
-  const byTitle = new Map<string, number>();
-  for (const step of steps) {
+/**
+ * Fork (finance, 2026-12-04): a funnel step Adapty titles generically. Seen in production on 2026-12-04 (Securefield,
+ * every install day read): in a campaign series a step nobody of the series reached is titled "-1 period", "0 period"
+ * or "1 period" (always value 0) in the place of "Paywall displayed", "Trial" or "Paid", and on the newest install day
+ * no series has a "Paid" step at all (nobody paid yet). Every series still has the steps of the total series, in order.
+ */
+const ADAPTY_FUNNEL_GENERIC_STEP = /^-?\d+\s*period$/;
+
+/**
+ * One series' steps → installs, trials and paid. A step is found by its title, else, where the series titles it
+ * generically, by its place among the total series' titles (`canon`). A step the whole answer lacks (the total series
+ * has no "Trial" or "Paid": nobody reached it that day yet) counts 0. "Install" is always required; anything else that
+ * does not fit is `response_shape`. Without a total series every step must carry its own title (the earlier rule).
+ */
+function funnelCounts(steps: ReadonlyArray<z.infer<typeof funnelStepSchema>>, canon: ReadonlyArray<string | null> | null): AdaptyFunnelCounts {
+  const titles = steps.map((step) => {
     const title = labelText(step.title);
-    if (title !== null && !byTitle.has(normalizeLabel(title))) byTitle.set(normalizeLabel(title), step.value ?? 0);
-  }
-  const step = (title: string) => {
-    const value = byTitle.get(title);
-    if (value === undefined) throw shapeError();
-    return value;
+    return title === null ? null : normalizeLabel(title);
+  });
+  const valueAt = (index: number) => steps[index]?.value ?? 0;
+  const step = (name: string, optional: boolean): number => {
+    const own = titles.indexOf(name);
+    if (own >= 0) return valueAt(own);
+    if (canon !== null) {
+      const at = canon.indexOf(name);
+      if (at < 0 && optional) return 0;
+      const title = at >= 0 && canon.length === titles.length ? titles[at] : null;
+      if (title != null && ADAPTY_FUNNEL_GENERIC_STEP.test(title)) return valueAt(at);
+    }
+    throw shapeError();
   };
-  return { installs: step("install"), trials: step("trial"), paid: step("paid") };
+  return { installs: step("install", false), trials: step("trial", true), paid: step("paid", true) };
 }
 
 /**
@@ -825,21 +845,30 @@ function funnelCounts(steps: ReadonlyArray<z.infer<typeof funnelStepSchema>>): A
 export function parseAdaptyFunnelResponse(response: unknown): { campaigns: AdaptyFunnelRow[]; total: AdaptyFunnelCounts | null } {
   const parsed = funnelResponseSchema.safeParse(response);
   if (!parsed.success) throw shapeError();
+  const isTotal = (series: (typeof parsed.data.data)[number]) => {
+    const type = labelText(series.type);
+    return type !== null && normalizeLabel(type) === "total";
+  };
+  const totals = parsed.data.data.filter(isTotal);
+  if (totals.length > 1) throw shapeError();
+  // Fork (finance, 2026-12-04): the total series' step titles place the steps a campaign series titles generically.
+  const canon = totals[0]
+    ? totals[0].values.map((step) => {
+      const title = labelText(step.title);
+      return title === null ? null : normalizeLabel(title);
+    })
+    : null;
   const campaigns: AdaptyFunnelRow[] = [];
-  let total: AdaptyFunnelCounts | null = null;
+  const total: AdaptyFunnelCounts | null = totals[0] ? funnelCounts(totals[0].values, canon) : null;
   const seen = new Set<string>();
   for (const series of parsed.data.data) {
+    if (isTotal(series)) continue;
     const type = labelText(series.type);
-    if (type !== null && normalizeLabel(type) === "total") {
-      if (total !== null) throw shapeError();
-      total = funnelCounts(series.values);
-      continue;
-    }
     const campaignKey = labelText(series.title) ?? type;
     if (campaignKey === null || campaignKey === ADAPTY_APPLE_TEST_CAMPAIGN_ID || !EXTERNAL_ID.test(campaignKey)) continue;
     if (seen.has(campaignKey)) throw shapeError();
     seen.add(campaignKey);
-    campaigns.push({ campaignKey, ...funnelCounts(series.values) });
+    campaigns.push({ campaignKey, ...funnelCounts(series.values, canon) });
   }
   return { campaigns: campaigns.sort((a, b) => (a.campaignKey < b.campaignKey ? -1 : a.campaignKey > b.campaignKey ? 1 : 0)), total };
 }

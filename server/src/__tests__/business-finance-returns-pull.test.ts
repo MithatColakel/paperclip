@@ -430,6 +430,38 @@ describe.skipIf(!support.supported)("finance returns pull: cohorts and the funne
     expect((await cohorts(adapty.id)).some((entry) => entry.businessCampaignId === campaignId(C2))).toBe(true);
   });
 
+  it("goes on with the day's other reads when one answers in an unknown shape, shows Hata, and retries that read last (2026-12-04)", async () => {
+    const { adapty, campaignId } = await seed();
+    const account = world();
+    let broken = true;
+    account.state.fail = (call) => {
+      if (broken && call.kind === "cohort" && (call.body.filters.attribution_campaign as string[])[0] === C2) {
+        return new Response(JSON.stringify({ data: "not a list" }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return undefined;
+    };
+    const s = service(account.fetcher);
+    await s.runDue(signal());
+    let row = await sourceRow(adapty.id);
+    expect(row).toMatchObject({ connectionStatus: "error", statusCode: "response_shape", failureCount: 1, leaseToken: null });
+    // Every planned read was made: the broken answer stopped neither the funnel reads nor the older install days.
+    expect(new Set(returnsReads(account.calls)).size).toBe(91);
+    const written = await cohorts(adapty.id);
+    expect(written.some((entry) => entry.businessCampaignId === campaignId(C1))).toBe(true);
+    expect(written.some((entry) => entry.businessCampaignId === campaignId(C2))).toBe(false);
+    expect(await measures(adapty.id, "installs")).toHaveLength(88);
+
+    // The next claim makes only the failed read (the day's others are done); it answers now, and the source recovers.
+    broken = false;
+    const firstClaim = account.calls.length;
+    clock = new Date(row.nextPullAt!.getTime());
+    await s.runDue(signal());
+    expect(returnsReads(account.calls.slice(firstClaim))).toEqual([`cohort:${C2}:2026-11-10:2026-11-20`]);
+    row = await sourceRow(adapty.id);
+    expect(row).toMatchObject({ connectionStatus: "connected", statusCode: null, failureCount: 0 });
+    expect((await cohorts(adapty.id)).some((entry) => entry.businessCampaignId === campaignId(C2))).toBe(true);
+  });
+
   it("writes the window and the other reads when the writer refuses a returns batch, and shows Hata", async () => {
     const { adapty } = await seed();
     const account = world();

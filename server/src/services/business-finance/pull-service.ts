@@ -530,6 +530,9 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
     let returnsPlanned: BusinessReturnsItem[] = [];
     const returnsMade: BusinessReturnsRead[] = [];
     let returnsFailedKey: string | null = null;
+    // Fork (finance, 2026-12-04): the reads that answered in an unknown shape, and the first such failure (see below).
+    const returnsShapeFailedKeys: string[] = [];
+    let returnsShapeFailure: PullFailure | null = null;
     // Phase-3 integration, decision 2: a long-term read that failed (the claim goes on without the day's other ones).
     let longTermFailure: PullFailure | null = null;
     let longTermFailedKey: string | null = null;
@@ -654,6 +657,17 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
                   returnsMade.push({ item, measures: await reader.installDayFunnel({ ...call, installDay: item.installDay }) });
                 }
               } catch (error) {
+                // Fork (finance, 2026-12-04): an answer of an unknown shape fails only its own read. The claim goes on with
+                // the day's other reads (older install days, the long term), then fails with that code, so the source still
+                // shows the problem, and the read is retried last. On 2026-12-04 one funnel shape had stopped every claim at
+                // its first funnel read for days: the cohort backfill and the long-term reads never ran. Any other failure
+                // (the provider down, a refused key, a rate limit) still ends the claim's reads at once.
+                if (!longTerm && error instanceof BusinessPullError && error.failure.code === "response_shape") {
+                  returnsShapeFailure ??= error.failure;
+                  returnsShapeFailedKeys.push(businessReturnsItemKey(item));
+                  current = null;
+                  continue;
+                }
                 // Decision 2 of the phase-3 integration: a long-term read's unverified request body that fails (an error, or
                 // an answer of an unknown shape) never touches the source's status, failure count or deadline.
                 if (!longTerm) throw error;
@@ -670,6 +684,7 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
             failure = classified;
             returnsFailedKey = current === null ? null : businessReturnsItemKey(current);
           }
+          failure ??= returnsShapeFailure;
         }
       }
     }
@@ -710,6 +725,7 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
         done: returnsMade.map((read) => businessReturnsItemKey(read.item)).filter((key) => !refused.has(key)),
         failed: [
           ...returns.refusedKeys,
+          ...returnsShapeFailedKeys,
           ...(returnsFailedKey === null ? [] : [returnsFailedKey]),
           ...(longTermFailedKey === null ? [] : [longTermFailedKey]),
         ],
