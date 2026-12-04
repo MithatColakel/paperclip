@@ -20,6 +20,7 @@ import {
   businessCampaigns,
   businessCohortCurves,
   businessCohortPredictions,
+  businessCohortReturns,
   businessDataSources,
   businessForecastSnapshots,
   businessKeywordFunnelWeeks,
@@ -238,10 +239,30 @@ export interface BusinessCampaignForecastResult {
   taps30: number | null;
 }
 
-/** Each campaign's forecast (see the file comment); campaigns of a product without a model forecast nothing. */
+/** The point a campaign's forecast stands on (30 days, else 7 days) and the install days it counts. */
+function basisPoint(curve: readonly BusinessReturnCurvePoint[]): BusinessReturnCurvePoint | null {
+  for (const age of [30, 7]) {
+    const at = curve.find((point) => point.ageDays === age);
+    if (at && at.ratio !== null && (at.installs ?? 0) > 0 && at.installFromDay && at.installThroughDay) return at;
+  }
+  return null;
+}
+
+/**
+ * Each campaign's forecast (see the file comment); campaigns of a product without a model forecast nothing. The
+ * attribution share (Adapty installs per ad-channel install) is the campaign's own on the install days its forecast
+ * stands on, else its product's over its campaigns; `models` saves a second load when the caller has them.
+ */
 export async function loadBusinessCampaignForecasts(
   executor: FinanceDbExecutor,
-  input: { companyId: string; settings: BusinessFinanceSettingsRow | null; asOfDay: BusinessDay; basis: BusinessIncomeBasis; numbers: readonly BusinessCampaignNumbers[] },
+  input: {
+    companyId: string;
+    settings: BusinessFinanceSettingsRow | null;
+    asOfDay: BusinessDay;
+    basis: BusinessIncomeBasis;
+    numbers: readonly BusinessCampaignNumbers[];
+    models?: Map<string, BusinessForecastModels>;
+  },
 ): Promise<Map<string, BusinessCampaignForecastResult>> {
   const out = new Map<string, BusinessCampaignForecastResult>();
   const ids = input.numbers.map((numbers) => numbers.campaignId);
@@ -249,6 +270,14 @@ export async function loadBusinessCampaignForecasts(
   const countries = new Map<string, string[]>();
   const counts = new Map<string, { installs: number | null; taps: number | null }>();
   const from = addDays(input.asOfDay, -(LAST_DAYS - 1));
+  // The install days each campaign's forecast stands on, for its own attribution share.
+  const ranges = new Map<string, { point: BusinessReturnCurvePoint; from: BusinessDay; to: BusinessDay }>();
+  for (const numbers of input.numbers) {
+    const point = basisPoint(numbers.curve);
+    if (point) ranges.set(numbers.campaignId, { point, from: point.installFromDay!, to: point.installThroughDay! });
+  }
+  const earliest = [...ranges.values()].reduce<BusinessDay | null>((day, range) => (day === null || range.from < day ? range.from : day), null);
+  const adInstallsInRange = new Map<string, number>();
   for (const part of chunks(ids, ID_CHUNK)) {
     const rows = await executor
       .select({ id: businessCampaigns.id, countries: businessCampaigns.countries })
@@ -273,8 +302,42 @@ export async function loadBusinessCampaignForecasts(
       else entry.taps = count;
       counts.set(row.id as string, entry);
     }
+    if (earliest !== null) {
+      const daily = await executor
+        .select({ id: businessMeasures.businessCampaignId, day: businessMeasures.day, value: sql<string>`sum(${businessMeasures.value})::text` })
+        .from(businessMeasures)
+        .where(and(
+          eq(businessMeasures.companyId, input.companyId),
+          inArray(businessMeasures.businessCampaignId, part),
+          eq(businessMeasures.metric, "ad_installs"),
+          gte(businessMeasures.day, earliest),
+          lte(businessMeasures.day, input.asOfDay),
+        ))
+        .groupBy(businessMeasures.businessCampaignId, businessMeasures.day);
+      for (const row of daily) {
+        const range = ranges.get(row.id as string);
+        if (!range || row.day < range.from || row.day > range.to) continue;
+        adInstallsInRange.set(row.id as string, (adInstallsInRange.get(row.id as string) ?? 0) + Math.round(Number(row.value)));
+      }
+    }
   }
-  const models = await loadBusinessForecastModels(executor, {
+  // The attribution share: the campaign's own, else its product's over the campaigns that have one.
+  const own = new Map<string, number>();
+  const product = new Map<string, { adapty: number; ad: number }>();
+  for (const numbers of input.numbers) {
+    const range = ranges.get(numbers.campaignId);
+    const ad = adInstallsInRange.get(numbers.campaignId) ?? 0;
+    if (!range || ad <= 0) continue;
+    const adapty = range.point.installs ?? 0;
+    own.set(numbers.campaignId, adapty / ad);
+    if (numbers.projectId) {
+      const sum = product.get(numbers.projectId) ?? { adapty: 0, ad: 0 };
+      sum.adapty += adapty;
+      sum.ad += ad;
+      product.set(numbers.projectId, sum);
+    }
+  }
+  const models = input.models ?? await loadBusinessForecastModels(executor, {
     companyId: input.companyId,
     projectIds: input.numbers.flatMap((numbers) => (numbers.projectId ? [numbers.projectId] : [])),
     basis: input.basis,
@@ -285,12 +348,15 @@ export async function loadBusinessCampaignForecasts(
     const campaignCountries = countries.get(numbers.campaignId) ?? [];
     const { model, prior } = businessForecastModelsFor(numbers.projectId ? models.get(numbers.projectId) : undefined, campaignCountries);
     const count = counts.get(numbers.campaignId) ?? { installs: null, taps: null };
+    const productShare = numbers.projectId ? product.get(numbers.projectId) : undefined;
+    const coverage = own.get(numbers.campaignId) ?? (productShare && productShare.ad > 0 ? productShare.adapty / productShare.ad : null);
     out.set(numbers.campaignId, {
       forecast: model === null ? null : businessForecast({
         model,
         prior,
         d7: pointAt(numbers.curve, 7),
         d30: pointAt(numbers.curve, 30),
+        coverage,
         current: { spendCents: numbers.last30SpendCents, installs: count.installs, taps: count.taps },
         targetRatio: settings.targetRatio,
         keepPercent: settings.keepPercent,
@@ -303,6 +369,53 @@ export async function loadBusinessCampaignForecasts(
     });
   }
   return out;
+}
+
+/**
+ * The attribution share of a product's (one country's) ad campaigns over the last 60 days: Adapty-attributed installs
+ * (their cohort rows at 7 days) per ad-channel install on the same install days; null without both.
+ */
+export async function loadBusinessForecastCoverage(
+  executor: FinanceDbExecutor,
+  input: { companyId: string; projectId: string; country: string | null; asOfDay: BusinessDay },
+): Promise<number | null> {
+  const campaigns = await executor
+    .select({ id: businessCampaigns.id })
+    .from(businessCampaigns)
+    .where(and(
+      eq(businessCampaigns.companyId, input.companyId),
+      eq(businessCampaigns.projectId, input.projectId),
+      eq(businessCampaigns.kind, "ad_campaign"),
+      input.country === null ? undefined : sql`${businessCampaigns.countries} @> ${JSON.stringify([input.country])}::jsonb`,
+    ));
+  const ids = campaigns.map((row) => row.id);
+  if (ids.length === 0) return null;
+  const from = addDays(input.asOfDay, -59);
+  const to = addDays(input.asOfDay, -7);
+  const [adapty] = await executor
+    .select({ installs: sql<string>`coalesce(sum(${businessCohortReturns.installs}), 0)::text` })
+    .from(businessCohortReturns)
+    .where(and(
+      eq(businessCohortReturns.companyId, input.companyId),
+      eq(businessCohortReturns.scope, "campaign"),
+      inArray(businessCohortReturns.businessCampaignId, ids),
+      eq(businessCohortReturns.ageDays, 7),
+      gte(businessCohortReturns.installDay, from),
+      lte(businessCohortReturns.installDay, to),
+    ));
+  const [ad] = await executor
+    .select({ installs: sql<string>`coalesce(sum(${businessMeasures.value}), 0)::text` })
+    .from(businessMeasures)
+    .where(and(
+      eq(businessMeasures.companyId, input.companyId),
+      inArray(businessMeasures.businessCampaignId, ids),
+      eq(businessMeasures.metric, "ad_installs"),
+      gte(businessMeasures.day, from),
+      lte(businessMeasures.day, to),
+    ));
+  const adaptyInstalls = Number(adapty?.installs ?? 0);
+  const adInstalls = Number(ad?.installs ?? 0);
+  return adaptyInstalls > 0 && adInstalls > 0 ? adaptyInstalls / adInstalls : null;
 }
 
 /** Getiri: each ad row carries its campaign's forecast; a row of a product without a model carries none (no field). */
@@ -351,7 +464,12 @@ export async function businessForecastCampaignIds(executor: FinanceDbExecutor, i
 
 type KeywordRow = BusinessForecastView["keywords"][number];
 
-/** The keywords of the last four complete install weeks (Adapty), with the ad channel's numbers once sent. */
+/**
+ * The keywords of the last four complete install weeks (Adapty), with the ad channel's numbers of the same weeks once sent
+ * (USD rows only: a keyword row's spend is in its report's currency). A keyword's value per install comes from its weekly
+ * cohorts with final values; with the channel's spend and installs it gets a full forecast against its own CPI, its
+ * attribution share being its Adapty installs per ad install of those weeks.
+ */
 async function loadForecastKeywords(
   executor: FinanceDbExecutor,
   input: { companyId: string; asOfDay: BusinessDay; basis: BusinessIncomeBasis; projectIds: readonly string[]; models: Map<string, BusinessForecastModels>; targetRatio: string; keepPercent: number; stopPercent: number },
@@ -387,25 +505,38 @@ async function loadForecastKeywords(
     } else if (row.keyword === BUSINESS_INSIGHT_NONE) totals.withoutKeyword += row.installs;
   }
   const keywordIds = funnel.filter((row) => row.keyword !== BUSINESS_INSIGHT_TOTAL && row.keyword !== BUSINESS_INSIGHT_NONE).map((row) => row.keyword);
-  // Value per install at 7 and 30 days: the keyword's weekly cohorts with final values, over their installs.
+  // Each keyword's weekly cohorts with final values at 7 and 30 days: value, installs, payers and weeks behind them.
   const curves = keywordIds.length === 0 ? [] : await executor
     .select({
       keyword: businessCohortCurves.segmentValue,
       ageDays: businessCohortCurves.ageDays,
       value: sql<string>`sum(${input.basis === "net" ? businessCohortCurves.netCents : businessCohortCurves.grossCents})::text`,
-      installs: sql<number>`sum(${businessCohortCurves.installs})::int`,
+      installs: sql<number>`coalesce(sum(${businessCohortCurves.installs}), 0)::int`,
+      payers: sql<number | null>`sum(${businessCohortCurves.paidSubscribers})::int`,
+      weeks: sql<number>`count(*)::int`,
     })
     .from(businessCohortCurves)
     .where(and(
       eq(businessCohortCurves.companyId, input.companyId),
       eq(businessCohortCurves.segmentKind, "keyword"),
+      eq(businessCohortCurves.cohortUnit, "week"),
       inArray(businessCohortCurves.segmentValue, keywordIds),
       inArray(businessCohortCurves.ageDays, [7, 30]),
     ))
     .groupBy(businessCohortCurves.segmentValue, businessCohortCurves.ageDays);
-  const perInstall = new Map<string, BusinessCents>();
-  for (const row of curves) if (row.installs > 0) perInstall.set(`${row.keyword}:${row.ageDays}`, unitsToCents(centsToUnits(row.value) / BigInt(row.installs)));
-  // The ad channel's keyword rows of the last 28 days: names, the campaign, spend, installs and taps.
+  const points = new Map<string, BusinessForecastPoint>();
+  for (const row of curves) {
+    if (row.installs <= 0) continue;
+    points.set(`${row.keyword}:${row.ageDays}`, {
+      ratio: null,
+      spendCents: "0.0000000",
+      installDays: row.weeks * 7,
+      installs: row.installs,
+      paidSubscribers: row.payers,
+      valuePerInstallCents: unitsToCents(centsToUnits(row.value) / BigInt(row.installs)),
+    });
+  }
+  // The ad channel's keyword rows of the same weeks, USD only: names, the campaign, spend, installs and taps.
   const apple = keywordIds.length === 0 ? [] : await executor
     .select({
       keywordId: businessAdKeywordDays.keywordExternalId,
@@ -419,8 +550,9 @@ async function loadForecastKeywords(
     .where(and(
       eq(businessAdKeywordDays.companyId, input.companyId),
       inArray(businessAdKeywordDays.keywordExternalId, keywordIds),
-      gte(businessAdKeywordDays.day, addDays(input.asOfDay, -27)),
-      lte(businessAdKeywordDays.day, input.asOfDay),
+      eq(businessAdKeywordDays.currency, "USD"),
+      gte(businessAdKeywordDays.day, firstWeek),
+      lte(businessAdKeywordDays.day, addDays(lastWeek, 6)),
     ))
     .groupBy(businessAdKeywordDays.keywordExternalId);
   const appleBy = new Map(apple.map((row) => [row.keywordId, row]));
@@ -428,33 +560,28 @@ async function loadForecastKeywords(
   const rows: KeywordRow[] = [];
   for (const row of funnel) {
     if (row.keyword === BUSINESS_INSIGHT_TOTAL || row.keyword === BUSINESS_INSIGHT_NONE) continue;
-    const models = row.projectId ? input.models.get(row.projectId) : undefined;
-    const model = models?.app ?? null;
-    const v7 = perInstall.get(`${row.keyword}:7`) ?? null;
-    const v30 = perInstall.get(`${row.keyword}:30`) ?? null;
-    const k30 = model?.multipliers[30] ? Number(model.multipliers[30]) : null;
-    const k7 = model?.multipliers[7] ? Number(model.multipliers[7]) : null;
-    const v365 = v30 !== null && k30 !== null ? toNumber(v30) * k30 : v7 !== null && k7 !== null ? toNumber(v7) * k7 : null;
+    const model = (row.projectId ? input.models.get(row.projectId)?.app : null) ?? null;
+    const d7 = points.get(`${row.keyword}:7`) ?? null;
+    const d30 = points.get(`${row.keyword}:30`) ?? null;
     const ad = appleBy.get(row.keyword);
-    const spend = ad ? ad.spend : null;
-    const adInstalls = ad ? ad.installs : null;
-    const cpi = spend !== null && adInstalls && adInstalls > 0 ? unitsToCents(centsToUnits(spend) / BigInt(adInstalls)) : null;
-    // With the channel's spend, the keyword's forecast reads its value per install against what an install costs.
-    let forecast: BusinessForecast | null = null;
-    if (model && spend !== null && adInstalls && adInstalls > 0 && (v30 !== null || v7 !== null)) {
-      const point = (value: BusinessCents | null): BusinessForecastPoint | null => value === null ? null : {
-        ratio: ((toNumber(value) * adInstalls) / Math.max(toNumber(spend), 0.0001)).toFixed(4),
-        spendCents: spend,
-        installDays: 28,
-        installs: row.installs,
-        paidSubscribers: row.paid,
-      };
-      forecast = businessForecast({
-        model, prior: model, d7: point(v7), d30: point(v30),
+    const adInstalls = ad && ad.installs > 0 ? ad.installs : null;
+    const spend = ad && adInstalls !== null ? ad.spend : null;
+    // The keyword's own attribution share over the same weeks (Adapty's funnel installs per ad install).
+    const coverage = adInstalls !== null && row.installs > 0 ? row.installs / adInstalls : null;
+    const forecast = model && spend !== null && (d30 !== null || d7 !== null)
+      ? businessForecast({
+        model, prior: model, d7, d30, coverage,
         current: { spendCents: spend, installs: adInstalls, taps: ad?.taps ?? null },
         targetRatio: input.targetRatio, keepPercent: input.keepPercent, stopPercent: input.stopPercent,
-      });
-    }
+      })
+      : null;
+    // Without the channel's numbers: the value per Adapty install carried to a year with the app's multipliers.
+    const k30 = model?.multipliers[30] ? Number(model.multipliers[30]) : null;
+    const k7 = model?.multipliers[7] ? Number(model.multipliers[7]) : null;
+    const v30 = d30?.valuePerInstallCents ?? null;
+    const v7 = d7?.valuePerInstallCents ?? null;
+    const year = v30 !== null && k30 !== null ? toNumber(v30) * k30 : v7 !== null && k7 !== null ? toNumber(v7) * k7 : null;
+    const value365 = forecast?.valuePerInstall365Cents ?? (year === null ? null : unitsToCents(BigInt(Math.round(year * 1e7))));
     rows.push({
       keywordId: row.keyword,
       keyword: ad?.keyword ?? null,
@@ -466,11 +593,11 @@ async function loadForecastKeywords(
       trialBillingExits: row.exits,
       value7PerInstallCents: v7,
       value30PerInstallCents: v30,
-      value365PerInstallCents: v365 === null ? null : unitsToCents(BigInt(Math.round(v365 * 1e7))),
-      ceilingCpiCents: v365 === null ? null : unitsToCents(BigInt(Math.round((v365 / target) * 1e7))),
+      value365PerInstallCents: value365,
+      ceilingCpiCents: forecast?.ceilingCpiCents ?? (value365 === null ? null : unitsToCents(BigInt(Math.round((toNumber(value365) / target) * 1e7)))),
       spendCents: spend,
       adInstalls,
-      costPerInstallCents: cpi,
+      costPerInstallCents: forecast?.costPerInstallCents ?? null,
       forecast,
     });
   }
@@ -554,7 +681,11 @@ async function loadForecastBilling(
   return { perCampaign, total: { graceEntries: grace, billingIssueEntries: billing, trialBillingExits: trialExits, trials } };
 }
 
-/** The month's "Reklam kârı" (§4.9): the month's spend with each campaign's 1-year return, the rest at the app's. */
+/**
+ * The month's "Reklam kârı" (§4.9): the month's spend of the campaigns that have a forecast, with their 1-year returns:
+ * installs, CPI, a year's value per install, the expected revenue and profit, the return and the break-even day.
+ * `spendCents` is every campaign's spend and `coveredPercent` the share with a forecast; the rest is not estimated.
+ */
 function adProfitOf(
   campaigns: BusinessForecastView["campaigns"],
   numbers: ReadonlyMap<string, BusinessCampaignNumbers>,
@@ -564,18 +695,22 @@ function adProfitOf(
   let covered = 0n;
   let revenue = 0;
   let installs: number | null = null;
+  let installSpend = 0n;
   const curve = new Map<number, number>();
   for (const campaign of campaigns) {
     const month = numbers.get(campaign.campaignId);
     if (!month) continue;
     const monthSpend = centsToUnits(month.monthSpendCents);
     spend += monthSpend;
-    if (month.monthInstalls !== null) installs = (installs ?? 0) + month.monthInstalls;
     const expected = campaign.forecast?.roas365.expected;
     if (expected == null) continue;
     covered += monthSpend;
     const spent = Number(monthSpend) / 1e7;
     revenue += spent * Number(expected);
+    if (month.monthInstalls !== null && month.monthInstalls > 0) {
+      installs = (installs ?? 0) + month.monthInstalls;
+      installSpend += monthSpend;
+    }
     for (const point of campaign.forecast!.curve) {
       if (point.ratio === null) continue;
       curve.set(point.ageDays, (curve.get(point.ageDays) ?? 0) + spent * Number(point.ratio));
@@ -595,16 +730,15 @@ function adProfitOf(
     previous = { age, ratio };
   }
   const roas = coveredCents > 0 ? revenue / coveredCents : null;
-  const spendCents = unitsToCents(spend);
-  const totalRevenue = roas === null ? null : (Number(spend) / 1e7) * roas;
   const cents = (value: number) => unitsToCents(BigInt(Math.round(value * 1e7)));
+  const installSpendCents = Number(installSpend) / 1e7;
   return {
-    spendCents,
+    spendCents: unitsToCents(spend),
     installs,
-    costPerInstallCents: installs && installs > 0 ? unitsToCents(spend / BigInt(installs)) : null,
-    valuePerInstall365Cents: totalRevenue !== null && installs && installs > 0 ? cents(totalRevenue / installs) : null,
-    expectedRevenueCents: totalRevenue === null ? null : cents(totalRevenue),
-    expectedProfitCents: totalRevenue === null ? null : cents(totalRevenue - Number(spend) / 1e7),
+    costPerInstallCents: installs && installs > 0 ? unitsToCents(installSpend / BigInt(installs)) : null,
+    valuePerInstall365Cents: roas !== null && installs && installs > 0 ? cents((installSpendCents * roas) / installs) : null,
+    expectedRevenueCents: roas === null ? null : cents(revenue),
+    expectedProfitCents: roas === null ? null : cents(revenue - coveredCents),
     roas365: roas === null ? null : (Math.round(roas * 10_000) / 10_000).toFixed(4),
     breakEvenDay,
     coveredPercent: spend > 0n ? Math.round((Number(covered) / Number(spend)) * 100) : null,
@@ -622,7 +756,6 @@ async function loadBusinessForecastView(executor: FinanceDbExecutor, context: Bu
   }
   const numbers = await loadBusinessCampaignNumbers(executor, { companyId: context.companyId, settings: context.settings, campaignIds: [...ids], now: context.now, month: context.month });
   const list = [...numbers.campaigns.values()];
-  const forecasts = await loadBusinessCampaignForecasts(executor, { companyId: context.companyId, settings: context.settings, asOfDay: asOf, basis, numbers: list });
 
   // The products: the campaigns' and the Adapty sources' (a product with a model but no campaign yet still shows it).
   const sourceProducts = await executor
@@ -633,7 +766,14 @@ async function loadBusinessForecastView(executor: FinanceDbExecutor, context: Bu
     ...list.flatMap((entry) => (entry.projectId ? [entry.projectId] : [])),
     ...sourceProducts.flatMap((row) => (row.projectId ? [row.projectId] : [])),
   ])].filter((id) => context.projectId === undefined || id === context.projectId);
-  const models = await loadBusinessForecastModels(executor, { companyId: context.companyId, projectIds, basis, asOfDay: asOf });
+  // One load of the models for the products and the campaigns (a campaign's product may be outside a `projectId` filter).
+  const models = await loadBusinessForecastModels(executor, {
+    companyId: context.companyId,
+    projectIds: [...new Set([...projectIds, ...list.flatMap((entry) => (entry.projectId ? [entry.projectId] : []))])],
+    basis,
+    asOfDay: asOf,
+  });
+  const forecasts = await loadBusinessCampaignForecasts(executor, { companyId: context.companyId, settings: context.settings, asOfDay: asOf, basis, numbers: list, models });
   const names = projectIds.length === 0 ? [] : await executor
     .select({ id: projects.id, name: projects.name })
     .from(projects)

@@ -20,7 +20,7 @@ import {
 } from "@paperclipai/shared";
 import type { BusinessFinanceSettingsRow } from "./access.js";
 import { businessIncomeBasisOf } from "./campaign-numbers.js";
-import { businessForecastModelsFor, businessForecastSettingsOf, loadBusinessForecastModels } from "./forecast.js";
+import { businessForecastModelsFor, businessForecastSettingsOf, loadBusinessForecastCoverage, loadBusinessForecastModels } from "./forecast.js";
 import { financeTimeZone, type FinanceDbExecutor } from "./sources.js";
 import { inFinanceReadSnapshot } from "./summary.js";
 
@@ -96,12 +96,17 @@ async function loadProposal(
   }
   const models = await loadBusinessForecastModels(executor, { companyId: input.companyId, projectIds: [input.projectId], basis, asOfDay: asOf });
   const { model, prior } = businessForecastModelsFor(models.get(input.projectId), input.country ? [input.country] : []);
+  // The prior counts Adapty's installs, a CPI the ad channel's: the country's (else the product's) attribution share.
+  const coverage = (input.country
+    ? await loadBusinessForecastCoverage(executor, { companyId: input.companyId, projectId: input.projectId, country: input.country, asOfDay: asOf })
+    : null) ?? await loadBusinessForecastCoverage(executor, { companyId: input.companyId, projectId: input.projectId, country: null, asOfDay: asOf });
   const installs = cpi !== null && centsToUnits(cpi) > 0n ? Number(centsToUnits(spendCents) / centsToUnits(cpi)) : null;
   const forecast = model === null || installs === null || installs <= 0 ? null : businessForecast({
     model,
     prior,
     d7: null,
     d30: null,
+    coverage,
     current: { spendCents, installs, taps: tapRate === null ? null : Math.round(installs / tapRate) },
     ...settings,
   });

@@ -9,16 +9,20 @@
  *   new ad, §4.10); Adapty's own 12-month forecast over the recent cohorts' 30-day value (method C, a second opinion); and
  *   the backtest of the multipliers (§4.8): each old cohort's 365-day value forecast from its 7- and 30-day values with the
  *   other cohorts' multipliers, so the error of the method is known.
- * - **Forecast** (`businessForecast`): the entity's own 30-day return (else its 7-day return carried to 30 days with the
- *   model's shape, else the prior alone), pulled toward the prior by how few paying subscribers it stands on (§4.5, 20
- *   paying subscribers weigh as much as the prior), times `k(30)`. A lognormal spread combines the sampling error (its
- *   paying subscribers) and the backtest error, giving an 80 % range and the probabilities of breaking even and of
- *   reaching the target in a year (§4.11). The break-even and ceiling CPI, the ceiling CPT, the D7/D30 returns needed, the
- *   break-even day and the decision (§4.7, K8: ≥ 70 % keep or grow; 30–70 % or a CPI cut of at most 30 % improve;
- *   otherwise stop; too little data early) follow.
+ * - **Forecast** (`businessForecast`): the entity's own value per Adapty-attributed install at 30 days (else at 7 days
+ *   carried to 30 with the model's shape, else the prior alone), pulled toward the prior by how few paying subscribers it
+ *   stands on (§4.5, 20 paying subscribers weigh as much as the prior), times `k(30)`, times the attribution share
+ *   (Adapty installs per ad-channel install): a year's value per ad-channel install. Against today's cost of an install
+ *   (the last 30 days) it is the expected 1-year return, so a bid change moves the return at once while the value stays
+ *   the cohorts'. A lognormal spread combines the sampling error (its paying subscribers), the backtest error and, for the
+ *   prior's share, how far a campaign strays from its country, giving an 80 % range and the probabilities of breaking
+ *   even and of reaching the target in a year (§4.11). The break-even CPI (the value itself), the ceiling CPI (÷ target),
+ *   the ceiling CPT, the D7/D30 returns needed, the break-even day and the decision (§4.7, K8: ≥ 70 % keep or grow;
+ *   30–70 % or a CPI cut of at most 30 % improve; otherwise stop; too little data or unknown payers early) follow.
  * Annual plans (K1): the multipliers come from each cohort's real first year, in which an annual plan pays once and never
- * renews, so its revenue is never grown by the weekly plans' renewals; the mix is the segment's own.
- * Ratios are 4-decimal strings, probabilities whole percents; amounts are bigint-scaled cents (never a float).
+ * renews; the mix is the segment's. A campaign whose plan mix differs from its segment's is not corrected yet (its own
+ * revenue by plan type is not read): the app's annual share and the weekly and monthly multiplier are shown beside it.
+ * Ratios are 4-decimal strings, probabilities whole percents; amounts are 7-decimal cents.
  */
 import { centsToUnits, unitsToCents } from "../money.js";
 import { BUSINESS_VERDICT_SAMPLE_MINIMUMS, type BusinessCents, type BusinessDay, type BusinessRatio } from "./constants.js";
@@ -36,6 +40,8 @@ export const BUSINESS_FORECAST_PRIOR_PAYERS = BUSINESS_VERDICT_SAMPLE_MINIMUMS.p
 export const BUSINESS_FORECAST_PAYER_CV = 0.6;
 /** Model error (log scale) while the backtest has too few cohorts to measure it. */
 export const BUSINESS_FORECAST_DEFAULT_MODEL_SIGMA = 0.35;
+/** How far one campaign's value per install strays from its country's (log scale), for the share the prior carries. */
+export const BUSINESS_FORECAST_PRIOR_SIGMA = 0.5;
 /** K6: the forecast decides once its backtest's median error is at most this (until then it stands beside the 60-day rule). */
 export const BUSINESS_FORECAST_ACCEPTED_ERROR_PERCENT = 25;
 /** A backtest, a multiplier and the prior need at least this many cohorts. */
@@ -229,6 +235,8 @@ export interface BusinessForecastPoint {
   /** Adapty-attributed installs and paying subscribers of those days at the age; null when unknown. */
   installs: number | null;
   paidSubscribers: number | null;
+  /** Value per Adapty-attributed install at the age, cents; absent = ratio × spend ÷ installs. */
+  valuePerInstallCents?: BusinessCents | null;
 }
 
 export interface BusinessForecastInput {
@@ -238,6 +246,11 @@ export interface BusinessForecastInput {
   prior: BusinessForecastModel | null;
   d7: BusinessForecastPoint | null;
   d30: BusinessForecastPoint | null;
+  /**
+   * Adapty-attributed installs per ad-channel install (the attribution share) on the entity's (else its country's or
+   * product's) days: values per install count Adapty's installs, the cost of an install the ad channel's. Null = 1.
+   */
+  coverage?: number | null;
   /** The ad channel's spend, installs and taps of the current period (the CPI the bids pay now). */
   current: { spendCents: BusinessCents; installs: number | null; taps: number | null };
   targetRatio?: BusinessRatio;
@@ -265,6 +278,8 @@ export interface BusinessForecast {
   /** Day the expected return reaches 1.00; null when it does not within 365 days. */
   breakEvenDay: number | null;
   costPerInstallCents: BusinessCents | null;
+  /** A year's expected revenue per ad-channel install (the measured value carried to a year): the break-even CPI. */
+  valuePerInstall365Cents: BusinessCents | null;
   /** The CPI at which a year's revenue equals the cost (ROAS 1.00) and the target (ceiling). */
   breakEvenCpiCents: BusinessCents | null;
   ceilingCpiCents: BusinessCents | null;
@@ -313,46 +328,53 @@ function k(model: BusinessForecastModel, age: number): number | null {
 /** The forecast of one ad campaign or keyword (see the file comment). */
 export function businessForecast(input: BusinessForecastInput): BusinessForecast {
   const target = parseRatio(input.targetRatio ?? BUSINESS_FORECAST_TARGET_DEFAULT) ?? 1.3;
-  const keep = (input.keepPercent ?? BUSINESS_FORECAST_KEEP_PERCENT_DEFAULT) / 100;
-  const stop = (input.stopPercent ?? BUSINESS_FORECAST_STOP_PERCENT_DEFAULT) / 100;
+  const keepPercent = input.keepPercent ?? BUSINESS_FORECAST_KEEP_PERCENT_DEFAULT;
+  const stopPercent = input.stopPercent ?? BUSINESS_FORECAST_STOP_PERCENT_DEFAULT;
   const k30 = k(input.model, 30);
   const k7 = k(input.model, 7);
-  const roas7 = parseRatio(input.d7?.ratio);
-  const roas30 = parseRatio(input.d30?.ratio);
-  const cpi = input.current.installs && input.current.installs > 0 && num(input.current.spendCents) > 0
-    ? unitsToCents(centsToUnits(input.current.spendCents) / BigInt(input.current.installs))
+  const coverage = input.coverage && input.coverage > 0 ? input.coverage : 1;
+  const currentInstalls = input.current.installs;
+  const cpi = currentInstalls && currentInstalls > 0 && num(input.current.spendCents) > 0
+    ? unitsToCents(centsToUnits(input.current.spendCents) / BigInt(currentInstalls))
     : null;
 
-  // The entity's own 30-day return: measured, else its 7-day return carried with the model's shape.
+  // Value per Adapty install of a point: given, else its return × its spend ÷ its installs.
+  const valueOf = (point: BusinessForecastPoint | null): number | null => {
+    if (!point || point.installDays <= 0) return null;
+    if (point.valuePerInstallCents != null) return num(point.valuePerInstallCents);
+    const ratio = parseRatio(point.ratio);
+    return ratio !== null && point.installs && point.installs > 0 ? (ratio * num(point.spendCents)) / point.installs : null;
+  };
+  // The entity's own value per install at 30 days: measured, else its 7-day value carried with the model's shape.
   let basis: BusinessForecastBasis = "prior";
   let own: number | null = null;
   let point: BusinessForecastPoint | null = null;
-  if (roas30 !== null && input.d30 && input.d30.installDays > 0) {
+  const v30 = valueOf(input.d30);
+  const v7 = valueOf(input.d7);
+  if (v30 !== null) {
     basis = "d30";
-    own = roas30;
+    own = v30;
     point = input.d30;
-  } else if (roas7 !== null && input.d7 && input.d7.installDays > 0 && k7 !== null && k30 !== null) {
+  } else if (v7 !== null && k7 !== null && k30 !== null) {
     basis = "d7";
-    own = roas7 * (k7 / k30);
+    own = v7 * (k7 / k30);
     point = input.d7;
   }
-  // The prior's 30-day return at this entity's cost of an install (Adapty installs, as the prior counts them).
-  let priorRoas30: number | null = null;
-  const priorValue = input.prior?.value30PerInstallCents ?? null;
-  if (priorValue !== null) {
-    const spend = point ? num(point.spendCents) : num(input.current.spendCents);
-    const installs = point?.installs ?? input.current.installs ?? null;
-    if (spend > 0 && installs !== null && installs > 0) priorRoas30 = (num(priorValue) * installs) / spend;
-  }
+  // §4.5: pulled toward the prior (the country's or app's value per install) by how few payers it stands on; with the
+  // payers unknown the own value stands alone and decides nothing.
+  const priorValue = input.prior?.value30PerInstallCents != null ? num(input.prior.value30PerInstallCents) : null;
   const payers = point?.paidSubscribers ?? null;
-  const weight = own === null ? 0 : priorRoas30 === null ? 1 : (payers ?? 0) / ((payers ?? 0) + BUSINESS_FORECAST_PRIOR_PAYERS);
-  const adjusted = own === null ? priorRoas30 : priorRoas30 === null ? own : weight * own + (1 - weight) * priorRoas30;
+  const weight = own === null ? 0 : priorValue === null || payers === null ? 1 : payers / (payers + BUSINESS_FORECAST_PRIOR_PAYERS);
+  const value30 = own === null ? priorValue : priorValue === null ? own : weight * own + (1 - weight) * priorValue;
+  // A year's value per ad-channel install, against what an install costs now.
+  const value365 = value30 !== null && k30 !== null ? value30 * k30 * coverage : null;
+  const expected = value365 !== null && cpi !== null ? value365 / num(cpi) : null;
 
-  const expected = adjusted !== null && k30 !== null ? adjusted * k30 : null;
   const modelSigma = basis === "d7" ? input.model.backtest.sigma7 : input.model.backtest.sigma30;
-  const effectivePayers = (payers ?? 0) + (priorRoas30 !== null ? BUSINESS_FORECAST_PRIOR_PAYERS : 0);
+  const effectivePayers = (own === null ? 0 : payers ?? 0) + (priorValue !== null ? BUSINESS_FORECAST_PRIOR_PAYERS : 0);
   const samplingSigma = effectivePayers > 0 ? Math.sqrt((1 + BUSINESS_FORECAST_PAYER_CV ** 2) / effectivePayers) : 1;
-  const sigma = Math.sqrt(samplingSigma ** 2 + modelSigma ** 2);
+  const priorSigma = priorValue !== null ? (1 - weight) * BUSINESS_FORECAST_PRIOR_SIGMA : 0;
+  const sigma = Math.sqrt(samplingSigma ** 2 + modelSigma ** 2 + priorSigma ** 2);
   const above = (threshold: number) =>
     expected === null || expected <= 0 ? null : Math.round((1 - normalCdf((Math.log(threshold) - Math.log(expected)) / sigma)) * 100);
   const probabilityProfit = above(1);
@@ -380,23 +402,22 @@ export function businessForecast(input: BusinessForecastInput): BusinessForecast
     previous = { ageDays: at.ageDays, ratio };
   }
 
-  const breakEvenCpi = cpi !== null && expected !== null ? scale(cpi, expected) : null;
-  const ceilingCpi = cpi !== null && expected !== null ? scale(cpi, expected / target) : null;
-  const tapRate = input.current.taps && input.current.taps > 0 && input.current.installs !== null
-    ? Math.min(1, input.current.installs / input.current.taps)
+  const cents = (value: number) => unitsToCents(BigInt(Math.round(value * 1e7)));
+  const tapRate = input.current.taps && input.current.taps > 0 && currentInstalls !== null
+    ? Math.min(1, currentInstalls / input.current.taps)
     : null;
-  const ceilingCpt = ceilingCpi !== null && tapRate !== null ? scale(ceilingCpi, tapRate) : null;
+  const ceilingCpi = value365 !== null ? value365 / target : null;
   const expectedProfit = expected !== null ? scale(input.current.spendCents, expected - 1) : null;
   const cpiCut = expected === null ? null : expected >= 1 ? 0 : Math.round((1 - expected) * 100);
 
   const minimums = BUSINESS_VERDICT_SAMPLE_MINIMUMS;
   const enough = basis !== "prior" && point !== null && point.installDays >= minimums.installDays
-    && (point.installs === null || point.installs >= minimums.installs)
-    && (point.paidSubscribers === null || point.paidSubscribers >= minimums.paidSubscribers);
+    && point.installs !== null && point.installs >= minimums.installs
+    && point.paidSubscribers !== null && point.paidSubscribers >= minimums.paidSubscribers;
   let decision: BusinessForecastDecision = "early";
   if (enough && probabilityProfit !== null) {
-    if (probabilityProfit >= keep * 100) decision = probabilityTarget !== null && probabilityTarget >= keep * 100 ? "grow" : "keep";
-    else if (probabilityProfit < stop * 100 && (cpiCut ?? 100) > BUSINESS_FORECAST_IMPROVABLE_CPI_CUT * 100) decision = "stop";
+    if (probabilityProfit >= keepPercent) decision = probabilityTarget !== null && probabilityTarget >= keepPercent ? "grow" : "keep";
+    else if (probabilityProfit < stopPercent && (cpiCut ?? 100) > BUSINESS_FORECAST_IMPROVABLE_CPI_CUT * 100) decision = "stop";
     else decision = "improve";
   }
   const confidence: BusinessForecastConfidence = enough && (payers ?? 0) >= 50 && point!.installDays >= 30 && input.model.backtest.accepted
@@ -406,6 +427,7 @@ export function businessForecast(input: BusinessForecastInput): BusinessForecast
     const ka = k(input.model, age);
     return ka === null ? { breakEven: null, target: null } : { breakEven: ratioText(1 / ka), target: ratioText(target / ka) };
   };
+  const adjusted = expected !== null && k30 !== null && k30 > 0 ? expected / k30 : null;
   return {
     basis,
     modelSegment: input.model.segment,
@@ -423,9 +445,10 @@ export function businessForecast(input: BusinessForecastInput): BusinessForecast
     curve,
     breakEvenDay,
     costPerInstallCents: cpi,
-    breakEvenCpiCents: breakEvenCpi,
-    ceilingCpiCents: ceilingCpi,
-    ceilingCptCents: ceilingCpt,
+    valuePerInstall365Cents: value365 === null ? null : cents(value365),
+    breakEvenCpiCents: value365 === null ? null : cents(value365),
+    ceilingCpiCents: ceilingCpi === null ? null : cents(ceilingCpi),
+    ceilingCptCents: ceilingCpi === null || tapRate === null ? null : cents(ceilingCpi * tapRate),
     expectedProfitCents: expectedProfit,
     probabilityProfit,
     probabilityTarget,

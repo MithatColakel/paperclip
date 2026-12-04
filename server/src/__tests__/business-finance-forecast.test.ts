@@ -151,7 +151,8 @@ describe.skipIf(!support.supported)("finance 1-year forecast (doc/business-finan
         { companyId: ids.company, sourceId: ids.adapty, projectId: ids.project, weekStart: week, keyword: KEYWORD, installs: 200, trials: 30, paid: 5, trialBillingExits: 3, trialGraceExits: 1, measuredAt: NOW },
       ]);
     }
-    for (let day = addDays(AS_OF, -13); day <= AS_OF; day = addDays(day, 1)) {
+    // Apple's keyword rows over the same four install weeks (26 Oct – 22 Nov): 20 $, 30 installs and 40 taps a day.
+    for (let day = "2026-10-26"; day <= "2026-11-22"; day = addDays(day, 1)) {
       dedupe += 1;
       await db.insert(businessAdKeywordDays).values({
         companyId: ids.company, sourceId: ids.apple, businessCampaignId: ids.campaign, day, adGroupExternalId: "9000000001",
@@ -191,15 +192,20 @@ describe.skipIf(!support.supported)("finance 1-year forecast (doc/business-finan
     expect(campaign!.billing).toEqual({ trials: 1080, trialBillingExits: 54, trialGraceExits: 0, graceEntries: 0, billingIssueEntries: 3 });
     expect(view.billing).toEqual({ graceEntries: 2, billingIssueEntries: 5, trialBillingExits: 54, trials: 1080 });
 
-    // The keyword: Adapty's four weeks, its value per install, and Apple's spend of the last 14 days.
+    // The keyword: Adapty's four weeks, its value per install, and Apple's spend of the same weeks.
     expect(view.keywordTotals).toEqual({ installs: 2000, withoutKeyword: 1200, weeks: 4 });
     expect(view.keywords).toHaveLength(1);
-    expect(view.keywords[0]).toMatchObject({
+    const keyword = view.keywords[0]!;
+    expect(keyword).toMatchObject({
       keywordId: KEYWORD, keyword: "vpn", campaignId: ids.campaign, installs: 800, trials: 120, paid: 20, trialBillingExits: 12,
-      value7PerInstallCents: "20.0000000", value30PerInstallCents: "60.0000000", value365PerInstallCents: "180.0000000",
-      ceilingCpiCents: "138.4615385", spendCents: usd(280), adInstalls: 420, costPerInstallCents: "66.6666666",
+      value7PerInstallCents: "20.0000000", value30PerInstallCents: "60.0000000",
+      spendCents: usd(560), adInstalls: 840, costPerInstallCents: "66.6666666",
     });
-    expect(view.keywords[0]!.forecast).not.toBeNull();
+    // 60 cents an Adapty install at 30 days (12 payers weigh 12 ÷ 32 against the app's 40.67), × 3, × 800 ÷ 840 Adapty
+    // installs per Apple install: 136.90 cents a year per Apple install against 66.67.
+    expect(keyword.forecast).toMatchObject({ basis: "d30", modelSegment: "all", valuePerInstall365Cents: "136.9047618", roas365: { expected: "2.0536" } });
+    expect(keyword.value365PerInstallCents).toBe(keyword.forecast!.valuePerInstall365Cents);
+    expect(keyword.ceilingCpiCents).toBe(keyword.forecast!.ceilingCpiCents);
 
     // "Reklam kârı": November's spend (100 $ a day, 27 days) at the campaign's 1-year return.
     expect(view.adProfit).toMatchObject({ spendCents: usd(2700), coveredPercent: 100 });
@@ -208,7 +214,7 @@ describe.skipIf(!support.supported)("finance 1-year forecast (doc/business-finan
 
   it("puts the forecast on Getiri's ad row, and keeps one snapshot a week", async () => {
     const settings = await loadFinanceSettings(db, ids.company);
-    const data = await loadBusinessReturnsData(db, { companyId: ids.company, settings, month: "2026-11", now: NOW });
+    const data = await loadBusinessReturnsData(db, { companyId: ids.company, settings, month: "2026-11", now: NOW, forecasts: true });
     const row = data.rows.find((entry) => entry.id === ids.campaign)!;
     expect(row.forecast).toMatchObject({ basis: "d30", modelSegment: "AE" });
 
@@ -232,8 +238,9 @@ describe.skipIf(!support.supported)("finance 1-year forecast (doc/business-finan
     // AE's campaigns of the last 30 days: 3 000 $ for 9 000 installs.
     expect(proposal).toMatchObject({ projectId: ids.project, country: "AE", cpiCents: "33.3333333", cpiSource: "country_campaigns", spendCents: "100000.0000000" });
     expect(proposal.forecast).toMatchObject({ basis: "prior", modelSegment: "AE", priorSegment: "AE", decision: "early", confidence: "low" });
-    // 40.67 cents an install at 30 days for 33.33 cents an install: 1.22 at 30 days, times 3.
-    expect(proposal.forecast!.roas30Adjusted).toBe("1.2200");
+    // AE's 40.67 cents per Adapty install; Adapty sees 1 of every 3 Apple installs there (100 vs 300 a day): 13.56 cents per
+    // Apple install against 33.33, 0.4067 at 30 days: the running campaign's level, not three times it.
+    expect(proposal.forecast!.roas30Adjusted).toBe("0.4067");
     expect(proposal.test).toEqual({ installs: 300, budgetCents: "9999.9999900", minRoas7: "0.1250" });
     // A given cost of an install, in a country without a model: the app's model, the given CPI.
     const given = await buildBusinessForecastProposal(db, { companyId: ids.company, settings, now: NOW, projectId: ids.project, country: "QA", cpiCents: "120.0000000", spendCents: "50000.0000000" });
@@ -248,7 +255,7 @@ describe.skipIf(!support.supported)("finance 1-year forecast (doc/business-finan
     expect(view.products[0]!.app).toBeNull();
     expect(view.campaigns[0]!.forecast).toBeNull();
     expect(view.adProfit.coveredPercent).toBe(0);
-    const data = await loadBusinessReturnsData(db, { companyId: ids.company, settings, month: "2026-11", now: NOW });
+    const data = await loadBusinessReturnsData(db, { companyId: ids.company, settings, month: "2026-11", now: NOW, forecasts: true });
     expect("forecast" in data.rows.find((entry) => entry.id === ids.campaign)!).toBe(false);
   });
 });

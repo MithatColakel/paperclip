@@ -100,6 +100,8 @@ export interface BusinessReturnsContext {
   settings: BusinessFinanceSettingsRow | null;
   month: BusinessMonth;
   now: Date;
+  /** Fork (finance) plan 2026-12-04 Faz 2: attach each ad row's 1-year forecast (Getiri's own read). */
+  forecasts?: boolean;
 }
 
 /** `GET /returns` filters: rows of one product (`projectIds` names it) and of one area (`areaId`). */
@@ -616,8 +618,11 @@ export async function loadBusinessReturnsData(executor: FinanceDbExecutor, conte
   const { decisions, spendIds, openCampaignIds, adNumbers } = await viewCampaignNumbers(executor, context, clock);
   const shown = adNumbers.filter((entry) => spendIds.has(entry.campaignId) || openCampaignIds.has(entry.campaignId));
   const rows: BusinessReturnsRow[] = shown.map((entry) => businessAdReturnsRow(entry, decisions.get(entry.campaignId), context.now));
-  // Fork (finance) plan 2026-12-04 Faz 2: each ad row's 1-year forecast, beside its 60-day verdict (K6).
-  attachBusinessForecasts(rows, await loadBusinessCampaignForecasts(executor, { companyId: context.companyId, settings: context.settings, asOfDay: clock.asOf, basis, numbers: shown }));
+  // Fork (finance) plan 2026-12-04 Faz 2: each ad row's 1-year forecast, beside its 60-day verdict (K6); only for the
+  // readers that show it (Getiri), not for the month close or the all-companies summary.
+  if (context.forecasts) {
+    attachBusinessForecasts(rows, await loadBusinessCampaignForecasts(executor, { companyId: context.companyId, settings: context.settings, asOfDay: clock.asOf, basis, numbers: shown }));
+  }
 
   const paperclip = await loadPaperclipRows(executor, context, clock);
   rows.push(...paperclip.rows);
@@ -781,7 +786,7 @@ export async function buildBusinessReturnsView(
   input: BusinessReturnsContext & { filters?: BusinessReturnsFilters; reader?: BusinessReturnsReader },
 ): Promise<BusinessReturnsView> {
   const { filters, reader, ...context } = input;
-  const data = await inFinanceReadSnapshot(db, (tx) => loadBusinessReturnsData(tx, context));
+  const data = await inFinanceReadSnapshot(db, (tx) => loadBusinessReturnsData(tx, { ...context, forecasts: true }));
   return businessReturnsViewOf(reader ? await hideUnreadableReturnsNames(db, context.companyId, reader, data) : data, filters ?? {});
 }
 

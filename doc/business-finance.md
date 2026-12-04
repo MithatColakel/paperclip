@@ -1690,14 +1690,21 @@ horizon, with the probability of making a profit (plan `doc/plans/2026-12-04-fin
   uses its one country's model when that country has multipliers, else the app's; the prior likewise.
 - **Annual plans (K1).** The multipliers come from the cohorts' real first year, in which an annual plan pays once and
   does not renew: annual revenue is never grown by the weekly plans' renewals. The app's annual share of the 30-day value
-  and the weekly and monthly plans' own multiplier are shown beside the models.
-- **Forecast.** The campaign's 30-day return (its 7-day return × `k(7) ÷ k(30)` before it has one; the prior alone for a
-  new ad) is pulled toward the prior by its paying subscribers `p`: weight `p ÷ (p + 20)`. Times `k(30)` it is the expected
-  1-year return. A lognormal spread `√((1 + 0.6²) ÷ (p + 20) + σ²)`, with σ the backtest's log-error spread (0.35 while
-  unknown), gives the 80 % range and the probabilities of reaching 1.00 (break even) and the target in a year.
+  and the weekly and monthly plans' own multiplier are shown beside the models. Limit: Adapty gives no campaign's plan
+  split, so a campaign is carried with its model's plan mix. A campaign that sells more annual plans than its country is
+  forecast too high, one that sells fewer too low; the models' panel shows the annual share so the reader can judge.
+- **Forecast.** The campaign's value per Adapty install at 30 days (its 7-day value × `k(30) ÷ k(7)` before it has one;
+  the prior alone for a new ad) is pulled toward the prior by its paying subscribers `p`: weight `p ÷ (p + 20)`. Times
+  `k(30)` it is the 1-year value per Adapty install; times the coverage (Adapty's installs ÷ the ad channel's installs over
+  the same install days; the product's coverage when the campaign has none) it is the 1-year value per ad install. Divided
+  by the current CPI (last 30 days: spend ÷ the ad channel's installs) it is the expected 1-year return: a campaign whose
+  CPI rose is judged at today's price, not at the price its cohorts were bought at. A lognormal spread
+  `√((1 + 0.6²) ÷ (p + 20) + σ² + ((1 − w) × 0.5)²)`, with σ the backtest's log-error spread (0.35 while unknown) and the
+  last term the prior's own uncertainty by its weight, gives the 80 % range and the probabilities of reaching 1.00 (break
+  even) and the target in a year. Unknown paying subscribers count as none and make the forecast `early`.
 - **What follows.** The returns needed at 7 and 30 days (`1 ÷ k` and `target ÷ k`); the expected curve and the day it
-  crosses 1.00; at the current CPI (last 30 days: spend ÷ the ad channel's installs) the break-even CPI (CPI × return), the
-  ceiling CPI (÷ target) and the ceiling CPT (× installs ÷ taps); the expected profit of the last 30 days' spend.
+  crosses 1.00; the break-even CPI (the 1-year value per ad install), the ceiling CPI (÷ target) and the ceiling CPT
+  (× installs ÷ taps); the expected profit of the last 30 days' spend (spend × (return − 1)).
 - **Decision (K8, settings).** Too few install days, installs or paying subscribers (§4.5's minimums): `early`. Else a
   break-even probability of at least the keep percent (70): `grow` when the target's probability is also at least 70,
   else `keep`; below the stop percent (30) with a needed CPI cut over 30 %: `stop`; otherwise `improve` (bid down to the
@@ -1707,9 +1714,13 @@ horizon, with the probability of making a profit (plan `doc/plans/2026-12-04-fin
   error is at most 25 % is marked `accepted`.
 - **Settings (K2, K8).** `forecastTargetRatio` (1.30, 1.00–10.00), `forecastKeepPercent` (70) and
   `forecastStopPercent` (30, below keep); 422 `forecast_thresholds_invalid` otherwise.
-- **Keywords.** Adapty's keyword funnel and weekly keyword cohorts give installs, trials, paid and the value per install
-  at 7 and 30 days; × the app's multiplier, the 1-year value and the ceiling CPI. With the ad channel's keyword rows
-  (device kit 1.3.0) the keyword gets its CPI and a full forecast.
+- **Keywords.** Adapty's keyword funnel of the last four complete weeks and the weekly keyword cohorts give installs,
+  trials, paid and the value per install at 7 and 30 days; × the app's multiplier, the 1-year value per Adapty install
+  and the ceiling CPI. With the ad channel's keyword rows of the same four weeks (USD only; device kit 1.3.0) the keyword
+  gets its spend, CPI, coverage (funnel installs ÷ ad installs) and a full forecast.
+- **Ad profit of the month.** Only the campaigns with a forecast count: the month's spend × their expected 1-year return
+  gives the expected revenue, the profit, the joint curve and its break-even day. `coveredPercent` is their share of the
+  month's ad spend; the rest is left out, never counted as zero.
 - **Snapshots.** Once a week per product the pull keeps each campaign's forecast (`business_forecast_snapshots`), so later
   weeks can measure its error (plan §7 item 5).
 
