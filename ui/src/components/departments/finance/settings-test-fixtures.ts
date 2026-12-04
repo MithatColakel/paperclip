@@ -31,6 +31,10 @@ export function settingsView(overrides: Partial<BusinessFinanceSettings> = {}): 
     overrunCardsEnabled: d.overrunCardsEnabled,
     lateSourceWarningEnabled: d.lateSourceWarningEnabled,
     stopCardSuggestionsEnabled: d.stopCardSuggestionsEnabled,
+    // Fork (finance) plan 2026-12-04 Faz 2/3: the 1-year forecast's target and thresholds.
+    forecastTargetRatio: d.forecastTargetRatio,
+    forecastKeepPercent: d.forecastKeepPercent,
+    forecastStopPercent: d.forecastStopPercent,
     agentReaderIds: [],
     campaignAgentId: null,
     targetConfirmedAt: null,

@@ -21,6 +21,7 @@ export function VerdictRulePanel({
   owner,
   stopCards = true,
   longTermHref = null,
+  forecastHref = null,
 }: {
   view: Pick<BusinessReturnsView, "rule" | "basis">;
   owner: boolean;
@@ -28,6 +29,8 @@ export function VerdictRulePanel({
   stopCards?: boolean;
   /** Fork (finance, phase 3): "60 günden sonrası" (`/finance/returns/long-term`); null while the page has not shipped. */
   longTermHref?: string | null;
+  /** Fork (finance) plan 2026-12-04 Faz 3: "1 yıllık tahmin" (`/finance/returns/forecast`), next to "60 günden sonrası". */
+  forecastHref?: string | null;
 }) {
   const { t } = useForkTranslation();
   const fmt = useOverviewFormat();
@@ -79,6 +82,14 @@ export function VerdictRulePanel({
             {" "}
             <Link to={longTermHref} className="font-medium text-foreground underline underline-offset-4" data-finance-long-term-link="">
               {t("financeLongTerm.link")}
+            </Link>
+          </>
+        ) : null}
+        {forecastHref ? (
+          <>
+            {" "}
+            <Link to={forecastHref} className="font-medium text-foreground underline underline-offset-4" data-finance-forecast-page-link="">
+              {t("financeForecast.link")}
             </Link>
           </>
         ) : null}

@@ -15,6 +15,8 @@ import {
   compareDecimal,
   formatRateValue,
   isBusinessTimeZone,
+  percent,
+  ratio as decimalRatio,
   sumCents,
   type BusinessArea,
   type BusinessAreaTemplateItem,
@@ -57,6 +59,13 @@ export interface FinanceSettingsForm {
   campaignAgentId: string | null;
   deviceKitVersion: string;
   deviceKitSha256: string;
+  /**
+   * Fork (finance) plan 2026-12-04 Faz 3 (K2, K8): the 1-year target as a percent ("130" = a ratio of 1.3000, 100–1000)
+   * and the keep and stop probabilities in whole percents, as typed.
+   */
+  forecastTargetPercent: string;
+  forecastKeepPercent: string;
+  forecastStopPercent: string;
 }
 
 export type FinanceSettingsField =
@@ -67,10 +76,49 @@ export type FinanceSettingsField =
   | "earlySpend"
   | "budgetWarnPercent"
   | "deviceKitVersion"
-  | "deviceKitSha256";
-/** `ratio`: not a ratio above 0; `order`: the borderline minimum is not below the profitable one (422 `thresholds_invalid`). */
-export type FinanceSettingsProblem = "timeZone" | "ratio" | "order" | "days" | "amount" | "percent" | "kitVersion" | "kitSha";
+  | "deviceKitSha256"
+  | "forecastTargetPercent"
+  | "forecastKeepPercent"
+  | "forecastStopPercent";
+/**
+ * `ratio`: not a ratio above 0; `order`: the borderline minimum is not below the profitable one (422 `thresholds_invalid`).
+ * Fork (finance) plan 2026-12-04 Faz 3: `forecastTarget` (not 100–1000 %), `forecastKeep` (not 2–99), `forecastStop`
+ * (not 1–98) and `forecastOrder` (stop not below keep), the checks of 422 `forecast_thresholds_invalid`.
+ */
+export type FinanceSettingsProblem =
+  | "timeZone"
+  | "ratio"
+  | "order"
+  | "days"
+  | "amount"
+  | "percent"
+  | "kitVersion"
+  | "kitSha"
+  | "forecastTarget"
+  | "forecastKeep"
+  | "forecastStop"
+  | "forecastOrder";
 export type FinanceSettingsProblems = Partial<Record<FinanceSettingsField, FinanceSettingsProblem>>;
+
+/** Fork (finance) plan 2026-12-04 Faz 3: a stored 1-year target ratio as the percent field shows it ("1.3250" → "132,5"). */
+export function forecastTargetInputText(ratio: string, locale: BusinessFinanceLocale): string {
+  const value = percent(ratio, "1", 2);
+  if (value === null) return "";
+  const plain = value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
+  return locale === "tr" ? plain.replace(".", ",") : plain;
+}
+
+/**
+ * Fork (finance) plan 2026-12-04 Faz 3: the 1-year target as typed in percent ("130", "132,5") → the ratio the server
+ * stores ("1.3000", "1.3250"); 100–1000 % with at most two decimals, as `forecast_thresholds_invalid` allows.
+ */
+export function parseForecastTargetPercent(text: string): { ok: true; ratio: string } | { ok: false } {
+  const raw = text.replace(/[\s%]/g, "").replace(",", ".");
+  if (!/^\d{1,4}(?:\.\d{1,2})?$/.test(raw)) return { ok: false };
+  if (compareDecimal(raw, "100") < 0 || compareDecimal(raw, "1000") > 0) return { ok: false };
+  const value = decimalRatio(raw, "100", 4);
+  return value === null ? { ok: false } : { ok: true, ratio: value };
+}
 
 /** A 4-decimal ratio as the person types it: "1.0000" → tr "1,00", en "1.00"; "1.2500" → "1,25". */
 export function ratioInputText(ratio: string, locale: BusinessFinanceLocale): string {
@@ -98,6 +146,42 @@ export function financeSettingsForm(settings: BusinessFinanceSettings, locale: B
     campaignAgentId: settings.campaignAgentId ?? null,
     deviceKitVersion: settings.deviceKitVersion ?? "",
     deviceKitSha256: settings.deviceKitSha256 ?? "",
+    ...forecastFormFields(settings, locale),
+  };
+}
+
+/** The forecast settings of a row (the defaults for a server that does not send them yet). */
+function savedForecast(settings: BusinessFinanceSettings): { targetRatio: string; keepPercent: number; stopPercent: number } {
+  const defaults = BUSINESS_FINANCE_SETTINGS_DEFAULTS;
+  return {
+    targetRatio: settings.forecastTargetRatio ?? defaults.forecastTargetRatio,
+    keepPercent: settings.forecastKeepPercent ?? defaults.forecastKeepPercent,
+    stopPercent: settings.forecastStopPercent ?? defaults.forecastStopPercent,
+  };
+}
+
+function forecastFormFields(
+  settings: BusinessFinanceSettings,
+  locale: BusinessFinanceLocale,
+): Pick<FinanceSettingsForm, "forecastTargetPercent" | "forecastKeepPercent" | "forecastStopPercent"> {
+  const saved = savedForecast(settings);
+  return {
+    forecastTargetPercent: forecastTargetInputText(saved.targetRatio, locale),
+    forecastKeepPercent: String(saved.keepPercent),
+    forecastStopPercent: String(saved.stopPercent),
+  };
+}
+
+/**
+ * Fork (finance) plan 2026-12-04 Faz 3: the forecast values the form holds, read the way they are sent; null where the
+ * typed text is not valid (the rule's line then keeps the saved value).
+ */
+export function formForecastRule(form: FinanceSettingsForm): { targetRatio: string | null; keepPercent: number | null; stopPercent: number | null } {
+  const target = parseForecastTargetPercent(form.forecastTargetPercent);
+  return {
+    targetRatio: target.ok ? target.ratio : null,
+    keepPercent: wholeNumber(form.forecastKeepPercent, 2, 99),
+    stopPercent: wholeNumber(form.forecastStopPercent, 1, 98),
   };
 }
 
@@ -189,6 +273,20 @@ export function financeSettingsUpdate(
   }
   if (form.stopCardSuggestionsEnabled !== settings.stopCardSuggestionsEnabled) {
     body.stopCardSuggestionsEnabled = form.stopCardSuggestionsEnabled;
+  }
+
+  // Fork (finance) plan 2026-12-04 Faz 3: the 1-year target (100–1000 %, sent as a ratio) and the keep and stop
+  // probabilities (stop below keep), checked on the form's values as the server checks the merged ones.
+  const forecast = formForecastRule(form);
+  const savedRule = savedForecast(settings);
+  if (forecast.targetRatio === null) problems.forecastTargetPercent = "forecastTarget";
+  else if (compareDecimal(forecast.targetRatio, savedRule.targetRatio) !== 0) body.forecastTargetRatio = forecast.targetRatio;
+  if (forecast.keepPercent === null) problems.forecastKeepPercent = "forecastKeep";
+  if (forecast.stopPercent === null) problems.forecastStopPercent = "forecastStop";
+  if (forecast.keepPercent !== null && forecast.stopPercent !== null) {
+    if (forecast.stopPercent >= forecast.keepPercent) problems.forecastStopPercent = "forecastOrder";
+    if (forecast.keepPercent !== savedRule.keepPercent) body.forecastKeepPercent = forecast.keepPercent;
+    if (forecast.stopPercent !== savedRule.stopPercent) body.forecastStopPercent = forecast.stopPercent;
   }
 
   const readers = [...new Set(form.agentReaderIds.map((id) => id.toLowerCase()))];

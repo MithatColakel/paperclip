@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChartLine, Info } from "lucide-react";
-import type { BusinessFinanceSummary } from "@paperclipai/shared";
+import type { BusinessFinanceSummary, BusinessMonth } from "@paperclipai/shared";
 import { Link, useSearchParams } from "@/lib/router";
 import { EmptyState } from "../../../components/EmptyState";
 import { PageSkeleton } from "../../../components/PageSkeleton";
+import { OverviewAdProfit } from "../../../components/departments/finance/AdProfitBlock";
 import { AttentionList } from "../../../components/departments/finance/AttentionList";
 import { EmptyMonthNote } from "../../../components/departments/finance/EmptyMonthNote";
 import { ToneBox } from "../../../components/departments/finance/FinanceBits";
@@ -28,6 +29,7 @@ import {
   summaryIsEmpty,
   visibleAttention,
 } from "../../../components/departments/finance/overview-model";
+import { adProfitShown } from "../../../components/departments/finance/forecast-model";
 import { useFinancePhoneWidth } from "../../../components/departments/finance/useFinancePhoneWidth";
 import { businessFinanceApi } from "../../../api/business-finance";
 import { useForkTranslation } from "../../../i18n";
@@ -81,7 +83,18 @@ function OverviewNote({ summary, access }: { summary: BusinessFinanceSummary; ac
   );
 }
 
-function OverviewDesktop({ access, summary }: { access: FinancePageContext["access"]; summary: BusinessFinanceSummary }) {
+function OverviewDesktop({
+  access,
+  companyId,
+  month,
+  summary,
+}: {
+  access: FinancePageContext["access"];
+  companyId: string;
+  /** The page's `?month=` (null: the current finance month). */
+  month: BusinessMonth | null;
+  summary: BusinessFinanceSummary;
+}) {
   const days = summaryDays(summary.month, summary.asOfDay);
   const attention = useMemo(() => visibleAttention(summary.attention, access.features), [access.features, summary.attention]);
   if (summaryIsEmpty(summary)) {
@@ -115,6 +128,8 @@ function OverviewDesktop({ access, summary }: { access: FinancePageContext["acce
         returnsOn={access.features.returns === true}
         hasRevenueData={summaryHasRevenueData(summary)}
       />
+      {/* Fork (finance) plan 2026-12-04 Faz 3: what this month's ad spend brings in a year (an estimate). */}
+      <OverviewAdProfit companyId={companyId} month={month} hasAdSpend={adProfitShown(access, summary)} />
       <ProductContribution summary={summary} pnl={summary.pnl} />
       <AttentionList items={attention} month={attentionLinkMonth(summary)} />
       <OverviewNote summary={summary} access={access} />
@@ -164,7 +179,7 @@ function OverviewView({ access, companyId }: FinancePageContext) {
               {t("financeOverview.grossWarning")}
             </ToneBox>
           ) : null}
-          <OverviewDesktop access={access} summary={summary} />
+          <OverviewDesktop access={access} companyId={companyId} month={month} summary={summary} />
         </>
       )}
     </div>
@@ -175,7 +190,9 @@ function OverviewView({ access, companyId }: FinancePageContext) {
  * Fork (finance): Genel bakış, `/:prefix/finance/overview` (doc §11.1, draft FinansGenel; below 768 px the phone summary
  * of draft TelefonFinans). The company's P&L for the month: the tiles against the same days of last month, the
  * breakdown, six months, how fresh the figures are, subscriber movement, product contribution and what needs
- * attention. Owner only (`GET /summary`); owners land here first.
+ * attention. Owner only (`GET /summary`); owners land here first. Fork (finance) plan 2026-12-04 Faz 3: under the
+ * subscriber movement, "Reklam kârı (tahmini)": what the month's ad spend brings in a year (`GET /returns/forecast`),
+ * shown while Getiri has shipped and the month has ad spend.
  */
 export function FinanceOverviewPage() {
   return <FinanceRoute tab="overview">{(context) => <OverviewView {...context} />}</FinanceRoute>;

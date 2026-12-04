@@ -135,6 +135,8 @@ function SettingsForm({ context, settings }: { context: FinancePageContext; sett
             // Fork (finance, phase 2): this month's verdict counts under the saved rule, once returns ship (§11.3).
             access.features.returns ? <VerdictCountsLine companyId={companyId} ruleChanged={financeVerdictRuleChanged(body)} /> : null
           }
+          // Fork (finance) plan 2026-12-04 Faz 3: the 1-year target and the keep and stop thresholds, with Getiri.
+          forecast={access.features.returns === true}
         />
         <CostsSection settings={baseline} form={form} update={update} />
       </div>

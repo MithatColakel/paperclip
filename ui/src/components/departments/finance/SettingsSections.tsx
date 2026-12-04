@@ -21,7 +21,10 @@ import { FinanceChoiceChips } from "./FinanceChoiceChips";
 import { FinanceRadioGroup } from "./FinanceRadioGroup";
 import { useFinanceFormat } from "./finance-format";
 import { financeToneIconColor, type FinanceTone } from "./finance-model";
-import { formVerdictRule, type FinanceSettingsForm, type FinanceSettingsProblems } from "./settings-model";
+import { settingsForecastValues } from "./forecast-model";
+import { forecastSettingsLine } from "./ForecastBits";
+import { useOverviewFormat } from "./overview-format";
+import { formForecastRule, formVerdictRule, type FinanceSettingsForm, type FinanceSettingsProblems } from "./settings-model";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 type Update = (patch: Partial<FinanceSettingsForm>) => void;
@@ -35,6 +38,11 @@ const PROBLEM_KEYS = {
   percent: "financeSettings.problems.percent",
   kitVersion: "financeSettings.problems.kitVersion",
   kitSha: "financeSettings.problems.kitSha",
+  // Fork (finance) plan 2026-12-04 Faz 3: the 1-year forecast's fields.
+  forecastTarget: "financeForecast.settings.problems.target",
+  forecastKeep: "financeForecast.settings.problems.keep",
+  forecastStop: "financeForecast.settings.problems.stop",
+  forecastOrder: "financeForecast.settings.problems.order",
 } as const;
 
 /** A card of Ayarlar: its heading, its one-line purpose and its body. */
@@ -174,6 +182,78 @@ export function VerdictRules({
   );
 }
 
+/**
+ * Fork (finance) plan 2026-12-04 Faz 3 (K2, K8): "1 yıllık tahmin" in the return target's card: the 1-year target ROAS
+ * as a percent (100–1000 %, saved as a ratio: 130 → 1.3000) and the keep and stop probabilities (stop below keep), with
+ * the line the forecast screens show ("Hedef: 1 yılda %130 · sürdür ≥ %70 · kapat < %30"). A value being typed that is
+ * not valid yet keeps the saved one in the line.
+ */
+function ForecastSettingsFields({
+  settings,
+  form,
+  update,
+  problems,
+}: {
+  settings: BusinessFinanceSettings;
+  form: FinanceSettingsForm;
+  update: Update;
+  problems: FinanceSettingsProblems;
+}) {
+  const { t } = useForkTranslation();
+  const fmt = useOverviewFormat();
+  const titleId = useId();
+  const typed = formForecastRule(form);
+  const saved = settingsForecastValues(settings);
+  const line = forecastSettingsLine(fmt, t, {
+    targetRatio: typed.targetRatio ?? saved.targetRatio,
+    keepPercent: typed.keepPercent ?? saved.keepPercent,
+    stopPercent: typed.stopPercent ?? saved.stopPercent,
+  });
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-3 border-t border-border pt-4" data-finance-forecast-settings="">
+      <div className="flex flex-col gap-1">
+        <h3 id={titleId} className="text-sm font-semibold text-foreground">
+          {t("financeForecast.settings.title")}
+        </h3>
+        <p className="text-(length:--text-compact) leading-relaxed text-muted-foreground">{t("financeForecast.settings.intro")}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <SettingsField
+          field="forecastTargetPercent"
+          label={t("financeForecast.settings.target")}
+          value={form.forecastTargetPercent}
+          onChange={(value) => update({ forecastTargetPercent: value })}
+          unit="%"
+          inputMode="decimal"
+          problem={problemText(problems, "forecastTargetPercent", t)}
+          help={t("financeForecast.settings.targetHelp")}
+        />
+        <SettingsField
+          field="forecastKeepPercent"
+          label={t("financeForecast.settings.keep")}
+          value={form.forecastKeepPercent}
+          onChange={(value) => update({ forecastKeepPercent: value })}
+          inputMode="numeric"
+          problem={problemText(problems, "forecastKeepPercent", t)}
+          help={t("financeForecast.settings.keepHelp")}
+        />
+        <SettingsField
+          field="forecastStopPercent"
+          label={t("financeForecast.settings.stop")}
+          value={form.forecastStopPercent}
+          onChange={(value) => update({ forecastStopPercent: value })}
+          inputMode="numeric"
+          problem={problemText(problems, "forecastStopPercent", t)}
+          help={t("financeForecast.settings.stopHelp")}
+        />
+      </div>
+      <p className="text-sm text-foreground" data-finance-forecast-settings-line="">
+        {line}
+      </p>
+    </section>
+  );
+}
+
 /** "Getiri hedefi ve hüküm": the measurement age, the profitable and borderline minimums and the early rule. */
 export function TargetSection({
   settings,
@@ -181,6 +261,7 @@ export function TargetSection({
   update,
   problems,
   footer,
+  forecast = false,
 }: {
   settings: BusinessFinanceSettings;
   form: FinanceSettingsForm;
@@ -188,6 +269,8 @@ export function TargetSection({
   problems: FinanceSettingsProblems;
   /** Fork (finance, phase 2): the month's verdict counts under the rule ("Getiri'de gör"), once returns ship. */
   footer?: ReactNode;
+  /** Fork (finance) plan 2026-12-04 Faz 3: the 1-year forecast's target and thresholds, once returns ship. */
+  forecast?: boolean;
 }) {
   const { t } = useForkTranslation();
   const fmt = useFinanceFormat();
@@ -251,6 +334,7 @@ export function TargetSection({
       </p>
       <VerdictRules settings={settings} form={form} />
       {footer}
+      {forecast ? <ForecastSettingsFields settings={settings} form={form} update={update} problems={problems} /> : null}
     </SettingsCard>
   );
 }

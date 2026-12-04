@@ -121,6 +121,8 @@ const FinanceReturnsPage = lazy(() => import("./pages/departments/finance/Financ
 const FinanceCashPage = lazy(() => import("./pages/departments/finance/FinanceCashPage").then((module) => ({ default: module.FinanceCashPage })));
 // Fork (finance): 60 günden sonrası under Getiri, phase 3, owners and marketing deciders (doc/business-finance.md §11.1).
 const FinanceLongTermPage = lazy(() => import("./pages/departments/finance/FinanceLongTermPage").then((module) => ({ default: module.FinanceLongTermPage })));
+// Fork (finance): 1 yıllık tahmin under Getiri, plan 2026-12-04 Faz 3, owners and marketing deciders (doc/business-finance.md §4.12).
+const FinanceForecastPage = lazy(() => import("./pages/departments/finance/FinanceForecastPage").then((module) => ({ default: module.FinanceForecastPage })));
 // Fork (finance): Ay kapanışı of one month under Genel bakış, phase 3, owners only (doc/business-finance.md §11.1).
 const FinanceMonthClosePage = lazy(() => import("./pages/departments/finance/FinanceMonthClosePage").then((module) => ({ default: module.FinanceMonthClosePage })));
 // Fork (decision detail, UI tour B4): one decision with its context.
@@ -477,6 +479,7 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="finance/budget" element={<FinanceBudgetPage />} />
       <Route path="finance/returns" element={<FinanceReturnsPage />} />
       <Route path="finance/returns/long-term" element={<FinanceLongTermPage />} />
+      <Route path="finance/returns/forecast" element={<FinanceForecastPage />} />
       <Route path="finance/cash" element={<FinanceCashPage />} />
       <Route path="finance/close/:month" element={<FinanceMonthClosePage />} />
       <Route path="finance/entries" element={<FinanceEntriesPage />} />

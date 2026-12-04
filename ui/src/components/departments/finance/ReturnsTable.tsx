@@ -5,6 +5,7 @@ import { EmptyState } from "../../EmptyState";
 import { useForkTranslation } from "../../../i18n";
 import { cn } from "../../../lib/utils";
 import { financeToneStyle } from "./finance-model";
+import { ForecastReturnsCell } from "./ForecastBits";
 import { useOverviewFormat, type OverviewFormat } from "./overview-format";
 import { BrandSearchMark, DecisionStatePill, ReturnsVerdictPill, verdictWaitText } from "./ReturnsBits";
 import {
@@ -166,7 +167,9 @@ function SubscribersCell({ row, fmt }: { row: ReturnsRow; fmt: OverviewFormat })
  * the rest; §11.4 #37): the month's spend, paid subscribers with the cost of one, the 7, 30 and 60-day returns of each
  * spent dollar as bars full at 1,00 $, the payback day, the verdict with a stop card's state, and the advice of the
  * verdict rule (an early row says when its verdict comes: "hüküm 52 gün sonra", counted to day 60). Picking a row opens
- * it in the campaign panel, a sheet from the right (fork, owner 2026-12-03).
+ * it in the campaign panel, a sheet from the right (fork, owner 2026-12-03). Fork (finance) plan 2026-12-04 Faz 3: an ad
+ * row with a 1-year forecast shows it in "1 yıl (tahmini)" beside the verdict (expected ROAS, the model's decision and the
+ * chance of breaking even); the 60-day verdict and the advice do not change (K6).
  */
 export function ReturnsTable({
   view,
@@ -208,7 +211,7 @@ export function ReturnsTable({
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full min-w-260 border-collapse text-sm">
+          <table className="w-full min-w-280 border-collapse text-sm">
             <thead>
               <tr className="bg-muted/50 text-left text-xs font-medium text-muted-foreground">
                 <th scope="col" className="px-4 py-2.5 font-medium">{t("financeReturns.table.campaign")}</th>
@@ -222,6 +225,8 @@ export function ReturnsTable({
                 </th>
                 <th scope="col" className={head}>{t("financeReturns.table.payback")}</th>
                 <th scope="col" className={head}>{t("financeReturns.table.verdict")}</th>
+                {/* Fork (finance) plan 2026-12-04 Faz 3: the model's 1-year view, beside the 60-day verdict (K6). */}
+                <th scope="col" className={head} data-finance-forecast-head="">{t("financeForecast.column.title")}</th>
                 <th scope="col" className={head}>{t("financeReturns.table.advice")}</th>
               </tr>
             </thead>
@@ -289,6 +294,9 @@ export function ReturnsTable({
                         {row.estimated ? <span className="text-xs text-muted-foreground">{t("financeReturns.table.estimated")}</span> : null}
                       </span>
                     </td>
+                    <td className="px-3 py-3" data-finance-forecast-column="">
+                      <ForecastReturnsCell forecast={row.kind === "ad_campaign" ? row.forecast : null} fmt={fmt} />
+                    </td>
                     <td className="px-3 py-3" data-finance-advice={adviceKey}>
                       <span className="flex flex-col gap-0.5">
                         <span className="text-(length:--text-compact) font-semibold text-foreground">{advice.label}</span>
@@ -305,6 +313,11 @@ export function ReturnsTable({
       <p className="text-(length:--text-compact) leading-relaxed text-muted-foreground">
         {t("financeReturns.table.footnote", { line: fmt.ratio("1.0000") })}
       </p>
+      {rows.some((row) => row.kind === "ad_campaign" && row.forecast) ? (
+        <p className="text-(length:--text-compact) leading-relaxed text-muted-foreground" data-finance-forecast-note="">
+          {t("financeForecast.column.note")}
+        </p>
+      ) : null}
       {areaTargetsFailed ? (
         <p className="text-(length:--text-compact) leading-relaxed text-muted-foreground" data-finance-area-targets-failed="">
           {t("financeReturns.table.areaTargetsFailed", { ratio: fmt.ratio(view.rule.profitableMin) })}

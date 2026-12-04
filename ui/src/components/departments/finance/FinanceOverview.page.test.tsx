@@ -12,6 +12,7 @@ import { FinanceOverviewPage } from "../../../pages/departments/finance/FinanceO
 import { FinanceIndex } from "../../../pages/departments/finance/FinanceRoute";
 import { financeHomePath, financeMenuTarget, financeVisibleTabs } from "./finance-model";
 import { financeAccess, SAMPLE_AS_OF } from "./finance-test-fixtures";
+import { emptyForecastView, sampleForecastView } from "./forecast-test-fixtures";
 import { OVERRUN_CARD, emptySummary, sampleSummary, usd } from "./overview-test-fixtures";
 
 /**
@@ -21,7 +22,8 @@ import { OVERRUN_CARD, emptySummary, sampleSummary, usd } from "./overview-test-
  * module off, and the header's "Tüm şirketler" link for owners of several companies.
  */
 
-const financeApi = vi.hoisted(() => ({ access: vi.fn(), summary: vi.fn(), budgets: vi.fn(), enable: vi.fn() }));
+// Fork (finance) plan 2026-12-04 Faz 3: `forecastReturns` feeds the "Reklam kârı (tahmini)" block.
+const financeApi = vi.hoisted(() => ({ access: vi.fn(), summary: vi.fn(), budgets: vi.fn(), enable: vi.fn(), forecastReturns: vi.fn() }));
 const boardAccess = vi.hoisted(() => ({ getCurrentBoardAccess: vi.fn() }));
 const setBreadcrumbs = vi.hoisted(() => vi.fn());
 const companyState = vi.hoisted(() => ({
@@ -107,6 +109,7 @@ describe("Finans › Genel bakış", () => {
     financeApi.summary.mockReset().mockImplementation(async () => summary);
     financeApi.budgets.mockReset();
     financeApi.enable.mockReset();
+    financeApi.forecastReturns.mockReset().mockResolvedValue(sampleForecastView());
     boardAccess.getCurrentBoardAccess.mockReset();
     setBreadcrumbs.mockReset();
   });
@@ -608,6 +611,81 @@ describe("Finans › Genel bakış", () => {
       expect(container.querySelector(`[data-finance-tile="${tile}"] [data-finance-change]`), tile).toBeNull();
     }
     expect(text('[data-finance-tile="profit"]')).not.toContain("0 $ idi");
+  });
+
+  // Fork (finance) plan 2026-12-04 Faz 3: "Reklam kârı (tahmini)", what this month's ad spend brings in a year.
+  it("shows what this month's ad spend brings in a year, each figure an estimate", async () => {
+    await renderPage();
+    await waitFor(() => expect(container.querySelector("[data-finance-ad-profit-figures]")).not.toBeNull());
+    expect(financeApi.forecastReturns).toHaveBeenCalledWith("company-1", null);
+    const profit = block("ad-profit")!;
+    expect(content(profit.querySelector("h2"))).toBe("Reklam kârı (tahmini)");
+    expect(text("[data-finance-ad-profit-sub]")).toBe("Kasım ayının reklam harcaması 1 yılda ne getirir?");
+    const figure = (kind: string) =>
+      [...(profit.querySelector(`[data-finance-ad-profit="${kind}"]`)?.querySelectorAll("dt, dd") ?? [])].map((node) => content(node)).join(" ");
+    expect(figure("spend")).toBe("Reklam harcaması 6.420 $");
+    expect(figure("installs")).toBe("Kurulum 4.800 CPI 1,34 $");
+    expect(figure("value")).toBe("1 yılda kurulum başına değer 1,52 $ tahmini");
+    expect(figure("roas")).toBe("1 yıl ROAS %114 tahmini");
+    expect(figure("revenue")).toBe("Beklenen gelir (1 yıl) 7.296 $ tahmini");
+    expect(figure("profit")).toBe("Beklenen kâr (1 yıl) +876 $ tahmini");
+    expect(figure("breakEven")).toBe("Başa baş günü 290. gün tahmini");
+    expect(text("[data-finance-ad-profit-covered]")).toBe("Kurulum, değer, gelir, kâr ve ROAS yalnız tahmini olan kampanyalardan: harcamanın %82 kadarı. Kalan harcama bu rakamlara girmedi; sıfır sayılmadı.");
+    expect(content(profit)).toContain("şirketin kâr satırı değişmez");
+    expect(profit.querySelector("[data-finance-ad-profit-open]")?.getAttribute("href")).toBe("/TES/finance/returns/forecast");
+  });
+
+  it("reads the forecast of the month in the address and says nothing of the share once all of the spend is forecast", async () => {
+    const base = sampleForecastView();
+    financeApi.forecastReturns.mockResolvedValue({ ...base, adProfit: { ...base.adProfit, coveredPercent: 100 } });
+    const october = sampleSummary();
+    summary = { ...october, month: "2026-10", partial: false, comparison: { ...october.comparison!, previousMonth: "2026-09" } };
+    await renderPage("/TES/finance/overview?month=2026-10");
+    await waitFor(() => expect(container.querySelector("[data-finance-ad-profit-figures]")).not.toBeNull());
+    expect(financeApi.forecastReturns).toHaveBeenCalledWith("company-1", "2026-10");
+    expect(container.querySelector("[data-finance-ad-profit-covered]")).toBeNull();
+    expect(block("ad-profit")?.querySelector("[data-finance-ad-profit-open]")?.getAttribute("href")).toBe("/TES/finance/returns/forecast?month=2026-10");
+  });
+
+  it("stays out quietly without ad spend, and reads nothing before Getiri ships", async () => {
+    // The month shows no ad spend: no read, no block.
+    summary = { ...sampleSummary(), totalPicture: { ratio: null, adRatio: null, newIncomeCents: "0", marketingSpendCents: "0", adSpendCents: "0" } };
+    await renderPage();
+    await waitFor(() => expect(block("breakdown")).not.toBeNull());
+    await settle();
+    expect(financeApi.forecastReturns).not.toHaveBeenCalled();
+    expect(block("ad-profit")).toBeNull();
+
+    // Ad spend, but no campaign spent: the read says nothing to forecast.
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    summary = sampleSummary();
+    financeApi.forecastReturns.mockResolvedValue(emptyForecastView());
+    await renderPage();
+    await waitFor(() => expect(financeApi.forecastReturns).toHaveBeenCalled());
+    await waitFor(() => expect(block("ad-profit")).toBeNull());
+    expect(container.querySelector("[data-finance-ad-profit-error]")).toBeNull();
+
+    // Getiri not shipped: no read.
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    financeApi.forecastReturns.mockClear();
+    financeApi.access.mockResolvedValue(financeAccess({ features: { ...BUSINESS_FINANCE_FEATURES, returns: false } }));
+    await renderPage();
+    await waitFor(() => expect(block("breakdown")).not.toBeNull());
+    await settle();
+    expect(financeApi.forecastReturns).not.toHaveBeenCalled();
+    expect(block("ad-profit")).toBeNull();
+  });
+
+  it("says when the ad profit cannot be read, and reads it again on retry", async () => {
+    financeApi.forecastReturns.mockRejectedValueOnce(new ApiError("Server", 500, { error: "Internal error" }));
+    await renderPage();
+    await waitFor(() => expect(container.querySelector("[data-finance-ad-profit-error]")).not.toBeNull());
+    expect(text("[data-finance-ad-profit-error]")).toContain("Reklam kârı okunamadı: İstek tamamlanamadı (hata 500).");
+    const retry = [...block("ad-profit")!.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Tekrar dene")!;
+    await act(async () => retry.click());
+    await waitFor(() => expect(container.querySelector("[data-finance-ad-profit-figures]")).not.toBeNull());
   });
 });
 

@@ -719,6 +719,12 @@ export const queryKeys = {
     // Fork (finance, phase 3): Getiri's "60 günden sonrası" by month (null = the current finance month).
     longTermReturns: (companyId: string, month: string | null) =>
       ["business-finance", companyId, "long-term-returns", month ?? "current"] as const,
+    // Fork (finance) plan 2026-12-04 Faz 3: the 1-year forecast by month (null = the current finance month) and
+    // product (null = every product), and a new campaign's outlook by its inputs.
+    forecastReturns: (companyId: string, month: string | null, projectId: string | null = null) =>
+      ["business-finance", companyId, "forecast-returns", month ?? "current", projectId ?? "all"] as const,
+    forecastProposal: (companyId: string, query: Readonly<Record<string, string | null>>) =>
+      ["business-finance", companyId, "forecast-proposal", query] as const,
     // Fork (finance) AppsFlyer (§8.9): what AppsFlyer counted, by month (null = the current finance month).
     attribution: (companyId: string, month: string | null) =>
       ["business-finance", companyId, "attribution", month ?? "current"] as const,

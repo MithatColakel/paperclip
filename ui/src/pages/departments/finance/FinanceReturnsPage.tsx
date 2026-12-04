@@ -20,6 +20,7 @@ import { VerdictRulePanel } from "../../../components/departments/finance/Verdic
 import { financeErrorText } from "../../../components/departments/finance/finance-errors";
 import { financeOffForOwner, financeToneIconColor, parseFinanceMonth } from "../../../components/departments/finance/finance-model";
 import { longTermHref } from "../../../components/departments/finance/long-term-model";
+import { forecastHref } from "../../../components/departments/finance/forecast-model";
 import { useOverviewFormat } from "../../../components/departments/finance/overview-format";
 import {
   adChannels,
@@ -358,6 +359,8 @@ function ReturnsView({ access, companyId }: FinancePageContext) {
                 ? longTermHref({ month, campaignId: selected?.kind === "ad_campaign" ? selected.id : null })
                 : null
             }
+            // Fork (finance) plan 2026-12-04 Faz 3: "1 yıllık tahmin" for the period, next to "60 günden sonrası".
+            forecastHref={forecastHref({ month })}
           />
           <ReturnsSources view={view} />
         </>

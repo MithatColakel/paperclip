@@ -609,5 +609,71 @@ describe("Finans › Ayarlar", () => {
       expect(financeApi.createArea).toHaveBeenCalledWith("company-1", { name: "Apple Ads · Yeni", channel: "apple_ads", projectId: "project-b" }),
     );
   });
+
+  // Fork (finance) plan 2026-12-04 Faz 3 (K2, K8): the 1-year forecast's target and thresholds.
+  it("saves the 1-year target ROAS as a ratio and the keep and stop thresholds as whole percents", async () => {
+    financeApi.access.mockResolvedValue(financeAccess({ features: { ...BUSINESS_FINANCE_FEATURES, returns: true } }));
+    await renderPage();
+    await waitFor(() => expect(section("target")?.querySelector("[data-finance-forecast-settings]")).toBeTruthy());
+    const block = section("target")!.querySelector<HTMLElement>("[data-finance-forecast-settings]")!;
+    const line = () => block.querySelector("[data-finance-forecast-settings-line]")?.textContent;
+    expect(block.querySelector("h3")?.textContent).toBe("1 yıllık tahmin");
+    expect(block.textContent).toContain("Model kararı, 60 günlük kararın yerine geçmez.");
+    expect(block.textContent).toContain("1 yıllık hedef ROAS");
+    expect(block.textContent).toContain("Sürdürme eşiği (%)");
+    expect(block.textContent).toContain("Kapatma eşiği (%)");
+    expect(field("forecastTargetPercent").value).toBe("130");
+    expect(field("forecastKeepPercent").value).toBe("70");
+    expect(field("forecastStopPercent").value).toBe("30");
+    expect(line()).toBe("Hedef: 1 yılda %130 · sürdür ≥ %70 · kapat < %30");
+
+    await act(async () => setValue(field("forecastTargetPercent"), "150"));
+    await act(async () => setValue(field("forecastKeepPercent"), "75"));
+    expect(line()).toBe("Hedef: 1 yılda %150 · sürdür ≥ %75 · kapat < %30");
+    await save();
+    await waitFor(() => expect(financeApi.updateSettings).toHaveBeenCalledWith("company-1", { forecastTargetRatio: "1.5000", forecastKeepPercent: 75 }));
+    await waitFor(() => expect(footer()?.querySelector("[data-finance-settings-status]")?.textContent).toBe("Ayarlar kaydedildi"));
+    expect(field("forecastTargetPercent").value).toBe("150");
+
+    // A target with decimals keeps them (132,5 → 1.3250); the 60-day rule is not touched.
+    await act(async () => setValue(field("forecastTargetPercent"), "132,5"));
+    await save();
+    await waitFor(() => expect(financeApi.updateSettings).toHaveBeenLastCalledWith("company-1", { forecastTargetRatio: "1.3250" }));
+  });
+
+  it("keeps a forecast value that does not fit from being sent, and shows the server's refusal with its text", async () => {
+    financeApi.access.mockResolvedValue(financeAccess({ features: { ...BUSINESS_FINANCE_FEATURES, returns: true } }));
+    await renderPage();
+    await waitFor(() => expect(section("target")?.querySelector("[data-finance-forecast-settings]")).toBeTruthy());
+    await act(async () => setValue(field("forecastTargetPercent"), "90"));
+    await act(async () => setValue(field("forecastStopPercent"), "70"));
+    await save();
+    expect(financeApi.updateSettings).not.toHaveBeenCalled();
+    expect(section("target")?.textContent).toContain("100 ile 1000 arasında bir değer yaz, örneğin 130.");
+    expect(section("target")?.textContent).toContain("Kapatma eşiği, sürdürme eşiğinden küçük olmalı.");
+    expect(field("forecastTargetPercent").getAttribute("aria-invalid")).toBe("true");
+    expect(field("forecastStopPercent").getAttribute("aria-invalid")).toBe("true");
+    expect(footer()?.textContent).toContain("Kaydedilemedi: işaretli alanları düzelt.");
+    await act(async () => buttonIn(footer(), "Vazgeç")!.click());
+    expect(field("forecastTargetPercent").value).toBe("130");
+
+    // The server checks the merged values (another tab may have saved meanwhile): 422 with its own text.
+    financeApi.updateSettings.mockRejectedValue(new ApiError("Invalid", 422, { error: "Invalid", code: "forecast_thresholds_invalid" }));
+    await act(async () => setValue(field("forecastStopPercent"), "40"));
+    await save();
+    await waitFor(() =>
+      expect(footer()?.querySelector('[role="alert"]')?.textContent).toBe(
+        "1 yıllık hedef %100 ile %1000 arasında olmalı; kapatma eşiği de sürdürme eşiğinden küçük olmalı.",
+      ),
+    );
+    expect(financeApi.updateSettings).toHaveBeenCalledWith("company-1", { forecastStopPercent: 40 });
+  });
+
+  it("leaves the forecast fields out before returns ship", async () => {
+    financeApi.access.mockResolvedValue(financeAccess({ features: { ...BUSINESS_FINANCE_FEATURES, returns: false } }));
+    await renderPage();
+    await waitFor(() => expect(section("target")).not.toBeNull());
+    expect(section("target")?.querySelector("[data-finance-forecast-settings]")).toBeNull();
+  });
 });
 

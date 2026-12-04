@@ -19,7 +19,10 @@ import {
   financeSetupProgress,
   financeSetupSourcesOptional,
   financeVerdictRuleChanged,
+  forecastTargetInputText,
+  formForecastRule,
   formVerdictRule,
+  parseForecastTargetPercent,
   ratioInputText,
   roomDeciderNames,
   setupBudgetPlan,
@@ -348,5 +351,41 @@ describe("phase 2 and the polish after phase 1b", () => {
     // Moving a shared creative area onto an ad channel needs a product too.
     const creative = areaView({ id: "kr", key: "kreatif", name: "Kreatif", channel: "creative", projectId: null, projectName: null });
     expect(areaFormProblems({ ...areaFormValue(creative, "tr"), channel: "apple_ads" }, creative)).toEqual([{ field: "projectId", reason: "required" }]);
+  });
+});
+
+// Fork (finance) plan 2026-12-04 Faz 3 (K2, K8): the 1-year forecast's target and thresholds in the settings form.
+describe("the forecast settings (PUT /settings)", () => {
+  it("opens with the target as a percent and the thresholds as typed", () => {
+    expect(financeSettingsForm(settingsView(), "tr")).toMatchObject({ forecastTargetPercent: "130", forecastKeepPercent: "70", forecastStopPercent: "30" });
+    expect(forecastTargetInputText("1.3250", "tr")).toBe("132,5");
+    expect(forecastTargetInputText("1.3250", "en")).toBe("132.5");
+    expect(forecastTargetInputText("10.0000", "tr")).toBe("1000");
+  });
+
+  it("reads the typed target as the ratio the server stores, 100–1000 % with at most two decimals", () => {
+    expect(parseForecastTargetPercent("130")).toEqual({ ok: true, ratio: "1.3000" });
+    expect(parseForecastTargetPercent("132,5")).toEqual({ ok: true, ratio: "1.3250" });
+    expect(parseForecastTargetPercent(" %150 ")).toEqual({ ok: true, ratio: "1.5000" });
+    expect(parseForecastTargetPercent("100")).toEqual({ ok: true, ratio: "1.0000" });
+    expect(parseForecastTargetPercent("1000")).toEqual({ ok: true, ratio: "10.0000" });
+    for (const bad of ["99", "1001", "", "abc", "130,555", "-130"]) expect(parseForecastTargetPercent(bad), bad).toEqual({ ok: false });
+  });
+
+  it("sends only the changed forecast values and checks them as the server does", () => {
+    const settings = settingsView();
+    const form = financeSettingsForm(settings, "tr");
+    expect(financeSettingsUpdate(settings, { ...form, forecastTargetPercent: "130,00" }, "tr")).toEqual({ body: {}, problems: {} });
+    expect(financeSettingsUpdate(settings, { ...form, forecastTargetPercent: "150", forecastKeepPercent: "80", forecastStopPercent: "20" }, "tr")).toEqual({
+      body: { forecastTargetRatio: "1.5000", forecastKeepPercent: 80, forecastStopPercent: 20 },
+      problems: {},
+    });
+    expect(financeSettingsUpdate(settings, { ...form, forecastTargetPercent: "90" }, "tr").problems).toEqual({ forecastTargetPercent: "forecastTarget" });
+    expect(financeSettingsUpdate(settings, { ...form, forecastKeepPercent: "1" }, "tr").problems).toEqual({ forecastKeepPercent: "forecastKeep" });
+    expect(financeSettingsUpdate(settings, { ...form, forecastStopPercent: "99" }, "tr").problems).toEqual({ forecastStopPercent: "forecastStop" });
+    expect(financeSettingsUpdate(settings, { ...form, forecastStopPercent: "70" }, "tr").problems).toEqual({ forecastStopPercent: "forecastOrder" });
+    // The forecast values do not change the 60-day verdict counts.
+    expect(financeVerdictRuleChanged({ forecastTargetRatio: "1.5000", forecastKeepPercent: 80 })).toBe(false);
+    expect(formForecastRule({ ...form, forecastTargetPercent: "x", forecastKeepPercent: "75" })).toEqual({ targetRatio: null, keepPercent: 75, stopPercent: 30 });
   });
 });

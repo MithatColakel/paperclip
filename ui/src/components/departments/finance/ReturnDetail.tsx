@@ -16,6 +16,8 @@ import { ErrorNote, ToneBox } from "./FinanceBits";
 import { financeErrorCode, financeErrorDetail, financeErrorText } from "./finance-errors";
 import { FINANCE_BUDGET_PATH, financeToneIconColor } from "./finance-model";
 import { instantDay } from "./history-model";
+import { forecastHref } from "./forecast-model";
+import { ForecastScorecard } from "./ForecastScorecard";
 import { useOverviewFormat, type OverviewFormat } from "./overview-format";
 import { ReturnCurve } from "./ReturnCurve";
 import { DecisionStatePill, ReturnsVerdictPill, verdictWaitText } from "./ReturnsBits";
@@ -278,6 +280,8 @@ export function ReturnDetail({
       : advice === "kept" && keptUntil
         ? t("financeReturns.adviceText.keptUntil", { day: fmt.day(keptUntil) })
         : t(`financeReturns.adviceText.${advice}`, adviceValues);
+  // Fork (finance) plan 2026-12-04 Faz 3: the 1-year forecast of the campaign's own read, else of its Getiri row.
+  const forecast = row.kind === "ad_campaign" ? (panel?.detail?.row.forecast ?? row.forecast ?? null) : null;
 
   return (
     <section
@@ -328,6 +332,9 @@ export function ReturnDetail({
             </span>
           </ToneBox>
         ) : null}
+
+        {/* Fork (finance) plan 2026-12-04 Faz 3: the campaign's scorecard on top, beside (never instead of) the verdict. */}
+        {forecast ? <ForecastScorecard forecast={forecast} forecastHref={forecastHref({ month })} /> : null}
 
         {row.verdict === "early" && row.kind === "ad_campaign" ? (
           <EmptyBox

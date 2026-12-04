@@ -13,6 +13,7 @@ import { financeAccess } from "./finance-test-fixtures";
 import { FINANCE_PHONE_MEDIA_QUERY } from "./overview-model";
 import { OTHER_CARD, OVERRUN_CARD, REQUEST_CARD, decisionItem, emptySummary, sampleBudgets, sampleSummary } from "./overview-test-fixtures";
 import { sampleReturnsView, stopBlock } from "./history-test-fixtures";
+import { sampleForecastView } from "./forecast-test-fixtures";
 
 /**
  * Fork (finance): Genel bakış below 768 px (doc §11.1, draft TelefonFinans): the segmented "Özet · Kararlar", the
@@ -22,7 +23,16 @@ import { sampleReturnsView, stopBlock } from "./history-test-fixtures";
  */
 
 // Fork (finance, phase 2): `returns` is Getiri's read, used by the phone once returns ship.
-const financeApi = vi.hoisted(() => ({ access: vi.fn(), summary: vi.fn(), budgets: vi.fn(), enable: vi.fn(), returns: vi.fn(), decisionLink: vi.fn() }));
+// Fork (finance) plan 2026-12-04 Faz 3: `forecastReturns` feeds the phone's three forecast numbers.
+const financeApi = vi.hoisted(() => ({
+  access: vi.fn(),
+  summary: vi.fn(),
+  budgets: vi.fn(),
+  enable: vi.fn(),
+  returns: vi.fn(),
+  decisionLink: vi.fn(),
+  forecastReturns: vi.fn(),
+}));
 const departments = vi.hoisted(() => ({ decisionCenter: vi.fn() }));
 const setBreadcrumbs = vi.hoisted(() => vi.fn());
 const media = vi.hoisted(() => ({ phone: true }));
@@ -130,6 +140,7 @@ describe("Finans › Genel bakış on a phone", () => {
     financeApi.budgets.mockReset().mockImplementation(async () => budgets);
     financeApi.enable.mockReset();
     financeApi.returns.mockReset().mockResolvedValue(sampleReturnsView());
+    financeApi.forecastReturns.mockReset().mockResolvedValue(sampleForecastView());
     // A marketing card without a finance link (404) is not a money card.
     financeApi.decisionLink.mockReset().mockRejectedValue(new ApiError("Not found", 404, { error: "Not found" }));
     departments.decisionCenter.mockReset().mockImplementation(async () => ({
@@ -434,6 +445,41 @@ describe("Finans › Genel bakış on a phone", () => {
     await waitFor(() => expect(content(phone("budget"))).toContain("7.150 $"));
     expect(phone("returns")).toBeNull();
     expect(financeApi.returns).not.toHaveBeenCalled();
+    // Fork (finance) plan 2026-12-04 Faz 3: nor the 1-year forecast.
+    expect(phone("forecast")).toBeNull();
+    expect(financeApi.forecastReturns).not.toHaveBeenCalled();
+  });
+
+  // Fork (finance) plan 2026-12-04 Faz 3 (plan §6 "Telefon özeti"): the same three numbers as the desktop.
+  it("shows the 1-year forecast's three numbers: expected ROAS, expected profit and the campaigns per decision", async () => {
+    await renderPage();
+    await waitFor(() => expect(phone("forecast")?.querySelector('[data-finance-phone-forecast="roas"]')).toBeTruthy());
+    expect(financeApi.forecastReturns).toHaveBeenCalledWith("company-1", null);
+    const block = phone("forecast")!;
+    expect(content(block.querySelector("h2"))).toBe("1 yıllık tahmin");
+    expect(content(block.querySelector('[data-finance-phone-forecast="roas"]'))).toBe("Beklenen 1 yıl ROAS%114");
+    expect(content(block.querySelector('[data-finance-phone-forecast="profit"]'))).toBe("Beklenen kâr (1 yıl)+876 $");
+    expect([...block.querySelectorAll("[data-finance-forecast-count]")].map((pill) => pill.textContent)).toEqual(["1 Sürdür", "1 Kapat"]);
+    expect(content(block)).toContain("tahmini rakamlardır");
+    // Only the campaigns with a forecast are counted; their share of the spend is said.
+    expect(content(block.querySelector("[data-finance-phone-forecast-covered]"))).toBe("Yalnız tahmini olan kampanyalar sayıldı: harcamanın %82 kadarı.");
+    expect(block.querySelector("[data-finance-phone-forecast-open]")?.getAttribute("href")).toBe("/TES/finance/returns/forecast");
+  });
+
+  it("says when the 1-year forecast cannot be read, and shows nothing for a month without ad spend", async () => {
+    financeApi.forecastReturns.mockRejectedValue(new ApiError("Server", 500, { error: "Internal error" }));
+    await renderPage();
+    await waitFor(() => expect(phone("forecast")?.querySelector('[role="alert"]')).toBeTruthy());
+    expect(content(phone("forecast"))).toContain("Reklam kârı okunamadı: İstek tamamlanamadı (hata 500).");
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    financeApi.forecastReturns.mockClear();
+    financeApi.summary.mockImplementation(async () => emptySummary());
+    await renderPage();
+    await waitFor(() => expect(container.querySelector("[data-finance-empty]")).not.toBeNull());
+    expect(phone("forecast")).toBeNull();
+    expect(financeApi.forecastReturns).not.toHaveBeenCalled();
   });
 
   it("words the profit card's comparison by the tiles' one rule (polish after phase 1b)", async () => {

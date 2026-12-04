@@ -42,6 +42,9 @@ import { openStopCardInteractionIds } from "./history-model";
 import { unknownBudgetCards, unknownMarketingCards } from "./money-tabs-model";
 import { useStopCardLinks } from "./useStopCardLinks";
 import { PhoneReturnsBlock } from "./ReturnsSummary";
+// Fork (finance) plan 2026-12-04 Faz 3: the phone's forecast numbers.
+import { PhoneForecastBlock } from "./AdProfitBlock";
+import { adProfitShown } from "./forecast-model";
 
 type PhoneView = "summary" | "decisions";
 const VIEWS: readonly PhoneView[] = ["summary", "decisions"];
@@ -333,7 +336,8 @@ function DecisionsPanel({
  * viewer's open money cards of Finans (budget requests, overruns, stop cards), each opening its Decision Center card,
  * where it is answered. The draft's answer buttons, "Geri al" and "Başka tutar yaz" are not drawn (answers are final
  * and stay in the Decision Center, doc §11.4). Once returns ship (phase 2), the Getiri block (`PhoneReturnsBlock`)
- * sits under the budget, and open stop cards join the money cards.
+ * sits under the budget, and open stop cards join the money cards. Fork (finance) plan 2026-12-04 Faz 3: under it the
+ * 1-year forecast's three numbers (`PhoneForecastBlock`) while the month has ad spend.
  */
 export function FinancePhoneSummary({
   access,
@@ -467,6 +471,8 @@ export function FinancePhoneSummary({
             {returnsOn ? (
               <PhoneReturnsBlock view={returnsView} loading={returnsQuery.isLoading} error={returnsQuery.error} />
             ) : null}
+            {/* Fork (finance) plan 2026-12-04 Faz 3: the 1-year forecast's three numbers (estimates). */}
+            <PhoneForecastBlock companyId={companyId} month={month} hasAdSpend={adProfitShown(access, summary)} />
             <AttentionList items={attention} compact month={attentionLinkMonth(summary)} />
           </>
         ) : (

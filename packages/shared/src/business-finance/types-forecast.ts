@@ -80,8 +80,9 @@ export interface BusinessForecastView {
   billing: { graceEntries: number | null; billingIssueEntries: number | null; trialBillingExits: number | null; trials: number | null };
   /**
    * Genel bakış "Reklam kârı" (§4.9): the month's ad spend with the campaigns' forecasts: installs, CPI, a year's value
-   * per install, the expected revenue and profit in a year, the 1-year return and the day it breaks even. `covered` is the
-   * share of the spend whose campaign has a forecast; the rest counts at the app's model.
+   * per install, the expected revenue and profit in a year, the 1-year return and the day it breaks even, over the
+   * campaigns with a forecast only. `coveredPercent` is their share of the month's spend; the rest is left out, never
+   * counted as zero.
    */
   adProfit: {
     spendCents: BusinessCents;

@@ -139,6 +139,7 @@
         "invalid_time_zone": "Saat dilimi geçersiz.",
         "reporting_currency_fixed": "Raporlama para birimi ABD dolarıdır; değiştirilemez.",
         "thresholds_invalid": "Sınır değerleri birbiriyle uyuşmuyor.",
+        "forecast_thresholds_invalid": "1 yıllık hedef %100 ile %1000 arasında olmalı; kapatma eşiği de sürdürme eşiğinden küçük olmalı.",
         "agent_not_in_company": "Ajan bu şirkette değil.",
         "agent_not_pinned": "Ajan bu cihaza sabitlenmemiş.",
         "agent_inactive": "Ajan şu an çalışmıyor.",

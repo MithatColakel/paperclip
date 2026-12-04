@@ -139,6 +139,7 @@
         "invalid_time_zone": "The time zone is not valid.",
         "reporting_currency_fixed": "The reporting currency is the US dollar and can't be changed.",
         "thresholds_invalid": "The thresholds don't fit together.",
+        "forecast_thresholds_invalid": "The 1-year target must be between 100% and 1000%, and the stop threshold must be below the keep threshold.",
         "agent_not_in_company": "The agent isn't in this company.",
         "agent_not_pinned": "The agent isn't pinned to this device.",
         "agent_inactive": "The agent isn't active right now.",

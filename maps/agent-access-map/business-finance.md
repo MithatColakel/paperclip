@@ -1710,6 +1710,44 @@ Gaps: none for the enumerated read. A low-trust run is refused by the shared `re
 since round 15 the [access suite](../../server/src/__tests__/business-finance-access.test.ts) asserts it for this route
 too (403 `business_finance_forbidden`).
 
+## `forecast`
+
+Capability ID: `business-finance/forecast`.
+
+Review: `baseline`.
+
+API: `present` — `GET /api/companies/{companyId}/business-finance/returns/forecast` (`?month=`, `?projectId=`; `?areaId=`
+is accepted and has no effect) and `GET /api/companies/{companyId}/business-finance/returns/forecast/proposal`
+(`?projectId=` required, `?country=`, `?cpiCents=`, `?spendCents=`); each Getiri ad row and
+`GET …/returns/campaigns/{campaignId}` carry the same `forecast`.
+
+Agent access: `available` — agent REST and native `call_api` for an authorized agent (role `agent_reader`) while the
+module is on; no run is needed. Marketing Manager's weekly review and Apple Ads Manager's weekly analysis read it (role
+texts of 2026-12-04); they may quote the scorecard's figures exactly with their day, and every other Finans figure stays
+a link (H2).
+
+Policy: §5.3 order, as `GET /returns/long-term`: company access, `requireBudgetReader` (owner, marketing decider,
+authorized agent; every other agent and person 403 `business_finance_forbidden`, a task-scoped key included), the module
+switch for non-owners (409 `business_finance_disabled`), then the query (400 `invalid_query`); a malformed company id
+404. Read-only: it settles nothing and writes no activity row. Every query is company-scoped, so another company's
+product id reads nothing; `products[].name` is null for a product a non-owner may not read. Every number comes from the
+shared rules (`calc-forecast.ts`) on the server; `Cache-Control: no-store` and canonical cents. The pull keeps one
+forecast snapshot per campaign a week (`business_forecast_snapshots`, company-scoped).
+
+Evidence: `source-only` — [forecast routes](../../server/src/routes/business-finance-forecast.ts),
+[forecast service](../../server/src/services/business-finance/forecast.ts),
+[proposal](../../server/src/services/business-finance/forecast-proposal.ts), the shared
+[forecast rules](../../packages/shared/src/business-finance/calc-forecast.ts), the
+[forecast route suite](../../server/src/__tests__/business-finance-forecast-routes.test.ts) (each reader with
+403/409/404/400 and no-store, the company boundary with no activity row, private product names hidden) and the
+[forecast suite](../../server/src/__tests__/business-finance-forecast.test.ts).
+
+Verification: `not-run` — read `GET /returns/forecast` with an authorized agent's key and compare a campaign's
+`forecast` with the page's scorecard; with another agent's key assert 403.
+
+Gaps: a campaign's own plan mix is not known (its model's mix is used, doc §4.12 K1); keyword spend and CPI wait for the
+device kit's keyword rows.
+
 ## `attribution`
 
 Capability ID: `business-finance/attribution`.

@@ -545,11 +545,13 @@ describe("Finans › Getiri", () => {
     expect(textOf('[data-finance-rule="early"]')).toContain("500 $ altında");
     expect(textOf('[data-finance-rule="early"]')).toContain("ilk hüküm 45. günde gelir");
     expect(textOf("[data-finance-rule-note]")).toContain("Gelir brüt satıştır");
-    // Fork (finance, phase 3): the note's only link for a marketing decider is "60 günden sonrası", never the settings.
+    // Fork (finance, phase 3): the note's links for a marketing decider are "60 günden sonrası" and, since plan
+    // 2026-12-04 Faz 3, "1 yıllık tahmin"; never the settings.
     expect(q('[data-finance-rule-note] a[href="/TES/finance/settings"]')).toBeNull();
     // No campaign is picked, so "60 günden sonrası" opens the whole month.
     expect([...container.querySelectorAll("[data-finance-rule-note] a")].map((link) => link.getAttribute("href"))).toEqual([
       "/TES/finance/returns/long-term",
+      "/TES/finance/returns/forecast",
     ]);
     // Marketing deciders see the Getiri tab and Bütçe only.
     expect([...container.querySelectorAll("[data-finance-tab]")].map((tab) => tab.getAttribute("data-finance-tab"))).toEqual(["budget", "returns"]);

@@ -56,6 +56,8 @@ import type { BusinessFinanceCompaniesSummary, BusinessFinanceSummary } from "@p
 import type { BusinessReturnsView } from "@paperclipai/shared";
 // Fork (finance, phase 3): Getiri's "60 günden sonrası" read (doc §6.5).
 import type { BusinessLongTermView } from "@paperclipai/shared";
+// Fork (finance) plan 2026-12-04 Faz 3: the 1-year forecast and a new campaign's outlook (doc §4.12).
+import type { BusinessForecastProposalView, BusinessForecastView } from "@paperclipai/shared";
 // Fork (finance) AppsFlyer: what AppsFlyer counted per product and channel (doc §8.9).
 import type { BusinessAttributionView } from "@paperclipai/shared";
 // Fork (finance) AdMob/DigitalOcean: AdMob's "Google'a bağlan" (doc §8.10).
@@ -318,6 +320,33 @@ export const businessFinanceApi = {
    */
   longTermReturns: (companyId: string, month?: string | null) =>
     api.get<BusinessLongTermView>(`${financePath(companyId)}/returns/long-term${month ? `?month=${encodeURIComponent(month)}` : ""}`),
+  // Fork (finance) plan 2026-12-04 Faz 3: the 1-year forecast (doc §4.12).
+  /**
+   * `GET /returns/forecast?month=&projectId=` (owner, marketing decider, authorized agent): per product the models, the
+   * ad campaigns of the last 30 days with their 1-year forecasts, the keywords of the last four weeks, billing problems
+   * and the month's "Reklam kârı". Every figure is an estimate; the 60-day verdicts do not change (K6). Without a month:
+   * the current finance month.
+   */
+  forecastReturns: (companyId: string, month?: string | null, projectId?: string | null) =>
+    api.get<BusinessForecastView>(
+      `${financePath(companyId)}/returns/forecast${ledgerQueryString({ month: month ?? undefined, projectId: projectId ?? undefined })}`,
+    ),
+  /**
+   * `GET /returns/forecast/proposal?projectId=&country=&cpiCents=&spendCents=` (same readers): a new campaign's outlook
+   * from its country's behaviour (else the app's), with a test budget and its stop rule.
+   */
+  forecastProposal: (
+    companyId: string,
+    query: { projectId: string; country?: string | null; cpiCents?: string | null; spendCents?: string | null },
+  ) =>
+    api.get<BusinessForecastProposalView>(
+      `${financePath(companyId)}/returns/forecast/proposal${ledgerQueryString({
+        projectId: query.projectId,
+        country: query.country ?? undefined,
+        cpiCents: query.cpiCents ?? undefined,
+        spendCents: query.spendCents ?? undefined,
+      })}`,
+    ),
   // Fork (finance) AppsFlyer (§8.9).
   /**
    * `GET /attribution?month=` (owner, marketing decider, authorized agent): AppsFlyer's installs, clicks, impressions,

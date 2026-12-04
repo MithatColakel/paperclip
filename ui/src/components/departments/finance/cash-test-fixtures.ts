@@ -109,7 +109,7 @@ export function cashSettings(overrides: Partial<BusinessFinanceSettings> = {}): 
 export function cashAccess(overrides: Parameters<typeof financeAccess>[0] = {}) {
   return financeAccess({
     tabs: ["overview", "budget", "returns", "cash", "entries", "sources", "settings"],
-    features: { returns: true, campaignMoney: true, monthClose: false, cash: true, longTerm: false },
+    features: { returns: true, campaignMoney: true, monthClose: false, cash: true, longTerm: false, insights: false },
     ...overrides,
   });
 }
