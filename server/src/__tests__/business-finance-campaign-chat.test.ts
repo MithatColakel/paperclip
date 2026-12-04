@@ -253,6 +253,10 @@ describeEmbeddedPostgres("finance campaign chat (routes + postgres)", () => {
     expect(text).toContain("«ABD genel arama» (Apple Ads, kanal kimliği 1500000001)");
     expect(text).toContain(`GET /api/companies/${company.a}/business-finance/returns/campaigns/${campaign.a}`);
     expect(text).toContain(`subjectId "${campaign.a}"`);
+    // Plan 2026-12-04 Faz 4: the scorecard and the forecast view, with the rules for talking about them.
+    expect(text).toContain("row.forecast: 1 yıllık tahmini ROAS");
+    expect(text).toContain(`GET /api/companies/${company.a}/business-finance/returns/forecast`);
+    expect(text).toContain("Güven düşükken «büyüt» deme.");
     expect(text.endsWith("\n\n")).toBe(true);
     // Any other conversation, another company's campaign or a missing one: nothing.
     expect(await businessCampaignChatContextMarkdown(db, { companyId: company.a, originKind: "manual", originId: campaign.a })).toBe("");

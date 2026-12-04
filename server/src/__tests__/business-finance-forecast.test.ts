@@ -22,6 +22,7 @@ import { BUSINESS_LEDGER_CATEGORIES, addDays } from "@paperclipai/shared";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "./helpers/embedded-postgres.js";
 import { buildBusinessForecastView } from "../services/business-finance/forecast.js";
 import { recordBusinessForecastSnapshots } from "../services/business-finance/forecast-snapshots.js";
+import { buildBusinessForecastProposal } from "../services/business-finance/forecast-proposal.js";
 import { loadBusinessReturnsData } from "../services/business-finance/returns.js";
 import { loadFinanceSettings } from "../services/business-finance/access.js";
 
@@ -218,6 +219,26 @@ describe.skipIf(!support.supported)("finance 1-year forecast (doc/business-finan
     expect(snapshots).toHaveLength(1);
     expect(snapshots[0]).toMatchObject({ businessCampaignId: ids.campaign, measuredWeek: "2026-11-23", asOfDay: AS_OF, basis: "d30", roas30: "0.4000", spend30Cents: usd(3000) });
     expect(snapshots[0]!.roas365Expected).toBe(row.forecast!.roas365.expected);
+    // The forecast page lists the kept weeks with the campaign.
+    const view = await buildBusinessForecastView(db, { companyId: ids.company, settings, month: "2026-11", now: NOW });
+    expect(view.campaigns[0]!.history).toEqual([
+      { week: "2026-11-23", roas30: "0.4000", roas365: row.forecast!.roas365.expected, probabilityProfit: row.forecast!.probabilityProfit, decision: row.forecast!.decision },
+    ]);
+  });
+
+  it("gives a proposed campaign its country's outlook, with the country's cost of an install and a test budget", async () => {
+    const settings = await loadFinanceSettings(db, ids.company);
+    const proposal = await buildBusinessForecastProposal(db, { companyId: ids.company, settings, now: NOW, projectId: ids.project, country: "AE" });
+    // AE's campaigns of the last 30 days: 3 000 $ for 9 000 installs.
+    expect(proposal).toMatchObject({ projectId: ids.project, country: "AE", cpiCents: "33.3333333", cpiSource: "country_campaigns", spendCents: "100000.0000000" });
+    expect(proposal.forecast).toMatchObject({ basis: "prior", modelSegment: "AE", priorSegment: "AE", decision: "early", confidence: "low" });
+    // 40.67 cents an install at 30 days for 33.33 cents an install: 1.22 at 30 days, times 3.
+    expect(proposal.forecast!.roas30Adjusted).toBe("1.2200");
+    expect(proposal.test).toEqual({ installs: 300, budgetCents: "9999.9999900", minRoas7: "0.1250" });
+    // A given cost of an install, in a country without a model: the app's model, the given CPI.
+    const given = await buildBusinessForecastProposal(db, { companyId: ids.company, settings, now: NOW, projectId: ids.project, country: "QA", cpiCents: "120.0000000", spendCents: "50000.0000000" });
+    expect(given).toMatchObject({ country: "QA", cpiCents: "120.0000000", cpiSource: "given" });
+    expect(given.forecast).toMatchObject({ basis: "prior", modelSegment: "all" });
   });
 
   it("forecasts nothing without the product's curves, and Getiri's row then carries no forecast", async () => {

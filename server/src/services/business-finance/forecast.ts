@@ -21,6 +21,7 @@ import {
   businessCohortCurves,
   businessCohortPredictions,
   businessDataSources,
+  businessForecastSnapshots,
   businessKeywordFunnelWeeks,
   businessLedgerEntries,
   businessMeasures,
@@ -644,6 +645,31 @@ async function loadBusinessForecastView(executor: FinanceDbExecutor, context: Bu
     .from(businessCampaigns)
     .where(and(eq(businessCampaigns.companyId, context.companyId), inArray(businessCampaigns.id, list.map((entry) => entry.campaignId))));
   const billing = await loadForecastBilling(executor, { companyId: context.companyId, asOfDay: asOf, projectIds, campaigns: keys });
+  // Plan 2026-12-04 Faz 4: the last 8 weeks' snapshots of the listed campaigns, newest first.
+  const history = new Map<string, BusinessForecastView["campaigns"][number]["history"]>();
+  if (list.length > 0) {
+    const snapshots = await executor
+      .select({
+        campaignId: businessForecastSnapshots.businessCampaignId,
+        week: businessForecastSnapshots.measuredWeek,
+        roas30: businessForecastSnapshots.roas30,
+        roas365: businessForecastSnapshots.roas365Expected,
+        probabilityProfit: businessForecastSnapshots.probabilityProfit,
+        decision: businessForecastSnapshots.decision,
+      })
+      .from(businessForecastSnapshots)
+      .where(and(
+        eq(businessForecastSnapshots.companyId, context.companyId),
+        inArray(businessForecastSnapshots.businessCampaignId, list.map((entry) => entry.campaignId)),
+        gte(businessForecastSnapshots.measuredWeek, addDays(businessWeekStart(asOf), -7 * 7)),
+      ))
+      .orderBy(desc(businessForecastSnapshots.measuredWeek));
+    for (const row of snapshots) {
+      const entries = history.get(row.campaignId) ?? [];
+      entries.push({ week: row.week, roas30: row.roas30, roas365: row.roas365, probabilityProfit: row.probabilityProfit, decision: row.decision });
+      history.set(row.campaignId, entries);
+    }
+  }
 
   const campaigns: BusinessForecastView["campaigns"] = list
     .map((entry) => {
@@ -658,6 +684,7 @@ async function loadBusinessForecastView(executor: FinanceDbExecutor, context: Bu
         taps30: result?.taps30 ?? null,
         forecast: result?.forecast ?? null,
         billing: billing.perCampaign.get(entry.campaignId) ?? { trials: null, trialBillingExits: null, trialGraceExits: null, graceEntries: null, billingIssueEntries: null },
+        history: history.get(entry.campaignId) ?? [],
       };
     })
     .sort((a, b) => {

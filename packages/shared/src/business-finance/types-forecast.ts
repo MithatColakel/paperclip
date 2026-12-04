@@ -45,6 +45,11 @@ export interface BusinessForecastView {
     forecast: BusinessForecast | null;
     /** Trials of the last 30 install days that ended with a billing issue or in the grace period, and the trials. */
     billing: { trials: number | null; trialBillingExits: number | null; trialGraceExits: number | null; graceEntries: number | null; billingIssueEntries: number | null };
+    /**
+     * Plan 2026-12-04 Faz 4 ("İsabet takibi"): this campaign's forecast as kept in each of the last 8 weeks (newest
+     * first), so a reader sees how it moved and, later, how far it was off.
+     */
+    history: Array<{ week: BusinessDay; roas30: BusinessRatio | null; roas365: BusinessRatio | null; probabilityProfit: number | null; decision: string }>;
   }>;
   keywords: Array<{
     keywordId: string;
@@ -89,4 +94,21 @@ export interface BusinessForecastView {
     breakEvenDay: number | null;
     coveredPercent: number | null;
   };
+}
+
+/**
+ * Fork (finance) plan 2026-12-04 Faz 4 (§4.12 of the plan): `GET /returns/forecast/proposal`: a new campaign's outlook,
+ * with the same model as a running one (its country's, else the app's; basis `prior`, so always "Erken" with low
+ * confidence): the expected 1-year return, the probabilities, the break-even day, and a test budget with its stop rule.
+ */
+export interface BusinessForecastProposalView {
+  projectId: string;
+  country: string | null;
+  /** The cost of an install the outlook assumes, and where it comes from. */
+  cpiCents: BusinessCents | null;
+  cpiSource: "given" | "country_campaigns" | "product_campaigns" | null;
+  spendCents: BusinessCents;
+  forecast: BusinessForecast | null;
+  /** Test: this many installs, then stop when the 7-day return is below `minRoas7` (the break-even need at 7 days). */
+  test: { installs: number; budgetCents: BusinessCents | null; minRoas7: BusinessRatio | null } | null;
 }

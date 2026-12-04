@@ -8,6 +8,10 @@
  *                                                                                  their forecasts, the keywords of the
  *                                                                                  last four weeks, billing problems and
  *                                                                                  the month's "Reklam kârı"
+ *   GET /companies/:companyId/business-finance/returns/forecast/proposal?projectId=&country=&cpiCents=&spendCents=
+ *                                                                                  same readers: a new campaign's
+ *                                                                                  outlook from its country's behaviour
+ *                                                                                  (plan §4.12), with a test budget
  *
  * Order of checks (§5.3), as `GET /returns/long-term`: company access and role (`loadFinanceRequestContext`,
  * `requireBudgetReader`: other members, viewers and other agents 403 `business_finance_forbidden`), the module switch for
@@ -19,9 +23,16 @@
  */
 import { Router, type NextFunction, type Request, type Response } from "express";
 import type { Db } from "@paperclipai/db";
-import { businessReturnsQuerySchema, type BusinessForecastView, type BusinessReturnsQuery } from "@paperclipai/shared";
+import {
+  businessForecastProposalQuerySchema,
+  businessReturnsQuerySchema,
+  type BusinessForecastProposalView,
+  type BusinessForecastView,
+  type BusinessReturnsQuery,
+} from "@paperclipai/shared";
 import { financeError, loadFinanceRequestContext, requireBudgetReader, requireEnabledFor } from "../services/business-finance/access.js";
 import { buildBusinessForecastView } from "../services/business-finance/forecast.js";
+import { buildBusinessForecastProposal } from "../services/business-finance/forecast-proposal.js";
 import { businessFinanceMoneyResponses } from "../services/business-finance/response-money.js";
 import { currentFinanceMonth } from "../services/business-finance/settings.js";
 
@@ -65,6 +76,30 @@ export function businessFinanceForecastRoutes(db: Db, options: BusinessFinanceFo
       now: at,
       ...(query.projectId ? { projectId: query.projectId } : {}),
     }, { actor: req.actor, viewer });
+    res.json(body);
+  });
+
+  // Fork (finance) plan 2026-12-04 Faz 4: a new campaign's outlook (the Marketing Manager's proposals use it).
+  router.get("/companies/:companyId/business-finance/returns/forecast/proposal", async (req, res) => {
+    const { companyId, settings, viewer } = await loadFinanceRequestContext(db, req);
+    requireEnabledFor(requireBudgetReader(viewer), settings);
+    const raw: Record<string, unknown> = {};
+    for (const key of ["projectId", "country", "cpiCents", "spendCents"] as const) {
+      const value = req.query[key];
+      if (value === undefined || value === "") continue;
+      raw[key] = value;
+    }
+    const parsed = businessForecastProposalQuerySchema.safeParse(raw);
+    if (!parsed.success) throw financeError("invalid_query", "Invalid forecast proposal query", { issues: parsed.error.issues });
+    const body: BusinessForecastProposalView = await buildBusinessForecastProposal(db, {
+      companyId,
+      settings,
+      now: now(),
+      projectId: parsed.data.projectId,
+      country: parsed.data.country ?? null,
+      ...(parsed.data.cpiCents ? { cpiCents: parsed.data.cpiCents } : {}),
+      ...(parsed.data.spendCents ? { spendCents: parsed.data.spendCents } : {}),
+    });
     res.json(body);
   });
 

@@ -59,6 +59,7 @@ import {
   businessCampaignsQuerySchema,
   businessCampaignUpdateSchema,
   businessReturnsQuerySchema,
+  businessForecastProposalQuerySchema,
 } from "@paperclipai/shared";
 // Fork (finance) AppsFlyer (doc/business-finance.md §8.9): the attribution read's query and limits.
 import { BUSINESS_APPSFLYER_TESTS_PER_MINUTE, BUSINESS_ATTRIBUTION_TOP_CAMPAIGNS, businessAttributionQuerySchema } from "@paperclipai/shared";
@@ -18983,6 +18984,29 @@ registerForkRoute({
   responses: {
     200: businessFinanceBody("BusinessForecastView"),
     400: codedError("Bad request. `invalid_query`: a malformed or repeated `month`, `projectId` or `areaId`.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkCompanyNotFound,
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/returns/forecast/proposal",
+  tags: ["business-finance"],
+  summary: "Read a new ad campaign's 1-year outlook",
+  description:
+    `${businessFinanceReturnReaders} A proposed campaign of \`projectId\` (in \`country\` when given) gets the outlook a ` +
+    "running campaign gets: its country's model (else the app's), the country's value per install as its prior, the " +
+    "cost of an install `cpiCents` (given, else the country's campaigns' last 30 days, else the product's; `cpiSource`), " +
+    "the planned 30-day `spendCents` (default 1 000 $), the expected 1-year return with its range, the probabilities of " +
+    "breaking even and of reaching the target, the break-even day, and a test: 300 installs and their budget, then stop " +
+    "when the 7-day return is below `minRoas7` (what breaking even needs at 7 days). Read-only.",
+  query: businessForecastProposalQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessForecastProposalView"),
+    400: codedError("Bad request. `invalid_query`: a missing `projectId`, or a malformed `country`, `cpiCents` or `spendCents`.", ["invalid_query"]),
     401: r.unauthorized,
     403: businessFinanceReaderForbidden,
     404: forkCompanyNotFound,

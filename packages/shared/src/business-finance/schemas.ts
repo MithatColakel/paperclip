@@ -651,6 +651,18 @@ export const businessReturnsQuerySchema = z.object({
   areaId: uuidSchema.optional(),
 });
 export type BusinessReturnsQuery = z.infer<typeof businessReturnsQuerySchema>;
+/**
+ * Fork (finance) plan 2026-12-04 Faz 4 (§4.12 of the plan): `GET /returns/forecast/proposal`: a new campaign's outlook
+ * from its country's behaviour. `cpiCents` (the expected cost of an install) defaults to the country's campaigns' last 30
+ * days, else the product's; `spendCents` is the planned 30-day budget (default 1 000 $).
+ */
+export const businessForecastProposalQuerySchema = z.object({
+  projectId: uuidSchema,
+  country: z.string().trim().regex(/^[A-Za-z]{2}$/).transform((value) => value.toUpperCase()).optional(),
+  cpiCents: businessCentsSchema.optional(),
+  spendCents: businessCentsSchema.optional(),
+});
+export type BusinessForecastProposalQuery = z.infer<typeof businessForecastProposalQuerySchema>;
 /** Fork (finance campaign panel): the longest install-day window a person can pick. */
 export const BUSINESS_RETURN_DETAIL_MAX_WINDOW_DAYS = 366;
 /**

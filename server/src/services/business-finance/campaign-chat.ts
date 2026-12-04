@@ -137,6 +137,9 @@ export async function businessCampaignChatContextMarkdown(
     "## Bu sohbetin konusu: bir reklam kampanyası",
     `Bu konuşma Finans › Getiri'deki tek bir reklam kampanyası hakkında: «${name}» (${channel}, kanal kimliği ${campaign.externalId}).`,
     `- Rakamları tahmin etme, oku: GET ${base} (hüküm, getiri eğrisi ve saydığı kurulum günleri, günlük harcama, ülkeler, adımlar; tarih aralığı için ?from=YYYY-MM-DD&to=YYYY-MM-DD) ve GET ${base}/keywords (kelime bazında harcama, dokunma, kurulum).`,
+    // Fork (finance) plan 2026-12-04 Faz 4 (§7 of the plan): the campaign's 1-year scorecard and how to talk about it.
+    `- Kampanyanın karnesi aynı yanıtta row.forecast: 1 yıllık tahmini ROAS (beklenen ve %80 aralık), kâra geçme ve hedefe ulaşma olasılığı, 7. ve 30. günde gereken ROAS, başa baş günü, tavan CPI ve tavan CPT (teklif sınırı), son 30 günün beklenen kârı, model kararı ve güveni. Kelimeler, ülke modelleri ve diğer kampanyalar: GET /api/companies/${input.companyId}/business-finance/returns/forecast.`,
+    "- Karnedeki sayıları kendin hesaplama, karneden aktar; her öneride güveni ve olasılığı söyle. Güven düşükken «büyüt» deme. Teklif önerisini karnedeki tavan CPT'den ver. Model kararı 60 günlük kararın yerine geçmez; ikisi farklıysa ikisini de söyle.",
     "- Kişiye okuduğun rakamları, hangi günleri kapsadıklarını söyleyerek verebilirsin; bu rakamları karta, taslağa, göreve, belgeye ya da hafızana yazma.",
     "- Yalnızca bu kampanya hakkında konuş; başka bir iş istenirse önce ne yapacağını sor.",
     `- Kişi sana kalıcı bir öğüt, kural ya da bilgi verdiğinde (örneğin bir teklif sınırı, bir ülke ya da kelime kararı, bir hedef) bunu POST /api/agents/me/knowledge ile kaydet: body öğüdün kendisi, subjectKind "business_campaign", subjectId "${campaign.id}". Cevabında tek satırla «Hafızama ekledim: …» de. Selamlaşma, teşekkür ve tek seferlik sorular kaydedilmez.`,
