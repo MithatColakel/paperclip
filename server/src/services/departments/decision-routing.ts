@@ -44,6 +44,7 @@ import {
   type IssueThreadInteractionResolverRestriction,
 } from "../issue-thread-interaction-resolution.js";
 import { isIssueReviewVerdictInteraction, resolveIssueReviewRequester } from "../issue-review-policy.js";
+import { requestRequesterUserId } from "../requests/request-lookup.js";
 import { departmentService } from "./departments.js";
 import { DESIGN_REJECT_REASON_LABEL, designVersionCards } from "./design-fix.js";
 
@@ -230,6 +231,23 @@ export function decisionRoutingService(db: Db) {
       enforceCard: boolean;
     }): Promise<PreparedDecisionRoute | null> {
       if (!(await depts.isEnabled(input.companyId))) return null;
+      // Fork (Talepler, 2026-12-04): a question on a request itself goes to the person who entered it;
+      // it needs no type or card (the company owners may still answer it, as every routed question).
+      const requesterUserId = input.issueId && input.subjectKind === "interaction"
+        ? await requestRequesterUserId(db, input.companyId, input.issueId)
+        : null;
+      if (requesterUserId) {
+        const urgency: DecisionUrgency = input.urgency ?? "normal";
+        return {
+          category: input.category ?? null,
+          departmentId: null,
+          deciderUserIds: [requesterUserId],
+          card: input.card ? asCard(input.card) : null,
+          urgency,
+          deadlineAt: new Date(Date.now() + DECISION_DEADLINE_HOURS[urgency] * HOUR_MS),
+          source: "request_requester",
+        };
+      }
       if (input.enforceCard) {
         const problems = lintDecisionCard({
           kind: input.kind,

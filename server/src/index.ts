@@ -1,5 +1,6 @@
 import { loginCleanupSchedule } from "./services/login-cleanup-state.js";
 import { decisionRoutingService } from "./services/departments/index.js";
+import { requestSweepService } from "./services/requests/index.js";
 import { registerLoginCleanupWork } from "./services/login-cleanup-work.js";
 // Fork (finance): the daily server pull of finance data sources (doc/business-finance.md §8.3).
 import { businessFinancePullService } from "./services/business-finance/pull-service.js";
@@ -1289,6 +1290,23 @@ async function startServerWithDatabaseTeardown(
   };
   const decisionEscalationInterval = setInterval(sweepDecisionEscalations, 15 * 60 * 1000);
   decisionEscalationInterval.unref?.();
+  // Fork (Talepler, 2026-12-04): nudge new requests, mark stuck ones, close finished ones nobody checked.
+  const requestSweep = requestSweepService(db as any, { heartbeat: accountingHeartbeat });
+  let requestSweepInFlight = false;
+  const sweepRequests = () => {
+    if (requestSweepInFlight || heartbeatSchedulerStopped || isWarmStandby()) return;
+    requestSweepInFlight = true;
+    void requestSweep.sweep()
+      .then((result) => {
+        if (result.nudged + result.stalled + result.autoClosed > 0) logger.info(result, "request board sweep");
+      })
+      .catch((err) => {
+        logger.error({ err }, "request board sweep failed");
+      })
+      .finally(() => { requestSweepInFlight = false; });
+  };
+  const requestSweepInterval = setInterval(sweepRequests, 15 * 60 * 1000);
+  requestSweepInterval.unref?.();
   const nativeHarnessBackupExpiration = nativeHarnessBackupExpirationService(db as any, {
     dryRun: config.nativeHarnessBackupExpirationDryRun,
     closedForDays: config.nativeHarnessBackupExpirationDays,

@@ -1,3 +1,4 @@
+import { cancelRequestSchema, createRequestSchema, reopenRequestSchema, updateRequestBoardSchema, updateRequestSchema } from "@paperclipai/shared"; // Fork (Talepler)
 import { MUSE_ASSET_VERSION, museStopBoundarySchema, museDetectorCleanupAttestationSchema, createGrokInvitationSchema, configureGrokRoutineSchema, verifyGrokRoutineSchema, recoverGrokRoutineSchema, pairGrokBindingSchema, stopGrokWorkSchema, retryGrokDeliverySchema, updateFastResponseSchema } from "@paperclipai/shared";
 import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAuthorizationSchema, slackSetupOptionsSchema, slackManagedProvisionSchema, slackManagedResultSchema, slackRegistrationSchema, slackSetupActionSchema, slackInstallAuthorizationSchema, slackRegistrationStateSchema, slackAppConfigurationSchema, slackAvatarStateSchema, slackAccountStateSchema } from "@paperclipai/shared";
 import { experimentalApiMetadata } from "./experimental-api-metadata.js";
@@ -14819,6 +14820,191 @@ registerForkRoute({
     401: r.unauthorized,
     403: r.forbidden,
     404: forkNotFound("an unknown task, a task of another company, or a task the caller may not read."),
+  },
+});
+
+// Fork (Talepler, 2026-12-04): the request board (routes/requests.ts, doc/plans/2026-12-04-talepler.md). People enter
+// requests on a Trello-like board; the intake agent asks them, the planner opens the real tasks under the request.
+
+const requestNotFound = forkNotFound("a malformed or unknown request id, a task that is not a request, or a request of another company or one the caller may not read.");
+const requestActorForbidden = codedError(
+  "Forbidden: agents, viewers, and people who neither entered the request nor own or administer the company " +
+    "(`request_not_yours`).",
+  ["request_not_yours"],
+);
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/request-board",
+  tags: ["requests"],
+  summary: "Read the request board's settings",
+  description:
+    "Company members and the company's agents. `configured` is false until an owner or admin picks the intake agent " +
+    "(Talep asistanı, receives every new request) and the planner (opens the request's tasks). `canManage`: the caller " +
+    "may change them; `canCreate`: the caller may enter requests.",
+  responses: { 200: sharedBody("RequestBoardSettings"), 401: r.unauthorized, 403: r.forbidden, 404: forkCompanyNotFound },
+});
+
+registerForkRoute({
+  method: "put",
+  path: "/api/companies/{companyId}/request-board",
+  tags: ["requests"],
+  summary: "Pick the request board's agents",
+  description:
+    "Company owners and admins (and instance admins). Both agents must belong to the company and not be terminated. " +
+    "Logged as `request_board.updated`.",
+  body: updateRequestBoardSchema,
+  responses: {
+    200: sharedBody("RequestBoardSettings"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkCompanyNotFound,
+    422: codedError("Unprocessable. `invalid_agent`: an agent of another company or a terminated one.", ["invalid_agent"]),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/requests",
+  tags: ["requests"],
+  summary: "Read the request board",
+  description:
+    "Company members and the company's agents, with the caller's task privacy. Six columns derived from each " +
+    "request's state on every read: `new`, `waiting` (a question or plan approval on the request waits for the person " +
+    "who entered it), `planning`, `working`, `review` (its tasks are finished; it waits for \"Tamam\") and `done` " +
+    "(closed in the last 14 days). Each card names who the open items under the request wait for and whether one " +
+    "waits for the caller. `include=cancelled` also lists cancelled requests.",
+  query: z.object({ include: z.enum(["cancelled"]).optional() }),
+  responses: { 200: sharedBody("RequestBoardResponse"), 401: r.unauthorized, 403: r.forbidden, 404: forkCompanyNotFound },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/requests/archive",
+  tags: ["requests"],
+  summary: "List closed requests older than the board shows",
+  description: "Company members and the company's agents, with the caller's task privacy; newest first, at most 200.",
+  responses: { 200: sharedBody("{ items: RequestCardSummary[] }"), 401: r.unauthorized, 403: r.forbidden, 404: forkCompanyNotFound },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/requests/counts",
+  tags: ["requests"],
+  summary: "Count open requests and those waiting for me",
+  description: "Company members and the company's agents. The menu reads it once a minute.",
+  responses: { 200: sharedBody("RequestCountsResponse"), 401: r.unauthorized, 403: r.forbidden, 404: forkCompanyNotFound },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/requests",
+  tags: ["requests"],
+  summary: "Enter a request",
+  description:
+    "Signed-in members who may write (not viewers). Opens the request as a task with origin `human_request`, assigned " +
+    "to the board's intake agent, which is woken at once; the product and the wanted day stay on the request card. " +
+    "Attachments go through the task's attachment route. Logged as `request.created`.",
+  body: createRequestSchema,
+  responses: {
+    201: sharedBody("RequestDetail", "Created"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: forkCompanyNotFound,
+    409: codedError(
+      "Conflict. `request_board_not_set_up`: no intake agent or planner picked yet; `request_intake_terminated`: the " +
+        "intake agent is terminated.",
+      ["request_board_not_set_up"],
+      ["request_intake_terminated"],
+    ),
+    422: codedError("Unprocessable. `invalid_project`: the product is not one of this company.", ["invalid_project"]),
+  },
+});
+
+registerForkRoute({
+  method: "get",
+  path: "/api/requests/{id}",
+  tags: ["requests"],
+  summary: "Read one request",
+  description:
+    "Company members and the company's agents, with the caller's task privacy: the card, its description, its tasks, " +
+    "everything under it that waits for a person (questions, approvals, tasks a person holds), the intake agent's " +
+    "`brief`, and what the caller may do (`canEdit`, `canAccept`, `canReopen`, `canCancel`).",
+  responses: { 200: sharedBody("RequestDetail"), 401: r.unauthorized, 403: r.forbidden, 404: requestNotFound },
+});
+
+registerForkRoute({
+  method: "patch",
+  path: "/api/requests/{id}",
+  tags: ["requests"],
+  summary: "Edit an open request",
+  description: "The person who entered it, or a company owner or admin. Logged as `request.updated`.",
+  body: updateRequestSchema,
+  responses: {
+    200: sharedBody("RequestDetail"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: requestActorForbidden,
+    404: requestNotFound,
+    409: codedError("Conflict. `request_closed`: reopen it first.", ["request_closed"]),
+    422: codedError("Unprocessable. `invalid_project`: the product is not one of this company.", ["invalid_project"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/requests/{id}/accept",
+  tags: ["requests"],
+  summary: "Accept a finished request (\"Tamam\")",
+  description:
+    "The person who entered it, or a company owner or admin, while it waits for its check (`review`). Closes it. " +
+    "Logged as `request.accepted`.",
+  responses: {
+    200: sharedBody("RequestDetail"),
+    401: r.unauthorized,
+    403: requestActorForbidden,
+    404: requestNotFound,
+    409: codedError("Conflict. `request_not_in_review`: its tasks are not finished yet.", ["request_not_in_review"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/requests/{id}/reopen",
+  tags: ["requests"],
+  summary: "Send a finished or closed request back (\"Eksik var\")",
+  description:
+    "The person who entered it, or a company owner or admin. The note becomes the person's comment; the request goes " +
+    "back to the intake agent as `todo` and wakes it. Logged as `request.reopened`.",
+  body: reopenRequestSchema,
+  responses: {
+    200: sharedBody("RequestDetail"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: requestActorForbidden,
+    404: requestNotFound,
+    409: codedError("Conflict. `request_not_finished`: it is still being worked on.", ["request_not_finished"]),
+  },
+});
+
+registerForkRoute({
+  method: "post",
+  path: "/api/requests/{id}/cancel",
+  tags: ["requests"],
+  summary: "Cancel an open request",
+  description:
+    "The person who entered it, or a company owner or admin. Its open tasks are not touched; `openTaskCount` says how " +
+    "many are still open. Logged as `request.cancelled`.",
+  body: cancelRequestSchema,
+  responses: {
+    200: sharedBody("{ request: RequestDetail, openTaskCount: number }"),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: requestActorForbidden,
+    404: requestNotFound,
+    409: codedError("Conflict. `request_closed`: it is already closed.", ["request_closed"]),
   },
 });
 

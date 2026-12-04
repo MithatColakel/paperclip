@@ -130,6 +130,7 @@ const apiPrefixes: Record<string, string> = {
   "business-finance-oauth.ts": "/api",
   "departments.ts": "/api",
   "my-decisions.ts": "/api",
+  "requests.ts": "/api",
   "password-reset-links.ts": "/api",
   "release-work.ts": "/api",
   "releases.ts": "/api",

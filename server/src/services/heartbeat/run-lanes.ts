@@ -27,7 +27,10 @@
  *       `conversation_user_id` is set; or
  *    b. a design or creative piece the agent holds: a `creative_items` row has
  *       `issue_id` = the task, and `issues.assignee_agent_id` is the run's agent.
- *       Pieces are matched by `creative_items.issue_id` only.
+ *       Pieces are matched by `creative_items.issue_id` only; or
+ *    c. a request (Talepler) the agent holds: `issues.origin_kind` is
+ *       `human_request` and `issues.assignee_agent_id` is the run's agent. The
+ *       person who entered it waits for the answer (doc/plans/2026-12-04-talepler.md).
  * Timer runs, assignments and comments by agents, system or automatic retries,
  * chat_task_completed deliveries and the review and approval wakes of build
  * tasks are normal. A promoted deferred message keeps its original wake row, so
@@ -36,6 +39,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { agentWakeupRequests, creativeItems, heartbeatRuns, issues } from "@paperclipai/db";
+import { REQUEST_ORIGIN_KIND } from "@paperclipai/shared";
 
 export type RunLane = "chat" | "normal";
 
@@ -201,6 +205,8 @@ export interface LaneFacts {
     conversationAgentId: string | null;
     conversationUserId: string | null;
     assigneeAgentId: string | null;
+    /** Fork (Talepler): the task's origin kind; optional so older fact builders keep working. */
+    originKind?: string | null;
   }>;
   /** creative_items by issue_id. */
   pieces: ReadonlyMap<string, { companyId: string; kind: string }>;
@@ -220,6 +226,7 @@ export function laneForRun(run: LaneRunRef, facts: LaneFacts): RunLane {
   if (piece && piece.companyId === run.companyId && PIECE_KINDS.has(piece.kind) && issue.assigneeAgentId === run.agentId) {
     return "chat";
   }
+  if (issue.originKind === REQUEST_ORIGIN_KIND && issue.assigneeAgentId === run.agentId) return "chat";
   return "normal";
 }
 
@@ -262,6 +269,7 @@ export async function classifyRunLanes(
         conversationAgentId: issues.conversationAgentId,
         conversationUserId: issues.conversationUserId,
         assigneeAgentId: issues.assigneeAgentId,
+        originKind: issues.originKind,
       })
       .from(issues)
       .where(and(inArray(issues.id, taskIds), inArray(issues.companyId, companyIds))),

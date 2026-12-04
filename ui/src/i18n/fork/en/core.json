@@ -7,6 +7,7 @@
   },
   "nav": {
     "decisionCenter": "Decision center",
+    "requests": "Requests",
     "newTask": "New Task",
     "search": "Search",
     "dashboard": "Dashboard",

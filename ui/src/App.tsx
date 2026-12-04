@@ -97,6 +97,9 @@ const DecisionQueuePage = lazy(() => import("./pages/DecisionQueuePage").then((m
 const DecisionCenter = lazy(() => import("./pages/departments/DecisionCenter").then((module) => ({ default: module.DecisionCenter })));
 // Fork (Kararlarım): one person's decisions in every company they belong to.
 const MyDecisions = lazy(() => import("./pages/departments/MyDecisions").then((module) => ({ default: module.MyDecisions })));
+// Fork (Talepler, 2026-12-04): the request board and one request's page.
+const RequestBoard = lazy(() => import("./pages/requests/RequestBoard").then((module) => ({ default: module.RequestBoard })));
+const RequestPage = lazy(() => import("./pages/requests/RequestPage").then((module) => ({ default: module.RequestPage })));
 // Fork (finance): Finans, phase 1a pages (doc/business-finance.md §11.1).
 const FinanceIndex = lazy(() => import("./pages/departments/finance/FinanceRoute").then((module) => ({ default: module.FinanceIndex })));
 const FinanceSourcesPage = lazy(() => import("./pages/departments/finance/FinanceSourcesPage").then((module) => ({ default: module.FinanceSourcesPage })));
@@ -465,6 +468,8 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="decision-center" element={<DecisionCenter />} />
       <Route path="decision-center/:subjectKind/:subjectId" element={<DecisionDetail />} />
       <Route path="my-decisions" element={<MyDecisions />} />
+      <Route path="requests" element={<RequestBoard />} />
+      <Route path="requests/:requestId" element={<RequestPage />} />
       {/* Fork (finance): `finance` and tabs without a page yet open the person's first Finans page. */}
       <Route path="finance" element={<FinanceIndex />} />
       <Route path="finance/overview" element={<FinanceOverviewPage />} />
@@ -911,6 +916,8 @@ export function App() {
           <Route path="decision-center" element={<UnprefixedBoardRedirect />} />
           <Route path="decision-center/:subjectKind/:subjectId" element={<UnprefixedBoardRedirect />} />
           <Route path="my-decisions" element={<UnprefixedBoardRedirect />} />
+          <Route path="requests" element={<UnprefixedBoardRedirect />} />
+          <Route path="requests/:requestId" element={<UnprefixedBoardRedirect />} />
           {/* Fork (finance): Finans pages without a company prefix. */}
           <Route path="finance" element={<UnprefixedBoardRedirect />} />
           <Route path="finance/*" element={<UnprefixedBoardRedirect />} />

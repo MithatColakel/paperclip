@@ -161,6 +161,7 @@ import { passwordResetLinkRoutes } from "./routes/password-reset-links.js";
 import { departmentRoutes } from "./routes/departments.js";
 // Fork (Kararlarım): one person's open decisions across their companies.
 import { myDecisionRoutes } from "./routes/my-decisions.js";
+import { requestRoutes } from "./routes/requests.js";
 import { businessFinanceRoutes } from "./routes/business-finance.js"; // Fork (finance): budgets, returns, company P&L.
 // Fork (finance): key entry, device setup and the signed device routes (doc/business-finance.md §6.2.5–§6.2.7).
 import { businessFinanceKeyEntryRoutes } from "./routes/business-finance-key-entry.js";
@@ -1150,6 +1151,7 @@ export async function createApp(
   // Fork: wakes started from department routes (creative comments) need the plugin workers, like approvalRoutes.
   api.use(departmentRoutes(db, { pluginWorkerManager: workerManager }));
   api.use(myDecisionRoutes(db)); // Fork (Kararlarım): reads only, across the caller's companies.
+  api.use(requestRoutes(db, { pluginWorkerManager: workerManager })); // Fork (Talepler): the request board.
   // Fork (finance): the Finans module's company routes (doc/business-finance.md §1.4, §6).
   api.use(businessFinanceRoutes(db, { pluginWorkerManager: workerManager }));
   // Fork (finance): key entry (§6.2.5) and device setup (§6.2.6); the setup wake uses the plugin workers (Mac Fleet).

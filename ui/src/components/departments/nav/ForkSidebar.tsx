@@ -9,6 +9,7 @@ import {
   ChevronRight,
   CircleCheck,
   Clapperboard,
+  ClipboardList,
   DollarSign,
   FolderOpen,
   GitBranch,
@@ -39,6 +40,7 @@ import { PluginLauncherOutlet } from "@/plugins/launchers";
 import { useForkTranslation } from "../../../i18n";
 // Fork (Kararlarım): the person's decisions in every company, counted once a minute.
 import { useMyDecisionCounts } from "../../../hooks/useMyDecisionCounts";
+import { useRequestCounts } from "../../../hooks/useRequestCounts";
 import { MY_DECISIONS_PATH } from "../decisions/my-decisions-model";
 // Fork (finance): the "Finans" row, "Finans'ı kur" and the agent-costs row (doc/business-finance.md §11.2).
 import { useBusinessFinanceAccess } from "../../../hooks/useBusinessFinanceAccess";
@@ -153,6 +155,8 @@ export function ForkSidebar({
   const forceExpanded = useSidebarNavExpanded();
   const rail = upstream.rail && !forceExpanded;
   const myDecisions = useMyDecisionCounts();
+  // Fork (Talepler, 2026-12-04): requests waiting for the signed-in person (the menu count is the first version's only notice).
+  const requestCounts = useRequestCounts(shell.companyId);
 
   // Opening one of the pages under "Daha fazla" (a link, the palette, the back button) shows where it is.
   useEffect(() => {
@@ -197,6 +201,17 @@ export function ForkSidebar({
             icon={BadgeCheck}
             badge={shell.pendingMine}
             badgeLabel={t("nav2.badge.decisions")}
+          />
+        );
+      case "requests":
+        return (
+          <SidebarNavItem
+            key={row}
+            to="/requests"
+            label={t("nav.requests")}
+            icon={ClipboardList}
+            badge={requestCounts.waitingOnMe}
+            badgeLabel={t("requests.badge")}
           />
         );
       case "building":

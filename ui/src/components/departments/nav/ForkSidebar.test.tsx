@@ -37,6 +37,11 @@ vi.mock("@/api/departments", () => ({
   departmentsApi: { list: mocks.departmentsList, decisionCenter: mocks.decisionCenter, myDecisionCounts: mocks.myDecisionCounts },
 }));
 vi.mock("@/api/business-finance", () => ({ businessFinanceApi: { access: mocks.financeAccess } }));
+// Fork (Talepler): the menu's request count.
+vi.mock("@/api/requests", () => ({
+  requestsApi: { counts: vi.fn(async () => ({ companyId: "c", open: 3, waitingOnMe: 2 })) },
+  requestKeys: { counts: (companyId: string) => ["requests", companyId, "counts"] },
+}));
 vi.mock("@/api/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/access")>()),
   accessApi: { getCurrentBoardAccess: mocks.access },
@@ -247,11 +252,13 @@ describe("the fork's left menu", () => {
         </ForkShellProvider>,
       );
       expect(forkNav()).not.toBeNull();
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/inbox", "/creative", "/routines", "/chats"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/requests", "/building", "/roadmap", "/agent-work", "/inbox", "/creative", "/routines", "/chats"]);
       expect(container.querySelector('[data-fork-nav-group="main"] [data-plugin-slot="sidebar"]')).not.toBeNull();
       expect(roomLinks()).toEqual(["/rooms/yonetim", "/rooms/teknoloji", "/rooms/pazarlama", "/rooms/kreatif"]);
       // Karar merkezi: the dark badge with my decisions; the rooms: light badges with each room's decisions.
       expect(link("/decision-center")?.textContent).toBe("Karar merkezi5");
+      // Fork (Talepler): the requests waiting for me.
+      expect(link("/requests")?.textContent).toBe("Talepler2");
       // A light count is read with its noun, never as a bare number.
       expect(link("/rooms/teknoloji")?.textContent).toBe("Teknoloji22 karar bekliyor");
       expect(link("/rooms/teknoloji")?.querySelector(".sr-only")?.textContent).toBe("2 karar bekliyor");
@@ -303,7 +310,7 @@ describe("the fork's left menu", () => {
           <Sidebar />
         </ForkShellProvider>,
       );
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/inbox", "/roadmap", "/chats"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/requests", "/building", "/inbox", "/roadmap", "/chats"]);
       expect(roomLinks()).toEqual(["/rooms/teknoloji"]);
       expect(moreButton()).toBeUndefined();
       expect(container.querySelector('[data-plugin-slot="sidebar"]')).toBeNull();
@@ -316,7 +323,7 @@ describe("the fork's left menu", () => {
           <Sidebar />
         </ForkShellProvider>,
       );
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/inbox", "/roadmap"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/requests", "/building", "/inbox", "/roadmap"]);
       expect(roomLinks()).toEqual(["/rooms/pazarlama"]);
       expect(moreButton()).toBeUndefined();
     });
@@ -342,7 +349,7 @@ describe("the fork's left menu", () => {
       expect(full.getAttribute("aria-pressed")).toBe("false");
       await act(async () => full.click());
       expect(JSON.parse(window.localStorage.getItem(MENU_MODE_STORAGE_KEY) ?? "{}")).toEqual({ "member-1": "full" });
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/inbox", "/creative", "/routines"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/requests", "/building", "/roadmap", "/agent-work", "/inbox", "/creative", "/routines"]);
       expect(roomLinks()).toHaveLength(4);
       expect(moreButton()).toBeUndefined();
       // Back to the role's own default forgets the choice.
@@ -360,7 +367,7 @@ describe("the fork's left menu", () => {
         </ForkShellProvider>,
       );
       expect(forkNav()?.getAttribute("data-menu-role")).toBe("unknown");
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/inbox", "/creative", "/routines", "/chats"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/requests", "/building", "/roadmap", "/agent-work", "/inbox", "/creative", "/routines", "/chats"]);
       expect(container.querySelector('[data-fork-nav-group="main"] [data-plugin-slot="sidebar"]')).not.toBeNull();
       expect(roomLinks()).toHaveLength(4);
       expect(moreButton()).toBeDefined();
@@ -377,7 +384,7 @@ describe("the fork's left menu", () => {
       await act(async () => {
         await vi.waitFor(() => expect(mainLinks()).toContain("/issues"));
       });
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/roadmap", "/agent-work", "/issues", "/creative", "/routines", "/chats"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/requests", "/building", "/roadmap", "/agent-work", "/issues", "/creative", "/routines", "/chats"]);
       expect(link("/issues")?.textContent).toBe("Görevler3");
       expect(link("/inbox")).toBeNull();
       // Not a second time under "Daha fazla".
@@ -447,7 +454,7 @@ describe("the fork's left menu", () => {
       expect(link("/company/settings/rooms?setup=1")).toBeNull();
       expect(moreButton()).toBeUndefined();
       // Nobody decides in a room, so a plain member and a would-be decider both get the member's menu.
-      expect(mainLinks()).toEqual(["/decision-center", "/building", "/inbox", "/roadmap"]);
+      expect(mainLinks()).toEqual(["/decision-center", "/requests", "/building", "/inbox", "/roadmap"]);
     });
   });
 

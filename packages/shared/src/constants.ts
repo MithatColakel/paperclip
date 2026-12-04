@@ -384,6 +384,8 @@ export const ISSUE_ORIGIN_KINDS = [
   // Fork (finance campaign chat, 2026-12-03): a person's chat with the campaign agent about one ad campaign (origin id =
   // the `business_campaigns` id; a conversation with topic `business_campaign:<id>`).
   "business_campaign_chat",
+  // Fork (Talepler, 2026-12-04): a request a person entered on the request board (doc/plans/2026-12-04-talepler.md).
+  "human_request",
 ] as const;
 export type BuiltInIssueOriginKind = (typeof ISSUE_ORIGIN_KINDS)[number];
 export type PluginIssueOriginKind = `plugin:${string}`;
