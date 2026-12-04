@@ -212,15 +212,17 @@ describe.skipIf(!support.supported)("finance 1-year forecast (doc/business-finan
     expect(Number(view.adProfit.roas365)).toBe(Number(forecast.roas365.expected));
   });
 
-  it("puts the forecast on Getiri's ad row, and keeps one snapshot a week", async () => {
+  it("puts the forecast on Getiri's ad row, and keeps one snapshot a week: the week's last claim", async () => {
     const settings = await loadFinanceSettings(db, ids.company);
     const data = await loadBusinessReturnsData(db, { companyId: ids.company, settings, month: "2026-11", now: NOW, forecasts: true });
     const row = data.rows.find((entry) => entry.id === ids.campaign)!;
     expect(row.forecast).toMatchObject({ basis: "d30", modelSegment: "AE" });
 
     expect(await recordBusinessForecastSnapshots(db, { companyId: ids.company, projectId: ids.project, asOfDay: AS_OF, now: NOW })).toBe(1);
-    // The same week: nothing more.
-    expect(await recordBusinessForecastSnapshots(db, { companyId: ids.company, projectId: ids.project, asOfDay: "2026-11-28", now: NOW })).toBe(0);
+    // A pull's first claims see only part of the insight rows (2026-12-04): a later claim of the same week replaces the
+    // week's row with its own forecast instead of keeping the first one.
+    await db.update(businessForecastSnapshots).set({ roas365Expected: "9.9999", decision: "grow" }).where(eq(businessForecastSnapshots.companyId, ids.company));
+    expect(await recordBusinessForecastSnapshots(db, { companyId: ids.company, projectId: ids.project, asOfDay: AS_OF, now: NOW })).toBe(1);
     const snapshots = await db.select().from(businessForecastSnapshots).where(eq(businessForecastSnapshots.companyId, ids.company));
     expect(snapshots).toHaveLength(1);
     expect(snapshots[0]).toMatchObject({ businessCampaignId: ids.campaign, measuredWeek: "2026-11-23", asOfDay: AS_OF, basis: "d30", roas30: "0.4000", spend30Cents: usd(3000) });

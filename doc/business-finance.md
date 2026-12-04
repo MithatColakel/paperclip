@@ -1721,8 +1721,9 @@ horizon, with the probability of making a profit (plan `doc/plans/2026-12-04-fin
 - **Ad profit of the month.** Only the campaigns with a forecast count: the month's spend × their expected 1-year return
   gives the expected revenue, the profit, the joint curve and its break-even day. `coveredPercent` is their share of the
   month's ad spend; the rest is left out, never counted as zero.
-- **Snapshots.** Once a week per product the pull keeps each campaign's forecast (`business_forecast_snapshots`), so later
-  weeks can measure its error (plan §7 item 5).
+- **Snapshots.** Each week per product the pull keeps each campaign's forecast (`business_forecast_snapshots`), so later
+  weeks can measure its error (plan §7 item 5). Every claim of the week replaces the week's rows: a pull can take several
+  claims and the first ones see only part of the insight rows, so a week keeps the forecast of its last claim.
 
 ## 5. Permissions
 
