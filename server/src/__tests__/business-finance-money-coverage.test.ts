@@ -16,6 +16,7 @@ import { businessFinanceCashRoutes } from "../routes/business-finance-cash.js";
 import { businessFinanceDeviceSetupRoutes } from "../routes/business-finance-device-setup.js";
 import { businessFinanceKeyEntryRoutes } from "../routes/business-finance-key-entry.js";
 import { businessFinanceLedgerRoutes } from "../routes/business-finance-ledger.js";
+import { businessFinanceForecastRoutes } from "../routes/business-finance-forecast.js";
 import { businessFinanceLongTermRoutes } from "../routes/business-finance-long-term.js";
 import { businessFinanceMonthCloseRoutes } from "../routes/business-finance-month-close.js";
 import { businessFinanceReturnRoutes } from "../routes/business-finance-returns.js";
@@ -74,6 +75,8 @@ const CASES: FinanceRouterCase[] = [
   { file: "business-finance-returns.ts", build: () => businessFinanceReturnRoutes(db), prefixes: [`${COMPANY}/returns`] },
   // Fork (finance, phase 3): beyond 60 days (§6.5).
   { file: "business-finance-long-term.ts", build: () => businessFinanceLongTermRoutes(db), prefixes: [`${COMPANY}/returns/long-term`] },
+  // Fork (finance) plan 2026-12-04: the 1-year forecast and a new campaign's outlook (§4.12).
+  { file: "business-finance-forecast.ts", build: () => businessFinanceForecastRoutes(db), prefixes: [`${COMPANY}/returns/forecast`] },
   { file: "business-finance-stops.ts", build: () => businessFinanceStopRoutes(db), prefixes: [`${COMPANY}/campaign-stops`] },
   { file: "business-finance-summary.ts", build: () => businessFinanceSummaryRoutes(db), prefixes: [`${COMPANY}/summary`, "/me/business-finance/summary"] },
 ];
@@ -85,6 +88,8 @@ const EXCLUDED: Record<string, string> = {
   "business-finance-device.ts": "no money field",
   // Fork (finance) AdMob (§8.10.2): Finance's own Google sign-in answers a redirect URI, Google's sign-in URL and redirects.
   "business-finance-oauth.ts": "no money field",
+  // Fork (finance campaign chat, 2026-12-03): the caller's conversation, the agent in effect and why it cannot answer.
+  "business-finance-campaign-chat.ts": "no money field",
 };
 
 const ID = "11111111-2222-4333-8444-555555555555";
