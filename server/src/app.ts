@@ -185,6 +185,7 @@ import { businessFinanceCampaignMoneyRoutes } from "./routes/business-finance-ca
 import { businessFinanceMonthCloseRoutes } from "./routes/business-finance-month-close.js";
 import { businessFinanceCashRoutes } from "./routes/business-finance-cash.js";
 import { businessFinanceLongTermRoutes } from "./routes/business-finance-long-term.js";
+import { businessFinanceForecastRoutes } from "./routes/business-finance-forecast.js";
 // Fork (finance) AppsFlyer: the attribution read, what AppsFlyer counted (doc/business-finance.md §8.9).
 import { businessFinanceAttributionRoutes } from "./routes/business-finance-attribution.js";
 import { agentIntegrationRoutes } from "./routes/agent-integrations.js";
@@ -1186,6 +1187,8 @@ export async function createApp(
   api.use(businessFinanceMonthCloseRoutes(db));
   api.use(businessFinanceCashRoutes(db));
   api.use(businessFinanceLongTermRoutes(db));
+  // Fork (finance) plan 2026-12-04 Faz 2: GET /returns/forecast (owners, marketing deciders, authorized agents), as long-term.
+  api.use(businessFinanceForecastRoutes(db));
   // Fork (finance) AppsFlyer (§8.9): GET /attribution for owners, marketing deciders and authorized agents (as /returns).
   api.use(businessFinanceAttributionRoutes(db));
   api.use(agentIntegrationRoutes(db));

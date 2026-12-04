@@ -59,6 +59,31 @@ CREATE TABLE "business_cohort_predictions" (
 	CONSTRAINT "business_cohort_predictions_counts_check" CHECK (("business_cohort_predictions"."paid_subscribers" is null or "business_cohort_predictions"."paid_subscribers" >= 0) and ("business_cohort_predictions"."installs" is null or "business_cohort_predictions"."installs" >= 0))
 );
 --> statement-breakpoint
+CREATE TABLE "business_forecast_snapshots" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"company_id" uuid NOT NULL,
+	"project_id" uuid,
+	"business_campaign_id" uuid NOT NULL,
+	"measured_week" date NOT NULL,
+	"as_of_day" date NOT NULL,
+	"basis" text NOT NULL,
+	"model_segment" text NOT NULL,
+	"roas7" numeric(12, 4),
+	"roas30" numeric(12, 4),
+	"roas30_adjusted" numeric(12, 4),
+	"roas365_expected" numeric(12, 4),
+	"roas365_low" numeric(12, 4),
+	"roas365_high" numeric(12, 4),
+	"probability_profit" integer,
+	"decision" text NOT NULL,
+	"spend30_cents" numeric(24, 7) NOT NULL,
+	"measured_at" timestamp with time zone NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "business_forecast_snapshots_basis_check" CHECK ("business_forecast_snapshots"."basis" in ('d30','d7','prior')),
+	CONSTRAINT "business_forecast_snapshots_decision_check" CHECK ("business_forecast_snapshots"."decision" in ('grow','keep','improve','stop','early')),
+	CONSTRAINT "business_forecast_snapshots_probability_check" CHECK ("business_forecast_snapshots"."probability_profit" is null or "business_forecast_snapshots"."probability_profit" between 0 and 100)
+);
+--> statement-breakpoint
 CREATE TABLE "business_keyword_funnel_weeks" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"company_id" uuid NOT NULL,
@@ -121,12 +146,18 @@ CREATE TABLE "business_subscription_event_days" (
 );
 --> statement-breakpoint
 ALTER TABLE "business_measures" DROP CONSTRAINT "business_measures_metric_check";--> statement-breakpoint
+ALTER TABLE "business_finance_settings" ADD COLUMN "forecast_target_ratio" numeric(12, 4) DEFAULT '1.3000' NOT NULL;--> statement-breakpoint
+ALTER TABLE "business_finance_settings" ADD COLUMN "forecast_keep_percent" integer DEFAULT 70 NOT NULL;--> statement-breakpoint
+ALTER TABLE "business_finance_settings" ADD COLUMN "forecast_stop_percent" integer DEFAULT 30 NOT NULL;--> statement-breakpoint
 ALTER TABLE "business_cohort_curves" ADD CONSTRAINT "business_cohort_curves_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_cohort_curves" ADD CONSTRAINT "business_cohort_curves_source_id_business_data_sources_id_fk" FOREIGN KEY ("source_id") REFERENCES "public"."business_data_sources"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_cohort_curves" ADD CONSTRAINT "business_cohort_curves_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_cohort_predictions" ADD CONSTRAINT "business_cohort_predictions_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_cohort_predictions" ADD CONSTRAINT "business_cohort_predictions_source_id_business_data_sources_id_fk" FOREIGN KEY ("source_id") REFERENCES "public"."business_data_sources"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_cohort_predictions" ADD CONSTRAINT "business_cohort_predictions_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "business_forecast_snapshots" ADD CONSTRAINT "business_forecast_snapshots_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "business_forecast_snapshots" ADD CONSTRAINT "business_forecast_snapshots_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "business_forecast_snapshots" ADD CONSTRAINT "business_forecast_snapshots_business_campaign_id_business_campaigns_id_fk" FOREIGN KEY ("business_campaign_id") REFERENCES "public"."business_campaigns"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_keyword_funnel_weeks" ADD CONSTRAINT "business_keyword_funnel_weeks_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_keyword_funnel_weeks" ADD CONSTRAINT "business_keyword_funnel_weeks_source_id_business_data_sources_id_fk" FOREIGN KEY ("source_id") REFERENCES "public"."business_data_sources"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_keyword_funnel_weeks" ADD CONSTRAINT "business_keyword_funnel_weeks_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -140,10 +171,13 @@ CREATE UNIQUE INDEX "business_cohort_curves_cohort_uq" ON "business_cohort_curve
 CREATE INDEX "business_cohort_curves_company_segment_idx" ON "business_cohort_curves" USING btree ("company_id","segment_kind","segment_value","cohort_unit","cohort_start");--> statement-breakpoint
 CREATE UNIQUE INDEX "business_cohort_predictions_forecast_uq" ON "business_cohort_predictions" USING btree ("company_id","source_id","segment_kind","segment_value","cohort_unit","cohort_start","horizon_months","measured_week");--> statement-breakpoint
 CREATE INDEX "business_cohort_predictions_company_segment_idx" ON "business_cohort_predictions" USING btree ("company_id","segment_kind","segment_value","cohort_unit","cohort_start");--> statement-breakpoint
+CREATE UNIQUE INDEX "business_forecast_snapshots_week_uq" ON "business_forecast_snapshots" USING btree ("company_id","business_campaign_id","measured_week");--> statement-breakpoint
+CREATE INDEX "business_forecast_snapshots_company_week_idx" ON "business_forecast_snapshots" USING btree ("company_id","measured_week");--> statement-breakpoint
 CREATE UNIQUE INDEX "business_keyword_funnel_weeks_week_uq" ON "business_keyword_funnel_weeks" USING btree ("company_id","source_id","week_start","keyword");--> statement-breakpoint
 CREATE INDEX "business_keyword_funnel_weeks_company_keyword_idx" ON "business_keyword_funnel_weeks" USING btree ("company_id","keyword","week_start");--> statement-breakpoint
 CREATE UNIQUE INDEX "business_retention_snapshots_step_uq" ON "business_retention_snapshots" USING btree ("company_id","source_id","segment_kind","segment_value","cohort_month","with_trial","step","measured_week");--> statement-breakpoint
 CREATE INDEX "business_retention_snapshots_company_segment_idx" ON "business_retention_snapshots" USING btree ("company_id","segment_kind","segment_value","cohort_month");--> statement-breakpoint
 CREATE UNIQUE INDEX "business_subscription_event_days_day_uq" ON "business_subscription_event_days" USING btree ("company_id","source_id","event","dimension","value","day");--> statement-breakpoint
 CREATE INDEX "business_subscription_event_days_company_day_idx" ON "business_subscription_event_days" USING btree ("company_id","event","dimension","day");--> statement-breakpoint
+ALTER TABLE "business_finance_settings" ADD CONSTRAINT "business_finance_settings_forecast_check" CHECK ("business_finance_settings"."forecast_target_ratio" >= 1 and "business_finance_settings"."forecast_target_ratio" <= 10 and "business_finance_settings"."forecast_stop_percent" >= 1 and "business_finance_settings"."forecast_stop_percent" < "business_finance_settings"."forecast_keep_percent" and "business_finance_settings"."forecast_keep_percent" <= 99);--> statement-breakpoint
 ALTER TABLE "business_measures" ADD CONSTRAINT "business_measures_metric_check" CHECK ("business_measures"."metric" in ('ad_impressions','ad_taps','ad_installs','ad_tap_installs','installs','trials_started','new_paid_subscribers','active_paid_subscribers','expired_subscribers','refund_count','trials_started_by_install','new_paid_by_install','screen_revenue_net','screen_revenue_gross','trial_billing_exits_by_install','trial_grace_exits_by_install'));

@@ -92,6 +92,13 @@ export const businessFinanceSettingsUpdateSchema = z
     overrunCardsEnabled: z.boolean().optional(),
     lateSourceWarningEnabled: z.boolean().optional(),
     stopCardSuggestionsEnabled: z.boolean().optional(),
+    /**
+     * Fork (finance) plan 2026-12-04 Faz 2 (K2, K8): the 1-year target (1.00–10.00) and the keep / stop probabilities
+     * (whole percents, stop below keep; 422 `forecast_thresholds_invalid` on the merged values).
+     */
+    forecastTargetRatio: businessRatioSchema.optional(),
+    forecastKeepPercent: z.number().int().min(2).max(99).optional(),
+    forecastStopPercent: z.number().int().min(1).max(98).optional(),
     /** Same-company, non-terminated agents (422 `agent_not_in_company`). */
     agentReaderIds: z.array(uuidSchema).max(20).optional(),
     /**

@@ -1,5 +1,5 @@
 {
-  "id": "5ee72454-c244-4118-b04b-a0c99945b2f0",
+  "id": "efaab401-4c68-4c68-abe6-6bff82a71082",
   "prevId": "1b7668e4-988e-4628-82ee-4fb2101e8ad0",
   "version": "7",
   "dialect": "postgresql",
@@ -10517,6 +10517,237 @@
       },
       "isRLSEnabled": false
     },
+    "public.business_forecast_snapshots": {
+      "name": "business_forecast_snapshots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "business_campaign_id": {
+          "name": "business_campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "measured_week": {
+          "name": "measured_week",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "as_of_day": {
+          "name": "as_of_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model_segment": {
+          "name": "model_segment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "roas7": {
+          "name": "roas7",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "roas30": {
+          "name": "roas30",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "roas30_adjusted": {
+          "name": "roas30_adjusted",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "roas365_expected": {
+          "name": "roas365_expected",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "roas365_low": {
+          "name": "roas365_low",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "roas365_high": {
+          "name": "roas365_high",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "probability_profit": {
+          "name": "probability_profit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "spend30_cents": {
+          "name": "spend30_cents",
+          "type": "numeric(24, 7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "measured_at": {
+          "name": "measured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "business_forecast_snapshots_week_uq": {
+          "name": "business_forecast_snapshots_week_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "business_campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "measured_week",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "business_forecast_snapshots_company_week_idx": {
+          "name": "business_forecast_snapshots_company_week_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "measured_week",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "business_forecast_snapshots_company_id_companies_id_fk": {
+          "name": "business_forecast_snapshots_company_id_companies_id_fk",
+          "tableFrom": "business_forecast_snapshots",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_forecast_snapshots_project_id_projects_id_fk": {
+          "name": "business_forecast_snapshots_project_id_projects_id_fk",
+          "tableFrom": "business_forecast_snapshots",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "business_forecast_snapshots_business_campaign_id_business_campaigns_id_fk": {
+          "name": "business_forecast_snapshots_business_campaign_id_business_campaigns_id_fk",
+          "tableFrom": "business_forecast_snapshots",
+          "tableTo": "business_campaigns",
+          "columnsFrom": [
+            "business_campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "business_forecast_snapshots_basis_check": {
+          "name": "business_forecast_snapshots_basis_check",
+          "value": "\"business_forecast_snapshots\".\"basis\" in ('d30','d7','prior')"
+        },
+        "business_forecast_snapshots_decision_check": {
+          "name": "business_forecast_snapshots_decision_check",
+          "value": "\"business_forecast_snapshots\".\"decision\" in ('grow','keep','improve','stop','early')"
+        },
+        "business_forecast_snapshots_probability_check": {
+          "name": "business_forecast_snapshots_probability_check",
+          "value": "\"business_forecast_snapshots\".\"probability_profit\" is null or \"business_forecast_snapshots\".\"probability_profit\" between 0 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.business_keyword_funnel_weeks": {
       "name": "business_keyword_funnel_weeks",
       "schema": "",
@@ -14054,6 +14285,27 @@
           "notNull": true,
           "default": true
         },
+        "forecast_target_ratio": {
+          "name": "forecast_target_ratio",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1.3000'"
+        },
+        "forecast_keep_percent": {
+          "name": "forecast_keep_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 70
+        },
+        "forecast_stop_percent": {
+          "name": "forecast_stop_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 30
+        },
         "agent_reader_ids": {
           "name": "agent_reader_ids",
           "type": "jsonb",
@@ -14181,6 +14433,10 @@
         "business_finance_settings_early_spend_check": {
           "name": "business_finance_settings_early_spend_check",
           "value": "\"business_finance_settings\".\"early_spend_min_cents\" >= 0"
+        },
+        "business_finance_settings_forecast_check": {
+          "name": "business_finance_settings_forecast_check",
+          "value": "\"business_finance_settings\".\"forecast_target_ratio\" >= 1 and \"business_finance_settings\".\"forecast_target_ratio\" <= 10 and \"business_finance_settings\".\"forecast_stop_percent\" >= 1 and \"business_finance_settings\".\"forecast_stop_percent\" < \"business_finance_settings\".\"forecast_keep_percent\" and \"business_finance_settings\".\"forecast_keep_percent\" <= 99"
         },
         "business_finance_settings_budget_warn_percent_check": {
           "name": "business_finance_settings_budget_warn_percent_check",

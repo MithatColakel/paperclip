@@ -94,6 +94,9 @@ function settingsFields(companyId: string, row: BusinessFinanceSettingsRow | nul
       overrunCardsEnabled: d.overrunCardsEnabled,
       lateSourceWarningEnabled: d.lateSourceWarningEnabled,
       stopCardSuggestionsEnabled: d.stopCardSuggestionsEnabled,
+      forecastTargetRatio: d.forecastTargetRatio,
+      forecastKeepPercent: d.forecastKeepPercent,
+      forecastStopPercent: d.forecastStopPercent,
       agentReaderIds: [],
       campaignAgentId: null,
       targetConfirmedAt: null,
@@ -126,6 +129,9 @@ function settingsFields(companyId: string, row: BusinessFinanceSettingsRow | nul
     overrunCardsEnabled: row.overrunCardsEnabled,
     lateSourceWarningEnabled: row.lateSourceWarningEnabled,
     stopCardSuggestionsEnabled: row.stopCardSuggestionsEnabled,
+    forecastTargetRatio: row.forecastTargetRatio,
+    forecastKeepPercent: row.forecastKeepPercent,
+    forecastStopPercent: row.forecastStopPercent,
     agentReaderIds: [...(row.agentReaderIds ?? [])],
     campaignAgentId: row.campaignAgentId ?? null,
     targetConfirmedAt: iso(row.targetConfirmedAt),
@@ -329,6 +335,14 @@ export async function updateFinanceSettings(
         throw financeError("thresholds_invalid", "Sınırda eşiği sıfırdan büyük ve kârlı eşiğinden küçük olmalı");
       }
     }
+    if (body.forecastTargetRatio !== undefined || body.forecastKeepPercent !== undefined || body.forecastStopPercent !== undefined) {
+      const target = body.forecastTargetRatio ?? row.forecastTargetRatio;
+      const keep = body.forecastKeepPercent ?? row.forecastKeepPercent;
+      const stop = body.forecastStopPercent ?? row.forecastStopPercent;
+      if (compareDecimal(target, "1.0000") < 0 || compareDecimal(target, "10.0000") > 0 || stop >= keep) {
+        throw financeError("forecast_thresholds_invalid", "Hedef 1,00 ile 10,00 arasında, kapatma eşiği sürdürme eşiğinden küçük olmalı");
+      }
+    }
     if (agentReaderIds && agentReaderIds.length > 0) {
       const found = await tx
         .select({ id: agents.id })
@@ -378,6 +392,11 @@ export async function updateFinanceSettings(
     if (body.stopCardSuggestionsEnabled !== undefined && body.stopCardSuggestionsEnabled !== row.stopCardSuggestionsEnabled) {
       set("stopCardSuggestionsEnabled", body.stopCardSuggestionsEnabled);
     }
+    if (body.forecastTargetRatio !== undefined && compareDecimal(body.forecastTargetRatio, row.forecastTargetRatio) !== 0) {
+      set("forecastTargetRatio", body.forecastTargetRatio);
+    }
+    if (body.forecastKeepPercent !== undefined && body.forecastKeepPercent !== row.forecastKeepPercent) set("forecastKeepPercent", body.forecastKeepPercent);
+    if (body.forecastStopPercent !== undefined && body.forecastStopPercent !== row.forecastStopPercent) set("forecastStopPercent", body.forecastStopPercent);
     if (agentReaderIds !== undefined && !sameIdSet(agentReaderIds, row.agentReaderIds ?? [])) set("agentReaderIds", agentReaderIds);
     if (campaignAgentId !== undefined && campaignAgentId !== (row.campaignAgentId ?? null)) set("campaignAgentId", campaignAgentId);
     if (body.targetConfirmed === true && !row.targetConfirmedAt) set("targetConfirmedAt", now);

@@ -55,6 +55,10 @@ export interface BusinessFinanceSettings {
   overrunCardsEnabled: boolean;
   lateSourceWarningEnabled: boolean;
   stopCardSuggestionsEnabled: boolean;
+  /** Fork (finance) plan 2026-12-04 Faz 2 (K2, K8): the 1-year target and the keep / stop probabilities (§4.12). */
+  forecastTargetRatio: BusinessRatio;
+  forecastKeepPercent: number;
+  forecastStopPercent: number;
   agentReaderIds: string[];
   /**
    * Fork (finance campaign chat, owner 2026-12-03): the agent chosen as "Kampanya sorumlusu"; null = the lead agent of

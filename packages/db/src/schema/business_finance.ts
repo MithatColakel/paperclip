@@ -68,6 +68,13 @@ export const businessFinanceSettings = pgTable(
     /** Late sources in the attention list; the "Gecikti" status itself never switches off. */
     lateSourceWarningEnabled: boolean("late_source_warning_enabled").notNull().default(true),
     stopCardSuggestionsEnabled: boolean("stop_card_suggestions_enabled").notNull().default(true),
+    /**
+     * Fork (finance) plan 2026-12-04 Faz 2 (K2, K8; doc §4.12): the 1-year return a campaign should reach (1.30: every 1 $
+     * brings 1.30 $), and the break-even probabilities that keep (70 %) or stop (30 %) a campaign.
+     */
+    forecastTargetRatio: numeric("forecast_target_ratio", { precision: 12, scale: 4 }).notNull().default("1.3000"),
+    forecastKeepPercent: integer("forecast_keep_percent").notNull().default(70),
+    forecastStopPercent: integer("forecast_stop_percent").notNull().default(30),
     /** Authorized agents (doc §5.1): same-company agent ids, validated on write. */
     agentReaderIds: jsonb("agent_reader_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     /**
@@ -111,6 +118,10 @@ export const businessFinanceSettings = pgTable(
       sql`${table.earlyAgeDays} between 1 and 365`,
     ),
     earlySpendCheck: check("business_finance_settings_early_spend_check", sql`${table.earlySpendMinCents} >= 0`),
+    forecastCheck: check(
+      "business_finance_settings_forecast_check",
+      sql`${table.forecastTargetRatio} >= 1 and ${table.forecastTargetRatio} <= 10 and ${table.forecastStopPercent} >= 1 and ${table.forecastStopPercent} < ${table.forecastKeepPercent} and ${table.forecastKeepPercent} <= 99`,
+    ),
     budgetWarnPercentCheck: check(
       "business_finance_settings_budget_warn_percent_check",
       sql`${table.budgetWarnPercent} between 1 and 100`,

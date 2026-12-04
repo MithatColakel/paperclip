@@ -124,6 +124,7 @@ const apiPrefixes: Record<string, string> = {
   "business-finance-month-close.ts": "/api",
   "business-finance-cash.ts": "/api",
   "business-finance-long-term.ts": "/api",
+  "business-finance-forecast.ts": "/api",
   // Fork (finance) AppsFlyer: the attribution read (§8.9).
   "business-finance-attribution.ts": "/api",
   // Fork (finance) AdMob: Finance's own Google sign-in and its callback (§8.10.2).
@@ -1635,7 +1636,7 @@ describe("fork business-finance OpenAPI contract", () => {
   it("publishes the finance error codes and optional switch bodies", () => {
     const { spec } = loadSpecRoutes();
     expect(codesOf(spec.paths[`${root}/settings`].put.responses["422"]))
-      .toEqual(["reporting_currency_fixed", "invalid_time_zone", "thresholds_invalid", "agent_not_in_company"]);
+      .toEqual(["reporting_currency_fixed", "invalid_time_zone", "thresholds_invalid", "forecast_thresholds_invalid", "agent_not_in_company"]);
     expect(codesOf(spec.paths[`${root}/sources`].get.responses["400"])).toEqual(["invalid_query"]);
     // Fork (finance) AppsFlyer (§8.9): one live source per AppsFlyer app.
     expect(codesOf(spec.paths[`${root}/sources`].post.responses["409"])).toEqual(["source_exists", "source_app_taken"]);

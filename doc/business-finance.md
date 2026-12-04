@@ -1675,6 +1675,44 @@ carry the matured spend (§11.1).
 
 ---
 
+### 4.12 The 1-year forecast (plan 2026-12-04, Faz 2)
+
+Owner 2026-12-04: judge each ad campaign and keyword as an investor would, from its 7- and 30-day returns, on a 1-year
+horizon, with the probability of making a profit (plan `doc/plans/2026-12-04-finans-roas-ltv-kampanya-analizi.md` §3,
+§4.3–§4.12; decisions K1–K8). Rules: `packages/shared/src/business-finance/calc-forecast.ts`; data:
+`server/src/services/business-finance/forecast.ts`; read: `GET /returns/forecast` and each Getiri ad row's `forecast`.
+
+- **Models.** Per product, from the monthly cohort curves the pull keeps (§8.8.8): the whole app's and each ad country's
+  multipliers `k(a) = Σ v365 ÷ Σ v(a)` over the cohorts with both values final (method A; at least 3 cohorts); the value
+  per install at 30 days of the 3 newest cohorts with a final 30-day value (a new ad's prior, §4.10 of the plan); the
+  backtest (each old cohort forecast from 7 and 30 days with the others' multipliers: the median error and the log-error
+  spread); and Adapty's own 12-month forecast over the same cohorts' 30-day value (method C, a second opinion). A campaign
+  uses its one country's model when that country has multipliers, else the app's; the prior likewise.
+- **Annual plans (K1).** The multipliers come from the cohorts' real first year, in which an annual plan pays once and
+  does not renew: annual revenue is never grown by the weekly plans' renewals. The app's annual share of the 30-day value
+  and the weekly and monthly plans' own multiplier are shown beside the models.
+- **Forecast.** The campaign's 30-day return (its 7-day return × `k(7) ÷ k(30)` before it has one; the prior alone for a
+  new ad) is pulled toward the prior by its paying subscribers `p`: weight `p ÷ (p + 20)`. Times `k(30)` it is the expected
+  1-year return. A lognormal spread `√((1 + 0.6²) ÷ (p + 20) + σ²)`, with σ the backtest's log-error spread (0.35 while
+  unknown), gives the 80 % range and the probabilities of reaching 1.00 (break even) and the target in a year.
+- **What follows.** The returns needed at 7 and 30 days (`1 ÷ k` and `target ÷ k`); the expected curve and the day it
+  crosses 1.00; at the current CPI (last 30 days: spend ÷ the ad channel's installs) the break-even CPI (CPI × return), the
+  ceiling CPI (÷ target) and the ceiling CPT (× installs ÷ taps); the expected profit of the last 30 days' spend.
+- **Decision (K8, settings).** Too few install days, installs or paying subscribers (§4.5's minimums): `early`. Else a
+  break-even probability of at least the keep percent (70): `grow` when the target's probability is also at least 70,
+  else `keep`; below the stop percent (30) with a needed CPI cut over 30 %: `stop`; otherwise `improve` (bid down to the
+  ceiling CPT and watch two weeks). Confidence: high with 50+ payers, 30+ install days and an accepted backtest; medium
+  with enough data; low otherwise.
+- **K6.** The forecast stands beside the 60-day verdict; stop cards still follow §4.5. A model whose backtest's median
+  error is at most 25 % is marked `accepted`.
+- **Settings (K2, K8).** `forecastTargetRatio` (1.30, 1.00–10.00), `forecastKeepPercent` (70) and
+  `forecastStopPercent` (30, below keep); 422 `forecast_thresholds_invalid` otherwise.
+- **Keywords.** Adapty's keyword funnel and weekly keyword cohorts give installs, trials, paid and the value per install
+  at 7 and 30 days; × the app's multiplier, the 1-year value and the ceiling CPI. With the ad channel's keyword rows
+  (device kit 1.3.0) the keyword gets its CPI and a full forecast.
+- **Snapshots.** Once a week per product the pull keeps each campaign's forecast (`business_forecast_snapshots`), so later
+  weeks can measure its error (plan §7 item 5).
+
 ## 5. Permissions
 
 ### 5.1 Roles and how each is resolved

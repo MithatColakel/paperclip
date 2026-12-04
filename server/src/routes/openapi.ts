@@ -16544,10 +16544,13 @@ registerForkRoute({
     422: codedError(
       "Unprocessable. `reporting_currency_fixed`: the reporting currency stays USD. `invalid_time_zone`: not an IANA " +
         "time zone. `thresholds_invalid`: the borderline minimum must be above 0 and below the profitable minimum. " +
+        "`forecast_thresholds_invalid`: the 1-year target must be 1.00–10.00 and the stop probability below the keep " +
+        "probability (plan 2026-12-04, K2 and K8). " +
         "`agent_not_in_company`: an authorized agent is not a non-terminated agent of this company.",
       ["reporting_currency_fixed"],
       ["invalid_time_zone"],
       ["thresholds_invalid"],
+      ["forecast_thresholds_invalid"],
       ["agent_not_in_company"],
     ),
   },
@@ -18949,6 +18952,36 @@ registerForkRoute({
   query: businessReturnsQuerySchema,
   responses: {
     200: businessFinanceBody("BusinessLongTermView"),
+    400: codedError("Bad request. `invalid_query`: a malformed or repeated `month`, `projectId` or `areaId`.", ["invalid_query"]),
+    401: r.unauthorized,
+    403: businessFinanceReaderForbidden,
+    404: forkCompanyNotFound,
+    409: businessFinanceDisabledForReaders,
+  },
+});
+
+// Fork (finance) plan 2026-12-04 Faz 2: the 1-year forecast (doc §4.12)
+
+registerForkRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/business-finance/returns/forecast",
+  tags: ["business-finance"],
+  summary: "Read the 1-year forecast of the ad spend",
+  description:
+    `${businessFinanceReturnReaders} Then \`month\` (default: the current month of the finance time zone; \`projectId\` ` +
+    "keeps one product's; `areaId` is accepted and has no effect). Per product the forecast models from the Adapty " +
+    "cohort curves the pull keeps: the whole app's and each ad country's multipliers from 7, 30 … days to a year, the " +
+    "value per install of the newest cohorts (a new ad's prior), the backtest of the multipliers and Adapty's own " +
+    "12-month ratio, and the plan types' facts. The ad campaigns with spend in the last 30 days, each with its 1-year " +
+    "forecast (expected return and 80 % range, the probabilities of breaking even and of reaching the target, the " +
+    "returns needed at 7 and 30 days, the break-even day, the break-even and ceiling CPI, the ceiling CPT, the expected " +
+    "profit and the model's decision) and its billing problems; the keywords of the last four install weeks (Adapty's " +
+    "installs, trials, paid and value per install, and the ad channel's spend and CPI once sent); the billing problems " +
+    "of the last 30 days; and the month's ad profit. Every forecast is an estimate: the 60-day verdicts and stop cards " +
+    `do not change. ${businessFinanceReturnsProductNames} Read-only: it settles no card and writes no activity row.`,
+  query: businessReturnsQuerySchema,
+  responses: {
+    200: businessFinanceBody("BusinessForecastView"),
     400: codedError("Bad request. `invalid_query`: a malformed or repeated `month`, `projectId` or `areaId`.", ["invalid_query"]),
     401: r.unauthorized,
     403: businessFinanceReaderForbidden,

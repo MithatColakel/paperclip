@@ -92,6 +92,7 @@ import { computeSourceDisplayStatus, financeTimeZone, listBusinessSources, type 
 import { loadCampaignStopDecisions, stopDecisionStands, type BusinessCampaignStopDecision } from "./stop-cards.js";
 import { inFinanceReadSnapshot, loadFinanceLedgerAggregates } from "./summary.js";
 import { loadCampaignDaily, loadCampaignWindowCurve, type CampaignWindow } from "./campaign-panel.js";
+import { attachBusinessForecasts, loadBusinessCampaignForecasts } from "./forecast.js";
 
 /** What every returns read needs: the company, its settings row (null reads as the defaults), the month and the clock. */
 export interface BusinessReturnsContext {
@@ -615,6 +616,8 @@ export async function loadBusinessReturnsData(executor: FinanceDbExecutor, conte
   const { decisions, spendIds, openCampaignIds, adNumbers } = await viewCampaignNumbers(executor, context, clock);
   const shown = adNumbers.filter((entry) => spendIds.has(entry.campaignId) || openCampaignIds.has(entry.campaignId));
   const rows: BusinessReturnsRow[] = shown.map((entry) => businessAdReturnsRow(entry, decisions.get(entry.campaignId), context.now));
+  // Fork (finance) plan 2026-12-04 Faz 2: each ad row's 1-year forecast, beside its 60-day verdict (K6).
+  attachBusinessForecasts(rows, await loadBusinessCampaignForecasts(executor, { companyId: context.companyId, settings: context.settings, asOfDay: clock.asOf, basis, numbers: shown }));
 
   const paperclip = await loadPaperclipRows(executor, context, clock);
   rows.push(...paperclip.rows);
@@ -945,10 +948,15 @@ export async function buildBusinessReturnDetail(
           basis: businessIncomeBasisOf(context.settings),
         })
       : { curve: own.curve, incomplete: own.incomplete, payback: own.payback };
+    // Fork (finance) plan 2026-12-04 Faz 2: the campaign's 1-year forecast on its own row.
+    const row = businessAdReturnsRow(own, decisions.get(campaign.id), context.now);
+    attachBusinessForecasts([row], await loadBusinessCampaignForecasts(tx, {
+      companyId: context.companyId, settings: context.settings, asOfDay: clock.asOf, basis: businessIncomeBasisOf(context.settings), numbers: [own],
+    }));
     return {
       month: context.month,
       asOfDay: clock.asOf,
-      row: businessAdReturnsRow(own, decisions.get(campaign.id), context.now),
+      row,
       curve: curveOf.curve,
       incomplete: curveOf.incomplete,
       payback: curveOf.payback,

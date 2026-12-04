@@ -148,6 +148,12 @@ describeEmbeddedPostgres("finance settings, enable and disable (routes + postgre
       [{ verdictBorderlineMin: "1.5000" }, 422, "thresholds_invalid"],
       [{ verdictProfitableMin: "0.5" }, 422, "thresholds_invalid"],
       [{ verdictProfitableMin: "1.2", verdictBorderlineMin: "1.2" }, 422, "thresholds_invalid"],
+      // Plan 2026-12-04 Faz 2 (K2, K8): the 1-year target 1.00–10.00, the stop probability below the keep one.
+      [{ forecastTargetRatio: "0.9000" }, 422, "forecast_thresholds_invalid"],
+      [{ forecastTargetRatio: "12" }, 422, "forecast_thresholds_invalid"],
+      [{ forecastKeepPercent: 40, forecastStopPercent: 40 }, 422, "forecast_thresholds_invalid"],
+      [{ forecastStopPercent: 75 }, 422, "forecast_thresholds_invalid"],
+      [{ forecastKeepPercent: 100 }, 400, undefined],
       [{ agentReaderIds: [agent.otherCompany] }, 422, "agent_not_in_company"],
       [{ agentReaderIds: [agent.active, agent.terminated] }, 422, "agent_not_in_company"],
       [{ agentReaderIds: [randomUUID()] }, 422, "agent_not_in_company"],
@@ -200,6 +206,13 @@ describeEmbeddedPostgres("finance settings, enable and disable (routes + postgre
       .send({ incomeBasis: "gross", earlySpendMinCents: "30000.0000000", verdictBorderlineMin: "0.9000", agentReaderIds: [agent.active], targetConfirmed: true });
     expect(again.status).toBe(200);
     expect(await financeActivity()).toHaveLength(1);
+
+    // Plan 2026-12-04 Faz 2 (K2, K8): the 1-year target and the keep / stop probabilities (defaults 1.30, 70, 30).
+    expect([body.forecastTargetRatio, body.forecastKeepPercent, body.forecastStopPercent]).toEqual(["1.3000", 70, 30]);
+    const forecast = await request(app()).put(`${base()}/settings`).send({ forecastTargetRatio: "1.5", forecastKeepPercent: 75, forecastStopPercent: 25 });
+    expect(forecast.status, JSON.stringify(forecast.body)).toBe(200);
+    expect([forecast.body.forecastTargetRatio, forecast.body.forecastKeepPercent, forecast.body.forecastStopPercent]).toEqual(["1.5000", 75, 25]);
+    expect((await financeActivity())[1]!.details).toEqual({ changed: ["forecastTargetRatio", "forecastKeepPercent", "forecastStopPercent"] });
   });
 
   it("switches the module on once, creates the default sources and wakes the pull queue", async () => {

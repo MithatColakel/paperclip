@@ -15,6 +15,7 @@ import type {
   BusinessVerdictSample,
 } from "./calc-returns.js";
 import type { BusinessLongTermMultiplierSource, BusinessLongTermNoForecastReason, BusinessLongTermReadState } from "./calc-long-term.js";
+import type { BusinessForecast } from "./calc-forecast.js";
 import type { BusinessSubscriberMovement } from "./calc-subscribers.js";
 import type {
   BusinessAcquisition, BusinessAdChannel, BusinessAreaChannel, BusinessAreaReturnMeasure, BusinessAreaStatus,
@@ -532,6 +533,12 @@ export interface BusinessReturnsView {
     decision: { linkId: string; interactionId: string | null; state: BusinessDecisionLinkState; answer?: "stop" | "keep"; reopenAfter?: string | null } | null;
     ageDays: number;
     lifetimeSpendCents: BusinessCents;
+    /**
+     * Fork (finance) plan 2026-12-04 Faz 2 (doc §4.12): an ad campaign's 1-year forecast (its 30-day return carried to a
+     * year with its country's or the app's multipliers), the probabilities and the model's decision; null when the
+     * product has no model yet. Absent on other rows. It stands beside the 60-day verdict (K6) and never opens a card.
+     */
+    forecast?: BusinessForecast | null;
   }>;
   sources: Array<{ sourceId: string; name: string; displayStatus: BusinessSourceDisplayStatus; lastDataDay: BusinessDay | null }>;
 }

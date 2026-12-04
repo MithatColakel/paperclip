@@ -41,6 +41,8 @@ export const BUSINESS_FINANCE_ERROR_CODES = {
   area_product_required: 422,
   // Phase-2 review decision F (2026-11-29): an attribution key the Adapty pull cannot read (`PATCH /campaigns`).
   attribution_key_invalid: 422,
+  // Fork (finance) plan 2026-12-04 Faz 2 (K2, K8): a 1-year target outside 1.00–10.00, or a stop probability not below keep.
+  forecast_thresholds_invalid: 422,
   fx_rate_missing: 422, fx_recompute_too_large: 422, ingest_rows_invalid: 422, device_report_invalid: 422,
   decision_card_invalid: 422, month_not_past: 422,
 } as const satisfies Record<string, 400 | 401 | 403 | 404 | 409 | 413 | 422>;

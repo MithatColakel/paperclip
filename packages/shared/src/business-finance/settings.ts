@@ -35,6 +35,10 @@ export const BUSINESS_FINANCE_SETTINGS_DEFAULTS = {
   overrunCardsEnabled: true,
   lateSourceWarningEnabled: true,
   stopCardSuggestionsEnabled: true,
+  // Fork (finance) plan 2026-12-04 Faz 2 (K2, K8): the 1-year target and the keep / stop probabilities (§4.12).
+  forecastTargetRatio: "1.3000",
+  forecastKeepPercent: 70,
+  forecastStopPercent: 30,
 } as const;
 
 /** The verdict rule of §4.5 (settings values, or an area's own target as the profitable minimum). */

@@ -40,7 +40,11 @@ export * from "./business-finance/calc-subscribers.js";
 export * from "./business-finance/calc-budget.js";
 export * from "./business-finance/calc-returns.js";
 export * from "./business-finance/calc-long-term.js";
+// Fork (finance) plan 2026-12-04 Faz 2 (doc §4.12): the 1-year forecast, its probability and the decision.
+export * from "./business-finance/calc-forecast.js";
 export * from "./business-finance/calc-attention.js";
 export * from "./business-finance/calc-cash.js";
 export * from "./business-finance/types.js";
 export * from "./business-finance/types-views.js";
+// Fork (finance) plan 2026-12-04 Faz 2: `GET /returns/forecast`.
+export * from "./business-finance/types-forecast.js";

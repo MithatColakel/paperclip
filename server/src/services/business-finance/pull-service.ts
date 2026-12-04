@@ -82,6 +82,7 @@ import {
   type BusinessInsightReadResult,
 } from "./insights-write.js";
 import { safeErrorCodes } from "../../db-errors.js";
+import { recordBusinessForecastSnapshots } from "./forecast-snapshots.js";
 import { resolveBusinessSourceKey, type BusinessSourceKeyResult } from "./source-credentials.js";
 
 type DbTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -847,6 +848,15 @@ export function businessFinancePullService(db: Db, options: BusinessFinancePullS
     }
     if (outcome.kind === "failure") {
       logger.warn({ sourceId: source.id, code: outcome.code }, "Finance source pull failed");
+    }
+    // Fork (finance) plan 2026-12-04 Faz 2/4: once the insight rows are written, the product's weekly forecast snapshot (the
+    // first claim of a week writes it; `forecast-snapshots.ts`). Outside the claim's transaction; a failure is logged only.
+    if (returnsWritten && returns.insights.length > 0 && !returns.insightWriteFailed && returnsDay !== null && source.projectId) {
+      try {
+        await recordBusinessForecastSnapshots(db, { companyId: source.companyId, projectId: source.projectId, asOfDay: returnsDay, now: clock() });
+      } catch (error) {
+        logger.warn({ sourceId: source.id, err: error instanceof Error ? error.name : "unknown" }, "Finance forecast snapshot failed; the source's pull is unaffected");
+      }
     }
     return outcome;
   }

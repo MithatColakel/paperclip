@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { companies } from "./companies.js";
 import { projects } from "./projects.js";
-import { businessDataSources } from "./business_finance.js";
+import { businessCampaigns, businessDataSources } from "./business_finance.js";
 
 /**
  * Fork (finance) plan 2026-12-04, Faz 1 (doc/business-finance.md §8.8.8): what the server pull's insight
@@ -232,6 +232,46 @@ export const businessKeywordFunnelWeeks = pgTable(
     countsCheck: check(
       "business_keyword_funnel_weeks_counts_check",
       sql`${table.installs} >= 0 and ${table.trials} >= 0 and ${table.paid} >= 0 and ${table.trialBillingExits} >= 0 and ${table.trialGraceExits} >= 0`,
+    ),
+  }),
+);
+
+/**
+ * Fork (finance) plan 2026-12-04 Faz 2/4 (doc/business-finance.md §4.12): Paperclip's own forecast of each ad campaign,
+ * kept once a week (the week of the as-of day), so later weeks can measure how far it was off (§7 item 5 of the plan:
+ * "İsabet takibi"). Written by the pull after an Adapty source's insight reads, at most once a week per product.
+ */
+export const businessForecastSnapshots = pgTable(
+  "business_forecast_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    businessCampaignId: uuid("business_campaign_id").notNull().references(() => businessCampaigns.id, { onDelete: "cascade" }),
+    measuredWeek: date("measured_week", { mode: "string" }).notNull(),
+    asOfDay: date("as_of_day", { mode: "string" }).notNull(),
+    basis: text("basis").notNull(),
+    modelSegment: text("model_segment").notNull(),
+    roas7: numeric("roas7", { precision: 12, scale: 4 }),
+    roas30: numeric("roas30", { precision: 12, scale: 4 }),
+    roas30Adjusted: numeric("roas30_adjusted", { precision: 12, scale: 4 }),
+    roas365Expected: numeric("roas365_expected", { precision: 12, scale: 4 }),
+    roas365Low: numeric("roas365_low", { precision: 12, scale: 4 }),
+    roas365High: numeric("roas365_high", { precision: 12, scale: 4 }),
+    probabilityProfit: integer("probability_profit"),
+    decision: text("decision").notNull(),
+    spend30Cents: numeric("spend30_cents", { precision: 24, scale: 7 }).notNull(),
+    measuredAt: timestamp("measured_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    weekUq: uniqueIndex("business_forecast_snapshots_week_uq").on(table.companyId, table.businessCampaignId, table.measuredWeek),
+    companyWeekIdx: index("business_forecast_snapshots_company_week_idx").on(table.companyId, table.measuredWeek),
+    basisCheck: check("business_forecast_snapshots_basis_check", sql`${table.basis} in ('d30','d7','prior')`),
+    decisionCheck: check("business_forecast_snapshots_decision_check", sql`${table.decision} in ('grow','keep','improve','stop','early')`),
+    probabilityCheck: check(
+      "business_forecast_snapshots_probability_check",
+      sql`${table.probabilityProfit} is null or ${table.probabilityProfit} between 0 and 100`,
     ),
   }),
 );
