@@ -789,7 +789,10 @@ export async function pullAdaptyCampaignCohorts(
   return { cohorts, cohortWindow: { from: request.installFrom, to: request.installTo } };
 }
 
-const funnelStepSchema = z.object({ title: labelSchema, value: z.number().int().nonnegative().nullable().optional() }).passthrough();
+// Fork (finance, 2026-12-04): a step's value is checked where it is read (`funnelCounts`), not here. Seen in production on
+// 2026-12-04 (Securefield, install day 2026-09-14): the "No Data" series' Paid step came as 18446744073709552000 (2⁶⁴, an
+// Adapty counter wrapped below zero); a series the parser never reads must not refuse the whole day.
+const funnelStepSchema = z.object({ title: labelSchema, value: z.number().finite().nullable().optional() }).passthrough();
 const churnReasonSchema = z.object({ title: labelSchema, value: z.number().int().nonnegative().nullable().optional() }).passthrough();
 const funnelSeriesSchema = z.object({ title: labelSchema, type: labelSchema, values: z.array(funnelStepSchema).max(MAX_FUNNEL_STEPS) }).passthrough();
 const funnelResponseSchema = z.object({ data: z.array(funnelSeriesSchema).max(MAX_SERIES) }).passthrough();
@@ -840,7 +843,12 @@ function funnelCounts(steps: ReadonlyArray<z.infer<typeof funnelStepSchema>>, ca
     }
     throw shapeError();
   };
-  const valueAt = (index: number | null) => (index === null ? 0 : steps[index]?.value ?? 0);
+  // A count the parser reads must be a whole, non-negative, safe number; anything else is `response_shape`.
+  const valueAt = (index: number | null) => {
+    const value = index === null ? 0 : steps[index]?.value ?? 0;
+    if (!Number.isSafeInteger(value) || value < 0) throw shapeError();
+    return value;
+  };
   const trial = indexOf("trial", true);
   const counts = { installs: valueAt(indexOf("install", false)), trials: valueAt(trial), paid: valueAt(indexOf("paid", true)) };
   const exits = trial === null ? null : trialExits(steps[trial]);

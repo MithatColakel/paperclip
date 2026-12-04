@@ -652,4 +652,25 @@ describe("Adapty provider: phase 2 reads (cohorts per campaign, funnel by campai
     expect(refused([series("1500000002", "single", ["Install", "Paywall displayed", "Trial", "1 period"], [12, 9, 2, 0])])).toThrow(BusinessPullError);
     expect(refused([older.data[0], older.data[0]])).toThrow(BusinessPullError);
   });
+
+  it("reads a day whose unread series carries an impossible count, and refuses one in a series it reads (2026-12-04)", () => {
+    // Seen on Securefield's install day 2026-09-14: the "No Data" series' Paid step was 18446744073709552000 (2⁶⁴, an
+    // Adapty counter wrapped below zero). The parser never reads that series, so the day reads; in a campaign series or
+    // the total the same count is refused.
+    const steps = (values: number[]) => ["Install", "Paywall displayed", "Trial", "Paid"].map((title, index) => ({ title, value: values[index] }));
+    const wrapped = 18446744073709552000;
+    const day = { data: [
+      { title: "Total", type: "total", values: steps([40, 30, 6, 2]) },
+      { title: "1500000001", type: "single", values: steps([20, 15, 4, 2]) },
+      { title: "No Data", type: "single", values: steps([20, 15, 2, wrapped]) },
+    ] };
+    expect(parseAdaptyFunnelResponse(day)).toEqual({
+      campaigns: [{ campaignKey: "1500000001", installs: 20, trials: 4, paid: 2 }],
+      total: { installs: 40, trials: 6, paid: 2 },
+    });
+    expect(() => parseAdaptyFunnelResponse({ data: [day.data[0], { title: "1500000001", type: "single", values: steps([20, 15, 4, wrapped]) }] }))
+      .toThrow(BusinessPullError);
+    expect(() => parseAdaptyFunnelResponse({ data: [{ title: "Total", type: "total", values: steps([40, 30, -1, 2]) }] })).toThrow(BusinessPullError);
+    expect(() => parseAdaptyFunnelResponse({ data: [{ title: "Total", type: "total", values: steps([40, 30, 6.5, 2]) }] })).toThrow(BusinessPullError);
+  });
 });
