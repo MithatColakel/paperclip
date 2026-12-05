@@ -968,3 +968,13 @@ a visible Reload page action. Keep the character inline and embed the marked
 `offline-recovery` section from `ui/src/index.css` at build time so the page needs
 no network requests or cached assets. Preserve the supplied character palette
 through the offline tokens.
+
+## Department UX proposal (2026-12)
+
+The fork is moving to a department-based product: each project has a
+humans-only management panel and four departments (Software, Marketing,
+Creative, Finance), each with a head agent that distributes incoming work.
+The proposed shell, tokens and component classes for that structure live in
+[`doc/design/bolum-arayuzu/`](doc/design/bolum-arayuzu/README.md) (Turkish).
+It is a proposal: nothing in `ui/` uses it yet. When it is implemented, its
+values move into `ui/src/index.css` so the single token source stays.
