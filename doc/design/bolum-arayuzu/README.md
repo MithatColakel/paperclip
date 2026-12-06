@@ -132,20 +132,97 @@ taşımaz.
 | Ayarlar | `.settings`, `.snav`, `.stable`, `.types`, `.mini-track`, `.formfoot` | Form altı: ikincil solda, birincil sağda |
 | Mobil | `.m`, `.m-top`, `.m-tabs`, `.m-pill`, `.m-banner`, `.m-card`, `.m-tabbar`, `.m-badge`, `.fab`, `.m-scroll`, `.m-actions` | 390 × 844 çizilir |
 
-## Ekranlar: Yazılım (ilk tur)
+İkinci turda eklenenler (`ux.css` sonundaki "İkinci tur" bloğu):
 
-1. **Gelen işler.** Bölüme açılan işler: başka bölümden gelen iş istekleri, talepler, insanların
-   doğrudan istekleri, akış adımları. Seçili işin yanında kaynağı, akışı, bağları ve bölüm
-   başının dağıtım planı.
-2. **Pano, hat görünümü.** Satırlar işler, sütunlar 10 aşama. Kimde bekliyor, ne kadardır.
-   İşler sürüme göre gruplanır. Sütun (kanban) görünümü ikinci seçenek.
-3. **İş sayfası ve kapı.** Aşama izi, kapı kartı (kanıtlar, not, onayla / geri gönder / devret),
-   tanım, etkinlik, özellikler ve bağlar.
-4. **Yol haritası.** Uygulama ve bileşen kulvarları, bugün çizgisi, diğer bölümlerin bağlı
-   öğeleri ve kritik yol uyarısı.
-5. **Ajanlar.** Bölüm başı kartı, ajan kartları ve seçili ajanın tanımı.
-6. **Ayarlar › Süreç ve kapılar.** 10 aşamanın sahibi, çıkış kanıtı ve insan onayı; iş türleri.
-7. **Mobil.** Bölümün gelen işleri ve tek ekranda onay.
+| Bileşen | Sınıflar | Not |
+|---|---|---|
+| Sayfa başlığı | `.page-head`, `.page-head-titles`, `.page-body`, `.proj-tile-lg`, `.subtabs` | Bölüm dışı sayfalar: proje ayarları, organizasyon |
+| Yuvalar | `.slot-snav`, `.snav-bare`, `.snav-label`, `.m-slot`, `.stage` | Ortak menü bileşenleri ve katmanlı sayfalar için |
+| Kart ve ayar satırı | `.card`, `.card-head`, `.card-body`, `.srow`, `.srow-text`, `.srow-ctl`, `.note`, `.count` | Bir ayar = bir satır: solda ne olduğu, sağda denetimi |
+| Veri tablosu | `.dtable` (`.c`, `.r`, `td.name`, `tr.is-selected`, `tr.is-me`, `tr.is-off`) | Ayar ve liste tabloları |
+| Form | `.form-grid`, `.field`, `.field-label`, `.field-help`, `.input`, `.select-wrap` + `.select`, `.textarea`, `.check-row`, `.drop` | Etiket alanın üstünde; mobilde alan yazısı 16 px |
+| Seçim | `.choices`, `.choice` (`.is-on`), `.choice-body`, `.pills`, `.pill` (`.is-on`), `.switch` + `.switch-track` | Gerçek `input` öğeleriyle |
+| Ölçer | `.meter` (`.meter-warn`, `.meter-full`), `.meter-cap` | Hesap kullanımı; dikey çizgi hesabın sınırı |
+| Katman | `.scrim`, `.overlay`, `.dialog`, `.dialog-head/-body/-foot`, `.palette`, `.palette-*`, `.pop`, `.menu-item`, `.menu-sep`, `.menu-label` | Pencere, komut paleti, açılır menü |
+| Pano, sütun | `.kanban`, `.kcol`, `.kcol-head`, `.kcard` (`.is-me`), `.kcard-foot` | Dört faz sütunu |
+| Kütüphane | `.lib`, `.lib-filter`, `.lib-main`, `.lib-preview`, `.frow`, `.frow-head`, `.ficon`, `.thumbs`, `.thumb` | Dosya listesi ve önizleme |
+| Sürüm, kayıt | `.stepper-7`, `.step-now`, `.log`, `.log-line`, `.log-time`, `.live` | Sürüm izi, canlı çalışma kaydı |
+| Sihirbaz | `.wiz`, `.wiz-steps`, `.wiz-step` (`.is-done`, `.is-active`), `.wiz-num`, `.wiz-main` | Alt satır: geri ve kaydet solda, birincil sağda, tek satır |
+| Proje kartı | `.projects`, `.pcard` (`.is-current`), `.pcard-stats`, `.dt.is-off` | Kapalı bölüm sönük karo |
+| Mobil ekler | `.m-list`, `.m-row`, `.m-section` | Liste satırı 56 px |
+| Sayfa haritası | `.sm-grid`, `.sm-col`, `.sm-link`, `.sm-later` | Tuvalin giriş haritası |
+
+Ortak menüler tuvalde bileşen olarak durur: kenar menü, organizasyon menüsü, bölüm başlığı,
+bölüm ayar menüsü, proje ayar menüsü, mobil alt çubuk.
+
+## Ekranlar
+
+Tuvalde çizilen sayfalar (örnek içerik yalnız tuvalde):
+
+- **Yazılım:** Gelen işler · İş isteği aç (pencere) · İş sayfası ve cihaz testi kapısı · Sürüm
+  sayfası ve yayın kapısı · Pano (hat ve sütun) · Yol haritası · Kütüphane · Ajanlar · Ajan
+  sayfası (canlı çalışma, çalışmalar, kullanım).
+- **Yazılım › Ayarlar:** Süreç ve kapılar · Gelen iş kuralları · Rutinler · Ajan şablonları ·
+  Çalışma sınırları · Bildirimler.
+- **Kabuk:** komut paleti (⌘K), proje seçici, hesap menüsü, canlı çalışmalar.
+- **Proje ayarları:** Genel ve uygulamalar · Bölümler · Kişiler ve yetkiler · Bağlantılar ·
+  Kurallar ve bilgi · Kayıt.
+- **Organizasyon:** Projeler (bütün projelerde sizi bekleyenler) · Yeni proje (şablondan
+  sihirbaz) · Kişiler · Hesaplar ve cihazlar · Şablonlar · Kurallar ve bilgi · Ayarlar.
+- **Mobil:** gelen işler, iş ve onay, iş isteği, pano, yol haritası, kütüphane, ajanlar, ajan ve
+  canlı çalışma, bölümler, daha fazla.
+
+Gelen işler: bölüme açılan işler, kaynağı, akışı, bağları ve bölüm başının dağıtım planı. Pano
+hat görünümünde satırlar işler, sütunlar 10 aşamadır; sütun görünümü aynı işleri dört fazda
+gösterir. İş ve sürüm sayfalarındaki kapı kartı istediği kanıtları listeler; kanıt eksikken onay
+düğmesi açılmaz.
+
+### Bugünkü ekranların karşılığı (öneri)
+
+Bugünkü arayüzün 132 sayfası (eklenti sayfaları dahil) tuvalde görüntüleriyle duruyor. Öneri:
+4 kalır, 84 değişir ve yeni yerine taşınır, 14 kalkar, 30 sonraki oturumlarda çizilir. Karar
+sahibindir; tuvaldeki yorumlarla kesinleşir.
+
+| Bugünkü sayfa | Öneri | Yeni yeri |
+|---|---|---|
+| Gösterge paneli | Sonraki oturum | Yönetim paneli › Genel bakış |
+| Canlı çalışmalar | Değişir | Kabuk › Canlı çalışmalar; ajan sayfası |
+| Gelen kutusu (beş görünüm) | Değişir | Bölümün Gelen işler'i; engelliler Pano'da |
+| Katılım istekleri, üyeler, kurulum erişimi | Değişir | Proje ayarları › Kişiler ve yetkiler; Organizasyon › Kişiler |
+| Arama | Değişir | Komut paleti (⌘K) |
+| Şirketler | Değişir | Organizasyon › Projeler |
+| Profil, davet sayfası, asistan cihaz kodu | Kalır | Aynı akış, yeni görünüm |
+| İlk kurulum, içe ve dışa aktarma | Değişir | Organizasyon › Yeni proje ve Şablonlar |
+| Tasarım rehberi | Kalkar | Bu klasör ve tuvaldeki bileşenler |
+| Görevler (liste ve pano), görev sayfası | Değişir | Bölüm › Pano (hat, sütun); İş sayfası |
+| Sohbetler | Değişir | Ajan sayfası › Ajana yaz |
+| Hedefler | Değişir | Yol haritası öğesi |
+| Çıktılar, ajanların işleri | Değişir | Bölüm › Kütüphane |
+| Vakalar, durum kartları, toplantı odası | Kalkar | Karşılığı yok ya da Genel bakış |
+| Ajanlar ve şema | Değişir | Bölüm › Ajanlar; Proje ayarları › Bölümler |
+| Ajan sayfasının sekmeleri | Değişir | Ajan sayfası (Genel, Çalışmalar, Tanım, Kullanım) ve Ajan şablonları |
+| Projeler | Değişir | Proje ayarları › Uygulamalar ve bileşenler |
+| Çalışma alanları | Kalkar | Ajan çalışmasının ayrıntısında |
+| Rutinler ve sekmeleri | Değişir | Bölüm › Ayarlar › Rutinler, tek panel |
+| Onaylar | Değişir | İş ve sürüm kapıları; toplu liste Yönetim › Kararlar |
+| Denetim: etkinlik, çalışmalar | Değişir | Proje ayarları › Kayıt; Ajan sayfası › Çalışmalar |
+| Denetim: maliyet ve bütçe | Sonraki oturum | Finans; kullanım Çalışma sınırları'nda |
+| Denetim: yorumlar, zaman çizelgesi | Kalkar | İş etkinliği ve Kayıt yeterli |
+| Uygulamalar, bağlantılar, gizli anahtarlar | Değişir | Proje ayarları › Bağlantılar |
+| Ağ geçitleri, gelişmiş kurulum, erişim profili, deneysel | Kalkar | Gerekirse Organizasyon › Ayarlar (gelişmiş) |
+| Beceriler | Değişir | Organizasyon › Şablonlar; Ajan şablonları |
+| Şirket ayarları | Değişir | Proje ayarları › Genel ve uygulamalar |
+| Ortamlar, adaptörler, hesaplar, cihazlar | Değişir | Organizasyon › Hesaplar ve cihazlar |
+| Eklenti yöneticisi ve eklenti ayarları | Değişir | Organizasyon › Ayarlar › Eklentiler |
+| Mac cihaz eklentisinin sayfası | Değişir | Organizasyon › Hesaplar ve cihazlar |
+| Yol haritası eklentisi | Kalkar | Bölüm yol haritası |
+| Çalışma alanı farkı eklentisi | Değişir | İş sayfası › Değişiklikler |
+| Odalar, bina | Değişir | Dört bölüm; özet Genel bakış'ta |
+| Karar merkezi, karar kuyruğu, talepler | Sonraki oturum | Yönetim paneli › Kararlar, Talepler |
+| Kararlarım | Değişir | Organizasyon › Projeler › Sizi bekleyenler |
+| Finans sayfaları | Sonraki oturum | Finans bölümü |
+| Yol haritası, sürüm öğesi, sürüm geçmişi | Değişir | Bölüm yol haritası; Sürüm sayfası |
+| Kampanya öğesi, kreatif hattı, ürün tasarımları | Sonraki oturum | Pazarlama ve Kreatif bölümleri |
 
 Süreç önerisi: Talep → Tanım → Tasarım → Geliştirme → Kod incelemesi → Otomatik test →
 Cihaz testi → Sürüm adayı → Yayın → İzleme. İnsan onayı Cihaz testi ve Yayın kapılarında.
@@ -164,6 +241,7 @@ Sürüm adayı'nı; mağaza işi ayrıca Otomatik test'i.
 ## Açık işler
 
 - Koyu tema (Paperclip'in koyu palet önerisinden).
-- Kütüphane sekmesi ve Pano'nun sütun görünümü.
+- Eklenti yönetiminin yeri (öneri: Organizasyon › Ayarlar) ve eklenti sayfalarının yeni kabukta
+  nasıl görüneceği.
 - Kodlama: belirteçler `ui/src/index.css`'e, bileşenler React bileşenlerine; mevcut
   `DesignPageShell` ve `DesignSidebar` yeniden kullanılır.
